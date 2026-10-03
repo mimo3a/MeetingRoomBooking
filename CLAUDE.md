@@ -1,183 +1,321 @@
 # MeetingRoomBooking – Projektkontext
 
-Buchungssystem für Meetingräume am MCI. Integratives Gesamtprojekt (501), Studierendenprojekt.
-Auftraggeber-Dokument: Peter Mirski, Andrea Corradini, Stefan Gschirr (Stand 26.08.2026).
+Buchungssystem für Meetingräume am MCI. Integratives Gesamtprojekt (501), Studierendenprojekt,
+Wintersemester 2026/27. Auftraggeber-Dokument: Peter Mirski, Andrea Corradini, Stefan Gschirr
+(Stand 26.08.2026). Team: Josef, Patrick, Oleksandr, Julian, Maksym.
 
-Diese Datei fasst die offizielle Aufgabenstellung und die eigenen Konzept-Notizen zusammen und
-dient als Referenz für den schrittweisen Aufbau des Projekts.
+Diese Datei ist die einzige Quelle der Wahrheit für Scope, Entscheidungen und Technik. Wer etwas
+ändert, ändert es hier zuerst (Pull Request), dann im Code. Die Marktanalyse mit Begründungen
+liegt in `docs/MCI_Raumbuchung_Analyse_und_Vorschlag.pdf`.
 
-## Ziel
+## Leitgedanke
 
-Meetingräume unterschiedlicher Größe/Ausstattung sollen einfach und flexibel buchbar sein –
-mobil und am Desktop. Spontanbuchungen müssen möglich sein, ungenutzte Reservierungen werden
-automatisch wieder freigegeben. Raumfunktionen (Türen, Licht, Lüftung) sollen je nach Raumstatus
-automatisiert gesteuert werden können. Das System muss WCAG-konform (barrierefrei) sein.
+Wir sind die IT-Firma, das MCI ist der Kunde. Das MCI hat sowohl digital ausgestattete Räume als
+auch Altbauten mit normalen Türen (z. B. MCI IV). Das System muss deshalb **ohne jede Hardware
+vollständig funktionieren**, am Tag 1 in jedem Gebäude einsetzbar sein und pro Raum aufgerüstet
+werden können, wenn das MCI das will. Rollout = Räume eintragen, Link verschicken. Jede
+Funktion wird an diesem Maßstab gemessen: so einfach wie möglich, für das MCI rentabel.
+
+## Ziel (laut Aufgabenstellung)
+
+Meetingräume unterschiedlicher Größe/Ausstattung sollen einfach und flexibel buchbar sein, mobil
+und am Desktop. Spontanbuchungen müssen möglich sein, ungenutzte Reservierungen werden
+automatisch freigegeben. Raumfunktionen (Türen, Licht, Lüftung) sollen je nach Raumstatus
+automatisiert gesteuert werden können. Raumstatus visuell, Auslastungsstatistik, Gehzeit zum
+Raum, WCAG-konform.
+
+## Termine
+
+| Was | Wann |
+|---|---|
+| Zwischenstand (ca. 20 Min pro Gruppe, BigBlueButton) | Mi 14.10.2026, 18:00–20:30 |
+| Sprechstunden (nur nach Bestätigung bis 2 Tage vorher) | 06.10., 27.10., 01.12. jeweils 18:00 |
+| Abschlusspräsentation, lauffähige Anwendung (60 %) | Fr 04.12.2026, 9:00–14:45, Präsenz |
+| Portfolio: Code, Manual, technischer Bericht (40 %) | Fr 18.12.2026, 23:55 |
 
 ## Tech-Stack
 
-- **Backend:** Java Spring Boot, Build-Tool Maven
-- **Frontend:** React, Build-Tool Vite (mobil + Desktop nutzbar)
-- **Datenbank:** PostgreSQL
-- **Versionsverwaltung:** Git
+- **Backend:** Java 21, Spring Boot 3.x, Maven
+- **Persistenz:** Spring Data JPA mit Hibernate (Entscheidung, siehe unten), PostgreSQL 16,
+  Flyway-Migrationen
+- **Frontend:** React 18 mit TypeScript, Vite, als **PWA** (Manifest + Service Worker,
+  installierbar, Web Push)
+- **UI:** barrierefreie Komponentenbasis (Radix UI Primitives) + Tailwind CSS; Timeline als
+  eigene Komponente; Charts mit Recharts
+- **Auth:** Spring Security, eigene Benutzertabelle (Passwort-Hash, BCrypt), Rollen
+  Admin/User/Student. Spalte `external_id` (nullable) für spätere MCI-SSO-Anbindung.
+- **Echtzeit:** Polling im Frontend (10–30 s, zusätzlich Refetch bei Fokus/Push). SSE sind
+  Should, falls Zeit bleibt.
+- **Benachrichtigungen:** Web Push (VAPID-Schlüsselpaar, Subscription pro Nutzer und Gerät)
+  plus In-App-Hinweise. Hinweis fürs Manual: iOS liefert Push nur bei installierter PWA.
+- **Zeitsteuerung:** `@Scheduled` für Auto-Freigabe und Erinnerungen, mit ShedLock, damit der
+  Job bei mehreren Instanzen nur einmal läuft.
+- **API:** REST unter `/api/v1`, OpenAPI 3 via springdoc (Swagger-UI = lebende Doku).
+- **Tests:** JUnit 5 + Testcontainers (echte PostgreSQL), Vitest, Playwright E2E mit axe-core
+  für WCAG-Prüfungen.
+- **Betrieb:** Docker Compose (postgres, backend, frontend, mailhog), ein Befehl zum Start.
+  CI auf dem MCI-GitLab (Build, Tests, Lint).
+- **Doku:** README mit Setup, ADRs in `docs/adr/`, dieses Dokument.
 
-Stack ist bewusst analog zum bestehenden Ticket-System/Bugtracker-Projekt gehalten – wo sinnvoll,
-Architekturmuster/Konventionen von dort wiederverwenden.
+### Persistenz-Leitplanken (JPA)
+
+- Schema ausschließlich über Flyway, `spring.jpa.hibernate.ddl-auto=validate`.
+- `spring.jpa.open-in-view=false`; Beziehungen standardmäßig `LAZY`; Listen mit
+  `@EntityGraph` oder `JOIN FETCH` laden (Raumliste: Tags, Stockwerk, Gebäude), um N+1 zu
+  vermeiden.
+- Komplexe Abfragen (Verfügbarkeitssuche, Alternativvorschläge, Statistik) als native SQL.
+- Buchungszeitraum als zwei Spalten `start_ts`, `end_ts` (`timestamptz`). Kein
+  `tstzrange`-Feld in der Entity; der Range wird nur im Constraint gebildet.
+- Doppelbuchungsschutz in der DB (Migration):
+  `EXCLUDE USING gist (room_id WITH =, tstzrange(start_ts, end_ts) WITH &&) WHERE (status IN ('RESERVED','CHECKED_IN'))`
+  (Extension `btree_gist`). Verletzung wird im Service abgefangen und als **409 Conflict mit
+  Alternativvorschlägen** beantwortet, nie als 500.
+- Paralleles Buchungslimit pro Konto wird in einer Transaktion mit Sperre auf dem Nutzer
+  (`SELECT … FOR UPDATE`) geprüft.
+- Durchgehend UTC in der DB, Umrechnung in lokale Zeit erst im Frontend.
+
+### Konfigurationsparameter (`application.yml`, alle im Bericht dokumentieren)
+
+| Parameter | Default | Bedeutung |
+|---|---|---|
+| `booking.checkin-window-minutes` | 5 | Frist nach Buchungsbeginn für Check-in (Vorgabe Auftraggeber; Markt: 10–15) |
+| `booking.reminder-before-start-minutes` | 5 | Push/In-App-Erinnerung vor Buchungsbeginn |
+| `booking.reminder-before-deadline-minutes` | 2 | Erinnerung vor Ablauf des Check-in-Fensters |
+| `booking.max-parallel-per-user` | 2 | parallele aktive Buchungen pro Konto |
+| `booking.max-duration-minutes` | 240 | maximale Buchungsdauer |
+| `booking.max-advance-days` | 30 | maximaler Vorlauf |
+| `booking.min-lead-minutes-remote` | 60 | Mindestvorlauf, wenn Gerät nicht im MCI-Netz (simuliert) |
+| `booking.release-job-interval-seconds` | 30 | Intervall des Freigabe-Jobs |
+| `devices.simulation.enabled` | true | Geräte-Adapter läuft als Simulation |
 
 ## Rollenmodell
 
-Die Aufgabenstellung kennt nur "Nutzer" (Studierende/Dozierende/Mitarbeiter); für die Umsetzung
-wird das feiner in drei Rollen unterteilt:
-
 - **Admin**
-  - Gebäude anlegen (Baumstruktur)
-  - Buchungen verwalten
-  - Tags verwalten
-  - Statistiken zur Raumauslastung einsehen
-- **User** (Dozierende, Mitarbeiter – bucht selbst)
-  - Übersicht aller Gebäude/Räume
-  - Filtern nach Zeit und Raumeigenschaften
-  - Räume buchen
-  - Raumzutritt: PIN wird nach Buchung angezeigt (Tür-System-Anbindung nur als Benachrichtigung
-    simuliert, siehe [Entscheidungen](#getroffene-entscheidungen))
-  - Raumsteuerung: Licht/Lüftung/Türen automatisch oder manuell (Lüftung muss manuell
-    übersteuerbar sein – kann bei Veranstaltungen stören)
-  - Visitor-Gruppen (Studierende) verwalten und Buchungen zuteilen
-- **Visitor** (Studierende, einer Buchung zugeteilt)
-  - Übersicht der zugewiesenen Buchungen
-  - Raumzutritt: PIN wird nach Zuteilung angezeigt (analog zu User)
+    - Gebäude → Stockwerk → Raum anlegen und pflegen, inkl. Ausstattung, Zugangsart, Gehzeit,
+      Öffnungszeiten
+    - Pro Raum Flag, ob Students buchen dürfen
+    - Tags verwalten
+    - Alle Buchungen sehen, stornieren
+    - Statistiken einsehen
+    - Türsystem-Simulator bedienen (nur in der Simulation)
+- **User** (Dozierende, Mitarbeitende)
+    - Räume suchen und filtern, Timeline sehen
+    - Buchen, spontan buchen, stornieren
+    - Einchecken, vorzeitig auschecken
+    - Zutrittsinformation der eigenen Buchung sehen (PIN bzw. Schlüsselhinweis)
+    - Raumsteuerung in digitalen Räumen manuell übersteuern (Lüftung)
+- **Student**
+    - Wie User, aber nur für Räume mit Student-Flag; alle anderen sind ausgeblendet
+    - Buchungsprozess, Limits und Check-in identisch
 
 ## Datenmodell – Grundzüge
 
-- **Baumstruktur** für Gebäude: Gebäude → Stockwerk → Raum (beliebig viele Ebenen/Gebäude
-  anlegbar). Grundrisspläne sind optional hinterlegbar, aber nicht Kernbestandteil.
-- **Raumeigenschaften**, unterteilt in fix vorgegebene Felder und frei verwaltbare Tags:
-  - fix: Anzahl Zugänge/Türen, Anzeigeelemente (Projektor, LED-Anzeige), Sitzplätze,
-    Lüftung/Klimaanlage, Beschattung (z. B. Jalousien), Himmelsrichtung, Barrierefreiheit
-    (Aufzug vs. nur Treppe)
-  - variabel: administrierbare Tags (z. B. Whiteboard, Beamer – siehe offene Fragen im
-    Auftragsdokument)
-- **Buchungslimit:** hartes paralleles Limit pro User-Account (z. B. max. 2 Räume gleichzeitig
-  im selben Zeitraum)
-- **Öffnungszeiten** pro Gebäude/Raum; offen ist, ob Verlängerungen nur pro Account oder global
-  angefragt werden können (siehe offene Punkte)
-- **Postfach/Nachrichtenfunktion** für Sonderwünsche an Admins (z. B. Verlängerung der
-  Öffnungszeiten, temporäre Erhöhung des parallelen Buchungslimits)
+- **Building** (name, address, opening_hours) → **Floor** (level, name) → **Room**
+- **Room:** name, seats, doors, display_type, has_ventilation, has_shading, orientation,
+  accessible, walk_minutes, opening_hours (optional override), `student_bookable` (bool),
+  `access_type` (siehe Zugangsarten), `keybox_pin` (nur bei KEYBOX, verschlüsselt),
+  `key_pickup_info` (Text, nur bei KEYBOX/OFFICE), active
+- **Tag** (name, predefined) n:m zu Room; Kernset vordefiniert (Beamer, Whiteboard,
+  Videokonferenz), Admin erweitert frei
+- **User:** id, external_id (nullable), name, email, password_hash, role
+- **Booking:** room_id, user_id, start_ts, end_ts, status
+  (`RESERVED`, `CHECKED_IN`, `COMPLETED`, `CANCELLED`, `RELEASED`), door_pin (verschlüsselt,
+  nur DIGITAL), checkin_deadline, checked_in_at, checkin_source
+  (`APP`, `DOOR_SYSTEM`), created_at
+- **RoomStateEvent:** room_id, state, cause, at (Quelle für Statistik)
+- **DeviceEvent:** room_id, device, action, actor (`SYSTEM`/`USER`), at (Simulations-Log)
+- **PushSubscription:** user_id, endpoint, keys, created_at
+- Grundrisse sind optional hinterlegbar, nicht Kernbestandteil.
 
-## Hauptszenario (Normalablauf laut Aufgabenstellung)
+### Zugangsarten pro Raum (`access_type`)
 
-1. Nutzer meldet sich mit Hochschulzugangsdaten an.
-2. System zeigt verfügbare Räume inkl. Größe, Ausstattung, Verfügbarkeit und geschätzter
-   Erreichbarkeitszeit.
-3. Nutzer wählt Raum + gewünschte Buchungszeit.
-4. System prüft Verfügbarkeit; bei Konflikt werden Alternativräume/-zeiten vorgeschlagen.
-5. Buchung wird bestätigt, Raumstatus → "reserviert" (visuell nur in der App angezeigt).
-   System generiert PIN, zeigt ihn in der App an und simuliert per Pop-up die Weitergabe an das
-   Tür-System (siehe [Entscheidungen](#getroffene-entscheidungen)).
-6. Nutzer betritt Raum innerhalb 5 Minuten nach Buchungsbeginn (Eingabe des PIN am realen
-   Türsystem – nicht Teil der Simulation) und bestätigt dies in der App über einen
-   "Check-in bestätigen"-Button (Platzhalter-Signal, siehe
-   [Entscheidungen](#getroffene-entscheidungen)) → Türen entriegeln automatisch, Licht/Lüftung
-   schalten ein.
-7. Raum bleibt während der Buchung "belegt".
-8. Nach Ablauf: Status → "frei", Türen/Licht/Lüftung schalten automatisch aus.
+| Typ | Zutritt | Check-in | Hardware |
+|---|---|---|---|
+| **DIGITAL** | PIN am vorhandenen Türsystem; nur die buchende Person erhält den PIN | PIN-Eingabe an der Tür ist der Check-in (`DOOR_SYSTEM`), im Projekt über den Türsystem-Simulator ausgelöst; zusätzlich Button in der App (`APP`) als Fallback | vorhanden, simuliert |
+| **KEYBOX** | Schlüsselbox mit Zahlencode; Code steht in der App bei der Buchung | Button in der App; Schlüssel zurücklegen = Auschecken | Box ca. 50–150 €, außerhalb des Systems |
+| **OPEN** | unversperrter Raum | Button in der App | keine |
 
-**Alternativszenario:** Bestätigt der Nutzer den Check-in nicht innerhalb von 5 Minuten nach
-Buchungsbeginn, gibt das System den Raum automatisch frei und die Buchung wird storniert.
+Die Buchungslogik ist für alle Typen identisch; nur Check-in-Quelle und Anzeigetext
+unterscheiden sich. Nur die buchende Person kann einchecken (verhindert Fehl-/Troll-Check-ins).
+
+### Raumstatus
+
+Der Status wird aus den Buchungsdaten **berechnet**, nicht gespeichert:
+
+- **frei:** keine aktive Buchung, oder RESERVED mit abgelaufener `checkin_deadline`
+  (gilt als frei, auch wenn der Job noch nicht gelaufen ist)
+- **reserviert:** RESERVED, Buchungsbeginn erreicht, Frist läuft
+- **belegt:** CHECKED_IN bis `end_ts` oder bis zum vorzeitigen Auschecken
+
+Der `@Scheduled`-Job setzt abgelaufene RESERVED-Buchungen auf RELEASED, löst Push-Erinnerungen
+aus und ruft den Geräte-Adapter. Fällt er aus, bleibt die Anzeige trotzdem korrekt.
+
+## Hauptszenario
+
+1. Nutzer meldet sich an (eigene Benutzertabelle; MCI-SSO ist Ausblick).
+2. Beim App-Start simuliert ein Pop-up den Standort: "Gerät im MCI-Netz von Gebäude X" oder
+   "nicht im MCI-Netz" (siehe Entscheidung Netzwerk-Regel).
+3. System zeigt Räume mit Größe, Ausstattung, Status, Gehzeit; Timeline pro Raum (Tag/Woche,
+   Ampelfarben); Filter nach Zeit, Kapazität, Ausstattung, Gebäude. Spontanbuchung
+   "Jetzt für 30/60 Min" für freie Räume.
+4. Nutzer wählt Raum + Zeitraum. Erlaubte Zeiträume ergeben sich aus Öffnungszeiten,
+   Limits und Mindestvorlauf (im Netz: ab jetzt + Gehzeit; außerhalb: ab jetzt +
+   `min-lead-minutes-remote`).
+5. System prüft Verfügbarkeit (Service + DB-Constraint). Bei Konflikt: Alternativen
+   (a) gleicher Raum, nächstes freies Fenster gleicher Dauer am selben Tag,
+   (b) Räume mit gleicher Ausstattung und ähnlicher Kapazität zur Wunschzeit, sortiert nach
+   Gehzeit, (c) größere Räume im selben Gebäude. Nutzer wählt oder kehrt zur Auswahl zurück.
+6. Buchung bestätigt, Status "reserviert" ab Buchungsbeginn. Je nach Zugangsart: PIN erzeugt
+   und angezeigt plus Pop-up "PIN an Tür-System übergeben" (DIGITAL), Boxcode und Abholhinweis
+   (KEYBOX), nichts weiter (OPEN). Buchung erscheint unter "Meine Buchungen", Kalenderexport
+   (ICS) möglich.
+7. Push-Erinnerung vor Beginn; ab Beginn läuft die Check-in-Frist mit Countdown in der App,
+   zweite Erinnerung vor Ablauf.
+8. Check-in: DIGITAL über Türsystem (Simulator) oder Button; KEYBOX/OPEN über Button. Status
+   "belegt"; Geräte-Adapter: Tür entriegelt, Licht/Lüftung an (nur DIGITAL, simuliert).
+9. Während der Buchung kann der Nutzer die Lüftung manuell übersteuern (DIGITAL) und jederzeit
+   vorzeitig auschecken oder stornieren.
+10. Nach `end_ts` oder Auschecken: Status "frei", Geräte aus (Lüftung mit Nachlauf), bei KEYBOX
+    Hinweis "Schlüssel zurücklegen".
+
+**Alternativszenario (No-Show):** Kein Check-in innerhalb der Frist → Buchung RELEASED, PIN
+ungültig, Raum frei, Nutzer wird benachrichtigt.
 
 ## Visuelle Statusanzeige
 
-- Grün = frei, Gelb = reserviert, Rot = belegt – Anzeige ausschließlich in der Web-App, keine
-  Hardware (LED/Display) am Raum (siehe [Entscheidungen](#getroffene-entscheidungen)).
+Grün = frei, Gelb = reserviert, Rot = belegt. Anzeige in der Web-App (Liste und Timeline).
+Farbe nie als einziges Merkmal: zusätzlich Icon und Text (WCAG). Keine Hardware am Raum.
+Optional (Could): eine Kiosk-Seite `/display/{roomId}` für ein beliebiges Tablet an der Tür.
 
-## Nicht-funktionale Anforderungen
+## Nicht-funktionale Anforderungen und Umsetzung
 
-- **Mobilität/Plattformunabhängigkeit:** Smartphones, Tablets, Desktop-PCs, Laptops
-- **Barrierefreiheit:** WCAG-konform – Screenreader-Unterstützung, klare Kontraste, skalierbare
-  Schrift, Bedienbarkeit über Tastatur/alternative Eingabemethoden
-- **Benutzerfreundlichkeit:** intuitive, einfache Bedienung
-- **Zuverlässigkeit:** Echtzeit-Updates des Raumstatus
-- **Datenschutz:** sichere Speicherung/Verarbeitung von Nutzerdaten
+- **Mobilität:** mobile-first ab 360 px, PWA installierbar, keine Browser-APIs mit
+  eingeschränkter Verfügbarkeit (keine Web-NFC, keine Kamera-Pflicht).
+- **Barrierefreiheit WCAG 2.2 AA, von Anfang an:** semantisches HTML, Radix-Komponenten,
+  sichtbarer Fokus, Kontrast ≥ 4,5:1, Schriftgrößen in rem, vollständige Tastaturbedienung
+  (Timeline mit Listenansicht als gleichwertiger Alternative), Live-Regions für
+  Statusänderungen, `eslint-plugin-jsx-a11y`, axe-Checks in E2E-Tests. Schritt "WCAG-Prüfung"
+  in der Roadmap ist eine Kontrolle, kein Nachrüsten.
+- **Benutzerfreundlichkeit:** Buchung in drei Schritten (Raum → Zeit → Bestätigen),
+  Spontan-Button, Check-in als großer Button mit Countdown. Usability-Test mit 3–5
+  Kommilitonen vor dem 04.12.
+- **Zuverlässigkeit:** Polling mit Refetch, idempotenter Freigabe-Job, DB-Constraint,
+  Health-Endpoint (Actuator).
+- **Datenschutz:** minimale Datenhaltung, PIN und Boxcode verschlüsselt (AES, Schlüssel aus
+  Umgebung), Statistik nur aggregiert, Buchungen nach 12 Monaten anonymisieren, Logs ohne
+  Personenbezug.
+- **Skalierbarkeit:** zustandslos, horizontal skalierbar, ShedLock, Indizes auf
+  `(room_id, start_ts)`, Pagination.
+- **Erweiterbarkeit:** Geräte und Türsystem hinter Interfaces (siehe Architektur), OpenAPI,
+  ADRs.
+
+## Architektur
+
+Modularer Monolith (ein Backend-Artefakt), Packages nach Fachlichkeit:
+
+| Package | Verantwortung |
+|---|---|
+| `identity` | Benutzer, Rollen, Login, PushSubscriptions |
+| `facility` | Gebäude, Stockwerke, Räume, Tags, Öffnungszeiten, Gehzeit, Zugangsart |
+| `booking` | Buchungen, Verfügbarkeit, Limits, Alternativen, Check-in, Freigabe-Job, PIN |
+| `roomstate` | Statusberechnung, Status-Events |
+| `devices` | Interface `RoomDeviceController` (Tür, Licht, Lüftung) + `SimulatedDeviceAdapter`; Interface `DoorSystemGateway` (PIN übergeben, Zutritt melden) + Simulator; Ereignislog; manuelle Übersteuerung |
+| `notification` | Web Push, In-App-Hinweise, E-Mail (Mailhog in Dev) |
+| `analytics` | Statistik-SQL, CSV-Export |
+
+Module kommunizieren über Spring Application Events (`BookingCreated`, `CheckedIn`,
+`BookingReleased`, `RoomStateChanged`). Ein echter Adapter (z. B. Nuki, Salto KS, KNX) würde
+später nur die Interfaces in `devices` implementieren; die Buchungslogik bleibt unberührt.
+Das ist das Kapitel "Erweiterung" im technischen Bericht.
 
 ## Getroffene Entscheidungen
 
-- **Anwesenheits-/Zutrittsprüfung: PIN-Code, Tür-System-Anbindung nur als Benachrichtigung
-  simuliert (kein Terminal, keine echte Türsteuerung).** Pro Buchung wird ein PIN generiert und
-  in der App angezeigt (Smartphone/PC). Die tatsächliche Eingabe des PIN an einem physischen
-  Türsystem findet außerhalb des Systems statt und wird nicht simuliert. Stattdessen zeigt das
-  System nach der Buchung ein Pop-up/eine Benachrichtigung, die die (fiktive) Weitergabe an ein
-  externes Tür-System andeutet, z. B. "PIN: 4711 für Raum 101 an Tür-System-API weitergegeben".
-  Begründung für PIN-Code als Methode: kosteneffizienteste Variante im Vergleich zu QR-Code
-  (Kamera-Zugriff nötig, auf Desktop-PCs ohne Webcam unpraktisch) und NFC (Web-NFC-API nur in
-  Chrome/Android verfügbar, nicht auf iOS/Desktop) – funktioniert plattformunabhängig und
-  erfüllt damit die Nicht-funktionale Anforderung "Mobilität/Plattformunabhängigkeit" ohne
-  Sonderfälle. Ein Bewegungssensor scheidet aus, da er keine Zuordnung zu einer Person/Buchung
-  ermöglicht. Als Referenz für ein realistisches API-Design (falls später doch eine echte
-  Anbindung erfolgen soll) dienen Systeme wie Nuki (AT, zeitlich begrenzte Codes) oder Salto KS.
+- **Hardwareunabhängigkeit und drei Zugangsarten (DIGITAL / KEYBOX / OPEN).** Neue
+  Türhardware ist für das MCI nicht rentabel: Nachrüstung einer Altbau-Tür ca. 2.000–3.300 €
+  (Tür mit E-Öffner, elektronisches Schloss/Leser, Montage, Brandschutzabnahme) plus Lizenz
+  pro Jahr; bei 30 Räumen 60.000–100.000 €. Die Software kostet 0 € Lizenzen und einen Server
+  für ca. 30 €/Monat. Daher: Reservieren, Status und Check-in immer in der App; vorhandene
+  digitale Räume werden über die Zugangsart DIGITAL eingebunden, analoge über KEYBOX oder
+  OPEN. Der Admin setzt die Zugangsart pro Raum.
+- **Zutritt nur für die buchende Person.** Nur sie erhält PIN bzw. Boxcode und trägt die
+  Verantwortung; Weitergabe an Teilnehmende erfolgt außerhalb des Systems (z. B. Sakai).
+  Keine Gruppenverwaltung im MVP.
+- **Check-in: PIN-Eingabe am Türsystem (DIGITAL) oder Button in der App.** Der Button
+  beweist keine Anwesenheit; sein Zweck ist, nicht beanspruchte Räume nach der Frist
+  freizugeben. Ein QR-Code-Scan wurde verworfen (Aufkleber pro Raum pflegen). Begründung gegen
+  NFC (nur Chrome/Android) und Bewegungssensor (keine Personenzuordnung) bleibt.
+- **Türsystem-Simulator statt echter Anbindung.** Admin-Seite, auf der eine PIN-Eingabe an
+  einem Raum simuliert werden kann ("PIN 4711 an Raum 101 eingegeben"); löst denselben
+  Check-in aus, den später ein echtes Türsystem melden würde.
+- **Netzwerk-Regel simuliert (Wunsch des Auftraggebers: unrealistische Kurzfristbuchungen
+  verhindern).** Pop-up beim App-Start mit Auswahl des Gebäudes/Netzes. Im Netz: Buchung ab
+  jetzt + Gehzeit; außerhalb: Mindestvorlauf `min-lead-minutes-remote`. Reale Umsetzung
+  (Ausblick, Bericht): Vergleich der Anfrage-IP mit vom Admin hinterlegten IP-Bereichen pro
+  Gebäude. Grenzen: eduroam heißt überall gleich und ist für Web-Apps nicht auslesbar; mobile
+  Daten zählen als "außerhalb", VPN als "innerhalb". Wird beim Termin Mitte Oktober
+  angesprochen.
+- **Check-in-Fenster 5 Minuten, als Parameter.** Vorgabe des Auftraggebers; Marktstandard
+  sind 10–15 Minuten. Konfigurierbar, mit Erinnerung vor Beginn und vor Ablauf.
+- **Spring Data JPA mit Hibernate** (statt Spring Data JDBC wie im Bugtracker), mit den
+  Persistenz-Leitplanken oben. Vorteil: weniger Boilerplate, verbreitetster Stack.
+- **Student-Rolle darf selbst buchen**, eingeschränkt auf Räume mit Student-Flag (Wunsch von
+  Andrea). Edge Case: Entfernt der Admin das Flag, bleiben bestehende Student-Buchungen
+  gültig; nur neue sind nicht mehr möglich.
+- **Statistik mit frei wählbarem Zeitraum** (Tag/Woche/Monat). Kennzahlen: Auslastung pro
+  Raum, Stoßzeiten, Ghost-Rate (Buchungen ohne Check-in), Top/Flop-Räume.
+- **Ausstattung: feste Felder + Kernset-Tags + Admin-Tags.**
+- **Statusanzeige nur in der App.** Keine Hardware; Kiosk-Seite optional.
+- **Erreichbarkeit: statische Gehzeit pro Raum** ("5 Min vom Haupteingang"), keine
+  GPS-/Lageplan-Berechnung.
+- **Grafische Ansicht = Timeline pro Raum.** Stockwerksplan (Kacheln) ist Could, weil er
+  gezeichnete Grundrisse pro Gebäude braucht.
+- **Kein Postfach, keine Öffnungszeiten-Verlängerung im MVP.** Limits sind fest und gelten
+  für alle.
+- **Serienbuchungen nicht im MVP.** Hauptquelle für Ghost-Meetings; nur mit automatischer
+  Serienstornierung sinnvoll (Could).
 
-- **Check-in-Erkennung für die 5-Minuten-Regel: manueller Bestätigungs-Button.** Da die
-  PIN-Eingabe am Türsystem nicht simuliert wird, gibt es in der App einen "Check-in
-  bestätigen"-Button als Platzhalter-Signal dafür, dass der Nutzer den Raum betreten hat. Wird
-  er nicht innerhalb von 5 Minuten nach Buchungsbeginn gedrückt, greift die automatische
-  Freigabe/Stornierung (5-Minuten-Regel bleibt bestehen).
+## Offene Fragen
 
-- **Statistik-Granularität: flexibler Zeitraum.** Admin wählt Zeitraum/Aggregation (Tag/Woche/
-  Monat) frei in der UI, statt fixer wöchentlicher/monatlicher Reports.
+- Beim Auftraggeber (Termin Mitte Oktober): Netzwerk-Regel in der simulierten Form
+  akzeptabel? 5-Minuten-Fenster fix oder 10 Minuten erlaubt?
 
-- **Ausstattungs-Tags: Kernset vordefiniert + frei erweiterbar.** Ein kleines Set fix
-  vordefinierter Tags (z. B. Beamer, Whiteboard, Videokonferenz-Technik) ist von Anfang an
-  vorhanden; darüber hinaus kann der Admin beliebig weitere Tags anlegen (siehe
-  Datenmodell-Abschnitt: fixe Felder + variable Tags).
+## Funktionsumfang nach Priorität
 
-- **Visuelle Statusanzeige: nur Software/App.** Der Raumstatus (frei/reserviert/belegt) wird
-  ausschließlich in der Web-App angezeigt, keine reale oder simulierte Zusatz-Hardware
-  (LED/Display) am Raum. Konsistent mit dem Simulationsansatz beim PIN-Zutritt.
+**Must (bis 04.12.):** Login und Rollen; Admin-Verwaltung Gebäude/Stockwerke/Räume/Tags inkl.
+Zugangsart und Student-Flag; Raumsuche mit Filter; Timeline pro Raum; Buchung mit Konfliktprüfung
+und Alternativen; Spontanbuchung; Stornieren; Check-in (Button + Türsystem-Simulator), Countdown,
+vorzeitiges Auschecken; Auto-Freigabe; Web-Push-Erinnerungen; Zutrittsinfo je Zugangsart;
+Geräte-Simulation mit Ereignislog und Lüftungs-Übersteuerung; Statistik; Gehzeit; PWA; WCAG.
 
-- **Erreichbarkeitsanzeige: vereinfachte statische Angabe.** Pro Raum wird eine fest
-  hinterlegte Gehzeit (z. B. "5 Min vom Haupteingang") angezeigt, keine Berechnung basierend
-  auf aktueller Position/GPS/Lageplan.
+**Should:** SSE statt Polling; ICS-Export; Kiosk-Seite; CSV-Export der Statistik.
 
-## Offene Fragen (noch zu klären)
+**Could:** Stockwerksplan; Serienbuchungen mit Serienstornierung; Grundriss-Upload.
 
-- Sollen Öffnungszeiten-Verlängerungen pro Einzel-Account oder global angefragt werden können?
+**Ausblick (nur Bericht):** MCI-SSO (Entra ID), echte Tür-/Geräteanbindung (Nuki, Salto, KNX),
+IP-basierte Netzwerk-Erkennung, Outlook-/Google-Kalender-Sync.
 
-## Empfohlene Vorgehensweise (Schritt für Schritt)
+## Roadmap
 
-Reihenfolge als Vorschlag – jeder Schritt sollte eigenständig testbar/abschließbar sein, bevor
-der nächste beginnt:
+Wochensprints, jeder Schritt eigenständig testbar, als eigener Merge Request.
 
-1. **Projekt-Setup:** Repo-Struktur (Backend/Frontend getrennt), Maven-Projekt (Spring Boot),
-   Vite-Projekt (React), PostgreSQL-Anbindung, Grundkonfiguration.
-2. **Datenmodell/Entitäten:** Gebäude, Stockwerk/Ebene, Raum, Tag, Nutzer, Rolle, Buchung –
-   inkl. Baumstruktur für Gebäude/Räume.
-3. **Auth & Rollen:** Login (Hochschulzugangsdaten), Rollenverwaltung Admin/User/Visitor.
-4. **Admin: Gebäudeverwaltung:** Anlegen/Bearbeiten von Gebäuden, Stockwerken, Räumen inkl.
-   fixer Eigenschaften; Tag-Verwaltung.
-5. **User: Raumübersicht & Filter:** Liste aller Gebäude/Räume, Filter nach Zeit/Eigenschaften.
-6. **Buchungslogik:** Verfügbarkeitsprüfung, paralleles Buchungslimit, Alternativvorschläge bei
-   Konflikt.
-7. **Buchungsbestätigung & Statusverwaltung:** frei/reserviert/belegt inkl. visueller Anzeige
-   ausschließlich im UI (keine Hardware-Anbindung, siehe Entscheidungen).
-8. **Zutrittssystem (MVP):** PIN-Generierung pro Buchung, Anzeige in der App, Pop-up-Simulation
-   der Weitergabe an ein Tür-System (kein echtes Terminal, keine echte Türsteuerung).
-   "Check-in bestätigen"-Button als Auslöser für die 5-Minuten-Regel (automatische
-   Freigabe/Stornierung bei Nichtnutzung).
-9. **Automatische Raumsteuerung:** zunächst als Simulation/Stub (Licht/Lüftung/Türen abhängig
-   vom Status), Lüftung mit manueller Übersteuerung.
-10. **Visitor-Funktionen:** Zuteilung zu Buchungen durch User, Visitor-Übersicht eigener
-    Buchungen.
-11. **Statistiken:** Raumauslastung für Admins mit frei wählbarem Zeitraum/Aggregation
-    (Tag/Woche/Monat).
-12. **Barrierefreiheit:** WCAG-Prüfung/Anpassung der UI.
-13. **Sonderwünsche-Postfach:** Nachrichten an Admins (Öffnungszeiten-Verlängerung,
-    Limit-Erhöhung).
-14. **Erreichbarkeitsanzeige:** feste, hinterlegte Gehzeit pro Raum anzeigen (z. B. "5 Min vom
-    Haupteingang"), keine Positions-/GPS-Berechnung.
+| Sprint | Zeitraum | Ziel |
+|---|---|---|
+| 1 | 06.–12.10. | Setup: Repo, Docker Compose, Spring-/Vite-Skeleton, CI, Flyway-Grundschema, Seed-Daten (MCI-Gebäude), Login, PWA-Grundgerüst |
+| 2 | 13.–14.10. | Admin-CRUD Gebäude/Räume/Tags, Raumliste mit Filter. **Zwischenstand 14.10.** |
+| 3 | 15.–25.10. | Buchungslogik, Constraint, Alternativen, Timeline, Spontanbuchung, Stornieren |
+| 4 | 26.10.–01.11. | Check-in, Countdown, Auto-Freigabe, Statusberechnung, Türsystem-Simulator, Web Push. Sprechstunde 27.10. |
+| 5 | 02.–08.11. | Zugangsarten (PIN/Boxcode/Hinweise), Geräte-Simulation, Lüftungs-Übersteuerung, Ereignislog, Netzwerk-Pop-up |
+| 6 | 09.–15.11. | Statistik-Dashboard, Gehzeit, "Meine Buchungen", Should-Funktionen |
+| 7 | 16.–22.11. | WCAG-Durchgang, Usability-Test, Bugfixing. **Feature-Freeze 22.11.** |
+| 8 | 23.–30.11. | Präsentation (Storyline, Demo-Skript, Fallback-Video), Lasttest, Manual-Entwurf. Sprechstunde 01.12. |
+| – | 04.12. | **Abschlusspräsentation** |
+| 9–10 | 05.–18.12. | Technischer Bericht, Manual, Erweiterungskapitel. **Abgabe 18.12.** |
 
 ## Hinweise für die Zusammenarbeit
 
-- Bei architektonischen Entscheidungen (z. B. wie Zutritt/Hardware-Steuerung real umgesetzt
-  wird) vorher Rückfrage, da die Aufgabenstellung hier bewusst offen ist.
-- Die letzte verbleibende offene Frage (Öffnungszeiten-Verlängerung pro Account vs. global)
-  zuerst mit Auftraggebern/Betreuern klären, bevor Schritt 13 (Sonderwünsche-Postfach)
-  begonnen wird.
-- Jeder Roadmap-Schritt sollte als eigener Commit/eigene PR umgesetzt werden.
+- Bei architektonischen Entscheidungen (z. B. wie Zutritt/Geräte real angebunden würden)
+  vorher Rückfrage im Team; Entscheidung hier eintragen.
+- Jede Story als eigener Branch und Merge Request, Review durch eine zweite Person.
+- `main` ist immer lauffähig (`docker compose up` startet alles).
+- Keine Secrets im Repo; `.env.example` pflegen.
+- README enthält Installation, Konfiguration und Start, weil sie Teil des Portfolios ist.
