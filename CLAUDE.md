@@ -8,6 +8,54 @@ Diese Datei ist die einzige Quelle der Wahrheit für Scope, Entscheidungen und T
 ändert, ändert es hier zuerst (Pull Request), dann im Code. Die Marktanalyse mit Begründungen
 liegt in `docs/MCI_Raumbuchung_Analyse_und_Vorschlag.pdf`.
 
+## Pflicht für jede Arbeitssitzung (Mensch und KI)
+
+Diese Regeln gelten für alle im Team und für jeden KI-Assistenten (Claude Code, Cursor, Copilot,
+Codex, ChatGPT usw.). `AGENTS.md` verweist für Werkzeuge, die CLAUDE.md nicht automatisch lesen,
+auf diese Datei.
+
+**Zu Beginn einer Sitzung**
+1. `git switch main && git pull`, dann den eigenen Branch aktualisieren.
+2. Diese Datei (CLAUDE.md), `TASKS.md` und die letzten drei Einträge in `SESSIONS.md` lesen.
+3. Die Story aus `TASKS.md` bestimmen, an der gearbeitet wird (INT-xx). Ohne Story keine Arbeit am
+   Code; fehlt eine Story, zuerst im Team bzw. in Linear klären.
+4. Den Namen der Person aus `git config user.name` übernehmen. Eine KI fragt nach, wenn unklar ist,
+   für wen sie arbeitet.
+
+**Während der Sitzung**
+- Nur an der gewählten Story arbeiten. Auffälligkeiten außerhalb davon als Notiz in `TASKS.md`
+  festhalten statt sie nebenbei zu ändern.
+- Entscheidungen, die Architektur, Datenmodell, API oder Scope betreffen, nicht allein treffen:
+  in der Sitzung beim Menschen nachfragen, danach hier unter „Getroffene Entscheidungen“ eintragen.
+- Commit-Nachrichten immer mit Linear-Schlüsselwort: `Part of INT-xx: …` während der Arbeit,
+  `Fixes INT-xx: …` im letzten Commit, wenn alle Akzeptanzkriterien erfüllt sind.
+
+**Am Ende einer Sitzung (bevor committet und gepusht wird)**
+1. `TASKS.md` aktualisieren: Status, Zuständig, Branch, erledigte und offene Punkte, Stolpersteine.
+2. Einen Eintrag am **Ende** von `SESSIONS.md` anhängen (Vorlage steht in der Datei), inklusive
+   welche KI benutzt wurde und wofür.
+3. Beide Dateien im selben Commit wie die Codeänderung mitschicken.
+
+**Regeln für den Status**
+- `✅ Fertig` nur, wenn alle Akzeptanzkriterien aus Linear erfüllt sind, Tests grün laufen und der
+  Pull Request gemergt ist. Vorher höchstens `🔵 Review`.
+- Linear ist das Board für die Planung; `TASKS.md` ist das technische Gedächtnis im Repo. Ändert
+  sich der Status, in beiden nachziehen (Linear bewegt Stories bei Commits mit Schlüsselwort meist
+  von selbst).
+- Eine KI behauptet nie, etwas getestet zu haben, das sie nicht ausgeführt hat. Nicht geprüfte
+  Punkte stehen ausdrücklich als „nicht getestet“ in `TASKS.md` und `SESSIONS.md`.
+
+## Werkzeuge und Repositories
+
+| Werkzeug | Zweck |
+|---|---|
+| Linear (Team INT) | Stories, Sprints (Cycles), Board |
+| Gitea `git.mci4me.at/wj5336/MeetingRoomBooking` | Hauptrepo: Branches, Pull Requests, Reviews |
+| GitHub `mci-meetingroombooking/MeetingRoomBooking` | Spiegel (Action holt alle 15 Minuten von Gitea), nur für die Linear-Anbindung; dort nicht direkt arbeiten |
+| `TASKS.md` | Stand und Notizen pro Story |
+| `SESSIONS.md` | Protokoll jeder Arbeitssitzung inkl. KI-Nutzung |
+| `AGENTS.md` | Verweis für KI-Werkzeuge, die CLAUDE.md nicht lesen |
+
 ## Leitgedanke
 
 Wir sind die IT-Firma, das MCI ist der Kunde. Das MCI hat sowohl digital ausgestattete Räume als
@@ -54,7 +102,7 @@ Raum, WCAG-konform.
 - **Tests:** JUnit 5 + Testcontainers (echte PostgreSQL), Vitest, Playwright E2E mit axe-core
   für WCAG-Prüfungen.
 - **Betrieb:** Docker Compose (postgres, backend, frontend, mailhog), ein Befehl zum Start.
-  CI auf dem MCI-GitLab (Build, Tests, Lint).
+  CI-Pipeline (Build, Tests, Lint) im Gitea-Repo bzw. per GitHub Actions auf dem Spiegel.
 - **Doku:** README mit Setup, ADRs in `docs/adr/`, dieses Dokument.
 
 ### Persistenz-Leitplanken (JPA)
@@ -318,4 +366,9 @@ Wochensprints, jeder Schritt eigenständig testbar, als eigener Merge Request.
 - Jede Story als eigener Branch und Merge Request, Review durch eine zweite Person.
 - `main` ist immer lauffähig (`docker compose up` startet alles).
 - Keine Secrets im Repo; `.env.example` pflegen.
+- `TASKS.md` und `SESSIONS.md` werden in jeder Sitzung gepflegt (siehe „Pflicht für jede
+  Arbeitssitzung“). `SESSIONS.md` ist per `.gitattributes` mit `merge=union` versehen, damit
+  gleichzeitige Einträge mehrerer Personen nicht zu Merge-Konflikten führen.
+- KI-generierter Code wird wie fremder Code behandelt: lesen, verstehen, testen, erst dann
+  committen. Im Portfolio wird die KI-Nutzung offen ausgewiesen; `SESSIONS.md` ist die Grundlage.
 - README enthält Installation, Konfiguration und Start, weil sie Teil des Portfolios ist.

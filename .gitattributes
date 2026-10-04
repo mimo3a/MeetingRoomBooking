@@ -1,0 +1,2 @@
+# Protokoll: gleichzeitig angehängte Einträge mehrerer Personen ohne Merge-Konflikt zusammenführen
+SESSIONS.md merge=union
