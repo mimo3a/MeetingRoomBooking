@@ -312,3 +312,33 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - INT-5: Branch-Schutz main, Analyse-PDF. INT-8: Service Worker in Chrome prüfen.
 - Team: Stories für den Zwischenstand verteilen (INT-11, 12, 13, 15, 19, 21).
+
+---
+
+## 2026-10-08 · Maksym · INT-11 (Seed-Daten)
+
+**Dauer:** ca. 0,5 h · **Branch:** maksymgulenko/int-11-seed-daten-mci-gebaude-raume-tags-testnutzer · **Commits/PR:** siehe Branch
+**KI:** Claude Code
+
+**Ziel:** Demo-Daten, damit Login, Raumliste und Timeline für den Zwischenstand etwas zeigen.
+
+**Gemacht:**
+- `DemoDataSeeder` für Profile dev/demo: Gebäude, Stockwerke, Öffnungszeiten, 15 Räume, Tags, 5 Testnutzer, 13 Buchungen.
+- Compose startet mit Profil `dev`; README und `.env.example` ergänzt.
+- Test für Inhalt und Idempotenz.
+
+**Entscheidungen:**
+- Java-Seeder statt Flyway-Migration, weil Passwörter gehasht und Buchungszeiten relativ zu „heute“ berechnet werden. In CLAUDE.md eingetragen: nein (Story-Detail).
+- Ein gemeinsames Dev-Passwort `demo1234` für alle Testnutzer.
+
+**Probleme / Erkenntnisse:**
+- Keine.
+
+**KI-Einsatz:**
+- Wofür: Seeder, Test und Doku erstellt, Start in Docker zweimal geprüft.
+- Selbst geprüft/angepasst: Story übernommen; Adressen/Raumnamen noch mit echten MCI-Daten abzugleichen.
+
+**Getestet:** `./mvnw verify` (15 Tests grün); `docker compose up --build` mit Neustart (Seed einmal angelegt, danach übersprungen).
+
+**Nächste Schritte:**
+- INT-12 (Login mit JWT), damit die Testnutzer sich anmelden können.

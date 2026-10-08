@@ -34,13 +34,28 @@ docker compose up --build
 
 Ohne `.env` gelten Entwicklungs-Defaults. Datenbank zurücksetzen: `docker compose down -v`.
 
+### Testnutzer und Demo-Daten
+
+Mit dem Profil `dev` (Standard in Docker Compose) legt das Backend beim ersten Start Demo-Daten an:
+Gebäude MCI I–IV mit Stockwerken und Öffnungszeiten, 15 Räume (Zugangsarten DIGITAL, KEYBOX, OPEN),
+die Tags Beamer, Whiteboard, Videokonferenz und Buchungen der letzten und nächsten Tage.
+Ist schon ein Gebäude vorhanden, passiert nichts (kein Duplikat bei erneutem Start).
+
+Alle Testnutzer haben das Passwort `demo1234` (**nur für die Entwicklung**):
+
+| Rolle | E-Mail |
+|---|---|
+| Admin | `admin@demo.mci.local` |
+| User | `lena@demo.mci.local`, `max@demo.mci.local` |
+| Student | `sara@demo.mci.local`, `tom@demo.mci.local` |
+
 ## Lokale Entwicklung
 
 Voraussetzungen: Java 21 (oder neuer), Node 22, Docker Desktop (für die Datenbank und die Tests).
 
 ```bash
 docker compose up -d postgres mailhog   # nur Datenbank und Mail starten
-cd backend && ./mvnw spring-boot:run      # Backend auf :8080
+cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev  # Backend auf :8080 mit Demo-Daten
 cd frontend && npm install && npm run dev # Frontend auf :5173, /api wird an :8080 weitergeleitet
 ```
 
