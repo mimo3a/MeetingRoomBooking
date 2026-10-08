@@ -133,6 +133,96 @@ Linear bei INT-50 sichtbar. Spiegel-Workflow: erster Lauf grün (Run 37200488316
 
 ---
 
+## 2026-10-08 · Maksym · INT-7 (Spring-Boot-Skeleton)
+
+**Dauer:** ca. 1 h · **Branch:** maksymgulenko/int-7-spring-boot-skeleton-mit-modulstruktur-flyway-openapi · **Commits/PR:** siehe Branch
+**KI:** Claude Code
+
+**Ziel:** Lauffähiges Backend-Grundgerüst, auf dem Schema (INT-10), Login (INT-12) und Raum-CRUD (INT-15) aufbauen.
+
+**Gemacht:**
+- Maven-Projekt mit Spring Boot 3.5.16, Java 21, Maven-Wrapper; Packages nach CLAUDE.md-Architektur.
+- `application.yml` mit allen Konfigurationsparametern, typisiert als `BookingProperties`/`DevicesProperties`.
+- Security-Grundkonfiguration, OpenAPI-Info, Scheduling mit ShedLock, `V1__init.sql` (btree_gist, shedlock).
+- Smoke-Test mit Testcontainers.
+
+**Entscheidungen:**
+- Spring Boot 3.5.x (letzte 3er-Linie) statt 4.x, weil CLAUDE.md 3.x festlegt. Basis-Package `at.mci.meetingroombooking`.
+- ShedLock-Tabelle schon in V1, damit Scheduling ab sofort funktioniert. In CLAUDE.md eingetragen: nein (kein Architekturwechsel).
+
+**Probleme / Erkenntnisse:**
+- Ohne eigene Entry-Point-Konfiguration liefert Spring Security 403 statt 401; per `HttpStatusEntryPoint` auf 401 gesetzt.
+
+**KI-Einsatz:**
+- Wofür: Grundgerüst, Konfiguration und Smoke-Test erstellt, Versionen recherchiert.
+- Selbst geprüft/angepasst: Code durchgesehen, Build lokal ausgeführt.
+
+**Getestet:** `./mvnw verify` lokal grün (5 Tests, Testcontainers mit PostgreSQL 16). Nicht getestet: Start
+gegen eine dauerhaft laufende lokale PostgreSQL, Build mit JDK 21.
+
+**Nächste Schritte:**
+- INT-10 (Schema und Entities) auf diesem Branch-Stand aufbauen; INT-6 (Compose), INT-8 (Frontend).
+
+---
+
+## 2026-10-08 · Maksym · INT-10 (Datenbankschema und Entities)
+
+**Dauer:** ca. 1 h · **Branch:** maksymgulenko/int-10-datenbankschema-flyway-und-jpa-entities-inkl-exclusion · **Commits/PR:** siehe Branch
+**KI:** Claude Code
+
+**Ziel:** Vollständiges Schema mit Doppelbuchungsschutz, damit Seed-Daten (INT-11), Login (INT-12) und Raum-CRUD (INT-15) starten können.
+
+**Gemacht:**
+- Flyway `V2__schema.sql` mit allen Tabellen aus CLAUDE.md plus `opening_hours`.
+- JPA-Entities, Enums und Repositories in den Fach-Packages.
+- Integrationstest gegen PostgreSQL 16 (Testcontainers) für Mapping und Constraints.
+
+**Entscheidungen:**
+- BIGINT-Identity-IDs, Enums als VARCHAR mit CHECK, eigene Tabelle für Öffnungszeiten, deaktivieren statt löschen,
+  `booking.user_id` nullable für Anonymisierung. In CLAUDE.md eingetragen: ja.
+
+**Probleme / Erkenntnisse:**
+- Unklarheit in CLAUDE.md: `key_pickup_info` „KEYBOX/OFFICE“, OFFICE ist keine Zugangsart (in TASKS.md notiert).
+
+**KI-Einsatz:**
+- Wofür: Schema, Entities und Tests erstellt; Optionen für Datenmodell-Fragen vorgeschlagen.
+- Selbst geprüft/angepasst: Datenmodell-Entscheidungen selbst getroffen (Öffnungszeiten, Löschregeln, Enums, IDs).
+
+**Getestet:** `./mvnw verify` grün (13 Tests: 5 Smoke, 8 Schema). Nicht getestet: Migration gegen eine bestehende
+Datenbank mit Daten (es gibt noch keine).
+
+**Nächste Schritte:**
+- PRs für INT-5, INT-7, INT-8, INT-10 in Gitea anlegen und reviewen lassen; danach INT-6 (Compose mit Dockerfiles).
+## 2026-10-08 · Maksym · INT-8 (Frontend-Skeleton)
+
+**Dauer:** ca. 1 h · **Branch:** maksymgulenko/int-8-vitereacttypescript-skeleton-mit-tailwind-radix-pwa · **Commits/PR:** siehe Branch
+**KI:** Claude Code
+
+**Ziel:** Frontend-Grundgerüst, auf dem Login (INT-13), Raumliste (INT-21) und Admin-Bereich (INT-17) aufbauen.
+
+**Gemacht:**
+- Vite + React 18 + TypeScript strict, React Router, TanStack Query, Tailwind 4 mit Design-Tokens, Radix Dialog.
+- ESLint mit jsx-a11y, Prettier, Vitest mit Testing Library.
+- API-Client, Vite-Proxy, Grundlayout mobile-first, StatusBadge.
+- PWA-Plugin mit Manifest, Icons und Service Worker.
+
+**Entscheidungen:**
+- React 18 (nicht 19), weil CLAUDE.md React 18 festlegt. Vite 7, TypeScript 5.9 und ESLint 9 statt der
+  neuesten Major-Versionen, weil `typescript-eslint` und `eslint-plugin-jsx-a11y` diese noch nicht unterstützen.
+- Statusfarben als dunkler Text auf hellem Hintergrund (Kontrast ≥ 7:1). In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- npm 10.9 stürzt bei Vitest 4 mit „Cannot read properties of null (reading 'edgesOut')“ ab; Vitest 5 installiert ohne Fehler.
+
+**KI-Einsatz:**
+- Wofür: Grundgerüst, Konfiguration, Layout und Tests erstellt, Versionskompatibilität geprüft.
+- Selbst geprüft/angepasst: Ansicht im Browser (360 px, Desktop, mobiles Menü) kontrolliert.
+
+**Getestet:** `npm run lint`, `npm test` (3 Tests), `npm run build` grün. Nicht getestet: Service-Worker-Registrierung
+und Installation als PWA in einem echten Browser.
+
+**Nächste Schritte:**
+- PWA-Installation in Chrome prüfen; INT-6 (Compose) und INT-10 (Schema).
 ## 2026-10-08 · Maksym · INT-5 (Repo-Struktur, .env.example)
 
 **Dauer:** ca. 0,5 h · **Branch:** maksymgulenko/int-5-repo-struktur-branch-regeln-und-envexample-anlegen · **Commits/PR:** siehe Branch
@@ -161,3 +251,34 @@ Linear bei INT-50 sichtbar. Spiegel-Workflow: erster Lauf grün (Run 37200488316
 
 **Nächste Schritte:**
 - Branch-Schutz für main setzen, Analyse-PDF ablegen; danach INT-7 (Spring-Boot-Skeleton).
+
+---
+
+## 2026-10-08 · Maksym · INT-6 (Docker Compose), PRs für INT-5/7/8/10
+
+**Dauer:** ca. 1 h · **Branch:** maksymgulenko/int-6-docker-compose-postgresql-backend-frontend-mailhog · **Commits/PR:** PRs #3–#6 angelegt, INT-6 siehe Branch
+**KI:** Claude Code
+
+**Ziel:** `docker compose up` startet die ganze Anwendung; PRs für die erledigten Stories anlegen.
+
+**Gemacht:**
+- PRs in Gitea: #3 (INT-5), #4 (INT-7), #5 (INT-10, basiert auf #4), #6 (INT-8). Noch nicht gemergt (Review durch zweite Person ausstehend).
+- Dockerfiles für Backend und Frontend, nginx-Konfiguration, `docker-compose.yml` mit vier Diensten und Healthchecks.
+- README um Schnellstart und lokale Entwicklung ergänzt.
+
+**Entscheidungen:**
+- Frontend im Container als statischer Build über nginx (nicht Vite-Dev-Server), damit Service Worker und Caching wie im Betrieb funktionieren. In CLAUDE.md eingetragen: nein (kein Architekturwechsel).
+
+**Probleme / Erkenntnisse:**
+- Temurin-JRE-Image hat kein curl/wget; Healthcheck per bash `/dev/tcp`.
+- Mailhog nur amd64; läuft auf Apple Silicon per Emulation.
+
+**KI-Einsatz:**
+- Wofür: Docker-Dateien und README erstellt, Stack gestartet und geprüft, PRs über die Gitea-Weboberfläche angelegt.
+- Selbst geprüft/angepasst: in Gitea angemeldet; Merge der PRs bleibt bei Maksym bzw. nach Review.
+
+**Getestet:** `docker compose up --build` mit allen Endpunkten (siehe TASKS.md INT-6). Nicht getestet: Service Worker in echtem Browser, Start auf Windows.
+
+**Nächste Schritte:**
+- PRs #3–#6 reviewen und mergen (Reihenfolge #3, #4, #5, #6), danach PR für INT-6.
+- Branch-Schutz main, Analyse-PDF (INT-5).

@@ -63,24 +63,57 @@ Status: 🟡 In Arbeit · Zuständig: Maksym · Branch: maksymgulenko/int-5-repo
 - Achtung: Variablennamen in `.env.example` sind die Vorgabe für `application.yml` (INT-7) und `docker-compose.yml` (INT-6); bei Änderungen beide nachziehen.
 
 ### INT-6 · Docker Compose: PostgreSQL, Backend, Frontend, Mailhog
-Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 1
-- (noch keine Notizen)
+Status: 🔵 Review · Zuständig: Maksym · Branch: maksymgulenko/int-6-docker-compose-postgresql-backend-frontend-mailhog (enthält INT-5, INT-7, INT-8, INT-10) · Backend · Must · Sprint 1
+- Erledigt: `docker-compose.yml` mit `postgres` (16-alpine, Volume `pgdata`, Healthcheck), `backend` (wartet auf gesunde DB, Healthcheck auf `/actuator/health`), `frontend` (nginx, Port 5173), `mailhog` (Web-UI 8025). Ohne `.env` lauffähig (Defaults).
+- Erledigt: `backend/Dockerfile` (Temurin 21, Multi-Stage, eigener Nutzer), `frontend/Dockerfile` (Node 22 Build → nginx), `frontend/nginx.conf` (SPA-Fallback, `/api/` → backend:8080, kein Cache für `sw.js`/Manifest).
+- Erledigt: README mit Schnellstart, Adressen, lokaler Entwicklung und Tests.
+- Getestet (08.10.): `docker compose up --build` → alle Dienste laufen, Health UP, Swagger 200, Frontend 200, SPA-Fallback 200, `/api/v1/rooms` über nginx 401 (erwartet, kein Login), Mailhog 200, Flyway V1+V2 erfolgreich.
+- Achtung: `btree_gist` legt Flyway an; das klappt, weil der Compose-DB-Nutzer Superuser ist. Auf einem Server mit eingeschränktem Nutzer muss die Extension vorab ein Admin anlegen.
+- Achtung: Mailhog gibt es nur als amd64-Image (auf Apple Silicon per Emulation). Falls Probleme: Mailpit (`axllent/mailpit`) ist ein kompatibler Ersatz (gleiche Ports) – Teamentscheidung.
+- Achtung: Branch enthält die noch offenen PRs #3–#6; erst diese mergen, dann zeigt der INT-6-PR nur die eigenen Änderungen.
+- Achtung: Service Worker auch über nginx im eingebetteten Testbrowser nicht registrierbar; in Chrome/Safari **nicht getestet** (siehe INT-8).
 
 ### INT-7 · Spring-Boot-Skeleton mit Modulstruktur, Flyway, OpenAPI, Konfiguration
-Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 1
-- (noch keine Notizen)
+Status: 🔵 Review · Zuständig: Maksym · Branch: maksymgulenko/int-7-spring-boot-skeleton-mit-modulstruktur-flyway-openapi · Backend · Must · Sprint 1
+- Erledigt: Maven-Projekt `backend/` (Spring Boot 3.5.16, Java 21, Maven-Wrapper 3.9.11), Basis-Package `at.mci.meetingroombooking` mit `identity`, `facility`, `booking`, `roomstate`, `devices`, `notification`, `analytics`, `config` (je `package-info.java`).
+- Erledigt: Abhängigkeiten Web, Security, Data JPA, Validation, Actuator, Flyway (+ PostgreSQL-Modul), PostgreSQL-Treiber, springdoc 2.8.17, ShedLock 7.10.1 (JDBC), Testcontainers.
+- Erledigt: `application.yml` mit allen `booking.*`/`devices.*`-Parametern (Env-Variablen wie in `.env.example`), gebunden an `BookingProperties` und `DevicesProperties`; `ddl-auto=validate`, `open-in-view=false`, Hibernate/Jackson in UTC; Platzhalter `app.jwt`, `app.encryption-key`, `app.vapid`.
+- Erledigt: `SecurityConfig` (zustandslos, Health/Swagger öffentlich, sonst 401), `OpenApiConfig`, `SchedulingConfig` (`@EnableScheduling`, ShedLock mit DB-Zeit).
+- Erledigt: `V1__init.sql`: Extension `btree_gist`, Tabelle `shedlock`.
+- Erledigt: `ApplicationSmokeTest` (Testcontainers, postgres:16-alpine): Health UP, Swagger-UI/API-Docs öffentlich, `/api/v1/**` ohne Login 401, Migration angewendet, Konfig-Defaults = CLAUDE.md. `./mvnw verify` lokal grün (5 Tests).
+- Achtung: Swagger-UI unter `/swagger-ui` (leitet auf `/swagger-ui/index.html`), API-Doku unter `/v3/api-docs`.
+- Achtung: Beim Start loggt Spring ein generiertes Passwort (Standard-UserDetailsService); verschwindet mit dem eigenen Login in INT-12.
+- Achtung: Start ohne Docker nur mit laufender lokaler PostgreSQL (`DB_URL` etc.); Compose folgt in INT-6. Tests brauchen laufendes Docker.
+- Achtung: Lokal ist JDK 25 installiert; Build zielt per `<java.version>21</java.version>` auf Java 21 (release 21). Mit JDK 21 nicht getestet.
 
 ### INT-8 · Vite/React/TypeScript-Skeleton mit Tailwind, Radix, PWA-Grundgerüst
-Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprint 1
-- (noch keine Notizen)
+Status: 🔵 Review · Zuständig: Maksym · Branch: maksymgulenko/int-8-vitereacttypescript-skeleton-mit-tailwind-radix-pwa · Frontend · Must · Sprint 1
+- Erledigt: `frontend/` mit Vite 7, React 18.3, TypeScript 5.9 (strict, `noUncheckedIndexedAccess`), React Router 7, TanStack Query 5 (Refetch bei Fokus, staleTime 10 s), Alias `@/` → `src/`.
+- Erledigt: Tailwind 4 (`@tailwindcss/vite`) mit Design-Tokens in `src/index.css` (Marke, Statusfarben frei/reserviert/belegt mit Kontrast ≥ 7:1, Fokusfarbe), sichtbarer Fokus, `prefers-reduced-motion`, min. 360 px.
+- Erledigt: Radix Dialog für das mobile Menü; `StatusBadge` (Icon + Text, nie nur Farbe).
+- Erledigt: ESLint 9 (typescript-eslint, `jsx-a11y` strict, react-hooks), Prettier; Vitest 5 + Testing Library (3 Tests in `src/App.test.tsx`).
+- Erledigt: API-Client `src/api/client.ts` (Basis-URL aus `VITE_API_BASE_URL`, Fehler als `ApiError`), Vite-Proxy `/api` → `VITE_BACKEND_URL` (Default `http://localhost:8080`).
+- Erledigt: Grundlayout (Skip-Link, Header, Navigation, `main`), Seiten Räume, Meine Buchungen, 404.
+- Erledigt: `vite-plugin-pwa` (autoUpdate, Manifest „MCI Raumbuchung“, Theme `#003a5d`, `/api/` nie aus dem Cache), Icons aus `public/favicon.svg` per `npm run icons` erzeugt.
+- Getestet: `npm run lint`, `npm test` (3 grün), `npm run build` grün; Ansicht bei 360 px und Desktop sowie mobiles Menü im Browser geprüft; Manifest wird ausgeliefert.
+- Achtung: Registrierung des Service Workers im eingebetteten Testbrowser nicht möglich, in Chrome/Safari **nicht getestet**.
+- Achtung: Vitest 4.x lässt sich mit npm 10.9 nicht installieren (npm-Fehler „edgesOut“); Vitest 5 läuft. Vitest ≤ 4.1.10 hat bekannte Sicherheitslücken, daher nicht downgraden.
+- Achtung: Login-Token im API-Client fehlt noch (INT-13).
 
 ### INT-9 · CI-Pipeline (Build, Tests, Lint)
 Status: ⬜ Offen · Zuständig: – · Branch: – · Backend/Frontend/Qualität · Must · Sprint 1
 - (noch keine Notizen)
 
 ### INT-10 · Datenbankschema (Flyway) und JPA-Entities inkl. Exclusion Constraint
-Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 1
-- (noch keine Notizen)
+Status: 🔵 Review · Zuständig: Maksym · Branch: maksymgulenko/int-10-datenbankschema-flyway-und-jpa-entities-inkl-exclusion (baut auf INT-7 auf) · Backend · Must · Sprint 1
+- Erledigt: `V2__schema.sql` mit `building`, `floor`, `room`, `opening_hours`, `tag`, `room_tag`, `app_user`, `push_subscription`, `booking`, `room_state_event`, `device_event`; Exclusion Constraint `ex_booking_no_overlap`, Indizes `(room_id, start_ts)`, `(user_id, start_ts)`, Teilindex für den Freigabe-Job, Fremdschlüssel mit ON-DELETE-Regeln.
+- Erledigt: Entities mit LAZY-Beziehungen und Repositories je Package (`facility`, `identity`, `booking`, `roomstate`, `devices`), Enums als Java-Enums, Wochentag per `WeekdayConverter` (ISO 1–7).
+- Erledigt: `SchemaIntegrationTest` (Testcontainers): Speichern/Laden aller Entities, Überschneidung → Fehler, angrenzende Buchungen erlaubt, CANCELLED/RELEASED blockieren nicht, Ende > Beginn, Boxcode nur bei KEYBOX, E-Mail eindeutig (Groß-/Kleinschreibung egal), Raum mit Buchungen nicht löschbar. `./mvnw verify` grün (13 Tests).
+- Entscheidungen (mit Maksym abgestimmt, in CLAUDE.md eingetragen): BIGINT-IDs, VARCHAR+CHECK, Tabelle `opening_hours`, deaktivieren statt löschen.
+- Achtung: Branch basiert auf INT-7 → zuerst INT-7 mergen, dann diesen PR (oder Ziel-Branch anpassen).
+- Achtung: `display_type`-Werte (`NONE`, `SCREEN`, `PROJECTOR`, `INTERACTIVE_DISPLAY`) und `orientation` (8 Himmelsrichtungen) sind ein Vorschlag, in CLAUDE.md nicht festgelegt; im Review bestätigen.
+- Achtung: CLAUDE.md nennt `key_pickup_info` „nur bei KEYBOX/OFFICE“, eine Zugangsart OFFICE gibt es aber nicht; Spalte deshalb ohne Constraint. Klären (Maksym, 08.10.).
+- Achtung: Verletzung des Exclusion Constraints kommt als `DataIntegrityViolationException` mit Name `ex_booking_no_overlap`; INT-24 muss sie in 409 mit Alternativen übersetzen.
 
 ### INT-11 · Seed-Daten: MCI-Gebäude, Räume, Tags, Testnutzer, Beispielbuchungen
 Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 1

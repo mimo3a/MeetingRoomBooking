@@ -158,7 +158,8 @@ Raum, WCAG-konform.
 
 ## Datenmodell – Grundzüge
 
-- **Building** (name, address, opening_hours) → **Floor** (level, name) → **Room**
+- **Building** (name, address, active) → **Floor** (level, name) → **Room**
+- **OpeningHours** (building_id oder room_id, weekday, open_time, close_time)
 - **Room:** name, seats, doors, display_type, has_ventilation, has_shading, orientation,
   accessible, walk_minutes, opening_hours (optional override), `student_bookable` (bool),
   `access_type` (siehe Zugangsarten), `keybox_pin` (nur bei KEYBOX, verschlüsselt),
@@ -319,6 +320,13 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   gezeichnete Grundrisse pro Gebäude braucht.
 - **Kein Postfach, keine Öffnungszeiten-Verlängerung im MVP.** Limits sind fest und gelten
   für alle.
+- **Datenmodell-Konventionen (INT-10, 08.10.2026, Maksym):** Primärschlüssel `BIGINT GENERATED ALWAYS
+  AS IDENTITY`; Enums als `VARCHAR` mit `CHECK` (JPA `@Enumerated(STRING)`), keine PostgreSQL-ENUM-Typen;
+  Öffnungszeiten in eigener Tabelle `opening_hours` (Gebäude oder Raum, ISO-Wochentag 1–7, ein Intervall
+  pro Tag, kein Eintrag = geschlossen; Raum-Eintrag überschreibt das Gebäude); Gebäude, Räume und Nutzer
+  mit Historie werden über `active=false` deaktiviert statt gelöscht (Fremdschlüssel auf Buchungen und
+  Events `RESTRICT`, `room_tag`/`push_subscription`/`opening_hours` `CASCADE`); `booking.user_id` ist
+  nullable für die Anonymisierung nach 12 Monaten, aktive Buchungen brauchen aber einen Nutzer.
 - **Serienbuchungen nicht im MVP.** Hauptquelle für Ghost-Meetings; nur mit automatischer
   Serienstornierung sinnvoll (Could).
 
