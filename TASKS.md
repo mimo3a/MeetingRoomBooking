@@ -68,8 +68,18 @@ Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint
 - (noch keine Notizen)
 
 ### INT-8 · Vite/React/TypeScript-Skeleton mit Tailwind, Radix, PWA-Grundgerüst
-Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprint 1
-- (noch keine Notizen)
+Status: 🔵 Review · Zuständig: Maksym · Branch: maksymgulenko/int-8-vitereacttypescript-skeleton-mit-tailwind-radix-pwa · Frontend · Must · Sprint 1
+- Erledigt: `frontend/` mit Vite 7, React 18.3, TypeScript 5.9 (strict, `noUncheckedIndexedAccess`), React Router 7, TanStack Query 5 (Refetch bei Fokus, staleTime 10 s), Alias `@/` → `src/`.
+- Erledigt: Tailwind 4 (`@tailwindcss/vite`) mit Design-Tokens in `src/index.css` (Marke, Statusfarben frei/reserviert/belegt mit Kontrast ≥ 7:1, Fokusfarbe), sichtbarer Fokus, `prefers-reduced-motion`, min. 360 px.
+- Erledigt: Radix Dialog für das mobile Menü; `StatusBadge` (Icon + Text, nie nur Farbe).
+- Erledigt: ESLint 9 (typescript-eslint, `jsx-a11y` strict, react-hooks), Prettier; Vitest 5 + Testing Library (3 Tests in `src/App.test.tsx`).
+- Erledigt: API-Client `src/api/client.ts` (Basis-URL aus `VITE_API_BASE_URL`, Fehler als `ApiError`), Vite-Proxy `/api` → `VITE_BACKEND_URL` (Default `http://localhost:8080`).
+- Erledigt: Grundlayout (Skip-Link, Header, Navigation, `main`), Seiten Räume, Meine Buchungen, 404.
+- Erledigt: `vite-plugin-pwa` (autoUpdate, Manifest „MCI Raumbuchung“, Theme `#003a5d`, `/api/` nie aus dem Cache), Icons aus `public/favicon.svg` per `npm run icons` erzeugt.
+- Getestet: `npm run lint`, `npm test` (3 grün), `npm run build` grün; Ansicht bei 360 px und Desktop sowie mobiles Menü im Browser geprüft; Manifest wird ausgeliefert.
+- Achtung: Registrierung des Service Workers im eingebetteten Testbrowser nicht möglich, in Chrome/Safari **nicht getestet**.
+- Achtung: Vitest 4.x lässt sich mit npm 10.9 nicht installieren (npm-Fehler „edgesOut“); Vitest 5 läuft. Vitest ≤ 4.1.10 hat bekannte Sicherheitslücken, daher nicht downgraden.
+- Achtung: Login-Token im API-Client fehlt noch (INT-13).
 
 ### INT-9 · CI-Pipeline (Build, Tests, Lint)
 Status: ⬜ Offen · Zuständig: – · Branch: – · Backend/Frontend/Qualität · Must · Sprint 1

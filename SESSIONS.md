@@ -130,3 +130,36 @@ Linear bei INT-50 sichtbar. Spiegel-Workflow: erster Lauf grün (Run 37200488316
 **Nächste Schritte:**
 - Team in Linear einladen, Anleitung verschicken, Branch-Schutz für main aktivieren (Josef).
 - Sprint 1 am Montag starten: INT-5 bis INT-8 parallel, danach INT-10 und INT-12.
+
+---
+
+## 2026-10-08 · Maksym · INT-8 (Frontend-Skeleton)
+
+**Dauer:** ca. 1 h · **Branch:** maksymgulenko/int-8-vitereacttypescript-skeleton-mit-tailwind-radix-pwa · **Commits/PR:** siehe Branch
+**KI:** Claude Code
+
+**Ziel:** Frontend-Grundgerüst, auf dem Login (INT-13), Raumliste (INT-21) und Admin-Bereich (INT-17) aufbauen.
+
+**Gemacht:**
+- Vite + React 18 + TypeScript strict, React Router, TanStack Query, Tailwind 4 mit Design-Tokens, Radix Dialog.
+- ESLint mit jsx-a11y, Prettier, Vitest mit Testing Library.
+- API-Client, Vite-Proxy, Grundlayout mobile-first, StatusBadge.
+- PWA-Plugin mit Manifest, Icons und Service Worker.
+
+**Entscheidungen:**
+- React 18 (nicht 19), weil CLAUDE.md React 18 festlegt. Vite 7, TypeScript 5.9 und ESLint 9 statt der
+  neuesten Major-Versionen, weil `typescript-eslint` und `eslint-plugin-jsx-a11y` diese noch nicht unterstützen.
+- Statusfarben als dunkler Text auf hellem Hintergrund (Kontrast ≥ 7:1). In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- npm 10.9 stürzt bei Vitest 4 mit „Cannot read properties of null (reading 'edgesOut')“ ab; Vitest 5 installiert ohne Fehler.
+
+**KI-Einsatz:**
+- Wofür: Grundgerüst, Konfiguration, Layout und Tests erstellt, Versionskompatibilität geprüft.
+- Selbst geprüft/angepasst: Ansicht im Browser (360 px, Desktop, mobiles Menü) kontrolliert.
+
+**Getestet:** `npm run lint`, `npm test` (3 Tests), `npm run build` grün. Nicht getestet: Service-Worker-Registrierung
+und Installation als PWA in einem echten Browser.
+
+**Nächste Schritte:**
+- PWA-Installation in Chrome prüfen; INT-6 (Compose) und INT-10 (Schema).
