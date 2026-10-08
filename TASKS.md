@@ -61,6 +61,7 @@ Status: ✅ Fertig · Zuständig: Maksym · Branch: gemergt (PR #3, PR für PDF/
 - Erledigt (08.10.): `.env.example` (DB, JWT, AES-Schlüssel, VAPID, Mail, optionale Buchungsparameter, VITE_API_BASE_URL); README mit Projektstruktur, Konfiguration und Arbeitsweise.
 - Erledigt (08.10.): Analyse-PDF `docs/MCI_Raumbuchung_Analyse_und_Vorschlag.pdf` (Stand 03.10.2026) abgelegt.
 - Erledigt (08.10.): Branch-Schutz für `main` in Gitea wird direkt nach dem Merge dieses PRs aktiviert: kein direkter Push, Merge nur per PR mit mindestens 1 Genehmigung (Entscheidung Maksym).
+- Geprüft (08.10., ca. 23:00): Branch-Schutz in Gitea gespeichert (Schutz an, Push-Whitelist leer = kein direkter Push, 1 erforderliche Zustimmung). Direkter Push auf main nicht praktisch getestet.
 - Achtung: Ab jetzt braucht jeder PR die Zustimmung einer zweiten Person, bevor er gemergt werden kann (Gitea: „Genehmigen“ im Review).
 - Achtung: Variablennamen in `.env.example` sind die Vorgabe für `application.yml` (INT-7) und `docker-compose.yml` (INT-6); bei Änderungen beide nachziehen.
 
