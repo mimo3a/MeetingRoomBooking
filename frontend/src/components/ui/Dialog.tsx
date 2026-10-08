@@ -1,0 +1,75 @@
+import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import type { ReactNode } from 'react';
+import { Scrim } from '@/components/ui/Scrim';
+import { cn } from '@/lib/cn';
+
+export interface DialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  description?: string;
+  children?: ReactNode;
+  /** Aktionen; die bestätigende Aktion steht rechts bzw. am Handy oben. */
+  actions: ReactNode;
+  className?: string;
+}
+
+/**
+ * Dialog für kurze Entscheidungen (Stornieren? Auschecken?). Immer mittig, skaliert von 0,96 auf 1
+ * statt aus dem Nichts zu erscheinen; Dialoge haben keinen Auslöser als Ursprung, darum bleibt
+ * der Transformationsursprung in der Mitte. Nur für Entscheidungen einsetzen, die wirklich
+ * nicht rückgängig zu machen sind, sonst stumpft die Abfrage ab.
+ */
+export function Dialog({
+  open,
+  onOpenChange,
+  title,
+  description,
+  children,
+  actions,
+  className,
+}: DialogProps) {
+  const reduceMotion = useReducedMotion() ?? false;
+  const hidden = reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 };
+
+  return (
+    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+      <AnimatePresence>
+        {open && (
+          <DialogPrimitive.Portal forceMount>
+            <Scrim />
+            <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
+              <DialogPrimitive.Content asChild forceMount>
+                <motion.div
+                  role="alertdialog"
+                  className={cn(
+                    'pointer-events-auto w-full max-w-sm rounded-sheet bg-surface p-5 text-ink shadow-float outline-none',
+                    className,
+                  )}
+                  initial={hidden}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ ...hidden, transition: { duration: 0.14, ease: [0.23, 1, 0.32, 1] } }}
+                  transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+                >
+                  <DialogPrimitive.Title className="text-xl font-semibold">
+                    {title}
+                  </DialogPrimitive.Title>
+                  <DialogPrimitive.Description
+                    className={cn('mt-1.5 text-ink-2', !description && 'sr-only')}
+                  >
+                    {description ?? title}
+                  </DialogPrimitive.Description>
+                  {children && <div className="mt-4">{children}</div>}
+                  <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                    {actions}
+                  </div>
+                </motion.div>
+              </DialogPrimitive.Content>
+            </div>
+          </DialogPrimitive.Portal>
+        )}
+      </AnimatePresence>
+    </DialogPrimitive.Root>
+  );
+}

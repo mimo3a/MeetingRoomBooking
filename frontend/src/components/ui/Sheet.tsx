@@ -1,0 +1,116 @@
+import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { X } from 'lucide-react';
+import { AnimatePresence, motion, useDragControls, useReducedMotion } from 'motion/react';
+import type { ReactNode } from 'react';
+import { Scrim } from '@/components/ui/Scrim';
+import { cn } from '@/lib/cn';
+import { useMediaQuery } from '@/lib/useMediaQuery';
+
+export interface SheetProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  /** Kurze Erläuterung unter dem Titel; wenn leer, nur für Screenreader vorhanden. */
+  description?: string;
+  children: ReactNode;
+  footer?: ReactNode;
+  className?: string;
+}
+
+/**
+ * Sheet: am Handy von unten, am Desktop mittig. Öffnet und schließt auf demselben Weg
+ * (räumliche Konsistenz). Am Handy lässt es sich am Griff nach unten ziehen; ein kurzer Wisch
+ * reicht, weil die Geschwindigkeit zählt, nicht nur die Strecke. Oben federt es weich (Rubber-Band).
+ * Bei reduzierter Bewegung blendet es nur ein und aus.
+ */
+export function Sheet({
+  open,
+  onOpenChange,
+  title,
+  description,
+  children,
+  footer,
+  className,
+}: SheetProps) {
+  const isDesktop = useMediaQuery('(min-width: 768px)');
+  const reduceMotion = useReducedMotion() ?? false;
+  const dragControls = useDragControls();
+
+  const hidden = reduceMotion
+    ? { opacity: 0 }
+    : isDesktop
+      ? { opacity: 0, scale: 0.96, y: 8 }
+      : { opacity: 1, y: '100%' };
+  const shown = { opacity: 1, scale: 1, y: 0 };
+
+  return (
+    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+      <AnimatePresence>
+        {open && (
+          <DialogPrimitive.Portal forceMount>
+            <Scrim />
+            <div className="pointer-events-none fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6">
+              <DialogPrimitive.Content asChild forceMount>
+                <motion.div
+                  className={cn(
+                    'pointer-events-auto flex max-h-[min(90dvh,48rem)] w-full flex-col bg-surface text-ink shadow-float outline-none',
+                    'rounded-t-sheet pb-[var(--safe-bottom)] md:max-w-md md:rounded-sheet md:pb-0',
+                    className,
+                  )}
+                  initial={hidden}
+                  animate={shown}
+                  exit={{ ...hidden, transition: { type: 'spring', duration: 0.28, bounce: 0 } }}
+                  transition={{ type: 'spring', duration: 0.42, bounce: 0 }}
+                  drag={isDesktop || reduceMotion ? false : 'y'}
+                  dragListener={false}
+                  dragControls={dragControls}
+                  dragConstraints={{ top: 0, bottom: 0 }}
+                  dragElastic={{ top: 0.04, bottom: 0.9 }}
+                  onDragEnd={(_event, info) => {
+                    if (info.offset.y > 96 || info.velocity.y > 450) onOpenChange(false);
+                  }}
+                >
+                  {!isDesktop && (
+                    <div
+                      className="flex shrink-0 cursor-grab touch-none justify-center pt-2.5 pb-1 active:cursor-grabbing"
+                      onPointerDown={(event) => dragControls.start(event)}
+                      aria-hidden="true"
+                    >
+                      <span className="h-1.5 w-10 rounded-full bg-line-strong/50" />
+                    </div>
+                  )}
+                  <header className="flex shrink-0 items-start justify-between gap-4 px-5 pt-3 pb-2 md:pt-5">
+                    <div className="min-w-0">
+                      <DialogPrimitive.Title className="text-xl font-semibold text-ink">
+                        {title}
+                      </DialogPrimitive.Title>
+                      <DialogPrimitive.Description
+                        className={cn('mt-1 text-sm text-ink-2', !description && 'sr-only')}
+                      >
+                        {description ?? title}
+                      </DialogPrimitive.Description>
+                    </div>
+                    <DialogPrimitive.Close
+                      className="pressable -mt-1 -mr-2 grid size-10 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-ink"
+                      aria-label="Schließen"
+                    >
+                      <X className="size-5" aria-hidden />
+                    </DialogPrimitive.Close>
+                  </header>
+                  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-2">
+                    {children}
+                  </div>
+                  {footer && (
+                    <footer className="flex shrink-0 flex-col-reverse gap-2 border-t border-line px-5 py-4 sm:flex-row sm:justify-end">
+                      {footer}
+                    </footer>
+                  )}
+                </motion.div>
+              </DialogPrimitive.Content>
+            </div>
+          </DialogPrimitive.Portal>
+        )}
+      </AnimatePresence>
+    </DialogPrimitive.Root>
+  );
+}

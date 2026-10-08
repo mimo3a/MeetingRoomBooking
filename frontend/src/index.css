@@ -1,43 +1,244 @@
 @import 'tailwindcss';
 
 /*
- * Design-Tokens. Statusfarben: Text auf Hintergrund jeweils Kontrast ≥ 7:1 (WCAG AA verlangt 4,5:1).
- * Farbe ist nie das einzige Merkmal: Status immer mit Icon und Text anzeigen (StatusBadge).
+ * Design-Tokens der MCI Raumbuchung. Dokumentation: docs/design/README.md, Kontrastwerte: docs/design/tokens.md.
+ *
+ * Aufbau: Rohwerte als CSS-Variablen auf :root (hell) und im Dark-Mode-Block (dunkel), darunter
+ * die Anbindung an Tailwind über @theme inline, damit `bg-surface`, `text-ink-2`, `rounded-card`
+ * usw. in beiden Modi automatisch stimmen. Kontrast für Text in beiden Modi ≥ 4,5:1.
  */
-@theme {
-  --color-brand: #003a5d;
-  --color-brand-contrast: #ffffff;
+:root {
+  color-scheme: light dark;
 
-  --color-status-free: #14532d;
-  --color-status-free-bg: #dcfce7;
-  --color-status-reserved: #713f12;
-  --color-status-reserved-bg: #fef9c3;
-  --color-status-occupied: #7f1d1d;
-  --color-status-occupied-bg: #fee2e2;
+  /* Flächen, hell: kühles Papier statt Creme, Weiß für das, was man anfassen kann */
+  --canvas: #f3f4f7;
+  --surface: #ffffff;
+  --surface-2: #e9ebf0;
+  --line: #d6dae2;
+  --line-strong: #7c8699;
 
-  --color-focus: #1d4ed8;
+  /* Text: Tinte in drei Stufen */
+  --ink: #0f1626;
+  --ink-2: #4a5366;
+  --ink-3: #5e6880;
+
+  /* Akzent „Enzian“: eine Farbe für alles, was eine Handlung ist */
+  --accent: #2b49d6;
+  --accent-hover: #2340bf;
+  --accent-soft: #e4e9ff;
+  --on-accent: #ffffff;
+
+  --danger: #b91c3c;
+  --danger-soft: #fde4ea;
+  --on-danger: #ffffff;
+
+  /* Statusampel: Text (fg) auf getönter Fläche (soft), kräftige Variante (solid) für Balken und Punkte */
+  --free: #0f6b3f;
+  --free-soft: #d8f3e3;
+  --free-solid: #1c9a5f;
+  --reserved: #7a4d00;
+  --reserved-soft: #fbecc4;
+  --reserved-solid: #b97e05;
+  --occupied: #a1183a;
+  --occupied-soft: #fbdde3;
+  --occupied-solid: #e0405e;
+
+  --focus: #2b49d6;
+
+  /* Schwebende Ebenen (Sheet, Dialog, Toast) bekommen als einzige einen Schatten */
+  --shadow-float: 0 1px 2px rgb(15 22 38 / 0.06), 0 12px 32px -8px rgb(15 22 38 / 0.22);
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --tabbar-height: 4rem;
 }
 
-html {
-  /* rem-basierte Schriftgrößen folgen der Browser-Einstellung */
-  font-size: 100%;
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* Dunkel: Nachtblau aus dem MCI-Blau abgeleitet, keine Schwarztönung */
+    --canvas: #0b111c;
+    --surface: #131b29;
+    --surface-2: #1b2536;
+    --line: #2a3548;
+    --line-strong: #66728a;
+
+    --ink: #eef1f6;
+    --ink-2: #b3bccb;
+    --ink-3: #8a96a9;
+
+    /* Im Dunkeln ist der Akzent hell und der Text darauf dunkel, wie bei Apple-Dark-UI */
+    --accent: #8fa1ff;
+    --accent-hover: #a3b2ff;
+    --accent-soft: #1f2a4d;
+    --on-accent: #0b111c;
+
+    --danger: #ff8fa3;
+    --danger-soft: #3a1420;
+    --on-danger: #0b111c;
+
+    --free: #6fd79f;
+    --free-soft: #10301f;
+    --free-solid: #2fb474;
+    --reserved: #f2c14e;
+    --reserved-soft: #332608;
+    --reserved-solid: #e0a41e;
+    --occupied: #ff8fa3;
+    --occupied-soft: #3a1420;
+    --occupied-solid: #f0506c;
+
+    --focus: #8fa1ff;
+
+    --shadow-float: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 40px -8px rgb(0 0 0 / 0.6);
+  }
 }
 
-body {
-  @apply min-w-[360px] bg-white text-slate-900 antialiased;
+@theme inline {
+  --font-sans:
+    'Instrument Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-on-danger: var(--on-danger);
+  --color-free: var(--free);
+  --color-free-soft: var(--free-soft);
+  --color-free-solid: var(--free-solid);
+  --color-reserved: var(--reserved);
+  --color-reserved-soft: var(--reserved-soft);
+  --color-reserved-solid: var(--reserved-solid);
+  --color-occupied: var(--occupied);
+  --color-occupied-soft: var(--occupied-soft);
+  --color-occupied-solid: var(--occupied-solid);
+  --color-focus: var(--focus);
+
+  /* Typo-Skala: Überschriften enger gesetzt, je größer, desto negativer die Laufweite */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.5rem;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.75rem;
+  --text-xl--letter-spacing: -0.01em;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 2.125rem;
+  --text-2xl--letter-spacing: -0.015em;
+  --text-3xl: 2.25rem;
+  --text-3xl--line-height: 2.5rem;
+  --text-3xl--letter-spacing: -0.02em;
+  --text-display: 3.25rem;
+  --text-display--line-height: 1;
+  --text-display--letter-spacing: -0.03em;
+
+  /* Radien nach Hierarchie: je größer die Fläche, desto runder */
+  --radius-control: 0.5rem;
+  --radius-card: 0.875rem;
+  --radius-sheet: 1.25rem;
+
+  --shadow-float: var(--shadow-float);
+
+  /* Kurven: kräftiger als die CSS-Standards, damit Bewegung gewollt wirkt */
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --animate-spin-fast: spin 0.7s linear infinite;
+  --animate-pulse-soft: pulse-soft 1.6s ease-in-out infinite;
+
+  @keyframes pulse-soft {
+    50% {
+      opacity: 0.55;
+    }
+  }
 }
 
-/* Sichtbarer Fokus für Tastaturbedienung */
-:focus-visible {
-  outline: 3px solid var(--color-focus);
-  outline-offset: 2px;
+/* Dauern: Druckfeedback, kleine Zustandswechsel, Flächenwechsel, Sheet */
+@utility duration-press {
+  transition-duration: 120ms;
+}
+@utility duration-fast {
+  transition-duration: 160ms;
+}
+@utility duration-base {
+  transition-duration: 220ms;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+/* Tabellarische Ziffern für Uhrzeiten, Countdown, Zahlenkolonnen */
+@utility tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Druckbares Element: reagiert beim Drücken (pointer-down), nicht erst beim Loslassen */
+@utility pressable {
+  transition-property: transform, background-color, color, border-color, filter;
+  transition-duration: 120ms;
+  transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  &:active:not(:disabled):not([aria-disabled='true']) {
+    transform: scale(0.97);
+  }
+}
+
+/* Durchscheinende Leiste (Header, Tab-Leiste): Inhalt läuft darunter durch */
+@utility material {
+  background-color: color-mix(in oklab, var(--surface) 82%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@layer base {
+  html {
+    /* rem folgt der Browser-Einstellung; kein Textzoom-Verbot auf iOS */
+    font-size: 100%;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply min-w-[360px] bg-canvas font-sans text-ink antialiased;
+    font-optical-sizing: auto;
+  }
+
+  /* Sichtbarer Fokus für Tastaturbedienung, überall gleich */
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--accent-soft);
+    color: var(--ink);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    /* Weniger Bewegung heißt nicht keine Rückmeldung: Druck- und Farbwechsel bleiben, Positionswechsel entfallen */
+    .pressable:active {
+      transform: none !important;
+    }
+    .animate-pulse-soft {
+      animation: none;
+    }
+    .animate-spin-fast {
+      animation-duration: 1.4s;
+    }
   }
 }
