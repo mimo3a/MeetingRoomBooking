@@ -223,3 +223,31 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - PWA-Installation in Chrome prüfen; INT-6 (Compose) und INT-10 (Schema).
+## 2026-10-08 · Maksym · INT-5 (Repo-Struktur, .env.example)
+
+**Dauer:** ca. 0,5 h · **Branch:** maksymgulenko/int-5-repo-struktur-branch-regeln-und-envexample-anlegen · **Commits/PR:** siehe Branch
+**KI:** Claude Code
+
+**Ziel:** INT-5 bis auf den Branch-Schutz abschließen, damit Sprint 1 auf einer sauberen Basis startet.
+
+**Gemacht:**
+- `master` in Gitea gelöscht, Standardbranch auf `main` umgestellt.
+- `.env.example` mit allen Variablen (DB, JWT, AES, VAPID, Mail, Buchungsparameter, Frontend).
+- README: Projektstruktur, Konfiguration, Arbeitsweise.
+- Linear: INT-9-Titel und -Kriterium von GitLab auf Gitea/GitHub Actions korrigiert, INT-5-Kriterien
+  angepasst, INT-50 auf Todo zurückgesetzt.
+
+**Entscheidungen:**
+- Login-Token per JWT (wie in INT-12 vorgesehen), Secret über `JWT_SECRET`. In CLAUDE.md eingetragen: nein (steht in Linear).
+
+**Probleme / Erkenntnisse:**
+- Analyse-PDF aus CLAUDE.md liegt nicht im Repo.
+
+**KI-Einsatz:**
+- Wofür: Projekt- und Linear-Stand analysiert, `.env.example` und README entworfen, Linear-Issues angepasst.
+- Selbst geprüft/angepasst: Gitea-Einstellungen (Standardbranch) selbst vorgenommen.
+
+**Getestet:** nicht zutreffend (keine ausführbare Codeänderung).
+
+**Nächste Schritte:**
+- Branch-Schutz für main setzen, Analyse-PDF ablegen; danach INT-7 (Spring-Boot-Skeleton).
