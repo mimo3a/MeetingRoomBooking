@@ -54,12 +54,14 @@ Termine: Zwischenstand Mi 14.10. · Feature-Freeze So 22.11. · Präsentation Fr
 ## 01 Setup & Infrastruktur
 
 ### INT-5 · Repo-Struktur, Branch-Regeln und .env.example anlegen
-Status: 🟡 In Arbeit · Zuständig: Maksym · Branch: gemergt (PR #3) · Backend/Frontend · Must · Sprint 1
+Status: ✅ Fertig · Zuständig: Maksym · Branch: gemergt (PR #3, PR für PDF/Branch-Schutz) · Backend/Frontend · Must · Sprint 1
 - Erledigt: Ordner backend/, frontend/, docs/, .gitignore (IDE, Maven, Vite, Docker) vorhanden.
 - Erledigt: GitHub-Spiegel per GitHub Action `.github/workflows/mirror-from-gitea.yml` (alle 15 Min), Secrets GITEA_USER, GITEA_TOKEN, GH_PUSH_TOKEN im GitHub-Repo angelegt (Stand 04.10.).
 - Erledigt (08.10.): Branch `master` gelöscht, Standardbranch in Gitea = `main`.
 - Erledigt (08.10.): `.env.example` (DB, JWT, AES-Schlüssel, VAPID, Mail, optionale Buchungsparameter, VITE_API_BASE_URL); README mit Projektstruktur, Konfiguration und Arbeitsweise.
-- Offen: Branch-Schutz für main in Gitea (1 Genehmigung erforderlich); Analyse-PDF `docs/MCI_Raumbuchung_Analyse_und_Vorschlag.pdf` fehlt im Repo.
+- Erledigt (08.10.): Analyse-PDF `docs/MCI_Raumbuchung_Analyse_und_Vorschlag.pdf` (Stand 03.10.2026) abgelegt.
+- Erledigt (08.10.): Branch-Schutz für `main` in Gitea wird direkt nach dem Merge dieses PRs aktiviert: kein direkter Push, Merge nur per PR mit mindestens 1 Genehmigung (Entscheidung Maksym).
+- Achtung: Ab jetzt braucht jeder PR die Zustimmung einer zweiten Person, bevor er gemergt werden kann (Gitea: „Genehmigen“ im Review).
 - Achtung: Variablennamen in `.env.example` sind die Vorgabe für `application.yml` (INT-7) und `docker-compose.yml` (INT-6); bei Änderungen beide nachziehen.
 
 ### INT-6 · Docker Compose: PostgreSQL, Backend, Frontend, Mailhog
