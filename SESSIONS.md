@@ -394,3 +394,31 @@ und Installation als PWA in einem echten Browser.
 - INT-5: Branch-Schutz main, Analyse-PDF. INT-8: Service Worker in Chrome prüfen.
 - Seed-Daten: Adressen MCI II–IV und Raumnamen mit echten Daten abgleichen.
 - Team: offene Stories für Sprint 2 verteilen (INT-15 bis INT-21).
+
+---
+
+## 2026-10-08 · Maksym · INT-5 abschließen (Analyse-PDF, Branch-Schutz)
+
+**Dauer:** ca. 0,25 h · **Branch:** maksymgulenko/int-5-analyse-pdf-und-branch-schutz · **Commits/PR:** siehe Branch
+**KI:** Claude Code
+
+**Ziel:** Letzte offene Punkte von INT-5 erledigen.
+
+**Gemacht:**
+- Analyse-PDF in `docs/` abgelegt (Quelle: Maksyms lokale Kopie, Stand 03.10.2026).
+- Branch-Schutz für `main` nach Merge dieses PRs: Merge nur per PR, mindestens 1 Genehmigung.
+
+**Entscheidungen:**
+- 1 Pflicht-Genehmigung pro PR, wie in CLAUDE.md vorgesehen (Maksym). In CLAUDE.md eingetragen: bereits vorhanden.
+
+**Probleme / Erkenntnisse:**
+- Keine.
+
+**KI-Einsatz:**
+- Wofür: PDF gefunden und abgelegt, Branch-Schutz in Gitea eingerichtet, Status nachgezogen.
+- Selbst geprüft/angepasst: Strenge des Branch-Schutzes selbst festgelegt.
+
+**Getestet:** nicht zutreffend (keine Codeänderung); Branch-Schutz wird nach dem Einrichten in Gitea kontrolliert.
+
+**Nächste Schritte:**
+- INT-13 Login-Seite im Frontend; Teammitglieder für Reviews einplanen.
