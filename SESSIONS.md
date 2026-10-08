@@ -312,3 +312,32 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - INT-5: Branch-Schutz main, Analyse-PDF. INT-8: Service Worker in Chrome prüfen.
 - Team: Stories für den Zwischenstand verteilen (INT-11, 12, 13, 15, 19, 21).
+
+---
+
+## 2026-10-08 · Maksym · INT-12 (Login mit JWT)
+
+**Dauer:** ca. 0,5 h · **Branch:** maksymgulenko/int-12-backend-login-mit-jwt-rollen-adminuserstudent-me-endpoint · **Commits/PR:** siehe Branch
+**KI:** Claude Code
+
+**Ziel:** Anmeldung mit Rollen, damit Frontend-Login (INT-13) und geschützte Admin-Bereiche gebaut werden können.
+
+**Gemacht:**
+- Login- und `/me`-Endpunkt, JWT-Ausstellung und -Prüfung, Rollen als Authorities, Admin-Pfad geschützt.
+- Einheitliche Fehlermeldung ohne Hinweis auf existierende E-Mails, Problem Details aktiviert.
+- Integrationstests für alle Akzeptanzkriterien.
+
+**Entscheidungen:**
+- JWT über den Spring-Security-Resource-Server (Nimbus) statt einer Zusatzbibliothek; Token-Gültigkeit 12 h, kein Refresh-Token im MVP. In CLAUDE.md eingetragen: nein (Story-Detail).
+
+**Probleme / Erkenntnisse:**
+- Keine.
+
+**KI-Einsatz:**
+- Wofür: Implementierung und Tests erstellt.
+- Selbst geprüft/angepasst: Story übernommen, Ergebnis im PR zu prüfen.
+
+**Getestet:** `./mvnw verify` grün (Smoke 5, Schema 8, Auth 8). Nicht getestet: Login gegen die Demo-Nutzer im laufenden Docker-Stack (INT-11 noch nicht auf main).
+
+**Nächste Schritte:**
+- INT-13 (Login-Seite im Frontend).
