@@ -118,10 +118,11 @@ Status: ✅ Fertig · Zuständig: Maksym · Branch: maksymgulenko/int-10-datenba
 - Achtung: Verletzung des Exclusion Constraints kommt als `DataIntegrityViolationException` mit Name `ex_booking_no_overlap`; INT-24 muss sie in 409 mit Alternativen übersetzen.
 
 ### INT-11 · Seed-Daten: MCI-Gebäude, Räume, Tags, Testnutzer, Beispielbuchungen
-Status: 🔵 Review · Zuständig: Maksym · Branch: maksymgulenko/int-11-seed-daten-mci-gebaude-raume-tags-testnutzer · Backend · Must · Sprint 1
+Status: ✅ Fertig · Zuständig: Maksym · Branch: maksymgulenko/int-11-seed-daten-mci-gebaude-raume-tags-testnutzer · Backend · Must · Sprint 1
 - Erledigt: `config/DemoDataSeeder` (`ApplicationRunner`, nur Profile `dev`/`demo`): MCI I–IV mit Stockwerken und Öffnungszeiten (Mo–Fr 7–22, Sa 8–18), 15 Räume (6 DIGITAL, 4 KEYBOX, 5 OPEN, 8 für Students buchbar), Tags Beamer/Whiteboard/Videokonferenz, 5 Testnutzer (1 Admin, 2 User, 2 Students, Passwort `demo1234`), 13 Buchungen (vergangen: COMPLETED/RELEASED/CANCELLED, zukünftig: RESERVED), Zeiten relativ zu „heute“ in Europe/Vienna.
 - Erledigt: Idempotent (existiert ein Gebäude, wird nichts angelegt). Compose startet das Backend mit `SPRING_PROFILES_ACTIVE=dev`; README mit Testnutzern.
 - Getestet: `DemoDataSeederTest` (Inhalt + zweiter Lauf ohne Duplikate), `./mvnw verify` 15 Tests grün; `docker compose up` → „Demo-Daten angelegt: 4 Gebäude, 15 Räume, 5 Nutzer, 13 Buchungen“, nach Neustart „Seed übersprungen“, Zählung in der DB unverändert.
+- Erledigt (08.10.): PR #9 gemergt.
 - Achtung: Adressen MCI II–IV und Raumnamen sind Annahmen, bitte mit echten MCI-Daten abgleichen.
 - Achtung: Boxcodes (KEYBOX) werden erst mit INT-35 (Verschlüsselung) gesetzt; `key_pickup_info` ist gefüllt.
 - Achtung: Bestehende Docker-Volumes mit leerer DB bekommen die Daten beim nächsten Start; wer alte Daten hat: `docker compose down -v`.
@@ -129,8 +130,15 @@ Status: 🔵 Review · Zuständig: Maksym · Branch: maksymgulenko/int-11-seed-d
 ## 02 Auth & Rollen
 
 ### INT-12 · Backend: Login mit JWT, Rollen Admin/User/Student, /me-Endpoint
-Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 1
-- (noch keine Notizen)
+Status: 🔵 Review · Zuständig: Maksym · Branch: maksymgulenko/int-12-backend-login-mit-jwt-rollen-adminuserstudent-me-endpoint · Backend · Must · Sprint 1
+- Erledigt: `POST /api/v1/auth/login` (`LoginRequest` E-Mail + Passwort) → `LoginResponse` (`accessToken`, `tokenType` Bearer, `expiresAt`, `user` mit Rolle); `GET /api/v1/me` → `UserResponse`.
+- Erledigt: JWT HS256 über Spring Security OAuth2 Resource Server (`JwtConfig`: Encoder/Decoder, Claim `role` → `ROLE_ADMIN/USER/STUDENT`), Subject = Nutzer-ID, Gültigkeit `JWT_EXPIRATION_MINUTES` (Default 720 = 12 h). Ohne `JWT_SECRET` zufälliger Schlüssel pro Start (Warnung im Log), sonst mind. 32 Zeichen Pflicht.
+- Erledigt: `SecurityConfig`: Login, Health, Swagger öffentlich; `/api/v1/admin/**` nur ADMIN; Rest angemeldet; `@EnableMethodSecurity` für `@PreAuthorize` in späteren Stories; Swagger-Schema „bearer“.
+- Erledigt: Einheitliche Fehlermeldung „E-Mail oder Passwort ist falsch.“ (Problem Details, 401) für falsches Passwort, unbekannte E-Mail und deaktiviertes Konto; Dummy-Hash-Prüfung gegen Timing-Unterschiede.
+- Getestet: `AuthIntegrationTest` (8 Tests: Login ok inkl. Groß-/Kleinschreibung der E-Mail, falsch, unbekannt, inaktiv, leer = 400, ohne Token 401, manipuliertes Token 401, `/me`, Admin-Bereich 403 für User/Student). `./mvnw verify` grün.
+- Getestet (08.10., nach Merge von INT-11): im Docker-Stack Login `admin@demo.mci.local` über nginx → Token, `/me` liefert Admin, falsches Passwort 401; `./mvnw verify` 23 Tests grün.
+- Achtung: Admin-Endpunkte in späteren Stories unter `/api/v1/admin/...` anlegen, dann greift die Rollenprüfung automatisch. Student-Einschränkung auf `student_bookable` gehört in die Fach-Services (INT-19/24).
+- Achtung: Kein Refresh-Token und kein Logout-Endpunkt (Token läuft nach 12 h ab; Logout = Token im Frontend löschen, INT-13).
 
 ### INT-13 · Frontend: Login-Seite, Auth-Context, geschützte Routen, rollenabhängige Navigation
 Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprint 1

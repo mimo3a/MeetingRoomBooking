@@ -315,6 +315,20 @@ und Installation als PWA in einem echten Browser.
 
 ---
 
+## 2026-10-08 · Maksym · INT-12 (Login mit JWT)
+
+**Dauer:** ca. 0,5 h · **Branch:** maksymgulenko/int-12-backend-login-mit-jwt-rollen-adminuserstudent-me-endpoint · **Commits/PR:** siehe Branch
+**KI:** Claude Code
+
+**Ziel:** Anmeldung mit Rollen, damit Frontend-Login (INT-13) und geschützte Admin-Bereiche gebaut werden können.
+
+**Gemacht:**
+- Login- und `/me`-Endpunkt, JWT-Ausstellung und -Prüfung, Rollen als Authorities, Admin-Pfad geschützt.
+- Einheitliche Fehlermeldung ohne Hinweis auf existierende E-Mails, Problem Details aktiviert.
+- Integrationstests für alle Akzeptanzkriterien.
+
+**Entscheidungen:**
+- JWT über den Spring-Security-Resource-Server (Nimbus) statt einer Zusatzbibliothek; Token-Gültigkeit 12 h, kein Refresh-Token im MVP. In CLAUDE.md eingetragen: nein (Story-Detail).
 ## 2026-10-08 · Maksym · INT-11 (Seed-Daten)
 
 **Dauer:** ca. 0,5 h · **Branch:** maksymgulenko/int-11-seed-daten-mci-gebaude-raume-tags-testnutzer · **Commits/PR:** siehe Branch
@@ -335,6 +349,13 @@ und Installation als PWA in einem echten Browser.
 - Keine.
 
 **KI-Einsatz:**
+- Wofür: Implementierung und Tests erstellt.
+- Selbst geprüft/angepasst: Story übernommen, Ergebnis im PR zu prüfen.
+
+**Getestet:** `./mvnw verify` grün (Smoke 5, Schema 8, Auth 8, Seed 2). Nach Merge von INT-11 im Docker-Stack: Login mit `admin@demo.mci.local` liefert Token, `/me` liefert Admin, falsches Passwort 401.
+
+**Nächste Schritte:**
+- INT-13 (Login-Seite im Frontend).
 - Wofür: Seeder, Test und Doku erstellt, Start in Docker zweimal geprüft.
 - Selbst geprüft/angepasst: Story übernommen; Adressen/Raumnamen noch mit echten MCI-Daten abzugleichen.
 
