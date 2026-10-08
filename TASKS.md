@@ -85,8 +85,15 @@ Status: ⬜ Offen · Zuständig: – · Branch: – · Backend/Frontend/Qualitä
 - (noch keine Notizen)
 
 ### INT-10 · Datenbankschema (Flyway) und JPA-Entities inkl. Exclusion Constraint
-Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 1
-- (noch keine Notizen)
+Status: 🔵 Review · Zuständig: Maksym · Branch: maksymgulenko/int-10-datenbankschema-flyway-und-jpa-entities-inkl-exclusion (baut auf INT-7 auf) · Backend · Must · Sprint 1
+- Erledigt: `V2__schema.sql` mit `building`, `floor`, `room`, `opening_hours`, `tag`, `room_tag`, `app_user`, `push_subscription`, `booking`, `room_state_event`, `device_event`; Exclusion Constraint `ex_booking_no_overlap`, Indizes `(room_id, start_ts)`, `(user_id, start_ts)`, Teilindex für den Freigabe-Job, Fremdschlüssel mit ON-DELETE-Regeln.
+- Erledigt: Entities mit LAZY-Beziehungen und Repositories je Package (`facility`, `identity`, `booking`, `roomstate`, `devices`), Enums als Java-Enums, Wochentag per `WeekdayConverter` (ISO 1–7).
+- Erledigt: `SchemaIntegrationTest` (Testcontainers): Speichern/Laden aller Entities, Überschneidung → Fehler, angrenzende Buchungen erlaubt, CANCELLED/RELEASED blockieren nicht, Ende > Beginn, Boxcode nur bei KEYBOX, E-Mail eindeutig (Groß-/Kleinschreibung egal), Raum mit Buchungen nicht löschbar. `./mvnw verify` grün (13 Tests).
+- Entscheidungen (mit Maksym abgestimmt, in CLAUDE.md eingetragen): BIGINT-IDs, VARCHAR+CHECK, Tabelle `opening_hours`, deaktivieren statt löschen.
+- Achtung: Branch basiert auf INT-7 → zuerst INT-7 mergen, dann diesen PR (oder Ziel-Branch anpassen).
+- Achtung: `display_type`-Werte (`NONE`, `SCREEN`, `PROJECTOR`, `INTERACTIVE_DISPLAY`) und `orientation` (8 Himmelsrichtungen) sind ein Vorschlag, in CLAUDE.md nicht festgelegt; im Review bestätigen.
+- Achtung: CLAUDE.md nennt `key_pickup_info` „nur bei KEYBOX/OFFICE“, eine Zugangsart OFFICE gibt es aber nicht; Spalte deshalb ohne Constraint. Klären (Maksym, 08.10.).
+- Achtung: Verletzung des Exclusion Constraints kommt als `DataIntegrityViolationException` mit Name `ex_booking_no_overlap`; INT-24 muss sie in 409 mit Alternativen übersetzen.
 
 ### INT-11 · Seed-Daten: MCI-Gebäude, Räume, Tags, Testnutzer, Beispielbuchungen
 Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 1

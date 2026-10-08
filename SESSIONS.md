@@ -162,3 +162,34 @@ gegen eine dauerhaft laufende lokale PostgreSQL, Build mit JDK 21.
 
 **Nächste Schritte:**
 - INT-10 (Schema und Entities) auf diesem Branch-Stand aufbauen; INT-6 (Compose), INT-8 (Frontend).
+
+---
+
+## 2026-10-08 · Maksym · INT-10 (Datenbankschema und Entities)
+
+**Dauer:** ca. 1 h · **Branch:** maksymgulenko/int-10-datenbankschema-flyway-und-jpa-entities-inkl-exclusion · **Commits/PR:** siehe Branch
+**KI:** Claude Code
+
+**Ziel:** Vollständiges Schema mit Doppelbuchungsschutz, damit Seed-Daten (INT-11), Login (INT-12) und Raum-CRUD (INT-15) starten können.
+
+**Gemacht:**
+- Flyway `V2__schema.sql` mit allen Tabellen aus CLAUDE.md plus `opening_hours`.
+- JPA-Entities, Enums und Repositories in den Fach-Packages.
+- Integrationstest gegen PostgreSQL 16 (Testcontainers) für Mapping und Constraints.
+
+**Entscheidungen:**
+- BIGINT-Identity-IDs, Enums als VARCHAR mit CHECK, eigene Tabelle für Öffnungszeiten, deaktivieren statt löschen,
+  `booking.user_id` nullable für Anonymisierung. In CLAUDE.md eingetragen: ja.
+
+**Probleme / Erkenntnisse:**
+- Unklarheit in CLAUDE.md: `key_pickup_info` „KEYBOX/OFFICE“, OFFICE ist keine Zugangsart (in TASKS.md notiert).
+
+**KI-Einsatz:**
+- Wofür: Schema, Entities und Tests erstellt; Optionen für Datenmodell-Fragen vorgeschlagen.
+- Selbst geprüft/angepasst: Datenmodell-Entscheidungen selbst getroffen (Öffnungszeiten, Löschregeln, Enums, IDs).
+
+**Getestet:** `./mvnw verify` grün (13 Tests: 5 Smoke, 8 Schema). Nicht getestet: Migration gegen eine bestehende
+Datenbank mit Daten (es gibt noch keine).
+
+**Nächste Schritte:**
+- PRs für INT-5, INT-7, INT-8, INT-10 in Gitea anlegen und reviewen lassen; danach INT-6 (Compose mit Dockerfiles).
