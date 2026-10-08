@@ -352,7 +352,7 @@ und Installation als PWA in einem echten Browser.
 - Wofür: Implementierung und Tests erstellt.
 - Selbst geprüft/angepasst: Story übernommen, Ergebnis im PR zu prüfen.
 
-**Getestet:** `./mvnw verify` grün (Smoke 5, Schema 8, Auth 8). Nicht getestet: Login gegen die Demo-Nutzer im laufenden Docker-Stack (INT-11 noch nicht auf main).
+**Getestet:** `./mvnw verify` grün (Smoke 5, Schema 8, Auth 8, Seed 2). Nach Merge von INT-11 im Docker-Stack: Login mit `admin@demo.mci.local` liefert Token, `/me` liefert Admin, falsches Passwort 401.
 
 **Nächste Schritte:**
 - INT-13 (Login-Seite im Frontend).

@@ -135,6 +135,7 @@ Status: 🔵 Review · Zuständig: Maksym · Branch: maksymgulenko/int-12-backen
 - Erledigt: `SecurityConfig`: Login, Health, Swagger öffentlich; `/api/v1/admin/**` nur ADMIN; Rest angemeldet; `@EnableMethodSecurity` für `@PreAuthorize` in späteren Stories; Swagger-Schema „bearer“.
 - Erledigt: Einheitliche Fehlermeldung „E-Mail oder Passwort ist falsch.“ (Problem Details, 401) für falsches Passwort, unbekannte E-Mail und deaktiviertes Konto; Dummy-Hash-Prüfung gegen Timing-Unterschiede.
 - Getestet: `AuthIntegrationTest` (8 Tests: Login ok inkl. Groß-/Kleinschreibung der E-Mail, falsch, unbekannt, inaktiv, leer = 400, ohne Token 401, manipuliertes Token 401, `/me`, Admin-Bereich 403 für User/Student). `./mvnw verify` grün.
+- Getestet (08.10., nach Merge von INT-11): im Docker-Stack Login `admin@demo.mci.local` über nginx → Token, `/me` liefert Admin, falsches Passwort 401; `./mvnw verify` 23 Tests grün.
 - Achtung: Admin-Endpunkte in späteren Stories unter `/api/v1/admin/...` anlegen, dann greift die Rollenprüfung automatisch. Student-Einschränkung auf `student_bookable` gehört in die Fach-Services (INT-19/24).
 - Achtung: Kein Refresh-Token und kein Logout-Endpunkt (Token läuft nach 12 h ab; Logout = Token im Frontend löschen, INT-13).
 
