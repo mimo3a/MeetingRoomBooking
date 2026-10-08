@@ -251,3 +251,34 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Branch-Schutz für main setzen, Analyse-PDF ablegen; danach INT-7 (Spring-Boot-Skeleton).
+
+---
+
+## 2026-10-08 · Maksym · INT-6 (Docker Compose), PRs für INT-5/7/8/10
+
+**Dauer:** ca. 1 h · **Branch:** maksymgulenko/int-6-docker-compose-postgresql-backend-frontend-mailhog · **Commits/PR:** PRs #3–#6 angelegt, INT-6 siehe Branch
+**KI:** Claude Code
+
+**Ziel:** `docker compose up` startet die ganze Anwendung; PRs für die erledigten Stories anlegen.
+
+**Gemacht:**
+- PRs in Gitea: #3 (INT-5), #4 (INT-7), #5 (INT-10, basiert auf #4), #6 (INT-8). Noch nicht gemergt (Review durch zweite Person ausstehend).
+- Dockerfiles für Backend und Frontend, nginx-Konfiguration, `docker-compose.yml` mit vier Diensten und Healthchecks.
+- README um Schnellstart und lokale Entwicklung ergänzt.
+
+**Entscheidungen:**
+- Frontend im Container als statischer Build über nginx (nicht Vite-Dev-Server), damit Service Worker und Caching wie im Betrieb funktionieren. In CLAUDE.md eingetragen: nein (kein Architekturwechsel).
+
+**Probleme / Erkenntnisse:**
+- Temurin-JRE-Image hat kein curl/wget; Healthcheck per bash `/dev/tcp`.
+- Mailhog nur amd64; läuft auf Apple Silicon per Emulation.
+
+**KI-Einsatz:**
+- Wofür: Docker-Dateien und README erstellt, Stack gestartet und geprüft, PRs über die Gitea-Weboberfläche angelegt.
+- Selbst geprüft/angepasst: in Gitea angemeldet; Merge der PRs bleibt bei Maksym bzw. nach Review.
+
+**Getestet:** `docker compose up --build` mit allen Endpunkten (siehe TASKS.md INT-6). Nicht getestet: Service Worker in echtem Browser, Start auf Windows.
+
+**Nächste Schritte:**
+- PRs #3–#6 reviewen und mergen (Reihenfolge #3, #4, #5, #6), danach PR für INT-6.
+- Branch-Schutz main, Analyse-PDF (INT-5).

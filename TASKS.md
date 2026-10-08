@@ -63,8 +63,15 @@ Status: 🟡 In Arbeit · Zuständig: Maksym · Branch: maksymgulenko/int-5-repo
 - Achtung: Variablennamen in `.env.example` sind die Vorgabe für `application.yml` (INT-7) und `docker-compose.yml` (INT-6); bei Änderungen beide nachziehen.
 
 ### INT-6 · Docker Compose: PostgreSQL, Backend, Frontend, Mailhog
-Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 1
-- (noch keine Notizen)
+Status: 🔵 Review · Zuständig: Maksym · Branch: maksymgulenko/int-6-docker-compose-postgresql-backend-frontend-mailhog (enthält INT-5, INT-7, INT-8, INT-10) · Backend · Must · Sprint 1
+- Erledigt: `docker-compose.yml` mit `postgres` (16-alpine, Volume `pgdata`, Healthcheck), `backend` (wartet auf gesunde DB, Healthcheck auf `/actuator/health`), `frontend` (nginx, Port 5173), `mailhog` (Web-UI 8025). Ohne `.env` lauffähig (Defaults).
+- Erledigt: `backend/Dockerfile` (Temurin 21, Multi-Stage, eigener Nutzer), `frontend/Dockerfile` (Node 22 Build → nginx), `frontend/nginx.conf` (SPA-Fallback, `/api/` → backend:8080, kein Cache für `sw.js`/Manifest).
+- Erledigt: README mit Schnellstart, Adressen, lokaler Entwicklung und Tests.
+- Getestet (08.10.): `docker compose up --build` → alle Dienste laufen, Health UP, Swagger 200, Frontend 200, SPA-Fallback 200, `/api/v1/rooms` über nginx 401 (erwartet, kein Login), Mailhog 200, Flyway V1+V2 erfolgreich.
+- Achtung: `btree_gist` legt Flyway an; das klappt, weil der Compose-DB-Nutzer Superuser ist. Auf einem Server mit eingeschränktem Nutzer muss die Extension vorab ein Admin anlegen.
+- Achtung: Mailhog gibt es nur als amd64-Image (auf Apple Silicon per Emulation). Falls Probleme: Mailpit (`axllent/mailpit`) ist ein kompatibler Ersatz (gleiche Ports) – Teamentscheidung.
+- Achtung: Branch enthält die noch offenen PRs #3–#6; erst diese mergen, dann zeigt der INT-6-PR nur die eigenen Änderungen.
+- Achtung: Service Worker auch über nginx im eingebetteten Testbrowser nicht registrierbar; in Chrome/Safari **nicht getestet** (siehe INT-8).
 
 ### INT-7 · Spring-Boot-Skeleton mit Modulstruktur, Flyway, OpenAPI, Konfiguration
 Status: 🔵 Review · Zuständig: Maksym · Branch: maksymgulenko/int-7-spring-boot-skeleton-mit-modulstruktur-flyway-openapi · Backend · Must · Sprint 1
