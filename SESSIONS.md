@@ -282,3 +282,33 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - PRs #3–#6 reviewen und mergen (Reihenfolge #3, #4, #5, #6), danach PR für INT-6.
 - Branch-Schutz main, Analyse-PDF (INT-5).
+
+---
+
+## 2026-10-08 · Maksym · Sprint 1 abgeschlossen (Merge INT-5/6/7/8/10)
+
+**Dauer:** ca. 0,5 h · **Branch:** maksymgulenko/sprint-1-status · **Commits/PR:** PR #3 und #7 gemergt (#4–#6 dadurch geschlossen)
+**KI:** Claude Code
+
+**Ziel:** Alle PRs von heute mergen und `main` prüfen.
+
+**Gemacht:**
+- PR #3 (INT-5) und PR #7 (INT-6, enthielt INT-7, INT-8, INT-10) in Gitea gemergt (Maksym).
+- Gitea meldete Konflikte in SESSIONS.md/TASKS.md, weil es `merge=union` aus `.gitattributes` serverseitig nicht anwendet und mit veralteter Merge-Basis rechnet; gelöst durch Merge von `main` in den Branch.
+- TASKS.md: INT-6, INT-7, INT-10 auf ✅; Linear ebenso auf Done.
+
+**Entscheidungen:**
+- Keine.
+
+**Probleme / Erkenntnisse:**
+- Gitea-Konfliktprüfung ignoriert `merge=union`: bei Konflikten in SESSIONS.md vorher `main` in den eigenen Branch mergen (lokal löst Git das automatisch) und pushen.
+
+**KI-Einsatz:**
+- Wofür: Konfliktursache gefunden, Branches angeglichen, `main` geprüft, Status in TASKS.md und Linear nachgezogen.
+- Selbst geprüft/angepasst: Merges in Gitea selbst durchgeführt.
+
+**Getestet:** auf `main`: `./mvnw verify` (13 Tests grün), `npm run lint`, `npm test` (3 grün), `npm run build`, `docker compose up --build` (alle Dienste gesund, Health UP, Frontend 200).
+
+**Nächste Schritte:**
+- INT-5: Branch-Schutz main, Analyse-PDF. INT-8: Service Worker in Chrome prüfen.
+- Team: Stories für den Zwischenstand verteilen (INT-11, 12, 13, 15, 19, 21).
