@@ -363,3 +363,34 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - INT-12 (Login mit JWT), damit die Testnutzer sich anmelden können.
+
+---
+
+## 2026-10-08 · Maksym · Sitzungsende (Stand nach Merge INT-11, INT-12)
+
+**Dauer:** ca. 0,25 h · **Branch:** maksymgulenko/sitzungsende-2026-10-08 · **Commits/PR:** PR #9 und #10 gemergt
+**KI:** Claude Code
+
+**Ziel:** Stand festhalten, Status nachziehen.
+
+**Gemacht:**
+- PR #9 (INT-11) und #10 (INT-12) gemergt; INT-12 in TASKS.md auf ✅, Linear INT-11 und INT-12 auf Done.
+- Login lokal mit `docker compose up --build` und Swagger getestet (Maksym): funktioniert.
+
+**Entscheidungen:**
+- Keine.
+
+**Probleme / Erkenntnisse:**
+- Keine neuen.
+
+**KI-Einsatz:**
+- Wofür: Status in TASKS.md, SESSIONS.md und Linear nachgezogen, Anleitung zum lokalen Testen.
+- Selbst geprüft/angepasst: Login selbst getestet.
+
+**Getestet:** Login über Swagger (Maksym). Keine Codeänderung in dieser Sitzung.
+
+**Nächste Schritte:**
+- INT-13 Login-Seite im Frontend (für Zwischenstand 14.10.).
+- INT-5: Branch-Schutz main, Analyse-PDF. INT-8: Service Worker in Chrome prüfen.
+- Seed-Daten: Adressen MCI II–IV und Raumnamen mit echten Daten abgleichen.
+- Team: offene Stories für Sprint 2 verteilen (INT-15 bis INT-21).
