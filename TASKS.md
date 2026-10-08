@@ -118,8 +118,13 @@ Status: ✅ Fertig · Zuständig: Maksym · Branch: maksymgulenko/int-10-datenba
 - Achtung: Verletzung des Exclusion Constraints kommt als `DataIntegrityViolationException` mit Name `ex_booking_no_overlap`; INT-24 muss sie in 409 mit Alternativen übersetzen.
 
 ### INT-11 · Seed-Daten: MCI-Gebäude, Räume, Tags, Testnutzer, Beispielbuchungen
-Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 1
-- (noch keine Notizen)
+Status: 🔵 Review · Zuständig: Maksym · Branch: maksymgulenko/int-11-seed-daten-mci-gebaude-raume-tags-testnutzer · Backend · Must · Sprint 1
+- Erledigt: `config/DemoDataSeeder` (`ApplicationRunner`, nur Profile `dev`/`demo`): MCI I–IV mit Stockwerken und Öffnungszeiten (Mo–Fr 7–22, Sa 8–18), 15 Räume (6 DIGITAL, 4 KEYBOX, 5 OPEN, 8 für Students buchbar), Tags Beamer/Whiteboard/Videokonferenz, 5 Testnutzer (1 Admin, 2 User, 2 Students, Passwort `demo1234`), 13 Buchungen (vergangen: COMPLETED/RELEASED/CANCELLED, zukünftig: RESERVED), Zeiten relativ zu „heute“ in Europe/Vienna.
+- Erledigt: Idempotent (existiert ein Gebäude, wird nichts angelegt). Compose startet das Backend mit `SPRING_PROFILES_ACTIVE=dev`; README mit Testnutzern.
+- Getestet: `DemoDataSeederTest` (Inhalt + zweiter Lauf ohne Duplikate), `./mvnw verify` 15 Tests grün; `docker compose up` → „Demo-Daten angelegt: 4 Gebäude, 15 Räume, 5 Nutzer, 13 Buchungen“, nach Neustart „Seed übersprungen“, Zählung in der DB unverändert.
+- Achtung: Adressen MCI II–IV und Raumnamen sind Annahmen, bitte mit echten MCI-Daten abgleichen.
+- Achtung: Boxcodes (KEYBOX) werden erst mit INT-35 (Verschlüsselung) gesetzt; `key_pickup_info` ist gefüllt.
+- Achtung: Bestehende Docker-Volumes mit leerer DB bekommen die Daten beim nächsten Start; wer alte Daten hat: `docker compose down -v`.
 
 ## 02 Auth & Rollen
 

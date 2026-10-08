@@ -329,6 +329,21 @@ und Installation als PWA in einem echten Browser.
 
 **Entscheidungen:**
 - JWT über den Spring-Security-Resource-Server (Nimbus) statt einer Zusatzbibliothek; Token-Gültigkeit 12 h, kein Refresh-Token im MVP. In CLAUDE.md eingetragen: nein (Story-Detail).
+## 2026-10-08 · Maksym · INT-11 (Seed-Daten)
+
+**Dauer:** ca. 0,5 h · **Branch:** maksymgulenko/int-11-seed-daten-mci-gebaude-raume-tags-testnutzer · **Commits/PR:** siehe Branch
+**KI:** Claude Code
+
+**Ziel:** Demo-Daten, damit Login, Raumliste und Timeline für den Zwischenstand etwas zeigen.
+
+**Gemacht:**
+- `DemoDataSeeder` für Profile dev/demo: Gebäude, Stockwerke, Öffnungszeiten, 15 Räume, Tags, 5 Testnutzer, 13 Buchungen.
+- Compose startet mit Profil `dev`; README und `.env.example` ergänzt.
+- Test für Inhalt und Idempotenz.
+
+**Entscheidungen:**
+- Java-Seeder statt Flyway-Migration, weil Passwörter gehasht und Buchungszeiten relativ zu „heute“ berechnet werden. In CLAUDE.md eingetragen: nein (Story-Detail).
+- Ein gemeinsames Dev-Passwort `demo1234` für alle Testnutzer.
 
 **Probleme / Erkenntnisse:**
 - Keine.
@@ -341,3 +356,10 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - INT-13 (Login-Seite im Frontend).
+- Wofür: Seeder, Test und Doku erstellt, Start in Docker zweimal geprüft.
+- Selbst geprüft/angepasst: Story übernommen; Adressen/Raumnamen noch mit echten MCI-Daten abzugleichen.
+
+**Getestet:** `./mvnw verify` (15 Tests grün); `docker compose up --build` mit Neustart (Seed einmal angelegt, danach übersprungen).
+
+**Nächste Schritte:**
+- INT-12 (Login mit JWT), damit die Testnutzer sich anmelden können.
