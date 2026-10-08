@@ -1,0 +1,43 @@
+@import 'tailwindcss';
+
+/*
+ * Design-Tokens. Statusfarben: Text auf Hintergrund jeweils Kontrast ≥ 7:1 (WCAG AA verlangt 4,5:1).
+ * Farbe ist nie das einzige Merkmal: Status immer mit Icon und Text anzeigen (StatusBadge).
+ */
+@theme {
+  --color-brand: #003a5d;
+  --color-brand-contrast: #ffffff;
+
+  --color-status-free: #14532d;
+  --color-status-free-bg: #dcfce7;
+  --color-status-reserved: #713f12;
+  --color-status-reserved-bg: #fef9c3;
+  --color-status-occupied: #7f1d1d;
+  --color-status-occupied-bg: #fee2e2;
+
+  --color-focus: #1d4ed8;
+}
+
+html {
+  /* rem-basierte Schriftgrößen folgen der Browser-Einstellung */
+  font-size: 100%;
+}
+
+body {
+  @apply min-w-[360px] bg-white text-slate-900 antialiased;
+}
+
+/* Sichtbarer Fokus für Tastaturbedienung */
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
