@@ -64,8 +64,17 @@ Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint
 - (noch keine Notizen)
 
 ### INT-7 · Spring-Boot-Skeleton mit Modulstruktur, Flyway, OpenAPI, Konfiguration
-Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 1
-- (noch keine Notizen)
+Status: 🔵 Review · Zuständig: Maksym · Branch: maksymgulenko/int-7-spring-boot-skeleton-mit-modulstruktur-flyway-openapi · Backend · Must · Sprint 1
+- Erledigt: Maven-Projekt `backend/` (Spring Boot 3.5.16, Java 21, Maven-Wrapper 3.9.11), Basis-Package `at.mci.meetingroombooking` mit `identity`, `facility`, `booking`, `roomstate`, `devices`, `notification`, `analytics`, `config` (je `package-info.java`).
+- Erledigt: Abhängigkeiten Web, Security, Data JPA, Validation, Actuator, Flyway (+ PostgreSQL-Modul), PostgreSQL-Treiber, springdoc 2.8.17, ShedLock 7.10.1 (JDBC), Testcontainers.
+- Erledigt: `application.yml` mit allen `booking.*`/`devices.*`-Parametern (Env-Variablen wie in `.env.example`), gebunden an `BookingProperties` und `DevicesProperties`; `ddl-auto=validate`, `open-in-view=false`, Hibernate/Jackson in UTC; Platzhalter `app.jwt`, `app.encryption-key`, `app.vapid`.
+- Erledigt: `SecurityConfig` (zustandslos, Health/Swagger öffentlich, sonst 401), `OpenApiConfig`, `SchedulingConfig` (`@EnableScheduling`, ShedLock mit DB-Zeit).
+- Erledigt: `V1__init.sql`: Extension `btree_gist`, Tabelle `shedlock`.
+- Erledigt: `ApplicationSmokeTest` (Testcontainers, postgres:16-alpine): Health UP, Swagger-UI/API-Docs öffentlich, `/api/v1/**` ohne Login 401, Migration angewendet, Konfig-Defaults = CLAUDE.md. `./mvnw verify` lokal grün (5 Tests).
+- Achtung: Swagger-UI unter `/swagger-ui` (leitet auf `/swagger-ui/index.html`), API-Doku unter `/v3/api-docs`.
+- Achtung: Beim Start loggt Spring ein generiertes Passwort (Standard-UserDetailsService); verschwindet mit dem eigenen Login in INT-12.
+- Achtung: Start ohne Docker nur mit laufender lokaler PostgreSQL (`DB_URL` etc.); Compose folgt in INT-6. Tests brauchen laufendes Docker.
+- Achtung: Lokal ist JDK 25 installiert; Build zielt per `<java.version>21</java.version>` auf Java 21 (release 21). Mit JDK 21 nicht getestet.
 
 ### INT-8 · Vite/React/TypeScript-Skeleton mit Tailwind, Radix, PWA-Grundgerüst
 Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprint 1

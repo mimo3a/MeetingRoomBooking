@@ -1,2 +1,6 @@
 # Protokoll: gleichzeitig angehängte Einträge mehrerer Personen ohne Merge-Konflikt zusammenführen
 SESSIONS.md merge=union
+
+# Maven-Wrapper: Skript für Windows mit CRLF, für Unix mit LF
+backend/mvnw text eol=lf
+backend/mvnw.cmd text eol=crlf

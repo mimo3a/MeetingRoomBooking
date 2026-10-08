@@ -130,3 +130,35 @@ Linear bei INT-50 sichtbar. Spiegel-Workflow: erster Lauf grün (Run 37200488316
 **Nächste Schritte:**
 - Team in Linear einladen, Anleitung verschicken, Branch-Schutz für main aktivieren (Josef).
 - Sprint 1 am Montag starten: INT-5 bis INT-8 parallel, danach INT-10 und INT-12.
+
+---
+
+## 2026-10-08 · Maksym · INT-7 (Spring-Boot-Skeleton)
+
+**Dauer:** ca. 1 h · **Branch:** maksymgulenko/int-7-spring-boot-skeleton-mit-modulstruktur-flyway-openapi · **Commits/PR:** siehe Branch
+**KI:** Claude Code
+
+**Ziel:** Lauffähiges Backend-Grundgerüst, auf dem Schema (INT-10), Login (INT-12) und Raum-CRUD (INT-15) aufbauen.
+
+**Gemacht:**
+- Maven-Projekt mit Spring Boot 3.5.16, Java 21, Maven-Wrapper; Packages nach CLAUDE.md-Architektur.
+- `application.yml` mit allen Konfigurationsparametern, typisiert als `BookingProperties`/`DevicesProperties`.
+- Security-Grundkonfiguration, OpenAPI-Info, Scheduling mit ShedLock, `V1__init.sql` (btree_gist, shedlock).
+- Smoke-Test mit Testcontainers.
+
+**Entscheidungen:**
+- Spring Boot 3.5.x (letzte 3er-Linie) statt 4.x, weil CLAUDE.md 3.x festlegt. Basis-Package `at.mci.meetingroombooking`.
+- ShedLock-Tabelle schon in V1, damit Scheduling ab sofort funktioniert. In CLAUDE.md eingetragen: nein (kein Architekturwechsel).
+
+**Probleme / Erkenntnisse:**
+- Ohne eigene Entry-Point-Konfiguration liefert Spring Security 403 statt 401; per `HttpStatusEntryPoint` auf 401 gesetzt.
+
+**KI-Einsatz:**
+- Wofür: Grundgerüst, Konfiguration und Smoke-Test erstellt, Versionen recherchiert.
+- Selbst geprüft/angepasst: Code durchgesehen, Build lokal ausgeführt.
+
+**Getestet:** `./mvnw verify` lokal grün (5 Tests, Testcontainers mit PostgreSQL 16). Nicht getestet: Start
+gegen eine dauerhaft laufende lokale PostgreSQL, Build mit JDK 21.
+
+**Nächste Schritte:**
+- INT-10 (Schema und Entities) auf diesem Branch-Stand aufbauen; INT-6 (Compose), INT-8 (Frontend).
