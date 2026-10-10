@@ -422,3 +422,43 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - INT-13 Login-Seite im Frontend; Teammitglieder für Reviews einplanen.
+
+---
+
+## 2026-10-10 · Patrick · INT-15 (CRUD-API Gebäude, Stockwerke, Räume)
+
+**Dauer:** ca. 3 h · **Branch:** lp4650/int-15-backend-crud-api-fur-gebaude-stockwerke-raume-inkl · **Commits/PR:** noch nicht gepusht
+**KI:** Claude Code
+
+**Ziel:** Admin-CRUD für Gebäude, Stockwerke und Räume inkl. Zugangsart und Student-Flag sowie Lese-Endpunkte für alle Rollen, für den Zwischenstand am 14.10.
+
+**Gemacht:**
+- Repo geklont, Branch angelegt, INT-15 und INT-16 in Linear auf In Progress.
+- Endpunkte `GET /api/v1/buildings`, `/rooms`, `/rooms/{id}` und Admin-CRUD unter `/api/v1/admin/buildings`, `/floors`, `/rooms` mit Services, DTOs und OpenAPI-Beispielen (Package `facility`).
+- Validierung mit 400 und `errors` pro Feld; dafür `config/ApiExceptionHandler` erweitert und `InvalidFieldException` angelegt.
+- Löschregeln: Raum/Gebäude mit aktiven Buchungen 409, sonst `active=false`; Stockwerk nur ohne Räume.
+- Platzhalter für andere Stories: `SecretCipher`/`PlaceholderSecretCipher` (INT-35), `TODO(INT-16)` für die Tag-Zuordnung, `TODO(INT-19)` für die Raumsuche.
+- `FacilityIntegrationTest` mit 14 Tests inkl. N+1-Prüfung.
+
+**Entscheidungen:**
+- Boxcode vorläufig genau 4 Ziffern, Länge im Team klären. In CLAUDE.md eingetragen: ja (Offene Fragen).
+- DELETE deaktiviert immer (auch ohne Buchungshistorie), entsprechend „deaktivieren statt löschen“ aus INT-10. In CLAUDE.md eingetragen: nein (steht in TASKS.md).
+- Fehlerformat: `ApiExceptionHandler` erweitert `ResponseEntityExceptionHandler`, Feldfehler als `errors`, DB-Konflikte als 409. Gilt für das ganze Backend. In CLAUDE.md eingetragen: nein (steht in TASKS.md, im Review bestätigen).
+- Commit als `Part of INT-15`, bis die Verschlüsselung mit INT-35 kommt.
+
+**Probleme / Erkenntnisse:**
+- Lokal kein Java im PATH; JDK unter `~/.jdks/corretto-24.0.2`, Build mit `JAVA_HOME=~/.jdks/corretto-24.0.2 ./mvnw verify`.
+- VS Code zeigt falsche Fehler („text blocks are not supported in -source 8“), Maven baut fehlerfrei; Java-Erweiterung hat das Projekt nicht richtig importiert.
+- Die Änderung an `ApiExceptionHandler.java` wurde einmal direkt nach dem Speichern auf den alten Stand zurückgesetzt (Ursache unklar, evtl. Editor/Auto-Save); nach erneutem Schreiben blieb sie.
+- Erster `docker compose up --build` dauert mehrere Minuten (Maven-Abhängigkeiten im Container, ohne Ausgabe wegen `-q`).
+
+**KI-Einsatz:**
+- Wofür: Projektdateien und Linear-Stories gelesen, Endpunkte, Services, DTOs und Tests erstellt, Tests ausgeführt und Fehler behoben, Stack per curl geprüft, TASKS.md und SESSIONS.md geschrieben.
+- Selbst geprüft/angepasst: Umfang auf INT-15 begrenzt und Platzhalter für andere Stories festgelegt, Boxcode-Länge vorläufig auf 4 Ziffern gesetzt, Build lokal ausgeführt, Testergebnis (37 Tests grün) und Prüfung gegen den laufenden Stack kontrolliert.
+
+**Getestet:** `./mvnw verify` 37 Tests grün (davon 14 neu). `docker compose up --build` mit Demo-Daten: Login als Admin/User/Student, Gebäude- und Raumlisten, Student-Filter, Boxcode nur für Admin, 403 im Admin-Bereich für User, 400 mit `errors`, Swagger. Nicht getestet: Build mit JDK 21, Swagger-UI im Browser durchgeklickt.
+
+**Nächste Schritte:**
+- Commit, Push, Pull Request in Gitea, Review durch eine zweite Person.
+- Boxcode-Länge im Team klären; INT-35 ersetzt den Platzhalter, danach INT-15 abschließen.
+- INT-16 (Tag-Verwaltung).

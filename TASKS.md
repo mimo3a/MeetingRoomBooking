@@ -154,12 +154,26 @@ Status: ⬜ Offen · Zuständig: – · Branch: – · Backend/Frontend · Shoul
 ## 03 Gebäude- & Raumverwaltung (Admin)
 
 ### INT-15 · Backend: CRUD-API für Gebäude, Stockwerke, Räume inkl. Zugangsart und Student-Flag
-Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 2
-- (noch keine Notizen)
+Status: 🟡 In Arbeit · Zuständig: Patrick · Branch: lp4650/int-15-backend-crud-api-fur-gebaude-stockwerke-raume-inkl · Backend · Must · Sprint 2
+- Erledigt (10.10.): Für alle Rollen `GET /api/v1/buildings` (aktive Gebäude mit Stockwerken und Öffnungszeiten), `GET /api/v1/rooms`, `GET /api/v1/rooms/{id}` (`FacilityController`). Nur aktive Räume in aktiven Gebäuden; Students sehen nur `student_bookable`-Räume, andere ergeben 404.
+- Erledigt (10.10.): Nur ADMIN `GET/POST/PUT/DELETE /api/v1/admin/buildings`, `/floors` (optional `?buildingId=`), `/rooms` (`AdminBuildingController`, `AdminFloorController`, `AdminRoomController`), Logik in `BuildingService`, `FloorService`, `RoomService`.
+- Erledigt (10.10.): `RoomResponse` mit allen festen Feldern, `accessType`, `studentBookable`, `keyPickupInfo`, Tags und abweichenden Öffnungszeiten; `keyboxPin` nur in Admin-Antworten. PUT ersetzt den Raum bzw. das Gebäude vollständig inkl. Öffnungszeiten.
+- Erledigt (10.10.): Validierung per Bean Validation plus `InvalidFieldException` für feldübergreifende Regeln (Boxcode nur bei KEYBOX, Öffnungszeit Ende > Beginn, ein Eintrag pro Wochentag); Antwort 400 mit `errors` (Feld → Meldung).
+- Erledigt (10.10.): DELETE Raum: mit aktiven Buchungen (RESERVED/CHECKED_IN, `end_ts` in der Zukunft) 409, sonst `active=false`. DELETE Gebäude: gleiche Regel. DELETE Stockwerk: nur ohne Räume (sonst 409). Doppelte Namen/Ebenen: 409.
+- Erledigt (10.10.): Raumlisten per `@EntityGraph` (Stockwerk, Gebäude, Tags), Öffnungszeiten mit einer Zusatzabfrage (`OwnedOpeningHours`); OpenAPI mit Beispielen an allen DTOs und Antwortcodes.
+- Getestet (10.10.): `FacilityIntegrationTest` (14 Tests, u. a. N+1-Prüfung per Hibernate-Statistik: 18 Räume ≤ 2 Statements); `./mvnw verify` 37 Tests grün. `docker compose up --build` mit Demo-Daten: 4 Gebäude, 15 Räume für User ohne Boxcode, 8 für Student, Admin-Bereich als User 403, ungültiger Raum 400 mit `errors`, alle 9 Pfade in Swagger.
+- Offen: Boxcode wird noch **unverschlüsselt** gespeichert (`PlaceholderSecretCipher`, `TODO(INT-35)`); Kriterium „verschlüsselt gespeichert“ erst mit INT-35 erfüllt, daher noch nicht ✅.
+- Achtung: Boxcode vorläufig genau 4 Ziffern; Länge steht nirgends fest, im Team klären (siehe CLAUDE.md „Offene Fragen“).
+- Achtung: `config/ApiExceptionHandler` erweitert jetzt `ResponseEntityExceptionHandler` (gilt für das ganze Backend): Validierungsfehler mit `errors`, `InvalidFieldException` → 400, `DataIntegrityViolationException` → 409 statt 500.
+- Achtung: DELETE deaktiviert immer, auch Räume/Gebäude ohne jede Buchung; endgültiges Löschen gibt es nicht. Deaktivierte Räume/Gebäude sieht nur der Admin und kann sie per PUT (`active: true`) wieder aktivieren.
+- Achtung: Das Gebäude eines Stockwerks kann nach dem Anlegen nicht geändert werden (400); Räume können per PUT auf ein anderes Stockwerk verschoben werden.
+- Achtung: Lokal kein Java im PATH; gebaut und getestet mit `JAVA_HOME=~/.jdks/corretto-24.0.2 ./mvnw verify`. Mit JDK 21 nicht getestet.
+- KI: Claude Code (Implementierung, Tests, Prüfung gegen den Docker-Stack).
 
 ### INT-16 · Backend: Tag-Verwaltung (Kernset + Admin-Tags)
-Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 2
-- (noch keine Notizen)
+Status: ⬜ Offen · Zuständig: Patrick · Branch: – · Backend · Must · Sprint 2
+- In Linear bereits auf In Progress (10.10.), inhaltlich noch nichts gemacht.
+- Achtung (Patrick, 10.10.): Platzhalter `TODO(INT-16)` in `facility/RoomRequest` und `RoomService.apply` für die Tag-Zuordnung über das Raum-Update. `TagResponse` und das Laden der Tags in Raumlisten gibt es schon (INT-15).
 
 ### INT-17 · Frontend: Admin-Bereich Gebäude/Stockwerke/Räume mit Formularen
 Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprint 2
@@ -173,7 +187,7 @@ Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprin
 
 ### INT-19 · Backend: Raumsuche mit Filtern und berechnetem Status
 Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 2
-- (noch keine Notizen)
+- Achtung (Patrick, 10.10.): `GET /api/v1/rooms` gibt es seit INT-15 ohne Filter (`FacilityController`, `RoomRepository.findVisible`, `TODO(INT-19)`); dort erweitern. Student-Filter auf `student_bookable` ist schon umgesetzt.
 
 ### INT-20 · Backend: Timeline-Endpoint pro Raum und pro Gebäude
 Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 3
@@ -243,7 +257,7 @@ Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprin
 
 ### INT-35 · Backend: PIN-Generierung, verschlüsselte Speicherung, Zugangsinfo je Zugangsart, DoorSystemGateway
 Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 5
-- (noch keine Notizen)
+- Achtung (Patrick, 10.10.): Interface `config/SecretCipher` gibt es seit INT-15; `PlaceholderSecretCipher` speichert den Boxcode bisher unverschlüsselt (`TODO(INT-35)`). Durch eine AES-GCM-Implementierung ersetzen, dann ist auch INT-15 fertig. Bereits gespeicherte Boxcodes müssen dabei verschlüsselt werden.
 
 ### INT-36 · Türsystem-Simulator im Admin-Bereich und PIN-Übergabe-Pop-up
 Status: ⬜ Offen · Zuständig: – · Branch: – · Backend/Frontend · Must · Sprint 5
