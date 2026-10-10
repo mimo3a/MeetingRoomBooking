@@ -422,3 +422,35 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - INT-13 Login-Seite im Frontend; Teammitglieder für Reviews einplanen.
+
+---
+
+## 2026-10-10 · Oleksandr · INT-20 (Timeline-Endpoint pro Raum und pro Gebäude)
+
+**Dauer:** ca. 0,5 h · **Branch:** oleksandrdemianov/int-20-backend-timeline-endpoint-pro-raum-und-pro-gebaude · **Commits/PR:** siehe Branch, PR noch offen
+**KI:** Claude Code
+
+**Ziel:** Backend-Endpunkte für die Timeline (Raum: Tag/Woche, Gebäude: Tagesübersicht) laut Akzeptanzkriterien.
+
+**Gemacht:**
+- `GET /api/v1/rooms/{id}/timeline?date=&days=1|7` und `GET /api/v1/buildings/{id}/timeline?date=` (`TimelineController`, `TimelineService`, Antwort-Records im Package `booking`).
+- Abfragen: `BookingRepository.findTimelineRows` (Projektion, eine Abfrage für alle Räume), `RoomRepository.findActiveById`/`findActiveByBuilding`, `OpeningHoursRepository.findForBuildingAndRooms`.
+- `TimelineIntegrationTest` mit 9 Tests.
+
+**Entscheidungen:**
+- `date` = Kalendertag in Europe/Vienna, alle Zeitpunkte in der Antwort UTC. In CLAUDE.md eingetragen: nein.
+- Fremde Buchungen: nur Zeitraum, `status` und `mine=false`, keine `id`, keine Personendaten. Sichtbar: RESERVED mit laufender Frist, CHECKED_IN, COMPLETED. In CLAUDE.md eingetragen: nein – Annahmen stehen in TASKS.md und sind im Review zu bestätigen.
+- Students: nicht freigegebene Räume liefern 404 bzw. fehlen in der Gebäudeübersicht (CLAUDE.md „ausgeblendet“).
+
+**Probleme / Erkenntnisse:**
+- Das Kriterium „50 Räume und 500 Buchungen (Seed)“ passt nicht zum Demo-Seed (15 Räume, 13 Buchungen); der Test legt die Menge selbst an, der Seed blieb unverändert.
+
+**KI-Einsatz:**
+- Wofür: Implementierung, Tests und diesen Eintrag erstellt.
+- Selbst geprüft/angepasst: noch offen – Code vor dem Commit lesen und Annahmen prüfen.
+
+**Getestet:** `./mvnw verify` grün (32 Tests: Smoke 5, Schema 8, Auth 8, Seed 2, Timeline 9). Der Lasttest im `TimelineIntegrationTest` (50 Räume, 500 Buchungen) prüft 4 SQL-Statements und < 200 ms. Nicht getestet: laufender Docker-Stack, Swagger-UI.
+
+**Nächste Schritte:**
+- Pull Request in Gitea anlegen, Code gegenlesen, Review durch zweite Person.
+- INT-23 (Frontend-Timeline) kann auf diesen Endpunkten aufbauen.
