@@ -427,7 +427,7 @@ und Installation als PWA in einem echten Browser.
 
 ## 2026-10-10 · Oleksandr · INT-20 (Timeline-Endpoint pro Raum und pro Gebäude)
 
-**Dauer:** ca. 0,5 h · **Branch:** oleksandrdemianov/int-20-backend-timeline-endpoint-pro-raum-und-pro-gebaude · **Commits/PR:** siehe Branch, PR noch offen
+**Dauer:** ca. 0,5 h · **Branch:** oleksandrdemianov/int-20-backend-timeline-endpoint-pro-raum-und-pro-gebaude · **Commits/PR:** ebf6abc, PR #15
 **KI:** Claude Code
 
 **Ziel:** Backend-Endpunkte für die Timeline (Raum: Tag/Woche, Gebäude: Tagesübersicht) laut Akzeptanzkriterien.
@@ -452,5 +452,5 @@ und Installation als PWA in einem echten Browser.
 **Getestet:** `./mvnw verify` grün (32 Tests: Smoke 5, Schema 8, Auth 8, Seed 2, Timeline 9). Der Lasttest im `TimelineIntegrationTest` (50 Räume, 500 Buchungen) prüft 4 SQL-Statements und < 200 ms. Nicht getestet: laufender Docker-Stack, Swagger-UI.
 
 **Nächste Schritte:**
-- Pull Request in Gitea anlegen, Code gegenlesen, Review durch zweite Person.
+- PR #15: Code gegenlesen, Review und Genehmigung durch zweite Person.
 - INT-23 (Frontend-Timeline) kann auf diesen Endpunkten aufbauen.
