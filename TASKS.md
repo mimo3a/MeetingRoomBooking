@@ -161,19 +161,25 @@ Status: 🟡 In Arbeit · Zuständig: Patrick · Branch: lp4650/int-15-backend-c
 - Erledigt (10.10.): Validierung per Bean Validation plus `InvalidFieldException` für feldübergreifende Regeln (Boxcode nur bei KEYBOX, Öffnungszeit Ende > Beginn, ein Eintrag pro Wochentag); Antwort 400 mit `errors` (Feld → Meldung).
 - Erledigt (10.10.): DELETE Raum: mit aktiven Buchungen (RESERVED/CHECKED_IN, `end_ts` in der Zukunft) 409, sonst `active=false`. DELETE Gebäude: gleiche Regel. DELETE Stockwerk: nur ohne Räume (sonst 409). Doppelte Namen/Ebenen: 409.
 - Erledigt (10.10.): Raumlisten per `@EntityGraph` (Stockwerk, Gebäude, Tags), Öffnungszeiten mit einer Zusatzabfrage (`OwnedOpeningHours`); OpenAPI mit Beispielen an allen DTOs und Antwortcodes.
-- Getestet (10.10.): `FacilityIntegrationTest` (14 Tests, u. a. N+1-Prüfung per Hibernate-Statistik: 18 Räume ≤ 2 Statements); `./mvnw verify` 37 Tests grün. `docker compose up --build` mit Demo-Daten: 4 Gebäude, 15 Räume für User ohne Boxcode, 8 für Student, Admin-Bereich als User 403, ungültiger Raum 400 mit `errors`, alle 9 Pfade in Swagger.
+- Getestet (10.10.): `FacilityIntegrationTest` (14 Tests, u. a. N+1-Prüfung per Hibernate-Statistik: 18 Räume ≤ 2 Statements); `./mvnw verify` 37 Tests grün. Build lokal getestet, mit Demo-Daten: 4 Gebäude, 15 Räume für User ohne Boxcode, 8 für Student, Admin-Bereich als User 403, ungültiger Raum 400 mit `errors`, alle 9 Pfade in Swagger.
 - Offen: Boxcode wird noch **unverschlüsselt** gespeichert (`PlaceholderSecretCipher`, `TODO(INT-35)`); Kriterium „verschlüsselt gespeichert“ erst mit INT-35 erfüllt, daher noch nicht ✅.
 - Achtung: Boxcode vorläufig genau 4 Ziffern; Länge steht nirgends fest, im Team klären (siehe CLAUDE.md „Offene Fragen“).
 - Achtung: `config/ApiExceptionHandler` erweitert jetzt `ResponseEntityExceptionHandler` (gilt für das ganze Backend): Validierungsfehler mit `errors`, `InvalidFieldException` → 400, `DataIntegrityViolationException` → 409 statt 500.
 - Achtung: DELETE deaktiviert immer, auch Räume/Gebäude ohne jede Buchung; endgültiges Löschen gibt es nicht. Deaktivierte Räume/Gebäude sieht nur der Admin und kann sie per PUT (`active: true`) wieder aktivieren.
 - Achtung: Das Gebäude eines Stockwerks kann nach dem Anlegen nicht geändert werden (400); Räume können per PUT auf ein anderes Stockwerk verschoben werden.
-- Achtung: Lokal kein Java im PATH; gebaut und getestet mit `JAVA_HOME=~/.jdks/corretto-24.0.2 ./mvnw verify`. Mit JDK 21 nicht getestet.
 - KI: Claude Code (Implementierung, Tests, Prüfung gegen den Docker-Stack).
 
 ### INT-16 · Backend: Tag-Verwaltung (Kernset + Admin-Tags)
-Status: ⬜ Offen · Zuständig: Patrick · Branch: – · Backend · Must · Sprint 2
-- In Linear bereits auf In Progress (10.10.), inhaltlich noch nichts gemacht.
-- Achtung (Patrick, 10.10.): Platzhalter `TODO(INT-16)` in `facility/RoomRequest` und `RoomService.apply` für die Tag-Zuordnung über das Raum-Update. `TagResponse` und das Laden der Tags in Raumlisten gibt es schon (INT-15).
+Status: 🟡 In Arbeit · Zuständig: Patrick · Branch: lp4650/int-16-backend-tag-verwaltung-kernset-admin-tags (baut auf INT-15 auf) · Backend · Must · Sprint 2
+- Erledigt (10.10.): `GET /api/v1/tags` für alle Rollen (alphabetisch, in `FacilityController`); `GET/POST/PUT/DELETE /api/v1/admin/tags` nur ADMIN (`AdminTagController`, `TagService`, `TagRequest`). Neue Tags sind immer `predefined=false`.
+- Erledigt (10.10.): Vordefinierte Tags (Kernset) lassen sich nicht löschen (409). Namen eindeutig ohne Rücksicht auf Groß-/Kleinschreibung (409), leerer Name 400 mit `errors`.
+- Erledigt (10.10.): Zuordnung über das Raum-Update: `RoomRequest.tagIds` ersetzt die bisherige Zuordnung (POST und PUT); unbekannte IDs ergeben 400 für `tagIds`. Platzhalter `TODO(INT-16)` aus INT-15 entfernt.
+- Erledigt (10.10.): Löschen eines Tags entfernt die Zuordnungen über `ON DELETE CASCADE` auf `room_tag` (Schema aus INT-10, unverändert).
+- Getestet (10.10.): `TagIntegrationTest` (9 Tests: Liste für alle Rollen, Anlegen/Umbenennen/Löschen, 403 für User/Student, Kernset nicht löschbar, Namen eindeutig, 400, Zuordnen/Entfernen über Raum-Update, unbekannte Tag-ID, Zuordnungen nach dem Löschen weg). `./mvnw verify` 46 Tests grün.
+- Achtung: Vordefinierte Tags können umbenannt werden; die Story verbietet nur das Löschen. Falls das Kernset unveränderlich sein soll, im Team klären.
+- Achtung: PUT auf einen Raum ersetzt die Tags vollständig; fehlt `tagIds`, hat der Raum danach keine Tags. Das Frontend (INT-17/INT-18) muss beim Bearbeiten die vorhandenen Tag-IDs mitschicken.
+- Getestet (10.10., Patrick): Build lokal getestet, Tag-Endpunkte mit Demo-Daten in der Swagger-UI durchgeklickt.
+- KI: Claude Code (Implementierung und Tests).
 
 ### INT-17 · Frontend: Admin-Bereich Gebäude/Stockwerke/Räume mit Formularen
 Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprint 2

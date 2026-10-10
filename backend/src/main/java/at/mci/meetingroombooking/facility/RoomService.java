@@ -3,8 +3,10 @@ package at.mci.meetingroombooking.facility;
 import at.mci.meetingroombooking.config.InvalidFieldException;
 import at.mci.meetingroombooking.config.SecretCipher;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,7 +14,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Räume. Der Boxcode erscheint nur in Admin-Antworten; Students sehen nur Räume mit {@code student_bookable}.
- * Räume werden deaktiviert statt gelöscht, mit aktiven Buchungen gar nicht (409).
+ * Räume werden deaktiviert statt gelöscht, mit aktiven Buchungen gar nicht (409). Tags werden über das
+ * Raum-Update zugeordnet ({@code tagIds} ersetzt die bisherige Zuordnung).
  */
 @Service
 public class RoomService {
@@ -20,13 +23,15 @@ public class RoomService {
     private final RoomRepository rooms;
     private final FloorRepository floors;
     private final OpeningHoursRepository openingHours;
+    private final TagRepository tags;
     private final SecretCipher cipher;
 
     public RoomService(RoomRepository rooms, FloorRepository floors, OpeningHoursRepository openingHours,
-            SecretCipher cipher) {
+            TagRepository tags, SecretCipher cipher) {
         this.rooms = rooms;
         this.floors = floors;
         this.openingHours = openingHours;
+        this.tags = tags;
         this.cipher = cipher;
     }
 
@@ -120,7 +125,23 @@ public class RoomService {
         room.setKeyPickupInfo(blankToNull(request.keyPickupInfo()));
         room.setKeyboxPinEncrypted(request.keyboxPin() == null ? null : cipher.encrypt(request.keyboxPin()));
         room.setActive(request.active() == null || request.active());
-        // TODO(INT-16): Tags anhand von request.tagIds() zuordnen bzw. entfernen
+        room.getTags().clear();
+        room.getTags().addAll(loadTags(request.tagIds()));
+    }
+
+    /** Alle angegebenen Tags müssen existieren, sonst 400 für {@code tagIds}. */
+    private List<Tag> loadTags(List<Long> tagIds) {
+        if (tagIds == null || tagIds.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> wanted = new LinkedHashSet<>(tagIds);
+        List<Tag> found = tags.findAllById(wanted);
+        if (found.size() != wanted.size()) {
+            Set<Long> missing = new LinkedHashSet<>(wanted);
+            found.forEach(tag -> missing.remove(tag.getId()));
+            throw new InvalidFieldException("tagIds", "Tag existiert nicht: " + missing);
+        }
+        return found;
     }
 
     private void replaceOpeningHours(Room room, List<OpeningHoursDto> hours) {

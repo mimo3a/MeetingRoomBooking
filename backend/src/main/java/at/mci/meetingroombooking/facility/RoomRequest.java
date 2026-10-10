@@ -12,7 +12,6 @@ import java.util.List;
 
 /**
  * Raum anlegen oder vollständig ersetzen (PUT). Nicht gesetzte optionale Felder bekommen den Standardwert.
- * TODO(INT-16): Feld {@code tagIds}, um Tags über das Raum-Update zuzuordnen bzw. zu entfernen.
  */
 @Schema(description = "Raum anlegen oder vollständig ersetzen (PUT)")
 public record RoomRequest(
@@ -43,5 +42,8 @@ public record RoomRequest(
         @Schema(description = "Fehlt der Wert, ist der Raum aktiv", example = "true", defaultValue = "true")
         Boolean active,
         @Schema(description = "Abweichende Öffnungszeiten des Raums; leer = Öffnungszeiten des Gebäudes gelten")
-        List<@Valid OpeningHoursDto> openingHours) {
+        List<@Valid OpeningHoursDto> openingHours,
+        @Schema(description = "IDs der Tags des Raums; ersetzt die bisherige Zuordnung, leer = keine Tags",
+                example = "[1, 3]")
+        List<@NotNull(message = "Tag-ID fehlt.") Long> tagIds) {
 }
