@@ -454,3 +454,34 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - PR #15: Code gegenlesen, Review und Genehmigung durch zweite Person.
 - INT-23 (Frontend-Timeline) kann auf diesen Endpunkten aufbauen.
+
+---
+
+## 2026-10-11 · Oleksandr · INT-20 abschließen (Merge, Status)
+
+**Dauer:** ca. 0,5 h · **Branch:** oleksandrdemianov/int-20-status-nach-merge · **Commits/PR:** PR #15 gemergt (daaf2d0); Status-PR siehe Branch
+**KI:** Claude Code
+
+**Ziel:** PR #15 mergen und den Status von INT-20 nachziehen.
+
+**Gemacht:**
+- PR #15 von wj5336 genehmigt und auf main gemergt; INT-20 in TASKS.md auf ✅.
+- Branch-Schutz von `main` in Gitea korrigiert: „Whitelisted reviewers“ war leer, deshalb zählte keine Genehmigung. Alle fünf Teammitglieder eingetragen.
+- Offene PRs gegen das neue main geprüft: #13 und #14 ohne Konflikte, #16 und #17 mit Konflikten in `RoomRepository.java` und `OpeningHoursRepository.java`.
+
+**Entscheidungen:**
+- Whitelist für Genehmigungen = ganzes Team; „Required approvals = 1“ und Push-Verbot bleiben. In CLAUDE.md eingetragen: nein (Notiz bei INT-5 in TASKS.md, Maksym prüft gegen).
+
+**Probleme / Erkenntnisse:**
+- Diese Gitea-Version zählt nur Genehmigungen von Personen auf der Whitelist; ohne Einträge ist kein PR mergebar.
+
+**KI-Einsatz:**
+- Wofür: Ursache der nicht gezählten Genehmigung eingegrenzt, Konfliktprüfung der offenen Branches, Status in TASKS.md und diesen Eintrag.
+- Selbst geprüft/angepasst: Einstellungen in Gitea selbst geändert, PR selbst gemergt.
+
+**Getestet:** keine Codeänderung in dieser Sitzung. Konfliktprüfung mit `git merge-tree` gegen origin/main. Docker-Stack/Swagger für INT-20 laut Review-Kommentar von wj5336 getestet, von mir nicht.
+
+**Nächste Schritte:**
+- lp4650: main in die Branches von #16 und #17 mergen, Konflikte lösen.
+- #13 und #14 brauchen eine Genehmigung.
+- Linear: INT-20 auf Done prüfen.
