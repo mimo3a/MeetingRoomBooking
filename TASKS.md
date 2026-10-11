@@ -176,8 +176,18 @@ Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint
 - (noch keine Notizen)
 
 ### INT-20 · Backend: Timeline-Endpoint pro Raum und pro Gebäude
-Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 3
-- (noch keine Notizen)
+Status: 🔵 Review · Zuständig: Oleksandr · Branch: oleksandrdemianov/int-20-backend-timeline-endpoint-pro-raum-und-pro-gebaude (PR #15) · Backend · Must · Sprint 3
+- Erledigt (10.10.): `GET /api/v1/rooms/{id}/timeline?date=JJJJ-MM-TT&days=1|7` → `RoomTimelineResponse` (`roomId`, `roomName`, `from`, `to`, `openingHours[]` mit `date`/`open`/`close`, `bookings[]` mit `id`/`start`/`end`/`status`/`mine`); `GET /api/v1/buildings/{id}/timeline?date=` → `BuildingTimelineResponse` mit allen aktiven Räumen (sortiert nach Stockwerk, Name). Klassen in `booking`: `TimelineController`, `TimelineService`, `TimelineBookingRow`; neue Abfragen in `BookingRepository`, `RoomRepository`, `OpeningHoursRepository`.
+- Erledigt: Alle Zeitpunkte als UTC-Instant. `date` ist ein Kalendertag in Europe/Vienna (Öffnungszeiten sind Ortszeit), `from`/`to` = Mitternacht bis Mitternacht dieser Zone.
+- Erledigt: Fremde Buchungen ohne Personendaten und ohne `id` (`mine=false`), eigene mit `id` und `mine=true`. Sichtbar sind RESERVED (solange die Check-in-Frist nicht abgelaufen ist), CHECKED_IN und COMPLETED; CANCELLED/RELEASED nicht.
+- Erledigt: Kein N+1 – pro Gebäude immer 4 Abfragen (Gebäude, Räume, Öffnungszeiten, Buchungen), pro Raum 3; Buchungen als JPQL-Projektion ohne Laden von Nutzern.
+- Erledigt: Students sehen nur `student_bookable`-Räume (Raum sonst 404, in der Gebäudeübersicht ausgeblendet); deaktivierte Räume/Gebäude 404; `days` außer 1/7 oder fehlendes/ungültiges `date` → 400.
+- Getestet (10.10.): `TimelineIntegrationTest` (9 Tests, Testcontainers), darunter 50 Räume + 500 Buchungen: 4 SQL-Statements, schnellste von 5 Antworten < 200 ms. `./mvnw verify` grün (32 Tests).
+- Erledigt (10.10.): PR #15 angelegt.
+- Offen: Review und Genehmigung durch eine zweite Person. Im laufenden Docker-Stack und per Swagger **nicht getestet**.
+- Achtung: Annahmen zur API, im Review bestätigen: (1) `status` wird auch bei fremden Buchungen geliefert (kein Personenbezug, nötig für Gelb/Rot in INT-23) – das Kriterium sagt „nur belegt“; (2) vergangene COMPLETED-Buchungen erscheinen in der Timeline; (3) Zeitzone `Europe/Vienna` als Konstante in `TimelineService` (wie im `DemoDataSeeder`), kein Konfigurationsparameter.
+- Achtung: Das Kriterium nennt „50 Räume und 500 Buchungen (Seed)“; der Demo-Seed (INT-11) hat 15 Räume/13 Buchungen und wurde nicht verändert, die Datenmenge legt der Test selbst an.
+- KI: Claude Code – Implementierung und Tests.
 
 ### INT-21 · Frontend: Raumliste mit Filterleiste und Statusbadges
 Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprint 2
