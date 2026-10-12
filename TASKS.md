@@ -193,8 +193,19 @@ Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprin
 ## 04 Raumsuche & Timeline
 
 ### INT-19 · Backend: Raumsuche mit Filtern und berechnetem Status
-Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 2
+Status: 🟡 In Arbeit · Zuständig: Oleksandr · Branch: oleksandrdemianov/int-19-backend-raumsuche-mit-filtern-und-berechnetem-status (baut auf INT-15/INT-16 auf, erst nach PR #16 und #17 mergen) · Backend · Must · Sprint 2
 - Achtung (Patrick, 10.10.): `GET /api/v1/rooms` gibt es seit INT-15 ohne Filter (`FacilityController`, `RoomRepository.findVisible`, `TODO(INT-19)`); dort erweitern. Student-Filter auf `student_bookable` ist schon umgesetzt.
+- Erledigt (12.10.): Branch von INT-16 (enthält INT-15) in den eigenen Branch gemergt, mit Patrick im Chat abgestimmt; Konflikte mit INT-20 in `RoomRepository` und `OpeningHoursRepository` gelöst (beide Methodensätze behalten).
+- Erledigt (12.10.): `GET /api/v1/rooms?building=&from=&to=&minSeats=&tags=&accessible=&sort=&page=&size=` (`FacilityController`). Alle Filter optional und kombinierbar: `building` = Gebäude-ID, `tags` = Tag-IDs mit Komma (Raum muss alle haben), `accessible=true` = nur barrierefreie, `from`/`to` = UTC-Zeitpunkte, nur gemeinsam.
+- Erledigt: **Antwortformat geändert** von Liste auf Seite: `RoomPageResponse` (`content`, `page`, `size`, `totalElements`, `totalPages`). `RoomResponse` hat zusätzlich `status` (`FREE`/`RESERVED`/`OCCUPIED`) und `nextBooking` (`start`, `end`, fehlt wenn keine ansteht); beide auch bei `GET /api/v1/rooms/{id}`, nicht in Admin-Antworten.
+- Erledigt: Suche als native SQL in `RoomSearchRepository` (`NamedParameterJdbcTemplate`); Status berechnet laut CLAUDE.md „Raumstatus“ (belegt = CHECKED_IN und läuft; reserviert = RESERVED, begonnen, Frist läuft; RESERVED mit abgelaufener Frist zählt als frei). Zeitfilter: Raum bleibt, wenn im Intervall keine aktive Buchung liegt (angrenzende Buchungen stören nicht).
+- Erledigt: Sortierung `sort=walkMinutes|name|seats`, optional `,asc`/`,desc` (Default `walkMinutes`), Spalten nur aus fester Liste; Pagination `page` ab 0, `size` 1–100 (Default 20). Ungültige Parameter → 400 mit `errors` (`RoomSearchCriteria`, `InvalidFieldException`).
+- Erledigt: Drei Abfragen unabhängig von der Trefferzahl (Suche, Räume per `@EntityGraph`, Öffnungszeiten). `RoomRepository.findVisible` und `RoomService.listVisible` ersetzt.
+- Getestet (12.10.): `RoomSearchIntegrationTest` (13 Tests, Testcontainers: Status in allen Fällen, nächste Buchung, jeder Filter einzeln und kombiniert, Zeitfilter inkl. abgelaufener Frist, Students, deaktivierte Räume/Gebäude, Sortierung, Pagination, 400er). `./mvnw verify` grün (68 Tests). Im laufenden Docker-Stack und per Swagger **nicht getestet**.
+- Achtung: In `FacilityIntegrationTest` (INT-15, Patrick) wurden sechs Stellen an das Seitenformat angepasst (`getBody().get("content")`). Der N+1-Test dort zählt nur Hibernate-Statements; die native Suchabfrage läuft über JDBC und zählt nicht mit.
+- Achtung: Annahmen zur API, im Review bestätigen: (1) Seitenobjekt statt Liste; (2) `tags` als IDs, nicht Namen; (3) `accessible=false` filtert nicht (wie weggelassen); (4) Default-Sortierung Gehzeit; (5) Zeitfilter prüft nur Buchungen, keine Öffnungszeiten (das macht INT-24); (6) `facility` nutzt das Enum `roomstate.RoomState`.
+- Achtung: Frontend (INT-21) muss `content` aus der Antwort lesen.
+- KI: Claude Code – Merge, Implementierung und Tests.
 
 ### INT-20 · Backend: Timeline-Endpoint pro Raum und pro Gebäude
 Status: ✅ Fertig · Zuständig: Oleksandr · Branch: gemergt (PR #15) · Backend · Must · Sprint 3

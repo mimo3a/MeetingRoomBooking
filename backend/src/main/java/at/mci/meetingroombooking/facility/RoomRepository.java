@@ -1,5 +1,6 @@
 package at.mci.meetingroombooking.facility;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -33,18 +34,9 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
     @Query("select r from Room r order by r.floor.building.name, r.floor.level, r.name")
     List<Room> findAllWithDetails();
 
-    /**
-     * Aktive Räume in aktiven Gebäuden; mit {@code studentsOnly} nur Räume, die Students buchen dürfen.
-     * TODO(INT-19): Filter, berechneter Status und Pagination für die Raumsuche.
-     */
+    /** Räume zu den IDs einer Suchseite ({@link RoomSearchRepository}); die Reihenfolge ist nicht garantiert. */
     @EntityGraph(attributePaths = {"floor", "floor.building", "tags"})
-    @Query("""
-            select r from Room r
-            where r.active = true and r.floor.building.active = true
-              and (:studentsOnly = false or r.studentBookable = true)
-            order by r.floor.building.name, r.floor.level, r.name
-            """)
-    List<Room> findVisible(@Param("studentsOnly") boolean studentsOnly);
+    List<Room> findWithDetailsByIdIn(Collection<Long> ids);
 
     @EntityGraph(attributePaths = {"floor", "floor.building", "tags"})
     Optional<Room> findWithDetailsById(Long id);

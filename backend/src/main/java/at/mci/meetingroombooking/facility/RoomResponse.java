@@ -1,5 +1,6 @@
 package at.mci.meetingroombooking.facility;
 
+import at.mci.meetingroombooking.roomstate.RoomState;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
@@ -30,5 +31,9 @@ public record RoomResponse(
         @Schema(example = "true") boolean active,
         List<TagResponse> tags,
         @Schema(description = "Abweichende Öffnungszeiten des Raums; leer = Öffnungszeiten des Gebäudes gelten")
-        List<OpeningHoursDto> openingHours) {
+        List<OpeningHoursDto> openingHours,
+        @Schema(description = "Aktueller, berechneter Status; nicht in Admin-Antworten enthalten", example = "FREE")
+        @JsonInclude(JsonInclude.Include.NON_NULL) RoomState status,
+        @Schema(description = "Nächste Buchung nach jetzt; fehlt, wenn keine ansteht, und in Admin-Antworten")
+        @JsonInclude(JsonInclude.Include.NON_NULL) NextBooking nextBooking) {
 }

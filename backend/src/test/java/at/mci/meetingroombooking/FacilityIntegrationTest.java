@@ -240,7 +240,7 @@ class FacilityIntegrationTest {
         long roomId = createRoom(body);
 
         JsonNode forUser = call(HttpMethod.GET, "/api/v1/rooms/" + roomId, user, null).getBody();
-        JsonNode forStudentList = call(HttpMethod.GET, "/api/v1/rooms", student, null).getBody();
+        JsonNode forStudentList = call(HttpMethod.GET, "/api/v1/rooms", student, null).getBody().get("content");
         JsonNode forAdmin = call(HttpMethod.GET, "/api/v1/admin/rooms/" + roomId, admin, null).getBody();
 
         assertThat(forUser.has("keyboxPin")).isFalse();
@@ -256,9 +256,9 @@ class FacilityIntegrationTest {
         createRoom(forStudents);
         long staffOnly = createRoom(room(floorId, "Besprechungsraum"));
 
-        assertThat(names(call(HttpMethod.GET, "/api/v1/rooms", student, null).getBody()))
+        assertThat(names(call(HttpMethod.GET, "/api/v1/rooms", student, null).getBody().get("content")))
                 .containsExactly("Lernraum");
-        assertThat(names(call(HttpMethod.GET, "/api/v1/rooms", user, null).getBody()))
+        assertThat(names(call(HttpMethod.GET, "/api/v1/rooms", user, null).getBody().get("content")))
                 .containsExactlyInAnyOrder("Lernraum", "Besprechungsraum");
         assertThat(call(HttpMethod.GET, "/api/v1/rooms/" + staffOnly, student, null).getStatusCode())
                 .isEqualTo(HttpStatus.NOT_FOUND);
@@ -285,7 +285,7 @@ class FacilityIntegrationTest {
                 .isEqualTo(HttpStatus.NO_CONTENT);
 
         assertThat(rooms.findById(roomId)).hasValueSatisfying(r -> assertThat(r.isActive()).isFalse());
-        assertThat(call(HttpMethod.GET, "/api/v1/rooms", user, null).getBody()).isEmpty();
+        assertThat(call(HttpMethod.GET, "/api/v1/rooms", user, null).getBody().get("content")).isEmpty();
         assertThat(call(HttpMethod.GET, "/api/v1/rooms/" + roomId, user, null).getStatusCode())
                 .isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(call(HttpMethod.GET, "/api/v1/admin/rooms", admin, null).getBody().get(0).get("active").asBoolean())
@@ -349,7 +349,7 @@ class FacilityIntegrationTest {
                 .isEqualTo(HttpStatus.NO_CONTENT);
 
         assertThat(call(HttpMethod.GET, "/api/v1/buildings", user, null).getBody()).isEmpty();
-        assertThat(call(HttpMethod.GET, "/api/v1/rooms", user, null).getBody()).isEmpty();
+        assertThat(call(HttpMethod.GET, "/api/v1/rooms", user, null).getBody().get("content")).isEmpty();
         assertThat(call(HttpMethod.GET, "/api/v1/admin/buildings", admin, null).getBody()).hasSize(1);
     }
 
@@ -383,10 +383,12 @@ class FacilityIntegrationTest {
             long userStatements = statistics.getPrepareStatementCount();
 
             assertThat(adminList.getBody()).hasSize(18);
-            assertThat(userList.getBody()).hasSize(18);
-            assertThat(userList.getBody().get(0).get("tags")).hasSize(2);
-            assertThat(userList.getBody().get(0).get("buildingName").asText()).startsWith("Gebäude");
-            // eine Abfrage für Räume mit Stockwerk, Gebäude und Tags, eine für die Öffnungszeiten
+            JsonNode userRooms = userList.getBody().get("content");
+            assertThat(userRooms).hasSize(18);
+            assertThat(userRooms.get(0).get("tags")).hasSize(2);
+            assertThat(userRooms.get(0).get("buildingName").asText()).startsWith("Gebäude");
+            // eine Abfrage für Räume mit Stockwerk, Gebäude und Tags, eine für die Öffnungszeiten; die native
+            // Suchabfrage der Raumsuche (INT-19) läuft über JDBC und zählt in der Hibernate-Statistik nicht mit
             assertThat(adminStatements).isLessThanOrEqualTo(2);
             assertThat(userStatements).isLessThanOrEqualTo(2);
         } finally {

@@ -553,3 +553,35 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Commit, Push, ein Pull Request für INT-15 und INT-16, Review durch eine zweite Person.
 - Im Meeting klären: Verschlüsselung Boxcode (INT-15 oder INT-35), Boxcode-Länge, Fehlerformat, Löschregel, Umbenennen des Kernsets.
+
+---
+
+## 2026-10-12 · Oleksandr · INT-19 (Raumsuche mit Filtern und berechnetem Status)
+
+**Dauer:** ca. 1 h · **Branch:** oleksandrdemianov/int-19-backend-raumsuche-mit-filtern-und-berechnetem-status · **Commits/PR:** siehe Branch, noch kein PR
+**KI:** Claude Code
+
+**Ziel:** `GET /api/v1/rooms` aus INT-15 um Filter, Status, nächste Buchung, Pagination und Sortierung erweitern.
+
+**Gemacht:**
+- Branch von INT-16 (enthält INT-15) in den eigenen Branch gemergt, Konflikte mit INT-20 in `RoomRepository` und `OpeningHoursRepository` gelöst.
+- Raumsuche: `RoomSearchCriteria` (Prüfung der Parameter), `RoomSearchRepository` (native SQL), `RoomPageResponse`, `NextBooking`; `RoomResponse` um `status` und `nextBooking` erweitert; `RoomService.search`, `FacilityController`.
+- `RoomSearchIntegrationTest` (13 Tests); `FacilityIntegrationTest` an das Seitenformat angepasst.
+
+**Entscheidungen:**
+- Auf dem offenen Branch von Patrick aufbauen statt auf main, weil `GET /api/v1/rooms` dort schon existiert (Patrick im Chat: „von 16 aus“). In CLAUDE.md eingetragen: nein.
+- Antwort als Seitenobjekt statt Liste; `tags` als IDs; Default-Sortierung Gehzeit; Zeitfilter ohne Öffnungszeiten. In CLAUDE.md eingetragen: nein – stehen als Annahmen in TASKS.md, im Review zu bestätigen.
+
+**Probleme / Erkenntnisse:**
+- Gitea wendet `merge=union` für SESSIONS.md nicht an: Nach jedem Merge zeigen alle offenen PRs dort einen Konflikt, lokal löst `git merge origin/main` ihn von selbst.
+- Hibernate-Statistik zählt Abfragen über `JdbcTemplate` nicht mit; der N+1-Test aus INT-15 sieht die Suchabfrage deshalb nicht.
+
+**KI-Einsatz:**
+- Wofür: Merge und Konfliktlösung, Implementierung, Tests, TASKS/SESSIONS.
+- Selbst geprüft/angepasst: Vorgehen (Basis-Branch) entschieden; Code vor dem PR noch gegenzulesen.
+
+**Getestet:** `./mvnw verify` grün (68 Tests: Smoke 5, Auth 8, Seed 2, Facility 14, RoomSearch 13, Schema 8, Tag 9, Timeline 9). Nicht getestet: laufender Docker-Stack, Swagger-UI.
+
+**Nächste Schritte:**
+- PR #16 und #17 müssen zuerst nach main; danach main in diesen Branch holen und PR für INT-19 anlegen.
+- INT-21 (Frontend-Raumliste) kann auf `content`, `status` und `nextBooking` aufbauen.

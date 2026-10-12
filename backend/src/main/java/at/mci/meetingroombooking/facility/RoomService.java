@@ -2,7 +2,10 @@ package at.mci.meetingroombooking.facility;
 
 import at.mci.meetingroombooking.config.InvalidFieldException;
 import at.mci.meetingroombooking.config.SecretCipher;
+import at.mci.meetingroombooking.facility.RoomSearchRepository.Occupancy;
+import java.time.Instant;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -21,44 +24,59 @@ import org.springframework.web.server.ResponseStatusException;
 public class RoomService {
 
     private final RoomRepository rooms;
+    private final RoomSearchRepository roomSearch;
     private final FloorRepository floors;
     private final OpeningHoursRepository openingHours;
     private final TagRepository tags;
     private final SecretCipher cipher;
 
-    public RoomService(RoomRepository rooms, FloorRepository floors, OpeningHoursRepository openingHours,
-            TagRepository tags, SecretCipher cipher) {
+    public RoomService(RoomRepository rooms, RoomSearchRepository roomSearch, FloorRepository floors,
+            OpeningHoursRepository openingHours, TagRepository tags, SecretCipher cipher) {
         this.rooms = rooms;
+        this.roomSearch = roomSearch;
         this.floors = floors;
         this.openingHours = openingHours;
         this.tags = tags;
         this.cipher = cipher;
     }
 
-    /** Aktive Räume in aktiven Gebäuden, für Students nur die für sie buchbaren. */
+    /**
+     * Raumsuche: aktive Räume in aktiven Gebäuden, für Students nur die für sie buchbaren, mit berechnetem
+     * Status und nächster Buchung. Drei Abfragen unabhängig von der Trefferzahl: Suche, Räume, Öffnungszeiten.
+     */
     @Transactional(readOnly = true)
-    public List<RoomResponse> listVisible(boolean studentsOnly) {
-        return toResponses(rooms.findVisible(studentsOnly), false);
+    public RoomPageResponse search(RoomSearchCriteria criteria, boolean studentsOnly) {
+        RoomSearchRepository.Page page = roomSearch.search(criteria, studentsOnly, Instant.now());
+        Map<Long, Occupancy> occupancy = page.occupancyByRoomId();
+        Map<Long, Room> roomById = new HashMap<>();
+        if (!occupancy.isEmpty()) {
+            rooms.findWithDetailsByIdIn(occupancy.keySet()).forEach(room -> roomById.put(room.getId(), room));
+        }
+        // Reihenfolge der Suche beibehalten
+        List<Room> ordered = occupancy.keySet().stream().map(roomById::get).toList();
+        int totalPages = (int) ((page.total() + criteria.size() - 1) / criteria.size());
+        return new RoomPageResponse(toResponses(ordered, false, occupancy), criteria.page(), criteria.size(),
+                page.total(), totalPages);
     }
 
-    /** Wie {@link #listVisible}; nicht sichtbare Räume ergeben 404, damit ihre Existenz nicht erkennbar ist. */
+    /** Wie {@link #search}; nicht sichtbare Räume ergeben 404, damit ihre Existenz nicht erkennbar ist. */
     @Transactional(readOnly = true)
     public RoomResponse getVisible(Long id, boolean studentsOnly) {
         Room room = rooms.findWithDetailsById(id)
                 .filter(r -> r.isActive() && r.getFloor().getBuilding().isActive())
                 .filter(r -> !studentsOnly || r.isStudentBookable())
                 .orElseThrow(() -> notFound(id));
-        return toResponses(List.of(room), false).get(0);
+        return toResponses(List.of(room), false, roomSearch.occupancy(List.of(id), Instant.now())).get(0);
     }
 
     @Transactional(readOnly = true)
     public List<RoomResponse> listAll() {
-        return toResponses(rooms.findAllWithDetails(), true);
+        return toResponses(rooms.findAllWithDetails(), true, Map.of());
     }
 
     @Transactional(readOnly = true)
     public RoomResponse getForAdmin(Long id) {
-        return toResponses(List.of(loadWithDetails(id)), true).get(0);
+        return toResponses(List.of(loadWithDetails(id)), true, Map.of()).get(0);
     }
 
     @Transactional
@@ -73,7 +91,7 @@ public class RoomService {
         apply(room, floor, request);
         rooms.save(room);
         replaceOpeningHours(room, hours);
-        return toResponses(List.of(room), true).get(0);
+        return toResponses(List.of(room), true, Map.of()).get(0);
     }
 
     @Transactional
@@ -88,7 +106,7 @@ public class RoomService {
         room.setName(name);
         apply(room, floor, request);
         replaceOpeningHours(room, hours);
-        return toResponses(List.of(room), true).get(0);
+        return toResponses(List.of(room), true, Map.of()).get(0);
     }
 
     /** Setzt {@code active=false}; mit laufenden oder künftigen Buchungen 409. */
@@ -151,19 +169,23 @@ public class RoomService {
                 .toList());
     }
 
-    /** Erwartet Räume mit geladenem Stockwerk, Gebäude und Tags; Öffnungszeiten kommen mit einer Abfrage dazu. */
-    private List<RoomResponse> toResponses(List<Room> list, boolean forAdmin) {
+    /**
+     * Erwartet Räume mit geladenem Stockwerk, Gebäude und Tags; Öffnungszeiten kommen mit einer Abfrage dazu.
+     * Status und nächste Buchung nur für Räume, die in {@code occupancy} stehen (Admin-Antworten: leer).
+     */
+    private List<RoomResponse> toResponses(List<Room> list, boolean forAdmin, Map<Long, Occupancy> occupancy) {
         if (list.isEmpty()) {
             return List.of();
         }
         Map<Long, List<OpeningHoursDto>> hoursByRoom =
                 OpeningHoursRules.byOwner(openingHours.findForRooms(list.stream().map(Room::getId).toList()));
         return list.stream()
-                .map(r -> toResponse(r, hoursByRoom.getOrDefault(r.getId(), List.of()), forAdmin))
+                .map(r -> toResponse(r, hoursByRoom.getOrDefault(r.getId(), List.of()), forAdmin,
+                        occupancy.get(r.getId())))
                 .toList();
     }
 
-    private RoomResponse toResponse(Room room, List<OpeningHoursDto> hours, boolean forAdmin) {
+    private RoomResponse toResponse(Room room, List<OpeningHoursDto> hours, boolean forAdmin, Occupancy occupancy) {
         Floor floor = room.getFloor();
         Building building = floor.getBuilding();
         List<TagResponse> tags = room.getTags().stream()
@@ -177,7 +199,8 @@ public class RoomService {
                 floor.getId(), floor.getLevel(), floor.getName(), room.getSeats(), room.getDoors(),
                 room.getDisplayType(), room.isHasVentilation(), room.isHasShading(), room.getOrientation(),
                 room.isAccessible(), room.getWalkMinutes(), room.getAccessType(), room.isStudentBookable(),
-                room.getKeyPickupInfo(), keyboxPin, room.isActive(), tags, hours);
+                room.getKeyPickupInfo(), keyboxPin, room.isActive(), tags, hours,
+                occupancy == null ? null : occupancy.state(), occupancy == null ? null : occupancy.nextBooking());
     }
 
     private Room loadWithDetails(Long id) {
