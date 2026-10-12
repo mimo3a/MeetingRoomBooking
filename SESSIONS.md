@@ -485,6 +485,9 @@ und Installation als PWA in einem echten Browser.
 - lp4650: main in die Branches von #16 und #17 mergen, Konflikte lösen.
 - #13 und #14 brauchen eine Genehmigung.
 - Linear: INT-20 auf Done prüfen.
+
+---
+
 ## 2026-10-10 · Patrick · INT-15 (CRUD-API Gebäude, Stockwerke, Räume)
 
 **Dauer:** ca. 3 h · **Branch:** lp4650/int-15-backend-crud-api-fur-gebaude-stockwerke-raume-inkl · **Commits/PR:** noch nicht gepusht
@@ -558,7 +561,7 @@ und Installation als PWA in einem echten Browser.
 
 ## 2026-10-12 · Oleksandr · INT-19 (Raumsuche mit Filtern und berechnetem Status)
 
-**Dauer:** ca. 1 h · **Branch:** oleksandrdemianov/int-19-backend-raumsuche-mit-filtern-und-berechnetem-status · **Commits/PR:** siehe Branch, noch kein PR
+**Dauer:** ca. 1 h · **Branch:** oleksandrdemianov/int-19-backend-raumsuche-mit-filtern-und-berechnetem-status · **Commits/PR:** aab4aab, c356ef5, PR #19
 **KI:** Claude Code
 
 **Ziel:** `GET /api/v1/rooms` aus INT-15 um Filter, Status, nächste Buchung, Pagination und Sortierung erweitern.

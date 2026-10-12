@@ -193,7 +193,7 @@ Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprin
 ## 04 Raumsuche & Timeline
 
 ### INT-19 · Backend: Raumsuche mit Filtern und berechnetem Status
-Status: 🟡 In Arbeit · Zuständig: Oleksandr · Branch: oleksandrdemianov/int-19-backend-raumsuche-mit-filtern-und-berechnetem-status (baut auf INT-15/INT-16 auf, erst nach PR #16 und #17 mergen) · Backend · Must · Sprint 2
+Status: 🔵 Review · Zuständig: Oleksandr · Branch: oleksandrdemianov/int-19-backend-raumsuche-mit-filtern-und-berechnetem-status (PR #19; baut auf INT-15/INT-16 auf, erst nach PR #16 und #17 mergen) · Backend · Must · Sprint 2
 - Achtung (Patrick, 10.10.): `GET /api/v1/rooms` gibt es seit INT-15 ohne Filter (`FacilityController`, `RoomRepository.findVisible`, `TODO(INT-19)`); dort erweitern. Student-Filter auf `student_bookable` ist schon umgesetzt.
 - Erledigt (12.10.): Branch von INT-16 (enthält INT-15) in den eigenen Branch gemergt, mit Patrick im Chat abgestimmt; Konflikte mit INT-20 in `RoomRepository` und `OpeningHoursRepository` gelöst (beide Methodensätze behalten).
 - Erledigt (12.10.): `GET /api/v1/rooms?building=&from=&to=&minSeats=&tags=&accessible=&sort=&page=&size=` (`FacilityController`). Alle Filter optional und kombinierbar: `building` = Gebäude-ID, `tags` = Tag-IDs mit Komma (Raum muss alle haben), `accessible=true` = nur barrierefreie, `from`/`to` = UTC-Zeitpunkte, nur gemeinsam.
