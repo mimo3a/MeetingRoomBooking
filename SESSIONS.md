@@ -725,7 +725,7 @@ und Installation als PWA in einem echten Browser.
 
 ## 2026-10-13 · Julian · INT-57 (Neue Gestaltung „Leitsystem“)
 
-**Dauer:** KI-Läufe ca. 4 h · **Branch:** aj8725/int-57-frontend-neue-gestaltung-leitsystem-hell-mci-bezug-fur · **Commits/PR:** siehe Branch
+**Dauer:** KI-Läufe ca. 4 h · **Branch:** aj8725/int-57-frontend-neue-gestaltung-leitsystem-hell-mci-bezug-fur · **Commits/PR:** PR #24
 **KI:** Claude Code, Claude Design
 
 **Ziel:** Die Oberfläche soll wie ein hochwertiges Buchungssystem aussehen: weiß, modern, mit Bezug zum MCI.

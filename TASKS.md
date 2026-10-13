@@ -147,7 +147,7 @@ Status: ✅ Fertig · Zuständig: Maksym · Branch: maksymgulenko/int-55-fronten
 - KI: Claude Code (Fable 5.1) für Konzept, Tokens, Komponenten, Tests, Doku; Entscheidungen Richtung/Dark Mode/Story-Zuschnitt von Maksym.
 
 ### INT-57 · Frontend: Neue Gestaltung „Leitsystem“ (hell, MCI-Bezug) für Grundlage, Rahmen und Login
-Status: 🟡 In Arbeit · Zuständig: Julian · Branch: aj8725/int-57-frontend-neue-gestaltung-leitsystem-hell-mci-bezug-fur (baut auf INT-56 auf) · Frontend · Must · Sprint 2
+Status: 🔵 Review · Zuständig: Julian · Branch: aj8725/int-57-frontend-neue-gestaltung-leitsystem-hell-mci-bezug-fur (PR #24, baut auf INT-56 und PR #23 auf) · Frontend · Must · Sprint 2
 - Achtung, Teamentscheid nötig: Die Story ändert zwei Entscheidungen vom 08.10. (INT-55): Bezug zum MCI-Erscheinungsbild statt eigenständiger Gestaltung, und Hell als Standard statt „Dark Mode folgt dem System“. Der Pull Request ist ein Vorschlag.
 - Erledigt (Grundlage): Tokens in `index.css`: weißer Grund, MCI-Blau `#004983` als Akzent, MCI-Orange `#F49B00` nur als Markenlinie und als Punkt im Zeichen, Statusfarben. Die dunkle Palette bleibt unter `:root[data-theme='dark']`; nichts setzt das Attribut. Schrift Noto Sans Variable (nur latin und latin-ext, mit Breiten-Achse), Utility `schild` für die schmale, fette Stimme (Uhrzeiten, Raumnummern, Seitentitel). Radien 4/6/8 px.
 - Erledigt (Bausteine): alle Bausteine in `ui/` im neuen Look. `StatusBadge` zeigt Zeichen, Wort und optional eine Zeit (`detail`) statt einer getönten Pille. Neu: `ui/DayTrack` (Tagesspur mit Blöcken und Jetzt-Linie), `ui/ToggleButton`. Der `danger`-Button ist umrandet statt gefüllt.
