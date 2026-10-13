@@ -682,3 +682,34 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - INT-21 Raumliste mit `/api/v1/rooms` (Seitenobjekt `content`).
+
+---
+
+## 2026-10-13 · Maksym · Review PR #21 (INT-21), Vorbereitung Zwischenstand
+
+**Dauer:** ca. 1,5 h · **Branch:** maksymgulenko/sitzungsende-2026-10-13 · **Commits/PR:** keine Codeänderung; Review von PR #21
+**KI:** Claude Code
+
+**Ziel:** Neue PRs prüfen und den Zwischenstand am 14.10. vorbereiten.
+
+**Gemacht:**
+- INT-13 nach Merge von PR #20 (durch Josef) in TASKS.md und Linear auf fertig gesetzt, gemergte Branches gelöscht.
+- PR #21 (INT-21 Raumliste, Josef) geprüft: lint, tsc, 47 Tests, build, check:contrast grün; lokal mit Docker die 12 Prüfpunkte aus dem PR durchgeklickt (Mitarbeiterin, Studentin, Testbuchungen für „reserviert“ und „belegt“). Review mit Antworten auf die offenen Fragen formuliert.
+- Neue Stories von Julian gesichtet: INT-56 (Nacharbeiten Login/UI-Grundlage) und INT-57 (Redesign „Leitsystem“, ändert die Entscheidungen aus INT-55 und braucht Teamentscheid).
+- Sprechtext pro Folie für die Zwischenpräsentation geschrieben (Word-Datei, nicht im Repo), mit Demo-Ablauf und Befehl für Testbuchungen.
+
+**Entscheidungen:**
+- Empfehlung: INT-57 erst nach dem Zwischenstand mergen. In CLAUDE.md eingetragen: nein (Teamentscheid offen).
+
+**Probleme / Erkenntnisse:**
+- Nach dem Login gehen Filter-Parameter aus einem Link verloren (nur der Pfad wird gemerkt); an Julian für INT-56 weitergegeben.
+
+**KI-Einsatz:**
+- Wofür: PR-Prüfung, Testumgebung mit Testbuchungen, Sprechtext und Rückfragen für die Präsentation.
+- Selbst geprüft/angepasst: PR #21 selbst im Browser durchgeklickt und freigegeben.
+
+**Getestet:** PR #21 lokal (siehe oben). Keine eigene Codeänderung.
+
+**Nächste Schritte:**
+- 14.10.: Stack frisch starten (`docker compose down -v`, `docker compose up --build`), Testbuchungen anlegen, Demo einmal durchspielen.
+- Nach dem Zwischenstand: Teamentscheid zu INT-57, danach Buchungslogik (INT-24/25).
