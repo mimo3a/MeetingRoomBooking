@@ -1,9 +1,13 @@
 import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router-dom';
+import { RequireAuth } from '@/auth/RequireAuth';
 import { Layout } from '@/components/Layout';
+import { AdminPage } from '@/pages/AdminPage';
+import { LoginPage } from '@/pages/LoginPage';
 import { MyBookingsPage } from '@/pages/MyBookingsPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { RoomsPage } from '@/pages/RoomsPage';
+import { StatisticsPage } from '@/pages/StatisticsPage';
 
 // Komponenten-Schaufenster nur im Entwicklungsbuild; im Produktionsbuild landet es nicht im Bundle.
 const UiShowcasePage = import.meta.env.DEV ? lazy(() => import('@/pages/UiShowcasePage')) : null;
@@ -11,19 +15,42 @@ const UiShowcasePage = import.meta.env.DEV ? lazy(() => import('@/pages/UiShowca
 export function App() {
   return (
     <Routes>
-      <Route element={<Layout />}>
+      <Route path="login" element={<LoginPage />} />
+      {UiShowcasePage && (
+        <Route
+          path="ui"
+          element={
+            <Suspense fallback={null}>
+              <UiShowcasePage />
+            </Suspense>
+          }
+        />
+      )}
+      <Route
+        element={
+          <RequireAuth>
+            <Layout />
+          </RequireAuth>
+        }
+      >
         <Route index element={<RoomsPage />} />
         <Route path="buchungen" element={<MyBookingsPage />} />
-        {UiShowcasePage && (
-          <Route
-            path="ui"
-            element={
-              <Suspense fallback={null}>
-                <UiShowcasePage />
-              </Suspense>
-            }
-          />
-        )}
+        <Route
+          path="verwaltung/*"
+          element={
+            <RequireAuth roles={['ADMIN']}>
+              <AdminPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="statistik"
+          element={
+            <RequireAuth roles={['ADMIN']}>
+              <StatisticsPage />
+            </RequireAuth>
+          }
+        />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

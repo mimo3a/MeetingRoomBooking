@@ -133,7 +133,7 @@ Status: ✅ Fertig · Zuständig: Maksym · Branch: maksymgulenko/int-11-seed-da
 - Achtung: Bestehende Docker-Volumes mit leerer DB bekommen die Daten beim nächsten Start; wer alte Daten hat: `docker compose down -v`.
 
 ### INT-55 · Frontend: UI-Grundlage – Design-Tokens (hell/dunkel), Typografie, Basiskomponenten, Motion
-Status: 🔵 Review · Zuständig: Maksym · Branch: maksymgulenko/int-55-frontend-ui-grundlage-design-tokens-helldunkel-typografie · Frontend · Must · Sprint 1
+Status: ✅ Fertig · Zuständig: Maksym · Branch: maksymgulenko/int-55-frontend-ui-grundlage-design-tokens-helldunkel-typografie · Frontend · Must · Sprint 1
 - Entscheidungen (08.10., Maksym): eigenständige, moderne Gestaltung statt MCI-CI-Anlehnung; Dark Mode folgt dem System (`prefers-color-scheme`, kein Umschalter); Design-Fundament als eigene Story statt in INT-13.
 - Erledigt: Tokens in `frontend/src/index.css` (Flächen, Text, Akzent „Enzian“, Statusampel, Fokus, Radien, Typo-Skala, Kurven) als CSS-Variablen hell/dunkel, über `@theme inline` an Tailwind 4 gebunden; Utilities `tnum`, `pressable`, `material`, `duration-*`.
 - Erledigt: Schrift Instrument Sans Variable selbst gehostet (`@fontsource-variable/instrument-sans`), tabellarische Ziffern im Browser geprüft (gleiche Breite für 1111/0000 mit `tnum`).
@@ -161,9 +161,15 @@ Status: ✅ Fertig · Zuständig: Maksym · Branch: maksymgulenko/int-12-backend
 - Achtung: Kein Refresh-Token und kein Logout-Endpunkt (Token läuft nach 12 h ab; Logout = Token im Frontend löschen, INT-13).
 
 ### INT-13 · Frontend: Login-Seite, Auth-Context, geschützte Routen, rollenabhängige Navigation
-Status: ⬜ Offen · Zuständig: Maksym · Branch: – · Frontend · Must · Sprint 1
-- Wartet auf INT-55 (UI-Grundlage); baut auf `Button`, `TextField`, `Toaster` und `navigation.ts` auf. In Linear als „blocked by INT-55“ verknüpft.
-- Plan (08.10., Maksym): Login-Seite mit den Basiskomponenten, Token im Speicher + `/me` beim Laden, rollenabhängige Einträge in `navigation.ts` (Admin: Verwaltung, Statistik). Danach INT-21 Raumliste und INT-23 Timeline mit Mock-Daten vorziehen (für den Zwischenstand 14.10.), Status bleibt dort 🟡, bis INT-19/20 stehen.
+Status: 🔵 Review · Zuständig: Maksym · Branch: maksymgulenko/int-13-frontend-login-seite-auth-context-geschutzte-routen · Frontend · Must · Sprint 1
+- Erledigt: Login-Seite `/login` mit `TextField`/`Button` (Feldfehler per `aria-describedby` und `role="alert"`, Fokus springt aufs fehlerhafte Feld, Passwort anzeigen/verbergen, Ladezustand), große Uhrzeit als Leitmotiv; Testzugänge (Admin, Mitarbeiterin, Studentin) als Ausfüll-Knöpfe nur im Dev-Server oder mit `VITE_SHOW_DEMO_USERS=true` (Compose: Standard `true`).
+- Erledigt: `auth/tokenStore.ts` (Speicher + sessionStorage, Entscheidung Maksym 13.10.), `auth/AuthContext.tsx` (`AuthProvider`: Start prüft Token über `/me`, `login`, `logout` leert auch den Query-Cache), `auth/useAuth.ts`, `auth/RequireAuth.tsx` (Weiterleitung zum Login mit Rücksprung, Rollenprüfung).
+- Erledigt: `api/client.ts` schickt das Bearer-Token mit; 401 auf eine Anfrage mit Token meldet ab.
+- Erledigt: Rollenabhängige Navigation (`navigation.ts`: Verwaltung und Statistik nur ADMIN) in Header und Tab-Leiste; Header zeigt Name/Rolle und „Abmelden“. Platzhalterseiten `/verwaltung`, `/statistik` (nur Admin), `ForbiddenPage` für andere Rollen.
+- Getestet: `npm run lint`, `tsc -b`, `npm test` (20 Tests, davon 6 für `useAuth` und 8 für App/Login), `npm run build` grün. Im Browser gegen das echte Backend (Docker): Login Studentin und Admin, Reload bleibt angemeldet, `/verwaltung` als Studentin gesperrt, Abmelden, falsches Passwort zeigt Fehler am Feld, Handy-Ansicht 375 px mit 4 Tabs für Admin.
+- Achtung: `/ui` (Komponenten-Schaufenster) liegt jetzt außerhalb des Layouts und ohne Login.
+- Achtung: `RoomsPage`/`MyBookingsPage`/`NotFoundPage` nutzen noch alte Klassen (`text-slate-700`, `text-brand`), im Dark Mode zu blass; wird mit INT-21/INT-28 ersetzt (Maksym, 13.10.).
+- Nicht getestet: Safari/iOS, Screenreader.
 
 ### INT-14 · Nutzerverwaltung durch Admin und Passwort ändern
 Status: ⬜ Offen · Zuständig: – · Branch: – · Backend/Frontend · Should · Sprint 6
