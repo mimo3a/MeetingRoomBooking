@@ -652,3 +652,33 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - PR #16 und #17 müssen zuerst nach main; danach main in diesen Branch holen und PR für INT-19 anlegen.
 - INT-21 (Frontend-Raumliste) kann auf `content`, `status` und `nextBooking` aufbauen.
+
+---
+
+## 2026-10-13 · Maksym · INT-13 (Login-Seite im Frontend), PR-Stand vor dem Zwischenstand
+
+**Dauer:** ca. 1,5 h · **Branch:** maksymgulenko/int-13-frontend-login-seite-auth-context-geschutzte-routen · **Commits/PR:** siehe Branch
+**KI:** Claude Code
+
+**Ziel:** Anmeldung im Frontend, damit die Demo am 14.10. mit echten Testnutzern läuft.
+
+**Gemacht:**
+- PRs #13 (INT-55), #14 und #19 (INT-15/16/19) zum Mergen vorbereitet: Gitea-Konflikte in SESSIONS.md/TASKS.md durch Merge von `main` behoben, #19 lokal getestet (68 Backend-Tests grün).
+- Login-Seite, Auth-Context mit Token in sessionStorage und Prüfung über `/me`, geschützte Routen, rollenabhängige Navigation, Abmelden.
+- Testzugänge auf der Login-Seite für Demo und Entwicklung.
+
+**Entscheidungen:**
+- Token in sessionStorage (überlebt Reload, weg beim Schließen) – Maksym. In CLAUDE.md eingetragen: nein (Story-Detail).
+- Testzugänge per Build-Flag `VITE_SHOW_DEMO_USERS`, in Docker Compose standardmäßig an.
+
+**Probleme / Erkenntnisse:**
+- Testcontainers-Tests scheitern, wenn Docker Desktop nicht läuft („Could not find a valid Docker environment“) – vor `./mvnw verify` Docker starten.
+
+**KI-Einsatz:**
+- Wofür: Auth-Schicht, Login-Seite, Tests, Browserprüfung; PR-Konflikte behoben, PR #19 getestet.
+- Selbst geprüft/angepasst: Speicherort des Tokens entschieden, PRs in Gitea gemergt.
+
+**Getestet:** Frontend lint/tsc/test (20)/build grün; im Browser mit echtem Backend (siehe TASKS.md INT-13). Nicht getestet: Safari/iOS, Screenreader.
+
+**Nächste Schritte:**
+- INT-21 Raumliste mit `/api/v1/rooms` (Seitenobjekt `content`).

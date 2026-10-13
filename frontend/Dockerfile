@@ -6,6 +6,9 @@ RUN npm ci
 COPY . .
 ARG VITE_API_BASE_URL=/api/v1
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
+# Testzugänge auf der Login-Seite anzeigen (nur für Entwicklung und Demo)
+ARG VITE_SHOW_DEMO_USERS=false
+ENV VITE_SHOW_DEMO_USERS=$VITE_SHOW_DEMO_USERS
 RUN npm run build
 
 # ---------- Auslieferung ----------

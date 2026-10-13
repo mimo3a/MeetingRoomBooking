@@ -1,12 +1,16 @@
 import { NavLink } from 'react-router-dom';
 import { cn } from '@/lib/cn';
-import { navItems } from '@/navigation';
+import { useAuth } from '@/auth/useAuth';
+import { navItemsFor } from '@/navigation';
 
 /**
  * Tab-Leiste am Handy: Icon und Text, aktiver Bereich als getönte Pille. Fest am unteren Rand mit
  * Safe-Area, damit sie unter der Home-Geste nicht abgeschnitten wird. Am Desktop ersetzt sie der Header.
  */
 export function TabBar() {
+  const { user } = useAuth();
+  const navItems = navItemsFor(user?.role);
+
   return (
     <nav
       aria-label="Bereiche"

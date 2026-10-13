@@ -1,14 +1,21 @@
+import { LogOut } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router-dom';
+import { useAuth } from '@/auth/useAuth';
+import { roleLabel } from '@/auth/types';
 import { TabBar } from '@/components/TabBar';
 import { Wordmark } from '@/components/Wordmark';
+import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
-import { navItems } from '@/navigation';
+import { navItemsFor } from '@/navigation';
 
 /**
  * Grundlayout: Skip-Link, durchscheinender Header (am Desktop mit Navigation), Inhalt,
- * am Handy die Tab-Leiste. Der Inhalt bekommt unten Platz für die Leiste.
+ * am Handy die Tab-Leiste. Rechts im Header: wer angemeldet ist und Abmelden.
  */
 export function Layout() {
+  const { user, logout } = useAuth();
+  const navItems = navItemsFor(user?.role);
+
   return (
     <div className="flex min-h-dvh flex-col">
       <a
@@ -28,7 +35,7 @@ export function Layout() {
             MCI Raumbuchung
           </NavLink>
 
-          <nav aria-label="Hauptnavigation" className="hidden md:block">
+          <nav aria-label="Hauptnavigation" className="hidden flex-1 md:block">
             <ul className="flex items-center gap-1">
               {navItems.map(({ to, label, end }) => (
                 <li key={to}>
@@ -50,6 +57,23 @@ export function Layout() {
               ))}
             </ul>
           </nav>
+
+          {user && (
+            <div className="flex items-center gap-3">
+              <p className="hidden text-right leading-tight lg:block">
+                <span className="block text-sm font-medium text-ink">{user.name}</span>
+                <span className="block text-xs text-ink-2">{roleLabel[user.role]}</span>
+              </p>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={logout}
+                leadingIcon={<LogOut className="size-4" aria-hidden />}
+              >
+                Abmelden
+              </Button>
+            </div>
+          )}
         </div>
       </header>
 
