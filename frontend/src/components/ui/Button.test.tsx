@@ -37,7 +37,7 @@ describe('Button', () => {
     ['primary', 'bg-accent', 'text-on-accent'],
     ['secondary', 'bg-surface', 'text-ink'],
     ['ghost', 'bg-transparent', 'text-ink'],
-    ['danger', 'bg-danger', 'text-on-danger'],
+    ['danger', 'bg-surface', 'text-danger'],
   ] as const)(
     'behält im Ladezustand das Aussehen der Variante %s und wird nicht grau',
     (variant, background, text) => {
@@ -88,7 +88,7 @@ describe('Button', () => {
     ['primary', 'active:bg-accent-hover'],
     ['secondary', 'active:bg-surface-2'],
     ['ghost', 'active:bg-surface-2'],
-    ['danger', 'active:bg-danger-hover'],
+    ['danger', 'active:bg-danger-soft'],
   ] as const)('hat für die Variante %s eine gedrückte Farbe', (variant, pressed) => {
     render(<Button variant={variant}>Buchen</Button>);
 
@@ -96,6 +96,45 @@ describe('Button', () => {
     expect(button).toHaveClass('pressable', pressed);
     // Die Übergänge gehören allein `pressable`, sonst läuft das Druckfeedback mit falscher Dauer.
     expect(button.className).not.toMatch(/(^|\s)(transition|duration-)/);
+  });
+
+  it('gibt secondary mit der ruhigen Fläche einen dunkleren Rahmen', () => {
+    render(<Button variant="secondary">Ansehen</Button>);
+
+    // `line-strong` erreicht auf `surface-2` keine 3:1, `ink-3` schon (docs/design/tokens.md).
+    expect(screen.getByRole('button', { name: 'Ansehen' })).toHaveClass(
+      'border-line-strong',
+      'hover:border-ink-3',
+      'active:border-ink-3',
+    );
+  });
+
+  it('zeigt danger umrandet auf Weiß und nie rot gefüllt', () => {
+    render(<Button variant="danger">Stornieren</Button>);
+
+    const button = screen.getByRole('button', { name: 'Stornieren' });
+    expect(button).toHaveClass('border', 'border-danger', 'bg-surface', 'text-danger');
+    expect(button).not.toHaveClass('bg-danger');
+    expect(button).not.toHaveClass('text-on-danger');
+  });
+
+  it.each([
+    ['sm', 'h-9'],
+    ['md', 'h-11'],
+    ['lg', 'md:h-13'],
+  ] as const)('ist bei size=%s 36, 44 oder 52 px hoch', (size, height) => {
+    render(<Button size={size}>Buchen</Button>);
+
+    expect(screen.getByRole('button', { name: 'Buchen' })).toHaveClass(height);
+  });
+
+  // Die Hauptaktion wie gezeichnet: am Handy 56 px mit 17 px Schrift, ab 768 px 52 px mit 15 px
+  it('ist bei size=lg am Handy 56 px hoch und trägt die Schriftgrößen des Entwurfs', () => {
+    render(<Button size="lg">Anmelden</Button>);
+
+    const button = screen.getByRole('button', { name: 'Anmelden' });
+    expect(button).toHaveClass('h-14', 'text-[1.0625rem]', 'md:h-13', 'md:text-label');
+    expect(button).not.toHaveClass('text-base');
   });
 
   it('vergrößert bei size=sm nur die Trefferfläche', () => {

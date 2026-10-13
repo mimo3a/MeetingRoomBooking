@@ -49,7 +49,13 @@ describe('TextField', () => {
 
     const input = screen.getByLabelText('Titel (optional)');
     expect(input).not.toBeRequired();
-    expect(screen.getByText('(optional)')).toHaveClass('text-ink-3');
+    expect(screen.getByText('(optional)')).toHaveClass('text-ink-2');
+  });
+
+  it('ist am Handy 48 px und ab 768 px 44 px hoch', () => {
+    render(<TextField label="Name" />);
+
+    expect(screen.getByLabelText('Name')).toHaveClass('h-12', 'md:h-11', 'rounded-control');
   });
 
   it('zeigt „optional“ nicht an einem Pflichtfeld', () => {
@@ -94,7 +100,7 @@ describe('TextField', () => {
     const input = screen.getByLabelText('Raum');
     expect(input).toHaveAttribute('readonly');
     expect(input).not.toBeDisabled();
-    expect(input).toHaveClass('read-only:bg-surface-2');
+    expect(input).toHaveClass('read-only:bg-surface-2', 'read-only:border-ink-3');
     input.focus();
     expect(input).toHaveFocus();
   });

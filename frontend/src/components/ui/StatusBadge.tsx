@@ -1,54 +1,103 @@
-import { Check, Clock, X, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
 export type RoomStatus = 'FREE' | 'RESERVED' | 'OCCUPIED';
 
-const statusConfig: Record<
-  RoomStatus,
-  { label: string; Icon: LucideIcon; tone: string; dot: string }
-> = {
-  FREE: { label: 'Frei', Icon: Check, tone: 'bg-free-soft text-free', dot: 'bg-free-solid' },
-  RESERVED: {
-    label: 'Reserviert',
-    Icon: Clock,
-    tone: 'bg-reserved-soft text-reserved',
-    dot: 'bg-reserved-solid',
-  },
-  OCCUPIED: {
-    label: 'Belegt',
-    Icon: X,
-    tone: 'bg-occupied-soft text-occupied',
-    dot: 'bg-occupied-solid',
-  },
+type Glyph = 'ring' | 'half' | 'full';
+
+const statusConfig: Record<RoomStatus, { label: string; glyph: Glyph; tone: string }> = {
+  FREE: { label: 'Frei', glyph: 'ring', tone: 'text-free' },
+  RESERVED: { label: 'Reserviert', glyph: 'half', tone: 'text-reserved' },
+  OCCUPIED: { label: 'Belegt', glyph: 'full', tone: 'text-occupied' },
 };
 
+const glyphSizes = { sm: 12, md: 14, lg: 20 };
+
 /**
- * Raumstatus als Ampel. Farbe ist nie das einzige Merkmal: immer Icon und Text (WCAG 1.4.1).
- * `md` ist die Standardgröße in Listen, `lg` die große Statusfläche auf der Raumseite.
+ * Statuszeichen: frei ist ein Ring, reserviert zur Hälfte gefüllt, belegt ganz gefüllt. Als SVG in
+ * der Textfarbe, damit die drei Formen auch im Kontrastmodus (forced-colors) unterscheidbar bleiben.
+ */
+function StatusGlyph({ glyph, size }: { glyph: Glyph; size: number }) {
+  return (
+    <svg
+      className="shrink-0"
+      width={size}
+      height={size}
+      viewBox="0 0 14 14"
+      aria-hidden="true"
+      data-glyph={glyph}
+    >
+      <circle
+        cx="7"
+        cy="7"
+        r="6"
+        fill={glyph === 'full' ? 'currentColor' : 'none'}
+        stroke="currentColor"
+        strokeWidth="2"
+      />
+      {glyph === 'half' && <path d="M7 1a6 6 0 0 0 0 12z" fill="currentColor" />}
+    </svg>
+  );
+}
+
+/**
+ * Raumstatus wie auf einem Wegweiser: Zeichen, Wort und, wenn bekannt, eine Zeit (`detail`, z. B.
+ * „bis 11:00“). Farbe ist nie das einzige Merkmal: die Form des Zeichens und das Wort sagen
+ * dasselbe (WCAG 1.4.1). Keine getönte Pille; das Wort steht auf Weiß oder der ruhigen Fläche.
+ * `md` ist die Größe in Listen (Zeit unter dem Wort), `sm` die kompakte in einer Zeile, `lg` der
+ * große Status auf der Raumseite (Wort in der Schildstimme).
  */
 export function StatusBadge({
   status,
   size = 'md',
+  detail,
   className,
 }: {
   status: RoomStatus;
   size?: 'sm' | 'md' | 'lg';
+  /** Zeitangabe zum Status, z. B. „bis 11:00“ oder „Check-in bis 10:45“. */
+  detail?: string;
   className?: string;
 }) {
-  const { label, Icon, tone } = statusConfig[status];
+  const { label, glyph, tone } = statusConfig[status];
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-full font-medium tnum',
-        tone,
-        size === 'sm' && 'h-6 gap-1 px-2 text-xs',
-        size === 'md' && 'h-7 gap-1.5 px-2.5 text-sm',
-        size === 'lg' && 'h-9 gap-2 px-3.5 text-base',
+        'inline-flex items-center',
+        size === 'sm' && 'gap-2',
+        size === 'md' && 'gap-2.5',
+        size === 'lg' && 'gap-3',
         className,
       )}
     >
-      <Icon className={cn('shrink-0', size === 'lg' ? 'size-5' : 'size-4')} aria-hidden />
-      {label}
+      <span className={cn('inline-flex shrink-0', tone)}>
+        <StatusGlyph glyph={glyph} size={glyphSizes[size]} />
+      </span>
+      <span
+        className={cn(
+          'flex',
+          size === 'sm' && 'items-baseline gap-1.5',
+          size === 'md' && 'flex-col',
+          size === 'lg' && 'flex-wrap items-baseline gap-x-2.5 gap-y-1',
+        )}
+      >
+        <span
+          className={cn(
+            tone,
+            size === 'sm' && 'text-sm font-semibold',
+            size === 'md' && 'text-label font-semibold',
+            size === 'lg' && 'schild text-2xl',
+          )}
+        >
+          {label}
+        </span>
+        {/* Das Leerzeichen trennt Wort und Zeit im vorgelesenen Namen; als Flex-Kind nimmt es keinen Platz ein */}
+        {detail && ' '}
+        {detail && (
+          <span className={cn('tnum text-ink-2', size === 'lg' ? 'text-base' : 'text-meta')}>
+            {detail}
+          </span>
+        )}
+      </span>
     </span>
   );
 }

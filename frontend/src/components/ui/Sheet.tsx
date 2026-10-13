@@ -76,7 +76,7 @@ export function Sheet({
                       onPointerDown={(event) => dragControls.start(event)}
                       aria-hidden="true"
                     >
-                      <span className="h-1.5 w-10 rounded-full bg-line-strong/50" />
+                      <span className="h-1 w-10 rounded-block bg-line-strong" />
                     </div>
                   )}
                   <header className="flex shrink-0 items-start justify-between gap-4 px-5 pt-3 pb-2 md:pt-5">
@@ -91,7 +91,7 @@ export function Sheet({
                       </DialogPrimitive.Description>
                     </div>
                     <DialogPrimitive.Close
-                      className="pressable hit-44 -mt-1 -mr-2 grid size-10 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-ink active:bg-surface-2 active:text-ink"
+                      className="pressable hit-44 -mt-1 -mr-2 grid size-10 shrink-0 place-items-center rounded-control text-ink-2 hover:bg-surface-2 hover:text-ink active:bg-surface-2 active:text-ink"
                       aria-label="Schließen"
                     >
                       <X className="size-5" aria-hidden />

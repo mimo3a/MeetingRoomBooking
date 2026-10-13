@@ -1,103 +1,160 @@
 @import 'tailwindcss';
 
 /*
- * Design-Tokens der MCI Raumbuchung. Dokumentation: docs/design/README.md, Kontrastwerte: docs/design/tokens.md.
+ * Design-Tokens der MCI Raumbuchung, Gestaltung „Leitsystem“. Dokumentation: docs/design/README.md,
+ * Kontrastwerte: docs/design/tokens.md.
  *
- * Aufbau: Rohwerte als CSS-Variablen auf :root (hell) und im Dark-Mode-Block (dunkel), darunter
- * die Anbindung an Tailwind über @theme inline, damit `bg-surface`, `text-ink-2`, `rounded-card`
- * usw. in beiden Modi automatisch stimmen. Kontrast für Text in beiden Modi ≥ 4,5:1.
+ * Aufbau: Rohwerte als CSS-Variablen auf :root (hell, gilt für alle), eine dunkle Palette für
+ * dieselben Namen unter :root[data-theme='dark'], darunter die Anbindung an Tailwind über
+ * @theme inline, damit `bg-surface`, `text-ink-2`, `rounded-card` usw. in beiden Paletten stimmen.
+ * Kontrast für Text in beiden Paletten ≥ 4,5:1 (npm run check:contrast).
  */
+
+/* `dark:` folgt dem Attribut data-theme, nicht der Einstellung des Betriebssystems */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/*
+ * Noto Sans, die Schrift der MCI-Website, selbst gehostet. Nur latin und latin-ext der Variante mit
+ * Breiten-Achse (wdth): die wdth.css des Pakets zöge alle Schriftsysteme in den Build. Die
+ * unicode-range-Werte stammen aus dieser Datei.
+ */
+@font-face {
+  font-family: 'Noto Sans Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  font-stretch: 62.5% 100%;
+  src: url('@fontsource-variable/noto-sans/files/noto-sans-latin-ext-wdth-normal.woff2')
+    format('woff2-variations');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Noto Sans Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  font-stretch: 62.5% 100%;
+  src: url('@fontsource-variable/noto-sans/files/noto-sans-latin-wdth-normal.woff2')
+    format('woff2-variations');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
-  /* Flächen, hell: kühles Papier statt Creme, Weiß für das, was man anfassen kann */
-  --canvas: #f3f4f7;
+  /* Flächen: weißer Grund. Die ruhige Fläche trägt Hinweise und die Tagesleiste */
+  --canvas: #ffffff;
   --surface: #ffffff;
-  --surface-2: #e9ebf0;
-  --line: #d6dae2;
-  --line-strong: #7c8699;
+  --surface-2: #f6f7f8;
+  --line: #dfe4ea;
+  --line-strong: #8693a3;
 
-  /* Text: Tinte in drei Stufen */
-  --ink: #0f1626;
-  --ink-2: #4a5366;
-  --ink-3: #5e6880;
+  /* Text in drei Stufen; die dritte nur auf Weiß und der ruhigen Fläche */
+  --ink: #10202f;
+  --ink-2: #4a5868;
+  --ink-3: #5f6d7e;
 
-  /* Akzent „Enzian“: eine Farbe für alles, was eine Handlung ist */
-  --accent: #2b49d6;
-  --accent-hover: #2340bf;
-  --accent-soft: #e4e9ff;
+  /* MCI-Blau: alles, was handelt (Primär-Schaltfläche, Links, eigene Buchung, Jetzt-Linie, aktive Navigation) */
+  --accent: #004983;
+  --accent-hover: #003a69;
+  --accent-soft: #e4f0fb;
   --on-accent: #ffffff;
 
-  --danger: #b91c3c;
-  --danger-hover: #a11835;
-  --danger-soft: #fde4ea;
+  /* MCI-Orange: nur die 3-px-Linie ganz oben und der dritte Balken der Marke */
+  --brand: #f49b00;
+
+  /* Zerstörende Handlung: Text und Rahmen auf Weiß, nie eine rot gefüllte Schaltfläche */
+  --danger: #c22f3a;
+  --danger-hover: #a3252f;
+  --danger-soft: #fbe3e5;
   --on-danger: #ffffff;
 
-  /* Statusampel: Text (fg) auf getönter Fläche (soft), kräftige Variante (solid) für Balken und Punkte */
-  --free: #0f6b3f;
-  --free-soft: #d8f3e3;
-  --free-solid: #1c9a5f;
-  --reserved: #7a4d00;
-  --reserved-soft: #fbecc4;
-  --reserved-solid: #b97e05;
-  --occupied: #a1183a;
-  --occupied-soft: #fbdde3;
-  --occupied-solid: #e0405e;
+  /* Raumstatus: Wort und Zeichen (fg), getönte Fläche (soft), Block in der Tagesleiste (solid) */
+  --free: #1b7f4b;
+  --free-soft: #e3f3ea;
+  --free-solid: #1b7f4b;
+  --reserved: #9a5b00;
+  --reserved-soft: #fcf1cf;
+  --reserved-solid: #f2b705;
+  --occupied: #c22f3a;
+  --occupied-soft: #fbe3e5;
+  --occupied-solid: #c22f3a;
+  /* Vergangene Buchung in der Tagesleiste */
+  --past: #b9c2cc;
 
-  --focus: #2b49d6;
+  --focus: #004983;
 
   /* Schwebende Ebenen (Sheet, Dialog, Toast) bekommen als einzige einen Schatten */
-  --shadow-float: 0 1px 2px rgb(15 22 38 / 0.06), 0 12px 32px -8px rgb(15 22 38 / 0.22);
+  --shadow-float: 0 1px 2px rgb(16 32 47 / 0.06), 0 12px 32px -8px rgb(16 32 47 / 0.22);
 
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* Markenlinie über dem Header; Header am Handy 56 px, ab 768 px 64 px (siehe unten) */
+  --brand-line: 3px;
   --header-height: 3.5rem;
   --tabbar-height: 4rem;
 }
 
-@media (prefers-color-scheme: dark) {
+/* Ab 768 px (Tailwind `md`) ist der Header 64 px hoch */
+@media (min-width: 48rem) {
   :root {
-    /* Dunkel: Nachtblau aus dem MCI-Blau abgeleitet, keine Schwarztönung */
-    --canvas: #0b111c;
-    --surface: #131b29;
-    --surface-2: #1b2536;
-    --line: #2a3548;
-    --line-strong: #66728a;
-
-    --ink: #eef1f6;
-    --ink-2: #b3bccb;
-    --ink-3: #8a96a9;
-
-    /* Im Dunkeln ist der Akzent hell und der Text darauf dunkel, wie bei Apple-Dark-UI */
-    --accent: #8fa1ff;
-    --accent-hover: #a3b2ff;
-    --accent-soft: #1f2a4d;
-    --on-accent: #0b111c;
-
-    --danger: #ff8fa3;
-    --danger-hover: #ffa3b3;
-    --danger-soft: #3a1420;
-    --on-danger: #0b111c;
-
-    --free: #6fd79f;
-    --free-soft: #10301f;
-    --free-solid: #2fb474;
-    --reserved: #f2c14e;
-    --reserved-soft: #332608;
-    --reserved-solid: #e0a41e;
-    --occupied: #ff8fa3;
-    --occupied-soft: #3a1420;
-    --occupied-solid: #f0506c;
-
-    --focus: #8fa1ff;
-
-    --shadow-float: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 40px -8px rgb(0 0 0 / 0.6);
+    --header-height: 4rem;
   }
+}
+
+/*
+ * Dunkle Palette für dieselben Namen, aus dem Entwurf abgeleitet. Sie gilt nur mit
+ * data-theme="dark" am <html>; noch setzt nichts dieses Attribut, hell ist der Standard für alle.
+ * Im Dunkeln ist das Blau hell und der Text darauf dunkel; Flächen werden heller, je höher sie liegen.
+ */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --canvas: #0e1722;
+  --surface: #142030;
+  --surface-2: #1c2a3b;
+  --line: #2b3a4c;
+  --line-strong: #7b899b;
+
+  --ink: #eef2f6;
+  --ink-2: #b7c1cd;
+  --ink-3: #97a3b2;
+
+  --accent: #7cb9f2;
+  --accent-hover: #a3cff7;
+  --accent-soft: #17324d;
+  --on-accent: #0e1722;
+
+  --danger: #ff8f98;
+  --danger-hover: #ffaab1;
+  --danger-soft: #3b1a1f;
+  --on-danger: #0e1722;
+
+  --free: #6dd49a;
+  --free-soft: #12301f;
+  --free-solid: #3fb97a;
+  --reserved: #f0c04a;
+  --reserved-soft: #33270a;
+  /* Dunkles Bernstein: der helle Text (ink) und die helle Schraffur stehen darauf */
+  --reserved-solid: #9a5b00;
+  --occupied: #ff8f98;
+  --occupied-soft: #3b1a1f;
+  --occupied-solid: #e5525f;
+  --past: #56667a;
+
+  --focus: #7cb9f2;
+
+  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 40px -8px rgb(0 0 0 / 0.6);
 }
 
 @theme inline {
   --font-sans:
-    'Instrument Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    'Noto Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
@@ -111,6 +168,7 @@
   --color-accent-hover: var(--accent-hover);
   --color-accent-soft: var(--accent-soft);
   --color-on-accent: var(--on-accent);
+  --color-brand: var(--brand);
   --color-danger: var(--danger);
   --color-danger-hover: var(--danger-hover);
   --color-danger-soft: var(--danger-soft);
@@ -124,34 +182,45 @@
   --color-occupied: var(--occupied);
   --color-occupied-soft: var(--occupied-soft);
   --color-occupied-solid: var(--occupied-solid);
+  --color-past: var(--past);
   --color-focus: var(--focus);
 
-  /* Typo-Skala: Überschriften enger gesetzt, je größer, desto negativer die Laufweite */
+  /*
+   * Typo-Skala der Lesestimme. Laufweite überall 0, wie im Entwurf. `meta` (13 px) für Angaben und
+   * Hinweise, `label` (15 px) für Schaltflächen, Navigation und das Statuswort. Die Schildstimme
+   * (Klasse `schild`) nimmt die Größen von hier und setzt Breite, Gewicht und Zeilenhöhe selbst.
+   */
   --text-xs: 0.75rem;
   --text-xs--line-height: 1rem;
+  --text-meta: 0.8125rem;
+  --text-meta--line-height: 1.125rem;
   --text-sm: 0.875rem;
   --text-sm--line-height: 1.25rem;
+  --text-label: 0.9375rem;
+  --text-label--line-height: 1.25rem;
   --text-base: 1rem;
   --text-base--line-height: 1.5rem;
   --text-lg: 1.125rem;
   --text-lg--line-height: 1.5rem;
   --text-xl: 1.375rem;
   --text-xl--line-height: 1.75rem;
-  --text-xl--letter-spacing: -0.01em;
   --text-2xl: 1.75rem;
   --text-2xl--line-height: 2.125rem;
-  --text-2xl--letter-spacing: -0.015em;
   --text-3xl: 2.25rem;
   --text-3xl--line-height: 2.5rem;
-  --text-3xl--letter-spacing: -0.02em;
-  --text-display: 3.25rem;
+  /* Nur Schildstimme: Titel der Anmeldung (40 px), Seitentitel und Uhr am Tablet (48 px) und am Desktop (56 px) */
+  --text-4xl: 2.5rem;
+  --text-4xl--line-height: 1;
+  --text-5xl: 3rem;
+  --text-5xl--line-height: 1;
+  --text-display: 3.5rem;
   --text-display--line-height: 1;
-  --text-display--letter-spacing: -0.03em;
 
-  /* Radien nach Hierarchie: je größer die Fläche, desto runder */
-  --radius-control: 0.5rem;
-  --radius-card: 0.875rem;
-  --radius-sheet: 1.25rem;
+  /* Radien: Blöcke der Tagesleiste 2 px, Bedienelemente 4 px, Flächen 6 px, schwebende Ebenen 8 px */
+  --radius-block: 0.125rem;
+  --radius-control: 0.25rem;
+  --radius-card: 0.375rem;
+  --radius-sheet: 0.5rem;
 
   --shadow-float: var(--shadow-float);
 
@@ -199,6 +268,70 @@
 }
 
 /*
+ * Schildstimme: Noto Sans schmal und fett, wie auf einem Wegweiser. Für Seitentitel, Uhr und
+ * Countdown, Raumcodes, Gebäudenamen, Zeitspannen und das Wort MCI. Nie unter 18 px, nie für Sätze.
+ * Die Größe kommt von einer text-Klasse daneben (`schild text-display`). Deren Zeilenhöhe liest
+ * Tailwind aus --tw-leading; die Klasse setzt die Variable mit, damit die Zeilenhöhe 1 unabhängig
+ * von der Reihenfolge im erzeugten CSS gilt. Wie bei --tw-duration darf sie sich nicht vererben.
+ */
+@property --tw-leading {
+  syntax: '*';
+  inherits: false;
+}
+@utility schild {
+  --tw-leading: 1;
+  font-stretch: 75%;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Schraffur für „reserviert“ (Block in der Tagesleiste, Legende). Die gelbe Fläche allein hebt sich
+ * von Weiß kaum ab; erst die Streifen in 30 % ink erreichen 3:1. Der Anteil steht nur hier,
+ * scripts/contrast.mjs liest ihn aus dieser Regel.
+ */
+@utility hatch {
+  background-color: var(--reserved-solid);
+  background-image: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ink) 30%, transparent) 0 2px,
+    transparent 2px 7px
+  );
+}
+
+/*
+ * Seitenrahmen: Inhalt höchstens 1240 px breit, Seitenrand 16 px, ab 768 px 24 px, ab 1024 px 32 px.
+ * Header, Inhalt und die Zustände vor der Seite (RequireAuth) nutzen dieselbe Klasse, damit nichts
+ * springt.
+ */
+@utility page-frame {
+  width: 100%;
+  max-width: 77.5rem;
+  margin-inline: auto;
+  padding-inline: 1rem;
+  @media (min-width: 48rem) {
+    padding-inline: 1.5rem;
+  }
+  @media (min-width: 64rem) {
+    padding-inline: 2rem;
+  }
+}
+
+/*
+ * Zeile des Headers. Am Handy zählt die Haarlinie darunter zu den 56 px, wie gezeichnet; die Zeile
+ * darf dort wachsen, falls der Seitentitel bei stark vergrößerter Schrift umbricht. Ab 768 px ist
+ * sie fest 64 px hoch, die Haarlinie liegt darunter.
+ */
+@utility header-row {
+  min-height: calc(var(--header-height) - 1px);
+  @media (min-width: 48rem) {
+    height: var(--header-height);
+  }
+}
+
+/*
  * Druckbares Element: reagiert beim Drücken (pointer-down), nicht erst beim Loslassen. Die Klasse
  * besitzt die Übergänge allein (Skalierung 120 ms, Farben 160 ms); Komponenten setzen daneben keine
  * eigene transition. Beim Drücken springt die Farbe sofort, beim Loslassen läuft sie aus. Die
@@ -242,26 +375,16 @@
   }
 }
 
-/* Durchscheinende Leiste (Header, Tab-Leiste): Inhalt läuft darunter durch */
-@utility material {
-  background-color: color-mix(in oklab, var(--surface) 82%, transparent);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
-  backdrop-filter: blur(16px) saturate(160%);
-  @media (prefers-reduced-transparency: reduce) {
-    background-color: var(--surface);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
-
 @layer base {
   html {
     /* rem folgt der Browser-Einstellung; kein Textzoom-Verbot auf iOS */
     font-size: 100%;
     -webkit-text-size-adjust: 100%;
     /* Fokussierte Elemente und Sprungziele landen nicht unter Header oder Tab-Leiste (WCAG 2.4.11) */
-    scroll-padding-top: calc(var(--header-height) + var(--safe-top) + 0.75rem);
+    scroll-padding-top: calc(var(--brand-line) + var(--header-height) + var(--safe-top) + 0.75rem);
     scroll-padding-bottom: calc(var(--tabbar-height) + var(--safe-bottom) + 0.75rem);
+    /* Native Bedienelemente (Checkbox, Radio, Regler) in MCI-Blau */
+    accent-color: var(--accent);
   }
 
   /* Ab 768 px gibt es keine Tab-Leiste mehr (Tailwind `md`) */
@@ -272,9 +395,31 @@
   }
 
   body {
-    /* Keine Mindestbreite: 360 px ist die Zielbreite, bis 320 px darf nichts horizontal scrollen */
+    /* Keine Mindestbreite: 390 px ist die Zielbreite, bis 320 px darf nichts horizontal scrollen */
     @apply bg-canvas font-sans text-ink antialiased;
-    font-optical-sizing: auto;
+  }
+
+  /*
+   * Links ohne eigene Klasse (im Fließtext): MCI-Blau und unterstrichen, denn Farbe allein
+   * unterscheidet sie nicht vom Text. Navigation, Tabs und Links als Schaltfläche bringen Klassen
+   * mit und bleiben unberührt.
+   */
+  a:not([class]) {
+    color: var(--accent);
+    text-decoration-line: underline;
+    text-underline-offset: 0.15em;
+  }
+  a:not([class]):hover {
+    color: var(--accent-hover);
+  }
+
+  /*
+   * Icons (lucide): Strichstärke 1,75 wie im Entwurf statt der 2 aus der Bibliothek. Nur der
+   * Standardwert wird ersetzt: eine CSS-Regel schlägt das SVG-Attribut, ein eigenes `strokeWidth`
+   * (z. B. 3 für einen Haken) gälte sonst nie.
+   */
+  .lucide[stroke-width='2'] {
+    stroke-width: 1.75;
   }
 
   /* Sichtbarer Fokus für Tastaturbedienung, überall gleich */

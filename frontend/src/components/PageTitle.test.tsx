@@ -1,0 +1,93 @@
+import { act, render, screen } from '@testing-library/react';
+import { PageTitle, Today } from '@/components/PageTitle';
+
+describe('PageTitle', () => {
+  it('setzt genau eine Hauptüberschrift mit dem Titel', () => {
+    render(<PageTitle title="Räume" />);
+
+    const headings = screen.getAllByRole('heading');
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).toBe(screen.getByRole('heading', { level: 1, name: 'Räume' }));
+  });
+
+  it('zeigt Kontextzeile und Randspalte neben der Überschrift', () => {
+    render(
+      <PageTitle
+        title="Verwaltung"
+        context="Gebäude, Stockwerke und Räume"
+        aside={<button type="button">Gebäude anlegen</button>}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Verwaltung' })).toBeInTheDocument();
+    expect(screen.getByText('Gebäude, Stockwerke und Räume')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Gebäude anlegen' })).toBeInTheDocument();
+    // Die Kontextzeile steht im Dokument vor der Überschrift, so wie man sie liest
+    const context = screen.getByText('Gebäude, Stockwerke und Räume');
+    const heading = screen.getByRole('heading', { level: 1 });
+    expect(context.compareDocumentPosition(heading)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('rendert ohne Kontext und Randspalte nur die Überschrift', () => {
+    const { container } = render(<PageTitle title="Kein Zugriff" />);
+
+    expect(container).toHaveTextContent(/^Kein Zugriff$/);
+    expect(container.querySelectorAll('p')).toHaveLength(0);
+  });
+
+  it('beschriftet über die id den umgebenden Abschnitt', () => {
+    render(
+      <section aria-labelledby="stats-heading">
+        <PageTitle id="stats-heading" title="Statistik" />
+      </section>,
+    );
+
+    expect(screen.getByRole('region', { name: 'Statistik' })).toBeInTheDocument();
+  });
+
+  // Ohne CSS nur ein Rauchtest: unter md zeigt der Header des Layouts den Titel, die Überschrift
+  // bleibt für Screenreader im Dokument und wird ab md in der Schildstimme sichtbar.
+  it('blendet die Überschrift unter md nur optisch aus', () => {
+    render(<PageTitle title="Räume" />);
+
+    const heading = screen.getByRole('heading', { level: 1, name: 'Räume' });
+    expect(heading).toHaveClass('sr-only', 'md:not-sr-only', 'schild');
+    expect(heading).not.toHaveAttribute('hidden');
+    expect(heading).not.toHaveAttribute('aria-hidden');
+  });
+});
+
+describe('Today', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('schreibt das heutige Datum aus: Wochentag, Tag, Monat', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 9, 13, 10, 42));
+
+    const { container } = render(<Today />);
+
+    expect(container).toHaveTextContent(/^Dienstag, 13\. Oktober$/);
+  });
+
+  // Eine installierte App bleibt über Nacht offen: das Datum darf nicht bei gestern stehen bleiben
+  it('wechselt um Mitternacht und beim Zurückkommen auf das aktuelle Datum', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 9, 13, 23, 59, 30));
+    const { container } = render(<Today />);
+    expect(container).toHaveTextContent(/^Dienstag, 13\. Oktober$/);
+
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(container).toHaveTextContent(/^Mittwoch, 14\. Oktober$/);
+
+    // Im Standby laufen Timer nicht weiter: beim Zurückkommen stimmt das Datum sofort
+    vi.setSystemTime(new Date(2026, 9, 16, 8, 15));
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(container).toHaveTextContent(/^Freitag, 16\. Oktober$/);
+  });
+});

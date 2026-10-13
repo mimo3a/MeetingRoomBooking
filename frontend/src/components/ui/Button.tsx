@@ -36,25 +36,33 @@ export type ButtonProps = ButtonBaseProps &
 // Gedrückt (`active:`) zeigt dieselbe Farbe wie Hover. Am Handy gibt es kein Hover, dort ist das die
 // einzige Farbrückmeldung. Bei reduzierter Bewegung ersetzt eine leichte Transparenz die Skalierung
 // (index.css), damit der Druck auch unter dem Mauszeiger sichtbar bleibt.
+// Jede Variante hat einen 1-px-Rahmen (bei `ghost` durchsichtig), damit alle gleich groß sind.
+// `danger` ist umrandet, nie rot gefüllt: Rot als Fläche gehört allein dem Status „belegt“.
+// `secondary` bekommt mit der ruhigen Fläche einen dunkleren Rahmen: `line-strong` erreicht auf
+// `surface-2` keine 3:1.
 const variantClasses: Record<ButtonVariant, string> = {
-  primary: 'bg-accent text-on-accent hover:bg-accent-hover active:bg-accent-hover',
-  secondary: 'bg-surface text-ink border border-line-strong hover:bg-surface-2 active:bg-surface-2',
-  ghost: 'bg-transparent text-ink hover:bg-surface-2 active:bg-surface-2',
-  danger: 'bg-danger text-on-danger hover:bg-danger-hover active:bg-danger-hover',
+  primary:
+    'border-accent bg-accent text-on-accent hover:border-accent-hover hover:bg-accent-hover active:border-accent-hover active:bg-accent-hover',
+  secondary:
+    'border-line-strong bg-surface text-ink hover:border-ink-3 hover:bg-surface-2 active:border-ink-3 active:bg-surface-2',
+  ghost: 'border-transparent bg-transparent text-ink hover:bg-surface-2 active:bg-surface-2',
+  danger: 'border-danger bg-surface text-danger hover:bg-danger-soft active:bg-danger-soft',
 };
 
 // `sm` bleibt sichtbar 36 px hoch; `hit-44` vergrößert auf Touch-Geräten nur die Trefferfläche.
+// `lg` ist die Hauptaktion einer Ansicht, wie gezeichnet: am Handy 56 px mit 17 px Schrift, ab
+// 768 px 52 px mit 15 px.
 const sizeClasses: Record<ButtonSize, string> = {
-  sm: 'hit-44 h-9 px-3 text-sm gap-1.5',
-  md: 'h-11 px-4 text-base gap-2',
-  lg: 'h-13 px-5 text-lg gap-2.5',
+  sm: 'hit-44 h-9 px-3.5 text-sm font-medium gap-1.5',
+  md: 'h-11 px-5 text-label font-semibold gap-2',
+  lg: 'h-14 px-5 text-[1.0625rem] font-semibold gap-2.5 md:h-13 md:text-label',
 };
 
-// Eigene Liste ohne Innenabstand: ein `px-0` über className gewinnt nicht gegen `px-3`.
+// Eigene Liste ohne Innenabstand: ein `px-0` über className gewinnt nicht gegen `px-3.5`.
 const iconOnlySizeClasses: Record<ButtonSize, string> = {
   sm: 'hit-44 size-9 text-sm',
-  md: 'size-11 text-base',
-  lg: 'size-13 text-lg',
+  md: 'size-11 text-label',
+  lg: 'size-14 text-[1.0625rem] md:size-13 md:text-label',
 };
 
 /**
@@ -85,7 +93,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 ) {
   const isDisabled = disabled || loading;
   const classes = cn(
-    'pressable relative inline-grid shrink-0 cursor-pointer select-none place-items-center rounded-control font-medium whitespace-nowrap',
+    'pressable relative inline-grid shrink-0 cursor-pointer select-none place-items-center rounded-control border whitespace-nowrap',
     loading
       ? 'disabled:cursor-progress'
       : 'disabled:cursor-not-allowed disabled:border-transparent disabled:bg-surface-2 disabled:text-ink-3',

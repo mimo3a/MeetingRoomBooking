@@ -1,12 +1,33 @@
 import { ServerOff } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
+import { Brand, BrandLine } from '@/components/Brand';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Spinner } from '@/components/ui/Spinner';
 import { useAuth } from '@/auth/useAuth';
 import type { Role } from '@/auth/types';
 import { ForbiddenPage } from '@/pages/ForbiddenPage';
+
+/**
+ * Rahmen für die Zustände vor der eigentlichen Seite: Markenlinie und Marke dort, wo später der
+ * Header steht. Seitenrahmen und Zeilenhöhe sind dieselben Klassen wie im Grundlayout (`page-frame`,
+ * `header-row` in index.css), damit die Marke beim Wechsel zur Seite nicht springt. Bewusst kein
+ * `<header>`: die Landmarke „banner“ gehört dem Grundlayout.
+ */
+function StartFrame({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex min-h-dvh flex-col bg-canvas pt-[var(--safe-top)] pb-[var(--safe-bottom)]">
+      <BrandLine />
+      <div className="border-b border-line">
+        <div className="header-row page-frame flex items-center">
+          <Brand />
+        </div>
+      </div>
+      {children}
+    </div>
+  );
+}
 
 /**
  * Schützt einen Bereich. Nicht angemeldet: weiter zum Login, danach zurück hierher; nach einem
@@ -30,35 +51,47 @@ export function RequireAuth({ roles, children }: { roles?: Role[]; children: Rea
 
   if (status === 'loading') {
     return (
-      <div className="grid min-h-dvh place-items-center text-ink-2">
-        <Spinner label="Anmeldung wird geprüft" size={24} />
-      </div>
+      <StartFrame>
+        <div className="page-frame py-10">
+          {/* Der Name steht zusätzlich als aria-label: role="status" bezieht ihn nicht aus dem Inhalt */}
+          <p
+            role="status"
+            aria-label="Anmeldung wird geprüft"
+            className="flex items-center gap-3 text-ink-2"
+          >
+            <Spinner size={20} />
+            Anmeldung wird geprüft
+          </p>
+        </div>
+      </StartFrame>
     );
   }
 
   if (status === 'error') {
     return (
-      <main id="main" tabIndex={-1} className="grid min-h-dvh place-items-center px-4 outline-none">
-        <h1 className="sr-only">Server nicht erreichbar</h1>
-        <div role="alert">
-          <EmptyState
-            icon={<ServerOff className="size-6" />}
-            title="Der Server antwortet gerade nicht"
-            description="Du bleibst angemeldet. Versuche es in einem Moment erneut."
-            action={
-              <Button
-                ref={retryButton}
-                onClick={() => {
-                  retried.current = true;
-                  retry();
-                }}
-              >
-                Erneut versuchen
-              </Button>
-            }
-          />
-        </div>
-      </main>
+      <StartFrame>
+        <main id="main" tabIndex={-1} className="page-frame outline-none">
+          <h1 className="sr-only">Server nicht erreichbar</h1>
+          <div role="alert">
+            <EmptyState
+              icon={<ServerOff className="size-6" />}
+              title="Der Server antwortet gerade nicht"
+              description="Du bleibst angemeldet. Versuche es in einem Moment erneut."
+              action={
+                <Button
+                  ref={retryButton}
+                  onClick={() => {
+                    retried.current = true;
+                    retry();
+                  }}
+                >
+                  Erneut versuchen
+                </Button>
+              }
+            />
+          </div>
+        </main>
+      </StartFrame>
     );
   }
 

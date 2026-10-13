@@ -38,7 +38,7 @@ mit Namen und Datum ergänzen.
 | Sprint | Zeitraum | Stories |
 |---|---|---|
 | 1 | 05.–11.10. | INT-5, INT-6, INT-7, INT-8, INT-9, INT-10, INT-11, INT-12, INT-13, INT-50, INT-55 |
-| 2 | 12.–18.10. | INT-15, INT-16, INT-17, INT-18, INT-19, INT-21, INT-49, INT-54, INT-56 |
+| 2 | 12.–18.10. | INT-15, INT-16, INT-17, INT-18, INT-19, INT-21, INT-49, INT-54, INT-56, INT-57 |
 | 3 | 19.–25.10. | INT-20, INT-22, INT-23, INT-24, INT-25, INT-26 |
 | 4 | 26.10.–01.11. | INT-27, INT-28, INT-29, INT-30, INT-31, INT-32 |
 | 5 | 02.–08.11. | INT-33, INT-34, INT-35, INT-36, INT-37, INT-38 |
@@ -145,6 +145,21 @@ Status: ✅ Fertig · Zuständig: Maksym · Branch: maksymgulenko/int-55-fronten
 - Achtung: Neue Abhängigkeiten `motion` 14, `sonner` 2, `lucide-react` 1.53, `@radix-ui/react-label`, `clsx`, `@fontsource-variable/instrument-sans`. Alte Komponente `src/components/StatusBadge.tsx` nach `ui/` verschoben.
 - Achtung: Skills `review-animations`, `prototype`, `pick-ui-library` (Emil Kowalski) sind lokal nicht installiert; verwendet wurden `apple-design`, `frontend-design`, `emil-design-eng`.
 - KI: Claude Code (Fable 5.1) für Konzept, Tokens, Komponenten, Tests, Doku; Entscheidungen Richtung/Dark Mode/Story-Zuschnitt von Maksym.
+
+### INT-57 · Frontend: Neue Gestaltung „Leitsystem“ (hell, MCI-Bezug) für Grundlage, Rahmen und Login
+Status: 🟡 In Arbeit · Zuständig: Julian · Branch: aj8725/int-57-frontend-neue-gestaltung-leitsystem-hell-mci-bezug-fur (baut auf INT-56 auf) · Frontend · Must · Sprint 2
+- Achtung, Teamentscheid nötig: Die Story ändert zwei Entscheidungen vom 08.10. (INT-55): Bezug zum MCI-Erscheinungsbild statt eigenständiger Gestaltung, und Hell als Standard statt „Dark Mode folgt dem System“. Der Pull Request ist ein Vorschlag.
+- Erledigt (Grundlage): Tokens in `index.css`: weißer Grund, MCI-Blau `#004983` als Akzent, MCI-Orange `#F49B00` nur als Markenlinie und als Punkt im Zeichen, Statusfarben. Die dunkle Palette bleibt unter `:root[data-theme='dark']`; nichts setzt das Attribut. Schrift Noto Sans Variable (nur latin und latin-ext, mit Breiten-Achse), Utility `schild` für die schmale, fette Stimme (Uhrzeiten, Raumnummern, Seitentitel). Radien 4/6/8 px.
+- Erledigt (Bausteine): alle Bausteine in `ui/` im neuen Look. `StatusBadge` zeigt Zeichen, Wort und optional eine Zeit (`detail`) statt einer getönten Pille. Neu: `ui/DayTrack` (Tagesspur mit Blöcken und Jetzt-Linie), `ui/ToggleButton`. Der `danger`-Button ist umrandet statt gefüllt.
+- Erledigt (Rahmen): orange Markenlinie, Header nach den Breakpoints 768 und 1024 px (am Handy Zeichen, Seitentitel, Uhrzeit und Abmelden als Icon), Tab-Leiste, neue Marke `components/Brand` (ein M als Linie mit orangem Punkt), `components/PageTitle`, Favicon und App-Icons neu erzeugt. Login zweispaltig mit blauer Fläche und großer Uhrzeit, am Handy gestapelt.
+- Erledigt (Login): Testzugänge von der Login-Seite entfernt (Entscheidung Julian, 13.10.), samt Schalter `VITE_SHOW_DEMO_USERS` in `.env.example`, `docker-compose.yml` und `frontend/Dockerfile`. Das Demo-Passwort steht nicht mehr im ausgelieferten Code; für die Demo meldet man sich mit den Daten aus dem README an.
+- Erledigt (Doku): `docs/design/README.md` und `docs/design/tokens.md` neu geschrieben. Der Entwurf liegt als Design-Canvas mit 16 Zeichenflächen vor (Desktop, Tablet, Handy, Grundlagen, Breakpoints, Logo); den Link hat Julian.
+- Getestet: `npm run lint`, `npx tsc -b`, `npm test` (243 Tests in 14 Dateien), `npm run check:contrast`, `npm run build` grün. Im Browser (Chromium) gegen einen lokalen Ersatz für `/auth/login` und `/me`: Login bei 1280 und 390 px, Anmelden als Admin, Handy-Header, Tab-Leiste, Statuszeichen. Die KI-Prüfer haben zusätzlich bei 320, 360, 390, 768, 1024 und 1440 px gemessen.
+- Nicht getestet: echtes Backend, Docker-Build nach der Änderung an Dockerfile und Compose, echte Handys, Safari, Firefox, Screenreader, Windows-Kontrastmodus. Die dunkle Palette ist nur rechnerisch geprüft.
+- Achtung: Drei Farbpaare liegen bewusst unter dem Mindestkontrast und stehen im Kontrast-Skript als „nicht verwenden“: `free` auf `free-soft`, `line-strong` auf `surface-2`, `reserved-solid` ohne Schraffur.
+- Achtung für INT-21 (Josef, 13.10.): main in den eigenen Branch mergen, nicht umgekehrt. Konflikte sind in `fakeApi.ts`, `App.tsx`, `RoomsPage.tsx` und `docs/design/README.md` zu erwarten. `StatusBadge` ist keine Pille mehr (die Zeit kommt über `detail`), `SelectField` und `Checkbox` brauchen 44 px und den globalen Fokusrahmen, der Seitentitel kommt aus `PageTitle`, die Route `raeume/:roomId` gehört in die Titel-Tabelle in `navigation.ts`. Karten und runde Chips widersprechen den neuen Regeln (Zeilen mit Haarlinien); das wäre eine Folge-Story.
+- Neue Abhängigkeit: `@fontsource-variable/noto-sans` ersetzt `@fontsource-variable/instrument-sans`.
+- KI: Claude Code und Claude Design – Entwurf, Umsetzung, unabhängige Prüfung. Richtung (weiß, modern, MCI-Bezug), Logo und das Entfernen der Testzugänge von Julian entschieden.
 
 ## 02 Auth & Rollen
 

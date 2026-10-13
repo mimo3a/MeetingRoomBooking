@@ -1,17 +1,16 @@
 import { Building2 } from 'lucide-react';
+import { PageTitle } from '@/components/PageTitle';
 import { EmptyState } from '@/components/ui/EmptyState';
 
-/** Verwaltung (nur Admin). Formulare für Gebäude, Räume und Tags folgen mit INT-17/INT-18. */
+/** Verwaltung (nur Admin). Die Formulare für Gebäude, Stockwerke, Räume und Tags folgen. */
 export function AdminPage() {
   return (
     <section aria-labelledby="admin-heading">
-      <h1 id="admin-heading" className="text-3xl font-semibold text-ink">
-        Verwaltung
-      </h1>
+      <PageTitle id="admin-heading" title="Verwaltung" context="Gebäude, Stockwerke und Räume" />
       <EmptyState
         icon={<Building2 className="size-6" />}
-        title="Gebäude, Räume und Tags"
-        description="Hier legst du bald Gebäude, Stockwerke, Räume und Tags an."
+        title="Hier legst du bald Räume an"
+        description="Gebäude, Stockwerke, Räume und Tags kannst du dann hier anlegen und ändern."
       />
     </section>
   );

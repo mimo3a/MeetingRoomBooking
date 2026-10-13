@@ -1,4 +1,4 @@
-import { BarChart3, CalendarCheck, DoorOpen, Settings2, type LucideIcon } from 'lucide-react';
+import { BarChart3, Calendar, DoorClosed, Settings2, type LucideIcon } from 'lucide-react';
 import { matchPath } from 'react-router-dom';
 import type { Role } from '@/auth/types';
 
@@ -8,7 +8,7 @@ export interface NavItem {
   route?: string;
   /** Voller Name in der Desktop-Navigation, zugleich der Seitentitel. */
   label: string;
-  /** Kurzform für die Tab-Leiste am Handy. */
+  /** Kurzform für die Tab-Leiste und den Header am Handy. */
   shortLabel?: string;
   icon: LucideIcon;
   end?: boolean;
@@ -18,8 +18,8 @@ export interface NavItem {
 
 /** Hauptbereiche. Verwaltung und Statistik nur für Admins (CLAUDE.md, Rollenmodell). */
 export const navItems: NavItem[] = [
-  { to: '/', label: 'Räume', icon: DoorOpen, end: true },
-  { to: '/buchungen', label: 'Meine Buchungen', shortLabel: 'Buchungen', icon: CalendarCheck },
+  { to: '/', label: 'Räume', icon: DoorClosed, end: true },
+  { to: '/buchungen', label: 'Meine Buchungen', shortLabel: 'Buchungen', icon: Calendar },
   {
     to: '/verwaltung',
     route: '/verwaltung/*',
@@ -57,21 +57,41 @@ export function areaFor(pathname: string): NavItem | undefined {
 
 const APP_NAME = 'MCI Raumbuchung';
 
+/** Name einer Seite: voll als Hauptüberschrift und Dokumenttitel, kurz für den Header am Handy. */
+type PageName = Pick<NavItem, 'label' | 'shortLabel'>;
+
+const NOT_FOUND: PageName = { label: 'Seite nicht gefunden', shortLabel: 'Nicht gefunden' };
+
 /**
- * Titel der Seite hinter einem Pfad. Die Hauptbereiche heißen wie in der Navigation; wer einen
- * Bereich mit seiner Rolle nicht sehen darf, bekommt den Titel der Sperrseite. Antwortet der Server
- * beim Start nicht (`serverDown`), steht auf jeder geschützten Seite der Hinweis aus RequireAuth.
+ * Titeltabelle: welche Seite hinter einem Pfad steht. Die Hauptbereiche heißen wie in der
+ * Navigation; wer einen Bereich mit seiner Rolle nicht sehen darf, bekommt den Titel der Sperrseite.
+ * Antwortet der Server beim Start nicht (`serverDown`), steht auf jeder geschützten Seite der
+ * Hinweis aus RequireAuth.
  */
-export function pageTitleFor(pathname: string, role?: Role, serverDown = false): string {
-  if (matchPath('/login', pathname)) return 'Anmelden';
-  if (import.meta.env.DEV && matchPath('/ui', pathname)) return 'UI-Grundlage';
-  if (serverDown) return 'Server nicht erreichbar';
+function pageFor(pathname: string, role?: Role, serverDown = false): PageName {
+  if (matchPath('/login', pathname)) return { label: 'Anmelden' };
+  if (import.meta.env.DEV && matchPath('/ui', pathname)) return { label: 'UI-Grundlage' };
+  if (serverDown) return { label: 'Server nicht erreichbar' };
 
   const area = areaFor(pathname);
-  if (!area) return 'Seite nicht gefunden';
+  if (!area) return NOT_FOUND;
   // Ohne Rolle (Prüfung läuft noch) bleibt es beim Namen des Bereichs.
-  if (role && !canSee(area, role)) return 'Kein Zugriff';
-  return area.label;
+  if (role && !canSee(area, role)) return { label: 'Kein Zugriff' };
+  return area;
+}
+
+/** Titel der Seite hinter einem Pfad: die Hauptüberschrift. */
+export function pageTitleFor(pathname: string, role?: Role, serverDown = false): string {
+  return pageFor(pathname, role, serverDown).label;
+}
+
+/**
+ * Titel im Header am Handy. Dort stehen daneben noch Zeichen, Uhrzeit und Abmelden, deshalb die
+ * Kurzform, wo es eine gibt: „Buchungen“ wie in der Tab-Leiste statt „Meine Buchungen“.
+ */
+export function headerTitleFor(pathname: string, role?: Role): string {
+  const page = pageFor(pathname, role);
+  return page.shortLabel ?? page.label;
 }
 
 /** Text für `document.title`: Seitentitel, Halbgeviertstrich, Name der App. */

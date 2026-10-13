@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import {
   MemoryRouter,
@@ -90,6 +90,7 @@ describe('LoginPage', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -416,6 +417,77 @@ describe('LoginPage', () => {
       const main = screen.getByRole('main');
       expect(main).toHaveAttribute('id', 'main');
       expect(main).toHaveAttribute('tabindex', '-1');
+    });
+
+    it('zeigt keine Testzugänge und füllt kein Feld vor', () => {
+      renderAt('/login');
+
+      expect(screen.queryByText(/Testzugang/)).not.toBeInTheDocument();
+      expect(emailField()).toHaveValue('');
+      expect(passwordField()).toHaveValue('');
+    });
+  });
+
+  describe('Blauer Block mit Marke und Uhrzeit', () => {
+    it('gehört zum Hauptbereich, nennt das Datum als Text und zeigt die Uhrzeit nur fürs Auge', () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 9, 13, 10, 42));
+      renderAt('/login');
+
+      const main = screen.getByRole('main');
+      expect(within(main).getByText('Dienstag, 13. Oktober')).toBeInTheDocument();
+      expect(within(main).getByText('10:42')).toHaveAttribute('aria-hidden', 'true');
+      expect(main).toHaveTextContent('MCI Raumbuchung');
+      // Die Seite bleibt bei einer Landmarke; „banner“ gehört dem Header des Grundlayouts
+      expect(screen.queryByRole('banner')).not.toBeInTheDocument();
+    });
+
+    it('zeigt die Tageslinie als Schmuck, mit dem Strich „Jetzt“ nur zwischen 07 und 22 Uhr', () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 9, 13, 14, 30));
+      const first = renderAt('/login');
+
+      // 14:30 liegt genau in der Mitte der Skala von 07 bis 22 Uhr
+      const now = first.container.querySelector('[data-now]');
+      expect(now).toHaveStyle({ left: '50.000%' });
+      expect(now?.parentElement).toHaveAttribute('aria-hidden', 'true');
+
+      first.unmount();
+      vi.setSystemTime(new Date(2026, 9, 13, 23, 15));
+      const late = renderAt('/login');
+
+      expect(late.container.querySelector('[data-now]')).not.toBeInTheDocument();
+    });
+
+    // Ohne CSS nur ein Rauchtest der Klassen: Handy und Tablet sind einspaltig (Breakpoints im
+    // Entwurf), zwei Spalten gibt es erst ab 1024 px
+    it('stellt Block und Formular erst ab lg nebeneinander', () => {
+      renderAt('/login');
+
+      const main = screen.getByRole('main');
+      expect(main).toHaveClass('flex-col', 'lg:grid', 'lg:grid-cols-2');
+      expect(main.className).not.toMatch(/(^|\s)md:grid/);
+    });
+
+    // Der globale Fokusrahmen ist MCI-Blau und wäre auf dem blauen Block unsichtbar
+    it('gibt dem blauen Block einen weißen Fokusrahmen für alles, was dort einmal fokussierbar wird', () => {
+      renderAt('/login');
+
+      const block = screen.getByText('MCI').closest('.bg-accent');
+      expect(block).toHaveClass('[--focus:var(--on-accent)]');
+    });
+
+    it('stellt die Uhrzeit weiter, ohne dass die Seite neu geladen wird', () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(2026, 9, 13, 10, 42, 50));
+      renderAt('/login');
+      expect(screen.getByText('10:42')).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(15_000);
+      });
+
+      expect(screen.getByText('10:43')).toBeInTheDocument();
     });
   });
 });

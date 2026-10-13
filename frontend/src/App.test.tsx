@@ -7,7 +7,14 @@ import { App } from '@/App';
 import { AuthProvider } from '@/auth/AuthContext';
 import { tokenStore } from '@/auth/tokenStore';
 import type { Role } from '@/auth/types';
-import { areaFor, canSee, documentTitleFor, navItemsFor, pageTitleFor } from '@/navigation';
+import {
+  areaFor,
+  canSee,
+  documentTitleFor,
+  headerTitleFor,
+  navItemsFor,
+  pageTitleFor,
+} from '@/navigation';
 import { installFakeApi, json, users } from '@/test/fakeApi';
 
 const FORBIDDEN = 'Dieser Bereich ist für Admins';
@@ -277,6 +284,137 @@ describe('App', () => {
     });
   });
 
+  describe('Header', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    // Eine Schaltfläche für alle Breiten: am Handy bleibt nur das Icon sichtbar, der Name bleibt
+    it('hat genau eine Schaltfläche „Abmelden“ mit Icon und Namen, und sie meldet ab', async () => {
+      const user = userEvent.setup();
+      renderAt('/', tokenFor('ADMIN'));
+      const header = await screen.findByRole('banner');
+
+      // getByRole scheitert, sobald es im Header mehr als eine Schaltfläche gibt
+      const button = within(header).getByRole('button');
+      expect(button).toHaveAccessibleName('Abmelden');
+      expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+
+      await user.click(button);
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Anmelden' }),
+      ).toBeInTheDocument();
+      expect(tokenStore.get()).toBeNull();
+    });
+
+    // Am Handy steht der Titel im Header, in Kurzform, wo es eine gibt. Ohne CSS ist er im Test
+    // immer da; geprüft wird, dass er nur fürs Auge ist und die Hauptüberschrift die einzige bleibt
+    it.each<[string, Role, string, string]>([
+      ['/', 'USER', 'Räume', 'Räume'],
+      ['/buchungen', 'USER', 'Buchungen', 'Meine Buchungen'],
+      ['/verwaltung', 'ADMIN', 'Verwaltung', 'Verwaltung'],
+      ['/verwaltung', 'STUDENT', 'Kein Zugriff', 'Kein Zugriff'],
+      ['/gibt-es-nicht', 'USER', 'Nicht gefunden', 'Seite nicht gefunden'],
+    ])(
+      'zeigt auf %s als %s den Titel „%s“ im Header, für Screenreader bleibt „%s“ die Überschrift',
+      async (path, role, shown, heading) => {
+        renderAt(path, tokenFor(role));
+        const header = await screen.findByRole('banner');
+
+        const shownTitle = within(header).getByText(shown, { selector: 'p' });
+        expect(shownTitle).toHaveAttribute('aria-hidden', 'true');
+        // Der einzige sichtbare Titel am Handy wird nie abgeschnitten: fehlt der Platz, bricht er um
+        expect(shownTitle).not.toHaveClass('truncate');
+        expect(shownTitle).toHaveClass('wrap-anywhere');
+        expect(within(header).queryByRole('heading')).not.toBeInTheDocument();
+        const headings = screen.getAllByRole('heading', { level: 1 });
+        expect(headings).toHaveLength(1);
+        expect(headings[0]).toHaveAccessibleName(heading);
+      },
+    );
+
+    it('zeigt die Uhrzeit minutengenau, stellt sie zum Minutenwechsel und beim Zurückkommen neu', async () => {
+      // Nur Datum und Timeouts sind gefälscht, und die Zeit läuft mit: so wartet findBy weiter
+      vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+      vi.setSystemTime(new Date(2026, 9, 13, 10, 42, 30));
+      renderAt('/', tokenFor('USER'));
+      const header = await screen.findByRole('banner');
+      // Die Uhr stellt ihren Timer in einem Effekt. Erst wenn er steht, kann die Zeit vorrücken;
+      // ohne dieses Warten hinge der Test davon ab, welcher Test vor ihm lief
+      await waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(0));
+
+      const clock = within(header).getByText('10:42');
+      // Für Screenreader ausgeblendet: die Uhr des Geräts sagt dasselbe
+      expect(clock).toHaveAttribute('aria-hidden', 'true');
+      // Am Handy ab 320 px auf jeder Breite da, ab md übernimmt der Titelblock der Seite. Die
+      // Schwelle ist in rem: sie greift nur bei stark vergrößerter Schrift (ohne CSS ein Rauchtest)
+      expect(clock).toHaveClass('hidden', 'min-[20rem]:block', 'md:hidden');
+
+      act(() => {
+        vi.advanceTimersByTime(30_000);
+      });
+      expect(clock).toHaveTextContent('10:43');
+
+      // Nach dem Standby stimmt die Uhr sofort wieder, nicht erst zur nächsten vollen Minute
+      vi.setSystemTime(new Date(2026, 9, 13, 11, 5, 20));
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      expect(clock).toHaveTextContent('11:05');
+    });
+
+    it('zeigt auf „Räume“ Datum und Uhrzeit im Titelblock und stellt beide über Mitternacht weiter', async () => {
+      vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+      vi.setSystemTime(new Date(2026, 9, 13, 23, 59, 30));
+      renderAt('/', tokenFor('USER'));
+      const main = await screen.findByRole('main');
+      await waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(0));
+
+      // Die Uhr im Titelblock gibt es ab md; am Handy steht sie im Header. Nur fürs Auge
+      const clock = within(main).getByText('23:59');
+      expect(clock).toHaveAttribute('aria-hidden', 'true');
+      expect(clock).toHaveClass('schild', 'hidden', 'md:block');
+      expect(within(main).getByText('Dienstag, 13. Oktober')).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(30_000);
+      });
+
+      expect(clock).toHaveTextContent('00:00');
+      expect(within(main).getByText('Mittwoch, 14. Oktober')).toBeInTheDocument();
+      expect(within(main).queryByText('Dienstag, 13. Oktober')).not.toBeInTheDocument();
+    });
+
+    it('kürzt einen langen Namen, statt ihn über die Navigation laufen zu lassen', async () => {
+      const name = 'Dr. Maximilian Oberhofer-Steinlechner';
+      installFakeApi({ me: () => json(200, { ...users.ADMIN, name }) });
+      renderAt('/', tokenFor('ADMIN'));
+      const header = await screen.findByRole('banner');
+
+      const shown = within(header).getByText(name);
+      expect(shown).toHaveClass('truncate');
+      // Der volle Name bleibt erreichbar
+      expect(shown.parentElement).toHaveAttribute('title', name);
+      // Die Navigation gibt nicht nach (ohne CSS nur ein Rauchtest der Klassen)
+      const nav = within(header).getByRole('navigation', { name: 'Hauptnavigation' });
+      expect(nav).toHaveClass('shrink-0');
+      expect(nav).not.toHaveClass('min-w-0');
+    });
+
+    // Ohne CSS nur ein Rauchtest: bei stark vergrößerter Schrift brechen die Namen um
+    it('schneidet die Namen in der Tab-Leiste nicht ab', async () => {
+      renderAt('/', tokenFor('ADMIN'));
+      const tabBar = await screen.findByRole('navigation', { name: 'Bereiche' });
+
+      for (const label of ['Räume', 'Buchungen', 'Verwaltung', 'Statistik']) {
+        const shown = within(tabBar).getByText(label);
+        expect(shown).toHaveClass('wrap-anywhere');
+        expect(shown).not.toHaveClass('truncate');
+      }
+    });
+  });
+
   describe('Seitenwechsel', () => {
     // Dokumenttitel und Hauptüberschrift der Seite sagen dasselbe
     it.each<[string, Role, string]>([
@@ -437,5 +575,31 @@ describe('pageTitleFor', () => {
 
   it('hängt für den Dokumenttitel den Namen der App an', () => {
     expect(documentTitleFor('/buchungen')).toBe('Meine Buchungen – MCI Raumbuchung');
+  });
+});
+
+describe('headerTitleFor', () => {
+  it.each([
+    ['/', 'Räume'],
+    ['/buchungen', 'Buchungen'],
+    ['/verwaltung/gebaeude', 'Verwaltung'],
+    ['/statistik', 'Statistik'],
+    ['/buchungen/7', 'Nicht gefunden'],
+    ['/gibt-es-nicht', 'Nicht gefunden'],
+  ])('nennt %s im Header am Handy „%s“', (pathname, title) => {
+    expect(headerTitleFor(pathname, 'ADMIN')).toBe(title);
+  });
+
+  it('nennt Bereiche, die die Rolle nicht sehen darf, auch im Header „Kein Zugriff“', () => {
+    expect(headerTitleFor('/statistik', 'STUDENT')).toBe('Kein Zugriff');
+    expect(headerTitleFor('/Verwaltung', 'USER')).toBe('Kein Zugriff');
+  });
+
+  it('kürzt nur den Header: Hauptüberschrift und Dokumenttitel bleiben beim vollen Namen', () => {
+    expect(headerTitleFor('/buchungen', 'USER')).toBe('Buchungen');
+    expect(pageTitleFor('/buchungen', 'USER')).toBe('Meine Buchungen');
+    expect(documentTitleFor('/gibt-es-nicht', 'USER')).toBe(
+      'Seite nicht gefunden – MCI Raumbuchung',
+    );
   });
 });

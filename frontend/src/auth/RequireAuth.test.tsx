@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation, type Location } from 'react-router-dom';
 import { apiFetch } from '@/api/client';
@@ -101,8 +101,14 @@ describe('RequireAuth', () => {
     installFakeApi({ me: () => new Promise<Response>(() => {}) });
     renderAt('/buchungen', 'token-2');
 
-    expect(screen.getByRole('status', { name: 'Anmeldung wird geprüft' })).toBeInTheDocument();
+    // Der Name ist zugleich sichtbarer Text neben dem Spinner
+    expect(screen.getByRole('status', { name: 'Anmeldung wird geprüft' })).toHaveTextContent(
+      'Anmeldung wird geprüft',
+    );
     expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+    expect(screen.getByText('Raumbuchung')).toBeInTheDocument();
+    // Kein „banner“ vor der Seite: wer den Header sucht, soll den des Grundlayouts finden
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument();
   });
 
   it('zeigt einen Hinweis, wenn der Server beim Start nicht antwortet, und prüft auf Wunsch erneut', async () => {
@@ -114,6 +120,14 @@ describe('RequireAuth', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Der Server antwortet gerade nicht');
     expect(screen.queryByRole('heading', { name: 'Anmelden' })).not.toBeInTheDocument();
     expect(tokenStore.get()).toBe('token-2');
+    // Hinweis und Seitentitel liegen im Hauptbereich, die Marke steht darüber
+    const main = screen.getByRole('main');
+    expect(main).toContainElement(screen.getByRole('alert'));
+    expect(
+      within(main).getByRole('heading', { level: 1, name: 'Server nicht erreichbar' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Raumbuchung')).toBeInTheDocument();
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument();
 
     serverDown = false;
     await user.click(screen.getByRole('button', { name: 'Erneut versuchen' }));

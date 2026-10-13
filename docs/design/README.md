@@ -6,130 +6,223 @@ Komponenten in `frontend/src/components/ui/`, alle Zustände zum Anschauen unter
 Entwicklungsbuild (`npm run dev`, dann http://localhost:5173/ui). Die Kontrastwerte stehen in
 [tokens.md](tokens.md).
 
-Entscheidung vom 08.10.2026 (Maksym, Story INT-55): eigenständige, moderne Gestaltung statt
-Anlehnung an das MCI-Corporate-Design; Dark Mode folgt der Systemeinstellung.
+Stand 13.10.2026 (Story INT-57): Gestaltung „Leitsystem“ mit Bezug zum MCI (MCI-Blau, MCI-Orange,
+Noto Sans). Hell ist der Standard für alle. Sie ersetzt die eigenständige Gestaltung vom 08.10.2026
+(Story INT-55), in der die App dem Dark Mode des Betriebssystems folgte.
 
-## Leitidee: Zeit ist das Material
+Die Bildschirme sind auf einer Design-Leinwand mit 15 Zeichenflächen entworfen: Räume, Raum, Meine
+Buchungen, Verwaltung und Anmeldung für den Desktop, dazu Fassungen für Tablet und Handy, die
+Grundlagen und die Breakpoints. Den Link zur Leinwand hat Julian. Umgesetzt sind bisher die
+Grundlage (Tokens, Schrift, Komponenten), der Rahmen der App und die Anmeldung; die übrigen Seiten
+folgen in eigenen Storys und halten sich an dieses Dokument.
+
+## Leitidee: ein Leitsystem
 
 Die App beantwortet im Gang, am Handy, in Eile eine Frage: Wo kann ich jetzt hin, und bin ich drin?
-Alles in der App ist ein Zeitfenster an einem Tag. Deshalb ist die Gestaltung um Zeit herum gebaut:
+Das ist die Aufgabe eines Wegweisers im Gebäude, nicht die eines Dashboards. Deshalb sieht die App
+aus wie die Beschilderung am Campus:
 
-- Uhrzeiten sind die wichtigsten Zahlen. Sie stehen groß, in tabellarischen Ziffern, damit ein
-  Countdown nicht zittert und Spalten bündig bleiben.
-- Der Raumstatus (frei, reserviert, belegt) ist die einzige Stelle, an der Farbe eine Bedeutung
-  trägt. Alles andere ist fast monochrom, damit die Ampel sofort ins Auge fällt.
+- Weißer Grund, MCI-Blau für alles, was handelt. Keine Karten, keine Schatten: Listen sind Zeilen
+  mit Haarlinien, wie die Zeilen einer Abfahrtstafel.
+- Uhrzeiten, Raumcodes und Seitentitel stehen schmal und fett wie auf einem Schild, in
+  tabellarischen Ziffern, damit ein Countdown nicht zittert und Spalten bündig bleiben.
+- Der Raumstatus (frei, reserviert, belegt) ist die einzige kräftige Farbe auf der Seite und kommt
+  nie allein: immer Zeichen, Wort und Zeit.
+- Ein Tag ist eine waagrechte Leiste von 07 bis 22 Uhr. Was belegt ist, liegt als Block darauf, eine
+  blaue Linie zeigt „jetzt“.
 - Bewegung erklärt Zustandswechsel (öffnen, bestätigen, freigeben) und ist sonst abwesend.
-- Die Marke ist ein Tag als Zeitleiste mit einer belegten Zeile. Kein Logo, ein Motiv.
 
 ## Farben
 
-Zwei Paletten, eine je Modus. Namen statt Farbbegriffe, damit `text-ink-2` in beiden Modi stimmt.
+Hell ist der Standard und gilt für alle; die App schaltet nicht mehr von selbst um, wenn das
+Betriebssystem dunkel eingestellt ist. Für dieselben Namen liegt eine dunkle Palette bereit. Sie gilt
+nur, wenn am `<html>` das Attribut `data-theme="dark"` steht, und noch setzt nichts dieses Attribut.
+Namen statt Farbbegriffe, damit `text-ink-2` in beiden Paletten stimmt.
 
 | Token | Rolle | Hell | Dunkel |
 |---|---|---|---|
-| `canvas` | Seitenhintergrund, kühles Papier | `#f3f4f7` | `#0b111c` |
-| `surface` | Flächen, die man anfassen kann (Karten, Felder, Sheets) | `#ffffff` | `#131b29` |
-| `surface-2` | vertiefte Flächen, Gruppierungen, Platzhalter | `#e9ebf0` | `#1b2536` |
-| `line` | Trennlinien (dekorativ) | `#d6dae2` | `#2a3548` |
-| `line-strong` | Rahmen von Bedienelementen (≥ 3:1) | `#7c8699` | `#66728a` |
-| `ink`, `ink-2`, `ink-3` | Text in drei Stufen, alle ≥ 4,5:1 | `#0f1626`, `#4a5366`, `#5e6880` | `#eef1f6`, `#b3bccb`, `#8a96a9` |
-| `accent` | „Enzian“: alles, was eine Handlung ist (Primär-Schaltfläche, Links, Balken am aktiven Tab) | `#2b49d6` | `#8fa1ff` |
-| `accent-soft` | getönte Akzentfläche (Auswahl, markierter Text) | `#e4e9ff` | `#1f2a4d` |
-| `danger` | zerstörende Handlung, Fehlertext | `#b91c3c` | `#ff8fa3` |
-| `accent-hover`, `danger-hover` | Primär- und Gefahr-Schaltfläche unter dem Mauszeiger und gedrückt | `#2340bf`, `#a11835` | `#a3b2ff`, `#ffa3b3` |
-| `free` / `free-soft` / `free-solid` | Status frei: Text, Fläche, Balken | `#0f6b3f` / `#d8f3e3` / `#1c9a5f` | `#6fd79f` / `#10301f` / `#2fb474` |
-| `reserved` / `-soft` / `-solid` | Status reserviert | `#7a4d00` / `#fbecc4` / `#b97e05` | `#f2c14e` / `#332608` / `#e0a41e` |
-| `occupied` / `-soft` / `-solid` | Status belegt | `#a1183a` / `#fbdde3` / `#e0405e` | `#ff8fa3` / `#3a1420` / `#f0506c` |
+| `canvas` | Seitengrund | `#ffffff` | `#0e1722` |
+| `surface` | Flächen: Felder, Header, Tab-Leiste, Sheets, die umrandete Fläche | `#ffffff` | `#142030` |
+| `surface-2` | ruhige Fläche: Hinweise, Tagesleiste, gedrückte Schaltflächen | `#f6f7f8` | `#1c2a3b` |
+| `line` | Haarlinie zwischen Zeilen und um Flächen (Schmuck), Platzhalter beim Laden | `#dfe4ea` | `#2b3a4c` |
+| `line-strong` | Rahmen von Bedienelementen (≥ 3:1 auf Weiß) | `#8693a3` | `#7b899b` |
+| `ink`, `ink-2`, `ink-3` | Text in drei Stufen, alle ≥ 4,5:1 | `#10202f`, `#4a5868`, `#5f6d7e` | `#eef2f6`, `#b7c1cd`, `#97a3b2` |
+| `accent` | MCI-Blau: alles, was handelt (Primär-Schaltfläche, Links, eigene Buchung, Jetzt-Linie, aktive Navigation) | `#004983` | `#7cb9f2` |
+| `accent-hover` | Primär-Schaltfläche unter dem Mauszeiger und gedrückt | `#003a69` | `#a3cff7` |
+| `accent-soft` | Auswahl, markierter Text | `#e4f0fb` | `#17324d` |
+| `brand` | MCI-Orange: nur Markenlinie und Marke (siehe Regeln) | `#f49b00` | `#f49b00` |
+| `danger` | zerstörende Handlung und Fehlertext, als Text und Rahmen | `#c22f3a` | `#ff8f98` |
+| `danger-soft` | Fehlerhinweis, gedrückte Gefahr-Schaltfläche | `#fbe3e5` | `#3b1a1f` |
+| `danger-hover`, `on-danger` | dunkleres Rot und Text auf Rot; derzeit ungenutzt, weil die Gefahr-Schaltfläche umrandet ist | `#a3252f`, `#ffffff` | `#ffaab1`, `#0e1722` |
+| `free` / `free-soft` / `free-solid` | Status frei: Wort und Zeichen, getönte Fläche, Block | `#1b7f4b` / `#e3f3ea` / `#1b7f4b` | `#6dd49a` / `#12301f` / `#3fb97a` |
+| `reserved` / `-soft` / `-solid` | Status reserviert | `#9a5b00` / `#fcf1cf` / `#f2b705` | `#f0c04a` / `#33270a` / `#9a5b00` |
+| `occupied` / `-soft` / `-solid` | Status belegt | `#c22f3a` / `#fbe3e5` / `#c22f3a` | `#ff8f98` / `#3b1a1f` / `#e5525f` |
+| `past` | vergangene Buchung in der Tagesleiste | `#b9c2cc` | `#56667a` |
 
 Regeln:
 
-- Farbe ist nie das einzige Merkmal. Status immer mit Icon und Text (`StatusBadge`), Fehler immer
-  mit Text, Links unterstrichen oder als Schaltfläche, der aktive Tab mit Balken und kräftigerer
-  Schrift.
-- Im Dunkeln ist der Akzent hell und der Text darauf dunkel (`on-accent`). Keine weißen Texte auf
-  Pastell.
-- Der Dark Mode ist kein invertierter Light Mode: Flächen werden heller, je höher sie liegen
-  (`canvas` < `surface` < `surface-2`), Schatten werden stärker.
-- Keine Verläufe, keine Schatten auf Karten. Tiefe entsteht über Flächenstufen und eine 1-px-Linie.
-  Schatten (`shadow-float`) bekommen nur schwebende Ebenen: Sheet, Dialog, Toast.
+- Orange ist nur die Marke: die 3 px hohe Linie ganz oben auf jeder Seite und der Punkt im
+  Zeichen der Marke. Kein orangefarbener Text, keine orangefarbene Schaltfläche, kein Status in
+  Orange. Reserviert ist gelb mit Schraffur, nicht orange.
+- Blau handelt. Was blau ist, kann man anklicken oder gehört einem selbst (eigene Buchung, „jetzt“).
+  Ein Link ohne eigene Klasse ist von selbst blau und unterstrichen, native Checkboxen und Radios
+  sind über `accent-color` blau (beides in `index.css`).
+- Farbe ist nie das einzige Merkmal. Status immer mit Zeichen und Wort (`StatusBadge`), reservierte
+  Blöcke mit Schraffur, Fehler immer mit Text, Links unterstrichen oder als Schaltfläche, der aktive
+  Navigationspunkt mit Balken und kräftigerer Schrift.
+- Weißer Text steht nur auf `accent`, `ink`, `free` und `occupied`. Auf Gelb (`reserved-solid`) und
+  auf den getönten Flächen steht Text in `ink`.
+- Eine zerstörende Handlung ist umrandet: Text und Rahmen in `danger` auf Weiß. Nie eine rot
+  gefüllte Schaltfläche, Rot als Fläche gehört dem Status „belegt“.
+- Das Statuswort steht auf Weiß oder der ruhigen Fläche, nicht auf der getönten Statusfläche. Felder
+  und umrandete Schaltflächen stehen auf Weiß, nicht auf der ruhigen Fläche. Beides erreichte sonst
+  den Mindestkontrast nicht (zweite Tabelle in [tokens.md](tokens.md)). Wird die eigene Fläche
+  eines Bedienelements ruhig (gedrückt, nur lesbar), wechselt sein Rahmen deshalb auf `ink-3`.
+- Keine Verläufe als Schmuck, keine Schatten auf Flächen. Schatten (`shadow-float`) bekommen nur
+  schwebende Ebenen: Sheet, Dialog, Toast.
+- In der dunklen Palette ist das Blau hell und der Text darauf dunkel (`on-accent`); Flächen werden
+  heller, je höher sie liegen (`canvas` < `surface` < `surface-2`). Wer den Umschalter baut, zieht
+  drei Stellen nach, die dem Attribut noch nicht folgen: `theme-color` in `index.html` und im
+  Manifest, `theme` am `Toaster` und das Zeichen der Marke (der orange Punkt hebt sich vom hellen
+  Blau kaum ab).
 
 ## Typografie
 
-Eine Schrift: **Instrument Sans Variable** (400–700), selbst gehostet über `@fontsource-variable`
-(kein Google-Fonts-CDN wegen DSGVO und Offline-PWA). Leicht schmal, klare Formen, tabellarische
-Ziffern (`tnum`) vorhanden und geprüft. Fallback: Systemschrift.
+Eine Schrift in zwei Stimmen: **Noto Sans Variable**, die Schrift der MCI-Website, selbst gehostet
+über `@fontsource-variable/noto-sans` (kein Google-Fonts-CDN wegen DSGVO und Offline-PWA). Geladen
+werden nur die Zeichensätze latin und latin-ext der Variante mit Breiten-Achse; die `@font-face`-Regeln
+dafür stehen in `index.css`. Fallback: Systemschrift.
 
-| Stufe | Größe / Zeilenhöhe | Laufweite | Verwendung |
-|---|---|---|---|
-| `text-display` | 3,25 rem / 1 | −0,03 em | Uhrzeit, Countdown |
-| `text-3xl` | 2,25 rem / 2,5 rem | −0,02 em | Seitentitel |
-| `text-2xl` | 1,75 rem / 2,125 rem | −0,015 em | Abschnittstitel |
-| `text-xl` | 1,375 rem / 1,75 rem | −0,01 em | Titel von Karten, Sheets, Dialogen |
-| `text-lg` | 1,125 rem / 1,5 rem | 0 | hervorgehobener Fließtext, große Schaltflächen |
-| `text-base` | 1 rem / 1,5 rem | 0 | Fließtext, Eingabefelder (nie kleiner: iOS zoomt sonst) |
-| `text-sm` | 0,875 rem / 1,25 rem | 0 | Beschriftungen, Hinweise, Metadaten |
-| `text-xs` | 0,75 rem / 1 rem | 0 | Tab-Leiste, kleine Badges |
+- **Lesestimme** (normale Breite): Fließtext 16 px mit 1,5-facher Zeilenhöhe, Gewicht 400.
+  Beschriftungen, Navigation und Schaltflächen 15 px mit Gewicht 500 bis 600. Angaben und Hinweise
+  13 bis 14 px in `ink-2`.
+- **Schildstimme** (Klasse `schild`): schmal (`font-stretch: 75%`), fett (700), Zeilenhöhe 1,
+  Laufweite 0, tabellarische Ziffern. Für Seitentitel, Uhr und Countdown, Raumcodes wie `I-0.12`,
+  Gebäudenamen, Zeitspannen in Buchungszeilen und das Wort „MCI“ in der Marke. Nie unter 18 px, nie
+  für Sätze. Die Größe kommt von einer `text-`Klasse daneben: `schild text-display`.
 
-Regeln: Hierarchie aus Größe, Gewicht und Zeilenhöhe zusammen, nicht aus Größe allein. Große Texte
-enger, kleine nie enger. Zeilenlänge unter 80 Zeichen (`max-w-prose`). Alle Größen in rem; wer
-die Schrift im Browser vergrößert, bekommt ein größeres Layout, kein kaputtes. Uhrzeiten mit der
-Klasse `tnum`. Keine Großbuchstaben-Labels, keine Zierpunkte zwischen Metadaten.
+| Stufe | Größe / Zeilenhöhe | Verwendung |
+|---|---|---|
+| `text-display` | 3,5 rem / 1 | Schildstimme: Seitentitel am Desktop, Uhr, Countdown, Raumcode als Seitentitel |
+| `text-5xl` | 3 rem / 1 | Schildstimme: Seitentitel und Uhr am Tablet |
+| `text-4xl` | 2,5 rem / 1 | Schildstimme: Titel der Anmeldung |
+| `text-3xl` | 2,25 rem / 2,5 rem | große Titel in der Lesestimme |
+| `text-2xl` | 1,75 rem / 2,125 rem | Schildstimme: großer Status, Kennzahlen; Raumname neben dem Code |
+| `text-xl` | 1,375 rem / 1,75 rem | Schildstimme: Zeitspannen, „MCI“; Titel von Sheets und Dialogen |
+| `text-lg` | 1,125 rem / 1,5 rem | Titel leerer Zustände, hervorgehobener Fließtext |
+| `text-base` | 1 rem / 1,5 rem | Fließtext, Eingabefelder (nie kleiner: iOS zoomt sonst) |
+| `text-label` | 0,9375 rem / 1,25 rem | Schaltflächen, Navigation, Statuswort, Hinweise |
+| `text-sm` | 0,875 rem / 1,25 rem | Beschriftungen von Feldern, kleine Schaltflächen, Fehlertext |
+| `text-meta` | 0,8125 rem / 1,125 rem | Angaben in Zeilen, Hinweise unter Feldern, Zeit zum Status |
+| `text-xs` | 0,75 rem / 1 rem | Tab-Leiste, Stunden an der Tagesleiste |
+
+Regeln: Die Laufweite ist überall 0. Seitentitel sind 56 px am Desktop, 48 px am Tablet und stehen
+am Handy mit 26 px im Header. Zeilenlänge unter 80 Zeichen (`max-w-prose`). Alle Größen in rem; wer
+die Schrift im Browser vergrößert, bekommt ein größeres Layout, kein kaputtes. Uhrzeiten außerhalb
+der Schildstimme mit der Klasse `tnum`. Satzschreibung überall, keine Großbuchstaben-Labels, keine
+Zierpunkte als Schmuck. Einzelgrößen außerhalb der Skala gibt es nur an festen Stellen: 26 px für
+den Titel im Header am Handy, 32 px für den Titel der Anmeldung am Handy, 17 px für „Raumbuchung“
+in der Marke und für die Hauptaktion am Handy.
 
 ## Layout
 
-- Mobile first ab 360 px. 360 px ist die Zielbreite; bis 320 px darf nichts horizontal scrollen
-  (WCAG 1.4.10), deshalb hat die Seite keine feste Mindestbreite. Am Handy eine Tab-Leiste unten
-  mit Icon und Text (Räume, Buchungen, später Verwaltung und Statistik), mit Safe-Area für die
-  Home-Geste. Am Desktop (ab 768 px) stattdessen Navigation im Header.
-- Der aktive Tab hat einen 3 px hohen Akzentbalken an der Oberkante und halbfette Schrift in `ink`;
-  inaktive Tabs stehen in `ink-2` mit mittlerem Gewicht. Keine getönte Pille: ein Farbton allein
-  unterscheidet zu wenig. Im Header am Desktop gilt dasselbe: der aktive Eintrag steht in `ink` und
-  trägt einen 2 px hohen Akzentbalken an der Unterkante des Headers.
-- Header und Tab-Leiste sind durchscheinend (`material`): Inhalt läuft darunter durch. Bei
-  `prefers-reduced-transparency` werden sie deckend.
+Das Layout wechselt an zwei Stellen: bei 768 px (Tailwind `md`) und bei 1024 px (`lg`). Gezeichnet
+ist bei 390, 768 und 1440 px.
+
+| | Handy: bis 767 px (gezeichnet bei 390, funktioniert ab 320 ohne seitliches Scrollen) | Tablet: 768 bis 1023 px | Desktop: ab 1024 px |
+|---|---|---|---|
+| Seitenrand | 16 px | 24 px | 32 px, Inhalt höchstens 1240 px breit |
+| Oben | orange Linie 3 px, Header 56 px: Zeichen der Marke, Seitentitel in der Schildstimme 26 px, rechts die Uhrzeit | orange Linie 3 px, Header 64 px: Marke, Navigation, „Abmelden“; ohne Name und Rolle | orange Linie 3 px, Header 64 px: Marke, Navigation, Name und Rolle, „Abmelden“ |
+| Navigation | Tab-Leiste unten, 64 px (2 Tabs für Mitarbeitende und Studierende, 4 für Admins) | im Header | im Header |
+| Seitentitel | im Header (26 px); Raumcodes als großer Titel bis 56 px | Kontextzeile und `<h1>` in der Schildstimme 48 px | Kontextzeile und `<h1>` in der Schildstimme 56 px |
+| Spalten | eine | eine; eine Seitenspalte rückt über den langen Inhalt, wenn sie die Hauptaktion trägt, sonst darunter | zwei |
+| Raumzeilen | Zeile 1: Code und Name links, Status rechts; Zeile 2: Angaben; Zeile 3: Tagesleiste 24 px, volle Breite | Zeile 1: Code und Name, darunter Angaben, rechts Status und Aktion; Zeile 2: Tagesleiste 32 px, volle Breite | eine Zeile: Angaben 300 px, Status 180 px, Tagesleiste, Aktion 96 px |
+| Tagesplan eines Raums | senkrecht, Stundenzeilen 40 px | senkrecht, Stundenzeilen 44 px | senkrecht, Stundenzeilen 44 px, neben der Buchungsfläche |
+| Hauptaktion | volle Breite, 52 bis 56 px hoch, am Ende des Inhalts | volle Breite ihrer Fläche, 52 px | in ihrer Fläche, 52 px |
+| Felder | 48 px hoch, eines pro Zeile | 44 px hoch, zwei pro Zeile, wo sie kurz sind | 44 px hoch, zwei pro Zeile |
+| Tabellen (Buchungslisten, Verwaltung) | jede Zeile wird ein gestapelter Block: zuerst die Zeitspanne in der Schildstimme, dann der Raum, dann Status und Aktion in einer Zeile | Zeilen ohne die weniger wichtigen Spalten (Gebäude) | volle Zeilen |
+| Trefferflächen | mindestens 44 × 44 px, 8 px Abstand | ebenso | mindestens 44 px hoch für alles in einer Liste |
+
+Dazu gilt auf jeder Breite:
+
+- Bis 320 px darf nichts horizontal scrollen (WCAG 1.4.10), deshalb hat die Seite keine feste
+  Mindestbreite. Breite Tabellen scrollen in ihrem eigenen Kasten.
+- Header und Tab-Leiste sind deckend weiß mit einer Haarlinie zum Inhalt. Der aktive Eintrag steht
+  in `ink` mit halbfetter Schrift und trägt einen 3 px hohen Balken in `accent`: im Header an der
+  Unterkante, in der Tab-Leiste an der Oberkante. Inaktive Einträge stehen in `ink-2`.
+- Im Header am Handy steht rechts neben der Uhrzeit „Abmelden“ als Icon (44 × 44 px, mit Namen für
+  Screenreader); die Zeichenflächen zeigen es nicht, es muss aber erreichbar bleiben. Die Uhrzeit
+  steht ab 320 px auf jeder Breite da. Der Seitentitel im Header und die Namen in der Tab-Leiste
+  werden nie abgeschnitten: Reicht der Platz nicht (320 px, stark vergrößerte Schrift), brechen sie
+  um. Nur wer die Schrift im Browser stark vergrößert, sieht am Handy keine Uhrzeit: unter 20 rem
+  Breite überlässt sie dem Titel den Platz. Das ist keine dritte Layoutstufe, bei Standardschrift
+  greift die Schwelle auf keiner unterstützten Breite.
+- Am Handy zählt die Haarlinie zur gezeichneten Höhe von Header (56 px) und Tab-Leiste (64 px), ab
+  768 px liegt sie unter den 64 px des Headers. Seitenrand und Breite kommen von der Klasse
+  `page-frame`, die Zeile des Headers von `header-row` (beide in `index.css`); der Startrahmen in
+  `RequireAuth` nutzt dieselben Klassen, damit die Marke beim Laden nicht springt.
+- Die Anmeldung ist bis 1023 px einspaltig (blauer Block oben, Formular darunter, höchstens 400 px
+  breit) und ab 1024 px zweispaltig. Eine eigene Zeichenfläche für das Tablet gibt es nicht; es
+  folgt der Regel „eine Spalte“ aus der Tabelle oben.
+- Ab 1024 px behält die Navigation im Header die Breite ihrer Einträge; ein langer Name rechts wird
+  gekürzt (`truncate`, voller Name im `title`).
 - Fokussierte Elemente landen nie unter Header oder Tab-Leiste: `scroll-padding` am `html` hält
-  deren Höhe frei (`--header-height`, `--tabbar-height`). Wer die Höhen ändert, ändert die Variablen.
-- Inhalt linksbündig, maximal 72 rem breit. Zentrierter Text nur in leeren Zuständen am Desktop.
-- Radien nach Hierarchie: Bedienelemente 0,5 rem (`rounded-control`), Karten 0,875 rem
-  (`rounded-card`), Sheets und Dialoge 1,25 rem (`rounded-sheet`). Je größer die Fläche, desto runder.
-- Listen sind Listen, keine Kartenraster. Eine Karte bekommt nur, was man einzeln anfassen kann
-  (ein Raum, eine Buchung).
-- Trefferfläche mindestens 44 × 44 px; sichtbar sind Schaltflächen 36/44/52 px hoch. Was kleiner
-  als 44 px ist, bekommt mit der Klasse `hit-44` auf Touch-Geräten eine unsichtbare, größere
+  deren Höhe frei (`--brand-line`, `--header-height`, `--tabbar-height`). `--header-height` ist am
+  Handy 56 px und ab 768 px 64 px. Wer die Höhen ändert, ändert die Variablen.
+- Listen sind Zeilen, keine Karten: getrennt durch eine Haarlinie (`border-t border-line`), mit 12
+  bis 16 px Innenabstand oben und unten. Eine umrandete Fläche (`Surface`) bekommt nur das eine
+  Objekt, um das es auf dem Bildschirm geht, etwa die nächste Buchung oder das Buchungsformular.
+- Inhalt linksbündig, auch in leeren Zuständen.
+- Radien: Bedienelemente 4 px (`rounded-control`), Flächen 6 px (`rounded-card`), Sheets und
+  Dialoge 8 px (`rounded-sheet`), Blöcke der Tagesleiste 2 px (`rounded-block`). Rund ist nur das
+  Statuszeichen.
+- Trefferfläche mindestens 44 × 44 px; sichtbar sind Schaltflächen 36, 44 oder 52 px hoch, die
+  Hauptaktion am Handy 56 px. Was
+  kleiner als 44 px ist, bekommt mit der Klasse `hit-44` auf Touch-Geräten eine unsichtbare, größere
   Trefferfläche. Zwischen kleinen Schaltflächen mindestens 8 px Abstand.
 
 ## Komponenten
 
-Alle Basiskomponenten liegen in `frontend/src/components/ui/`. Neue Komponenten nutzen diese, statt
-Tailwind-Klassen zu wiederholen. Komponenten schalten den globalen Fokusrahmen nie ab: Der Fokus
-sieht an jedem Bedienelement gleich aus (3 px in `focus`, 2 px Abstand; in der Tab-Leiste nach
-innen versetzt, weil ihn sonst der Bildschirmrand abschneidet). Ohne Rahmen bleiben nur Behälter,
-die den Fokus per Skript bekommen (Dialog, Sheet, `main`).
+Die Basiskomponenten liegen in `frontend/src/components/ui/`. Neue Komponenten nutzen diese, statt
+Tailwind-Klassen zu wiederholen. `Brand` und `PageTitle` gehören zum Rahmen der App und liegen
+daneben in `frontend/src/components/`. Komponenten schalten den globalen Fokusrahmen nie ab: Der
+Fokus sieht an jedem Bedienelement gleich aus (3 px in `focus`, 2 px Abstand; in Header und
+Tab-Leiste nach innen versetzt, weil ihn sonst der Rand abschneidet). Ohne Rahmen bleiben nur
+Behälter, die den Fokus per Skript bekommen (Dialog, Sheet, `main`).
 
 | Komponente | Wofür | Regeln |
 |---|---|---|
-| `Button` | jede Handlung | Varianten `primary` (eine pro Ansicht), `secondary`, `ghost`, `danger`. Reagiert beim Drücken (Skalierung 0,97 und gedrückte Farbe auf `:active`), nicht erst beim Loslassen; die Übergänge dafür gehören allein der Klasse `pressable`. Ladezustand hält Breite und Aussehen der Variante: die Beschriftung wird unsichtbar und behält ihren Platz, der Spinner steht allein; grau ist nur eine deaktivierte Schaltfläche. Beschriftung sagt, was passiert („Buchen“, nicht „OK“). `asChild` für Links. `iconOnly` für die wenigen Schaltflächen nur mit Icon, immer mit `aria-label`. |
-| `TextField` | Texteingaben | Beschriftung sichtbar über dem Feld, Hinweis darunter, Fehler darunter mit `role="alert"`, beides per `aria-describedby`. Schrift 16 px. Fehler sagen, was zu tun ist; der rote Rahmen bleibt auch bei Fokus. Pflichtfelder bekommen kein Sternchen, gekennzeichnet werden nur optionale Felder (`optional`). Nur lesbare Felder liegen vertieft, deaktivierte zusätzlich mit gedämpftem Text. |
-| `Surface` | Karten und Gruppen | `card` mit Rand, `inset` vertieft. Kein Schatten. |
-| `Notice` | Hinweis in einer Seite oder einem Formular, der an keinem einzelnen Feld hängt | `info` für ruhige Hinweise („Deine Sitzung ist abgelaufen“), `danger` wenn etwas nicht geklappt hat. Immer mit Icon und Text. Die Rolle setzt die aufrufende Stelle: `role="alert"` für Fehler, `role="status"` für Hinweise. |
-| `StatusBadge` | Raumstatus | Icon und Text, drei Größen. Nie eigene Statusfarben außerhalb der Tokens. |
+| `Brand` | Marke im Header und auf der Anmeldung | Zeichen (28 px, MCI-Blau, zwei weiße Balken und ein orangefarbener), „MCI“ in der Schildstimme 22 px, „Raumbuchung“ 17 px mit Gewicht 500. `inverted` für blauen Grund (weißes Zeichen, weiße Schrift), `compact` nur das Zeichen, `responsive` für den Header (unter 768 px nur das Zeichen, ab 768 px mit „MCI“, ab 1024 px der ganze Schriftzug). Das Zeichen ist Schmuck; den Namen liefert der Schriftzug oder der Link, der die Marke trägt. `BrandLine` aus derselben Datei ist die 3 px hohe orange Linie ganz oben auf jeder Seite. |
+| `Clock` | aktuelle Uhrzeit in der Schildstimme | Im Header am Handy (22 px) und ab 768 px rechts im Titelblock der Räume (48 px, ab 1024 px 56 px). Minutengenau, stellt sich beim Zurückkommen aus dem Standby neu. Für Screenreader ausgeblendet. Uhr, Datum der Kontextzeile und Anmeldung teilen sich den Hook `useMinuteClock` und die Formate in `lib/time.ts`. |
+| `PageTitle` | Titelblock jeder Seite | Kontextzeile (15 px, `ink-2`: das Datum oder worum es geht) über einer `<h1>` in der Schildstimme, rechts eine Randspalte für Kennzahl oder Aktion. Am Handy steht der Titel im Header, in Kurzform, wo es eine gibt („Buchungen“; `headerTitleFor` in `navigation.ts`); die `<h1>` bleibt für Screenreader im Dokument. `Today` aus derselben Datei schreibt das heutige Datum für die Kontextzeile aus und läuft mit der Uhr mit, auch über Mitternacht. |
+| `Button` | jede Handlung | Varianten `primary` (blau gefüllt, eine pro Ansicht), `secondary` (weiß mit Rahmen in `line-strong`), `ghost`, `danger` (umrandet in `danger`, nie rot gefüllt). Größen 36, 44, 52 px; `lg` ist die Hauptaktion einer Ansicht und am Handy 56 px hoch mit 17 px Schrift, ab 768 px 52 px mit 15 px. Reagiert beim Drücken (Skalierung 0,97 und gedrückte Farbe auf `:active`), nicht erst beim Loslassen; die Übergänge dafür gehören allein der Klasse `pressable`. Ladezustand hält Breite und Aussehen der Variante: die Beschriftung wird unsichtbar und behält ihren Platz, der Spinner steht allein; grau ist nur eine deaktivierte Schaltfläche. Beschriftung sagt, was passiert („Buchen“, nicht „OK“). `asChild` für Links. `iconOnly` für die wenigen Schaltflächen nur mit Icon, immer mit `aria-label`. |
+| `ToggleButton` | Auswahl aus wenigen Werten (Gebäude, Dauer) | 44 px. Gewählt: Fläche in `ink` mit heller Schrift; nicht gewählt: wie `secondary`. Der Zustand steht als `aria-pressed` am Element. Mehrere stehen in einem Element mit `role="group"` und Namen. Eine Wahl, die gerade nicht geht, bekommt `aria-disabled` und ist durchgestrichen. `compact` für eine Reihe gleich breiter Umschalter (Dauer): fast ohne Innenabstand, die Reihe gibt jedem `flex-1`. Im Kontrastmodus (forced-colors) trägt die gewählte Fläche die Auswahlfarben des Systems. |
+| `TextField` | Texteingaben | Beschriftung sichtbar über dem Feld (14 px, Gewicht 500), Feld 44 px hoch (am Handy 48 px) mit Rahmen in `line-strong`, Hinweis darunter (13 px), Fehler darunter mit `role="alert"`, beides per `aria-describedby`. Schrift 16 px. Fehler sagen, was zu tun ist; der rote Rahmen bleibt auch bei Fokus. Pflichtfelder bekommen kein Sternchen, gekennzeichnet werden nur optionale Felder (`optional`). Nur lesbare Felder liegen auf der ruhigen Fläche mit dunklerem Rahmen (`ink-3`), deaktivierte zusätzlich mit gedämpftem Text. |
+| `StatusBadge` | Raumstatus | Zeichen, Wort und Zeit: frei ist ein Ring, reserviert zur Hälfte gefüllt, belegt ganz gefüllt; daneben das Wort in der Statusfarbe und, mit `detail`, die Zeit in `ink-2` („bis 11:00“). Keine getönte Pille. Größen: `md` für Listen (Zeit unter dem Wort), `sm` kompakt in einer Zeile, `lg` der große Status der Raumseite (Wort in der Schildstimme). Nie eigene Statusfarben außerhalb der Tokens. |
+| `DayTrack` | ein Tag eines Raums als Leiste | 32 px hoch (`sm`: 24 px am Handy), ruhige Fläche mit einem Strich je Stunde, 07 bis 22 Uhr. Blöcke liegen in Prozent des Tages darauf: belegt rot, reserviert gelb mit Schraffur (Klasse `hatch`), die eigene Buchung blau, Vergangenes grau. Jeder Block ist ein `role="img"` mit Namen („Belegt 09:00 bis 11:30“). Die Jetzt-Linie ist 2 px in `accent`. Die Leiste ist ein Bild zum Status, nie die einzige Auskunft: belegt, eigene Buchung und vorbei trennt allein die Farbe, und die Namen der Blöcke erreichen nur Screenreader und den Mauszeiger. Daneben steht deshalb immer der Status als Text (`StatusBadge` mit Zeit), und wo mehrere Arten von Blöcken vorkommen, eine sichtbare Legende. |
+| `Surface` | das eine Objekt im Fokus, Gruppen | `card`: weiß mit Haarlinie und Radius 6 px. `inset`: ruhige Fläche ohne Rand. Kein Schatten. Nicht für Listen: die sind Zeilen. |
+| `Notice` | Hinweis in einer Seite oder einem Formular, der an keinem einzelnen Feld hängt | Ruhige Fläche mit Icon und Text, ohne Rahmen. `info` für ruhige Hinweise („Deine Sitzung ist abgelaufen“), `danger` auf getönter Fläche mit rotem Icon, wenn etwas nicht geklappt hat. Der Text steht immer in `ink`. Die Rolle setzt die aufrufende Stelle: `role="alert"` für Fehler, `role="status"` für Hinweise. |
 | `Sheet` | Aufgaben mit Formular (Buchen, Filter) | Am Handy von unten, am Griff ziehbar, kurzer Wisch schließt; am Desktop mittig. Öffnet und schließt auf demselben Weg. Primäre Aktion am Handy oben, am Desktop rechts. |
 | `Dialog` | kurze, unumkehrbare Entscheidung | Nur für Dinge, die wirklich nicht rückgängig gehen (Stornieren). Fokus landet auf der harmlosen Aktion. Sparsam einsetzen. Ist er höher als der Bildschirm, scrollt er in sich. |
 | `Toaster` / `toast()` | Rückmeldung nach Handlungen | Oben zentriert. Erfolg kurz und konkret („Buchung bestätigt“ plus Raum und Zeit). Fehler mit Grund. Keine Toasts für Dinge, die der Nutzer gerade vor sich sieht. |
 | `Skeleton` | Laden von Listen | Form des späteren Inhalts andeuten, nicht Spinner. Statisch bei reduzierter Bewegung. |
-| `EmptyState` | Leere Listen | Titel sagt, was fehlt; Text sagt, was man tun kann; eine Handlung. Keine Entschuldigungen. |
+| `EmptyState` | Leere Listen | Linksbündig: ein schlichtes Strich-Icon ohne Kachel, Titel, Text, eine Handlung. Titel sagt, was fehlt; Text sagt, was man tun kann. Keine Entschuldigungen. |
 | `Spinner` | Laden in Schaltflächen | Dreht schnell (0,7 s), wirkt dadurch kürzer. |
+
+Icons kommen aus `lucide-react`, als Striche mit 1,75 px Stärke, 18 bis 20 px groß, in leeren
+Zuständen 24 px. Die Regel in `index.css` ersetzt nur die Strichstärke 2 der Bibliothek; wer einem
+Icon ein eigenes `strokeWidth` gibt (etwa 3 für einen Haken), behält es.
 
 ## Bewegung
 
 Grundsatz: Bewegung antwortet auf eine Handlung und zeigt, was sich geändert hat. Nichts bewegt sich
-von allein, keine Einblend-Kaskaden beim Laden, keine Hover-Animation auf jeder Karte.
+von allein, keine Einblend-Kaskaden beim Laden, keine Hover-Animation auf jeder Zeile.
 
 | Fall | Dauer | Kurve |
 |---|---|---|
 | Druckfeedback (Skalierung) | 120 ms | `ease-out-strong` |
 | Farb- und Rahmenwechsel | 160 ms; die gedrückte Farbe springt beim Drücken sofort an und läuft beim Loslassen in 160 ms aus | `ease-out-strong` |
-| Flächenwechsel (Umschalter) | 220 ms | `ease-out-strong` |
+| Beschriftung weicht dem Spinner (Ladezustand einer Schaltfläche) | 220 ms | `ease-out-strong` |
 | Dialog ein / aus | 200 ms / 140 ms | `ease-out-strong` |
 | Sheet ein / aus | Spring, Dauer 0,42 s / 0,28 s, kein Überschwingen | Spring (`motion`) |
 | Toast | Sonner-Standard | Sonner-Standard |
@@ -157,23 +250,31 @@ Regeln:
 - Eine Handlung heißt im ganzen Ablauf gleich: Schaltfläche „Buchen“, Toast „Buchung bestätigt“.
 - Fehler sagen, was passiert ist und was zu tun ist. Keine Entschuldigung, kein Jargon,
   kein „Ups“.
-- Zeiten in deutscher Schreibweise: „14:00 bis 15:00“, „Heute, Mittwoch 8. Oktober“.
+- Zeiten in deutscher Schreibweise: „14:00 bis 15:00“, „Dienstag, 13. Oktober“.
 - Benennen, was es ist: „Räume“, „Meine Buchungen“, „Verwaltung“. Kein „Home“, kein „Dashboard“.
 - In Formularen wird nur gekennzeichnet, was optional ist: „Titel (optional)“. Pflichtfelder
   bekommen kein Sternchen.
+- Keine Ticketnummern und keine Entwicklerwörter im sichtbaren Text.
 
 ## Was wir bewusst nicht tun
 
-Creme-Hintergrund mit Serifen, Schwarz mit Neonakzent, Zeitungsraster, Kartenraster mit gleichem
-Schatten überall, Großbuchstaben-Eyebrows, Pfeile hinter Linktexten, Emojis als Icons, Icons ohne
-Text (Ausnahme: „Schließen“ und „Passwort anzeigen“, immer mit `aria-label`), Farbe als einziges
-Merkmal, Animationen zur Zierde.
+Orange außerhalb der Marke, rot gefüllte Schaltflächen, getönte Status-Pillen, Kartenraster,
+Schatten auf Flächen, Karten mit farbigem linken Rand, Verläufe als Schmuck, durchscheinende
+Leisten, die Schildstimme für Sätze oder unter 18 px, Großbuchstaben-Labels, Pfeile hinter
+Linktexten, Emojis als Icons, Icons ohne Text (Ausnahme: „Schließen“, „Passwort anzeigen“ und
+„Abmelden“ im Header am Handy, immer mit Namen für Screenreader), Farbe als einziges Merkmal,
+Animationen zur Zierde.
 
 ## Prüfen
 
-1. `npm run check:contrast` nach jeder Farbänderung; Tabelle in `tokens.md` ersetzen.
-2. `/ui` im Entwicklungsbuild in beiden Modi bei 360 px ansehen, dazu bei 320 px (oder 400 % Zoom
-   in einem 1280 px breiten Fenster): nichts scrollt horizontal.
-3. Tastatur: alles erreichbar, Fokus sichtbar, Escape schließt Sheet und Dialog.
-4. Reduzierte Bewegung und reduzierte Transparenz im System einschalten und gegenprüfen.
-5. Am echten Handy testen (Safari und Chrome), nicht nur im Emulator.
+1. `npm run check:contrast` nach jeder Farbänderung; die Tabellen in `tokens.md` ersetzen. Die Werte
+   der hellen Palette, die beiden Schriftdateien und „hell für alle“ hält zusätzlich
+   `frontend/src/index.css.test.mjs` fest (läuft mit `npm test`); wer einen Wert bewusst ändert,
+   ändert ihn auch dort.
+2. `/ui` im Entwicklungsbuild bei 390 px ansehen, dazu bei 320 px (oder 400 % Zoom in einem 1280 px
+   breiten Fenster): nichts scrollt horizontal. Dann bei 768 und 1024 px, den beiden Breakpoints.
+3. Die dunkle Palette ist nicht eingeschaltet. Zum Gegenprüfen in der Konsole
+   `document.documentElement.dataset.theme = 'dark'` setzen.
+4. Tastatur: alles erreichbar, Fokus sichtbar, Escape schließt Sheet und Dialog.
+5. Reduzierte Bewegung im System einschalten und gegenprüfen.
+6. Am echten Handy testen (Safari und Chrome), nicht nur im Emulator.

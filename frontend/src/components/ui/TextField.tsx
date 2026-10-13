@@ -16,10 +16,12 @@ export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElemen
 }
 
 /**
- * Eingabefeld mit Beschriftung, Hinweis und Fehler. Schriftgröße mindestens 16 px, damit iOS beim
- * Fokus nicht zoomt. Fehler stehen im Dokument nach dem Feld, Screenreader bekommen sie über
- * aria-describedby und role="alert" sofort mit. Der Fokus ist der globale Fokusrahmen aus
- * index.css; das Feld schaltet ihn nicht ab. Gekennzeichnet werden nur optionale Felder.
+ * Eingabefeld mit Beschriftung, Hinweis und Fehler. Am Handy 48 px hoch, ab 768 px 44 px.
+ * Schriftgröße mindestens 16 px, damit iOS beim Fokus nicht zoomt. Fehler stehen im Dokument nach
+ * dem Feld, Screenreader bekommen sie über aria-describedby und role="alert" sofort mit. Der Fokus
+ * ist der globale Fokusrahmen aus index.css; das Feld schaltet ihn nicht ab. Gekennzeichnet werden
+ * nur optionale Felder. Felder stehen auf Weiß, nicht auf der ruhigen Fläche (`surface-2`): dort
+ * erreicht der Rahmen keine 3:1.
  */
 export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function TextField(
   { label, optional = false, hint, error, trailing, id: idProp, className, required, ...rest },
@@ -35,7 +37,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
     <div className={cn('flex flex-col gap-1.5', className)}>
       <Label.Root htmlFor={id} className="text-sm font-medium text-ink">
         {label}
-        {optional && !required && <span className="font-normal text-ink-3"> (optional)</span>}
+        {optional && !required && <span className="font-normal text-ink-2"> (optional)</span>}
       </Label.Root>
       <div className="relative">
         <input
@@ -45,27 +47,30 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy || undefined}
           className={cn(
-            'h-12 w-full rounded-control border bg-surface px-3.5 text-base text-ink placeholder:text-ink-3',
+            'h-12 w-full rounded-control border bg-surface px-3 text-base text-ink placeholder:text-ink-3 md:h-11',
             'transition-[border-color] duration-fast ease-out-strong',
-            // Nur lesbar: vertiefte Fläche, Text bleibt voll lesbar. Deaktiviert: zusätzlich
-            // gedämpfter Text und Rahmen (opacity-100, weil iOS deaktivierte Felder sonst ausbleicht).
+            // Nur lesbar: ruhige Fläche, Text bleibt voll lesbar, der Rahmen wird dunkler (`line-strong`
+            // erreicht auf `surface-2` keine 3:1). Deaktiviert: zusätzlich gedämpfter Text und
+            // Rahmen (opacity-100, weil iOS deaktivierte Felder sonst ausbleicht).
             // `disabled:` steht im erzeugten CSS nach `read-only:` und `hover:` und gewinnt deshalb.
             'read-only:bg-surface-2',
             'disabled:cursor-not-allowed disabled:border-line disabled:bg-surface-2 disabled:text-ink-3 disabled:opacity-100',
             // Die Fokusfarbe des Rahmens nur ohne Fehler, sonst würde sie das Rot überdecken.
             error
               ? 'border-danger'
-              : 'border-line-strong hover:border-ink-3 focus-visible:border-focus',
+              : 'border-line-strong read-only:border-ink-3 hover:border-ink-3 focus-visible:border-focus',
             trailing && 'pr-12',
           )}
           {...rest}
         />
         {trailing && (
-          <div className="absolute inset-y-0 right-1.5 flex items-center">{trailing}</div>
+          <div className="absolute inset-y-0 right-1.5 flex items-center md:right-1">
+            {trailing}
+          </div>
         )}
       </div>
       {hint && (
-        <p id={hintId} className="text-sm text-ink-2">
+        <p id={hintId} className="text-meta text-ink-2">
           {hint}
         </p>
       )}

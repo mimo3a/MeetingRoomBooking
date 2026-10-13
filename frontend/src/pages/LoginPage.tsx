@@ -4,37 +4,46 @@ import { Navigate, useLocation, type Location } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import type { Role } from '@/auth/types';
 import { useAuth } from '@/auth/useAuth';
-import { Wordmark } from '@/components/Wordmark';
+import { Brand, BrandLine } from '@/components/Brand';
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
-import { Surface } from '@/components/ui/Surface';
 import { TextField } from '@/components/ui/TextField';
+import { dateFormat, timeFormat } from '@/lib/time';
+import { useMinuteClock } from '@/lib/useMinuteClock';
 import { areaFor, canSee } from '@/navigation';
 
-/** Testzugänge aus den Demo-Daten (README). Nur im Entwicklungsbuild oder mit VITE_SHOW_DEMO_USERS=true. */
-const demoUsers = [
-  { label: 'Admin', email: 'admin@demo.mci.local' },
-  { label: 'Mitarbeiterin', email: 'lena@demo.mci.local' },
-  { label: 'Studentin', email: 'sara@demo.mci.local' },
+// Tageslinie von 07 bis 22 Uhr, dieselbe Skala wie die Zeitleiste der Räume. Die drei Abschnitte
+// sind ein Bild für einen Tag mit Buchungen, keine echten Daten: [von, bis] in Minuten seit Mitternacht.
+const DAY_START = 7 * 60;
+const DAY_END = 22 * 60;
+const daySegments: ReadonlyArray<readonly [from: number, to: number]> = [
+  [480, 570],
+  [690, 750],
+  [840, 990],
 ];
-const DEMO_PASSWORD = 'demo1234';
-const showDemoUsers = import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_USERS === 'true';
+const dayShare = (minutes: number) => `${((minutes / (DAY_END - DAY_START)) * 100).toFixed(3)}%`;
 
-const timeFormat = new Intl.DateTimeFormat('de-AT', { hour: '2-digit', minute: '2-digit' });
-const dateFormat = new Intl.DateTimeFormat('de-AT', {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-});
-
-/** Aktuelle Uhrzeit, minutengenau. Die Zeit ist das Leitmotiv der App (docs/design/README.md). */
-function useNow() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 15_000);
-    return () => window.clearInterval(id);
-  }, []);
-  return now;
+/** Die einzige Grafik der Seite, rein dekorativ. Der Strich „Jetzt“ wandert mit der Uhrzeit. */
+function DayLine({ now }: { now: Date }) {
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  return (
+    <div aria-hidden="true" className="relative h-1.5 bg-on-accent/20">
+      {daySegments.map(([from, to]) => (
+        <span
+          key={from}
+          className="absolute inset-y-0 bg-on-accent"
+          style={{ left: dayShare(from - DAY_START), width: dayShare(to - from) }}
+        />
+      ))}
+      {minutes >= DAY_START && minutes <= DAY_END && (
+        <span
+          data-now=""
+          className="absolute -inset-y-2 w-0.5 -translate-x-1/2 bg-on-accent"
+          style={{ left: dayShare(minutes - DAY_START) }}
+        />
+      )}
+    </div>
+  );
 }
 
 /**
@@ -70,7 +79,8 @@ interface FieldErrors {
 export function LoginPage() {
   const { status, user, sessionEnd, login } = useAuth();
   const location = useLocation();
-  const now = useNow();
+  // Die Zeit ist das Leitmotiv der App (docs/design/README.md)
+  const now = useMinuteClock();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -128,129 +138,122 @@ export function LoginPage() {
     }
   }
 
-  function fillDemo(demoEmail: string) {
-    setEmail(demoEmail);
-    setPassword(DEMO_PASSWORD);
-    setErrors({});
-    setFormError(null);
-  }
-
   return (
     <div className="flex min-h-dvh flex-col bg-canvas pt-[var(--safe-top)] pb-[var(--safe-bottom)]">
+      <BrandLine />
+
+      {/* Wie bisher liegt die ganze Seite in <main>; der blaue Block ist keine eigene Landmarke.
+          Bis 1023 px eine Spalte (Handy und Tablet), ab 1024 px zwei. */}
       <main
         id="main"
         tabIndex={-1}
-        className="mx-auto grid w-full max-w-5xl flex-1 content-center gap-6 px-4 py-6 outline-none md:grid-cols-[1fr_minmax(0,26rem)] md:items-center md:gap-16 md:py-10"
+        className="flex flex-1 flex-col outline-none lg:grid lg:grid-cols-2"
       >
-        <div className="flex flex-col gap-4 md:gap-6">
-          <div className="flex items-center gap-2.5 text-base font-semibold text-ink">
-            <Wordmark />
-            MCI Raumbuchung
+        {/* In einer Spalte richtet sich der blaue Block nach der Bildschirmhöhe (svh: kein Sprung,
+            wenn die Adressleiste beim Scrollen verschwindet): rund 200 px bei 640 px Höhe, 300 px
+            bei 844 px. So bleiben bei 360 × 640 beide Felder und „Anmelden“ ohne Scrollen sichtbar.
+            Der Fokusrahmen wäre in MCI-Blau auf dem Block unsichtbar: hier ist er weiß. */}
+        <div className="flex min-h-[clamp(12.5rem,calc(49svh_-_7.1rem),18.75rem)] flex-col justify-between gap-4 bg-accent px-4 py-[clamp(1rem,2.85svh,1.5rem)] text-on-accent [--focus:var(--on-accent)] md:px-6 lg:min-h-0 lg:justify-start lg:gap-12 lg:p-16">
+          <Brand inverted />
+          <div className="contents lg:flex lg:flex-1 lg:flex-col lg:justify-center lg:gap-10">
+            <div className="flex flex-col gap-2">
+              <p
+                className="schild -ml-1 text-[length:clamp(4.5rem,11.4svh,6rem)] lg:-ml-1.5 lg:text-[10rem]"
+                aria-hidden="true"
+              >
+                {timeFormat.format(now)}
+              </p>
+              <p className="text-lg leading-6 font-medium lg:text-xl lg:leading-[1.3]">
+                {dateFormat.format(now)}
+              </p>
+            </div>
+            <DayLine now={now} />
           </div>
-          <div>
-            <p className="tnum text-display font-semibold text-ink" aria-hidden="true">
-              {timeFormat.format(now)}
-            </p>
-            <p className="mt-2 text-lg text-ink-2">{dateFormat.format(now)}</p>
-          </div>
-          <p className="hidden max-w-sm text-ink-2 md:block">
+          <p className="hidden text-lg leading-normal lg:block">
             Finde einen freien Raum, buche ihn und checke vor Ort ein.
           </p>
         </div>
 
-        <div className="flex flex-col gap-3">
-          <Surface padding="lg" className="flex flex-col gap-6">
-            <h1 className="text-xl font-semibold text-ink">Anmelden</h1>
+        <div className="flex flex-1 flex-col md:p-6 lg:justify-center lg:p-16">
+          <div className="flex w-full flex-1 flex-col md:max-w-[25rem] md:flex-none md:gap-8">
+            <div className="flex flex-col gap-8 px-4 py-6 md:p-0">
+              <div className="flex flex-col gap-4">
+                <h1 className="schild text-[2rem] text-ink md:text-4xl">Anmelden</h1>
 
-            {sessionEnd === 'expired' && !noticeDismissed && (
-              <Notice role="status" icon={<Clock className="size-4" />}>
-                Deine Sitzung ist abgelaufen. Melde dich erneut an.
-              </Notice>
-            )}
+                {sessionEnd === 'expired' && !noticeDismissed && (
+                  <Notice role="status" icon={<Clock className="size-4.5" />}>
+                    Deine Sitzung ist abgelaufen. Melde dich erneut an.
+                  </Notice>
+                )}
+              </div>
 
-            <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
-              {formError && (
-                <Notice role="alert" variant="danger">
-                  {formError}
-                </Notice>
-              )}
-              <TextField
-                ref={emailRef}
-                label="E-Mail"
-                type="email"
-                name="email"
-                autoComplete="username"
-                inputMode="email"
-                autoCapitalize="none"
-                spellCheck={false}
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                error={errors.email}
-              />
-              <TextField
-                ref={passwordRef}
-                label="Passwort"
-                type={showPassword ? 'text' : 'password'}
-                name="password"
-                autoComplete="current-password"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                error={errors.password}
-                trailing={
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    iconOnly
-                    aria-label={showPassword ? 'Passwort verbergen' : 'Passwort anzeigen'}
-                    onClick={() => setShowPassword((v) => !v)}
-                  >
-                    {showPassword ? (
-                      <EyeOff className="size-4" aria-hidden />
-                    ) : (
-                      <Eye className="size-4" aria-hidden />
-                    )}
-                  </Button>
-                }
-              />
-              <Button
-                ref={submitRef}
-                type="submit"
-                size="lg"
-                fullWidth
-                loading={submitting}
-                loadingLabel="Anmeldung läuft"
-                className="mt-2"
-              >
-                Anmelden
-              </Button>
-              <p role="status" className="sr-only">
-                {submitting ? 'Anmeldung läuft' : ''}
-              </p>
-            </form>
-          </Surface>
-
-          {/* Hilfe für Entwicklung und Demo: bewusst außerhalb der Karte, damit die nur das Anmelden zeigt */}
-          {showDemoUsers && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-1">
-              <h2 id="demo-users" className="text-sm text-ink-2">
-                Testzugang ausfüllen:
-              </h2>
-              <ul aria-labelledby="demo-users" className="flex flex-wrap gap-2">
-                {demoUsers.map((demo) => (
-                  <li key={demo.email}>
-                    <Button variant="secondary" size="sm" onClick={() => fillDemo(demo.email)}>
-                      {demo.label}
-                    </Button>
-                  </li>
-                ))}
-              </ul>
+              <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-8">
+                <div className="flex flex-col gap-6">
+                  {formError && (
+                    <Notice role="alert" variant="danger">
+                      {formError}
+                    </Notice>
+                  )}
+                  <TextField
+                    ref={emailRef}
+                    label="E-Mail"
+                    type="email"
+                    name="email"
+                    autoComplete="username"
+                    inputMode="email"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    error={errors.email}
+                  />
+                  <TextField
+                    ref={passwordRef}
+                    label="Passwort"
+                    type={showPassword ? 'text' : 'password'}
+                    name="password"
+                    autoComplete="current-password"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    error={errors.password}
+                    trailing={
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        iconOnly
+                        aria-label={showPassword ? 'Passwort verbergen' : 'Passwort anzeigen'}
+                        onClick={() => setShowPassword((v) => !v)}
+                      >
+                        {showPassword ? (
+                          <EyeOff className="size-5 text-ink-2" aria-hidden />
+                        ) : (
+                          <Eye className="size-5 text-ink-2" aria-hidden />
+                        )}
+                      </Button>
+                    }
+                  />
+                </div>
+                <Button
+                  ref={submitRef}
+                  type="submit"
+                  size="lg"
+                  fullWidth
+                  loading={submitting}
+                  loadingLabel="Anmeldung läuft"
+                >
+                  Anmelden
+                </Button>
+                <p role="status" className="sr-only">
+                  {submitting ? 'Anmeldung läuft' : ''}
+                </p>
+              </form>
             </div>
-          )}
+          </div>
         </div>
       </main>
     </div>

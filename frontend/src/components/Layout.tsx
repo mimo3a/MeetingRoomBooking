@@ -1,19 +1,22 @@
 import { LogOut } from 'lucide-react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
 import { roleLabel } from '@/auth/types';
+import { Brand, BrandLine } from '@/components/Brand';
+import { Clock } from '@/components/Clock';
 import { TabBar } from '@/components/TabBar';
-import { Wordmark } from '@/components/Wordmark';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
-import { navItemsFor } from '@/navigation';
+import { headerTitleFor, navItemsFor } from '@/navigation';
 
 /**
- * Grundlayout: Skip-Link, durchscheinender Header (am Desktop mit Navigation), Inhalt,
- * am Handy die Tab-Leiste. Rechts im Header: wer angemeldet ist und Abmelden.
+ * Grundlayout: Skip-Link, orange Markenlinie, weißer Header, Inhalt, am Handy die Tab-Leiste.
+ * Ab 768 px trägt der Header Marke, Navigation und Abmelden, ab 1024 px auch Name und Rolle.
+ * Darunter zeigt er Zeichen, Seitentitel und Uhrzeit; die Navigation übernimmt die Tab-Leiste.
  */
 export function Layout() {
   const { user, logout } = useAuth();
+  const { pathname } = useLocation();
   const navItems = navItemsFor(user?.role);
 
   return (
@@ -25,34 +28,52 @@ export function Layout() {
         Zum Inhalt springen
       </a>
 
-      <header className="material sticky top-0 z-30 border-b border-line pt-[var(--safe-top)]">
-        <div className="mx-auto flex h-[var(--header-height)] max-w-6xl items-center justify-between gap-6 px-4">
-          {/* Link statt NavLink: sonst trügen auf der Startseite zwei Links aria-current */}
+      <header className="sticky top-0 z-30 border-b border-line bg-surface pt-[var(--safe-top)]">
+        <BrandLine />
+        {/* `header-row`: 56 px, ab 768 px 64 px; --header-height hält auch Sprungziele frei (index.css) */}
+        <div className="header-row page-frame flex items-center gap-3 md:gap-6 lg:gap-10">
+          {/*
+           * Link statt NavLink: sonst trügen auf der Startseite zwei Links aria-current. Der Name
+           * steht am Link, weil der Schriftzug je nach Breite ganz oder teilweise ausgeblendet ist.
+           */}
           <Link
             to="/"
-            className="hit-44 flex items-center gap-2.5 rounded-control text-base font-semibold text-ink"
+            aria-label="MCI Raumbuchung"
+            className="hit-44 flex shrink-0 items-center rounded-control"
           >
-            <Wordmark />
-            MCI Raumbuchung
+            <Brand responsive />
           </Link>
 
-          <nav aria-label="Hauptnavigation" className="hidden flex-1 md:block">
-            <ul className="flex items-center gap-1">
+          {/*
+           * Handy: der Seitentitel steht im Header. Nur fürs Auge, die Hauptüberschrift der Seite
+           * (PageTitle) trägt denselben Titel für Screenreader. Er wird nie abgeschnitten: Reicht
+           * der Platz nicht (320 px, vergrößerte Schrift), bricht er um.
+           */}
+          <p
+            aria-hidden="true"
+            className="schild min-w-0 flex-1 text-[1.625rem] wrap-anywhere md:hidden"
+          >
+            {headerTitleFor(pathname, user?.role)}
+          </p>
+
+          {/* Die Navigation behält die Breite ihrer Einträge; wird es eng, gibt der Name rechts nach */}
+          <nav aria-label="Hauptnavigation" className="hidden shrink-0 grow self-stretch md:block">
+            <ul className="flex h-full gap-2 lg:gap-1">
               {navItems.map(({ to, label, end }) => (
-                <li key={to}>
+                <li key={to} className="flex">
                   <NavLink
                     to={to}
                     end={end}
                     className={({ isActive }) =>
                       cn(
-                        // Die Links sind breiter als 44 px: `hit-44` wächst nur nach oben und unten
-                        'pressable hit-44 block rounded-control px-3 py-2 text-sm font-medium',
-                        // Aktiv: Akzentbalken an der Unterkante des Headers, nicht nur ein Farbton.
-                        // Als Rahmen eines ::before: ::after gehört der Trefferfläche, und ein
-                        // Rahmen bleibt im Kontrastmodus (forced-colors) sichtbar
+                        // So hoch wie der Header, deshalb der Fokusrahmen nach innen
+                        'pressable relative flex items-center px-3 text-label whitespace-nowrap outline-offset-[-3px] active:bg-surface-2 lg:px-3.5',
+                        // Aktiv: kräftigere Schrift und ein Akzentbalken an der Unterkante des
+                        // Headers, nicht nur ein Farbton. Als Rahmen eines ::before, denn ein
+                        // Rahmen bleibt im Kontrastmodus (forced-colors) sichtbar, ein Schatten nicht
                         isActive
-                          ? 'text-ink before:absolute before:inset-x-3 before:-bottom-2.5 before:border-b-2 before:border-accent'
-                          : 'text-ink-2 hover:bg-surface-2/70 hover:text-ink active:bg-surface-2 active:text-ink',
+                          ? 'font-semibold text-ink before:absolute before:inset-x-0 before:bottom-0 before:border-b-[3px] before:border-accent'
+                          : 'font-medium text-ink-2 hover:text-ink',
                       )
                     }
                   >
@@ -63,22 +84,36 @@ export function Layout() {
             </ul>
           </nav>
 
-          {user && (
-            <div className="flex items-center gap-3">
-              <p className="hidden text-right leading-tight lg:block">
-                <span className="block text-sm font-medium text-ink">{user.name}</span>
-                <span className="block text-xs text-ink-2">{roleLabel[user.role]}</span>
-              </p>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={logout}
-                leadingIcon={<LogOut className="size-4" aria-hidden />}
-              >
-                Abmelden
-              </Button>
-            </div>
-          )}
+          <div className="flex shrink-0 items-center gap-1 md:gap-4 lg:min-w-0 lg:shrink">
+            {/*
+             * Am Handy auf jeder Breite ab 320 px. Die Schwelle ist in rem: nur wer die Schrift
+             * stark vergrößert, kommt darunter, und dann braucht der Titel den Platz der Uhr.
+             */}
+            <Clock className="hidden text-xl min-[20rem]:block md:hidden" />
+            {user && (
+              <>
+                {/* Ein langer Name wird gekürzt, statt über die Navigation zu laufen; `title` zeigt ihn ganz */}
+                <p className="hidden min-w-0 text-right leading-tight lg:block" title={user.name}>
+                  <span className="block truncate text-sm font-semibold text-ink">{user.name}</span>
+                  <span className="block truncate text-meta text-ink-2">
+                    {roleLabel[user.role]}
+                  </span>
+                </p>
+                {/*
+                 * Eine Schaltfläche für alle Breiten: ab 768 px umrandet mit Text, darunter nur
+                 * das Icon auf 44 × 44 px ohne Rahmen. Der Text bleibt dort für Screenreader.
+                 */}
+                <Button
+                  variant="secondary"
+                  onClick={logout}
+                  leadingIcon={<LogOut className="size-5 md:hidden" aria-hidden />}
+                  className="max-md:-mr-2 max-md:w-11 max-md:border-transparent max-md:px-0 md:px-3.5 md:text-sm md:font-medium"
+                >
+                  <span className="sr-only md:not-sr-only">Abmelden</span>
+                </Button>
+              </>
+            )}
+          </div>
         </div>
       </header>
 
@@ -86,7 +121,7 @@ export function Layout() {
       <main
         id="main"
         tabIndex={-1}
-        className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-[calc(var(--tabbar-height)+var(--safe-bottom)+1.5rem)] outline-none md:pb-10"
+        className="page-frame flex-1 pt-4 pb-[calc(var(--tabbar-height)+var(--safe-bottom)+1.5rem)] outline-none md:pt-0 md:pb-16"
       >
         <Outlet />
       </main>

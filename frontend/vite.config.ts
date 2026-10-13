@@ -22,8 +22,8 @@ export default defineConfig({
         lang: 'de',
         start_url: '/',
         display: 'standalone',
-        background_color: '#f3f4f7',
-        theme_color: '#f3f4f7',
+        background_color: '#ffffff',
+        theme_color: '#ffffff',
         icons: [
           { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
@@ -37,6 +37,9 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Neben dem Standard (js, css, html) die lateinische Schriftdatei: ohne sie fiele die
+        // installierte App offline auf die Systemschrift zurück, und die kennt keine schmale Breite
+        globPatterns: ['**/*.{js,css,html}', 'assets/noto-sans-latin-wdth-normal-*.woff2'],
         // API-Antworten nie aus dem Cache: Raumstatus muss aktuell sein
         navigateFallbackDenylist: [/^\/api\//],
       },

@@ -720,3 +720,37 @@ und Installation als PWA in einem echten Browser.
 - Julian liest den Diff, dann Commit und Pull Request.
 - Einmal gegen das echte Backend prüfen (`docker compose up --build`).
 - Gestaltungsrichtung als eigene Story mit dem Team klären.
+
+---
+
+## 2026-10-13 · Julian · INT-57 (Neue Gestaltung „Leitsystem“)
+
+**Dauer:** KI-Läufe ca. 4 h · **Branch:** aj8725/int-57-frontend-neue-gestaltung-leitsystem-hell-mci-bezug-fur · **Commits/PR:** siehe Branch
+**KI:** Claude Code, Claude Design
+
+**Ziel:** Die Oberfläche soll wie ein hochwertiges Buchungssystem aussehen: weiß, modern, mit Bezug zum MCI.
+
+**Gemacht:**
+- Entwurf auf einer Design-Leinwand: 16 Zeichenflächen für Desktop, Tablet und Handy, dazu Grundlagen, Breakpoints und drei Logo-Kandidaten.
+- Umsetzung für Grundlage, Rahmen und Login (Einzelheiten in TASKS.md, INT-57): Tokens, Noto Sans in zwei Stimmen, Bausteine, Header und Tab-Leiste, neue Marke, Login.
+- Testzugänge von der Login-Seite entfernt, samt Schalter in Compose, Dockerfile und `.env.example`.
+
+**Entscheidungen:**
+- Bezug zum MCI (Blau, Orange, Noto Sans) statt eigenständiger Gestaltung, und Hell als Standard – beides weicht von den Entscheidungen vom 08.10. ab und braucht die Zustimmung des Teams. In CLAUDE.md eingetragen: nein, erst nach dem Teamentscheid.
+- Logo: ein M als Linie mit orangem Punkt (Julian). Das MCI-Logo selbst wird nicht verwendet.
+- Keine Testzugänge auf dem Anmeldebildschirm (Julian).
+
+**Probleme / Erkenntnisse:**
+- Drei Farbpaare erreichen mit den Entwurfsfarben den Mindestkontrast nicht; sie werden nicht verwendet und stehen dokumentiert im Kontrast-Skript.
+- Die Raumliste (INT-21) entsteht parallel auf einem anderen Branch und nutzt dieselben Bausteine. Hinweise zum Mergen stehen in TASKS.md bei INT-57.
+
+**KI-Einsatz:**
+- Wofür: Entwurf, Umsetzung mit mehreren Agenten auf getrennten Dateien, unabhängige Prüfung gegen den Entwurf (Abmessungen, Kontrast, Regressionen), Browserprüfung, diese Einträge.
+- Selbst geprüft/angepasst: Richtung, Logo und Login-Entscheidung vorgegeben, Entwurf auf der Leinwand angesehen. Der Code ist von Julian noch nicht Zeile für Zeile gelesen.
+
+**Getestet:** lint, tsc, 243 Tests, check:contrast, build grün; im Browser gegen einen lokalen API-Ersatz (siehe TASKS.md INT-57). Nicht getestet: echtes Backend, Docker-Build, echte Handys, Safari/Firefox, Screenreader.
+
+**Nächste Schritte:**
+- Pull Requests für INT-56 und INT-57 öffnen, das Team stimmt über die neue Gestaltung ab.
+- Einmal gegen das echte Backend prüfen (`docker compose up --build`).
+- Fachseiten nach dem Entwurf: Raumdetail und Timeline (INT-22, INT-23), Verwaltung (INT-17, INT-18).
