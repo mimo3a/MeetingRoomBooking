@@ -38,7 +38,7 @@ mit Namen und Datum ergänzen.
 | Sprint | Zeitraum | Stories |
 |---|---|---|
 | 1 | 05.–11.10. | INT-5, INT-6, INT-7, INT-8, INT-9, INT-10, INT-11, INT-12, INT-13, INT-50, INT-55 |
-| 2 | 12.–18.10. | INT-15, INT-16, INT-17, INT-18, INT-19, INT-21, INT-49, INT-54 |
+| 2 | 12.–18.10. | INT-15, INT-16, INT-17, INT-18, INT-19, INT-21, INT-49, INT-54, INT-56 |
 | 3 | 19.–25.10. | INT-20, INT-22, INT-23, INT-24, INT-25, INT-26 |
 | 4 | 26.10.–01.11. | INT-27, INT-28, INT-29, INT-30, INT-31, INT-32 |
 | 5 | 02.–08.11. | INT-33, INT-34, INT-35, INT-36, INT-37, INT-38 |
@@ -170,6 +170,7 @@ Status: 🔵 Review · Zuständig: Maksym · Branch: maksymgulenko/int-13-fronte
 - Achtung: `/ui` (Komponenten-Schaufenster) liegt jetzt außerhalb des Layouts und ohne Login.
 - Achtung: `RoomsPage`/`MyBookingsPage`/`NotFoundPage` nutzen noch alte Klassen (`text-slate-700`, `text-brand`), im Dark Mode zu blass; wird mit INT-21/INT-28 ersetzt (Maksym, 13.10.).
 - Nicht getestet: Safari/iOS, Screenreader.
+- Achtung (Julian, 13.10.): PR #20 ist seit 13.10. auf main gemergt, der Status hier steht noch auf Review. Die Punkte aus dem Review (u. a. Abmelden merkt sich die letzte Seite, Start-Check verwirft gültige Sitzungen) und die Token-Farben der drei Seiten sind in INT-56 behoben.
 
 ### INT-14 · Nutzerverwaltung durch Admin und Passwort ändern
 Status: ⬜ Offen · Zuständig: – · Branch: – · Backend/Frontend · Should · Sprint 6
@@ -350,6 +351,19 @@ Status: ⬜ Offen · Zuständig: – · Branch: – · Backend/Frontend · Could
 - (noch keine Notizen)
 
 ## 09 Qualität, WCAG & Stabilisierung
+
+### INT-56 · Frontend: Login-Nacharbeiten und UI-Grundlage härten
+Status: 🟡 In Arbeit · Zuständig: Julian · Branch: aj8725/int-56-frontend-login-nacharbeiten-und-ui-grundlage-harten · Frontend · Must · Sprint 2
+- Anlass: Review von INT-13 (PR #20) und Prüfung der UI-Grundlage INT-55 (PR #13) am 12./13.10. Beide PRs waren schon gemergt, deshalb als Folge-Story. Keine neue Gestaltungsrichtung, keine neuen Abhängigkeiten.
+- Erledigt (Login): Abmelden merkt sich kein Rücksprungziel mehr; nach der Anmeldung geht es nur zurück, wenn die Rolle den Bereich sehen darf, sonst zu den Räumen (`navigation.ts`: `areaFor`, `canSee`; `LoginPage.tsx`: `targetAfterLogin`). Der Start-Check meldet nur bei 401 ab; sonst Status `error` mit `retry()` und der Seite „Der Server antwortet gerade nicht“ (`AuthContext.tsx`, `RequireAuth.tsx`), Zeitlimit 10 s. Login-Fehler getrennt: 401 am Passwortfeld, Serverfehler und fehlende Verbindung als `Notice` mit `role="alert"`. Nach erzwungenem Logout steht auf der Login-Seite „Deine Sitzung ist abgelaufen. Melde dich erneut an.“ Die Login-Anfrage geht ohne Token raus (`apiFetch(…, { auth: false })`). Bei 360 × 640 passt die ganze Login-Seite ohne Scrollen; die Testzugänge stehen unter der Karte statt darin.
+- Erledigt (Grundlage): Ladender `Button` behält seine Variante, die Beschriftung wird unsichtbar, der Spinner steht allein. `pressable` besitzt die Übergänge allein (Skalierung 120 ms, Farben 160 ms), gedrückte Farben je Variante, neues Token `danger-hover`. Reduzierte Bewegung greift jetzt für Skeleton und Spinner (Regeln außerhalb von `@layer`); gedrückt dann Deckkraft 0,85 statt Skalierung. Keine Mindestbreite 360 px mehr, `Dialog` scrollt in sich. `TextField` mit globalem Fokusrahmen, sichtbaren Zuständen read-only und disabled, `optional` statt Sternchen. `hit-44` für kleine Trefferflächen, `scroll-padding` gegen verdeckten Fokus. Neuer Baustein `ui/Notice` (Hinweis mit Icon und Text).
+- Erledigt (Rahmen): `RouteAnnouncer` setzt den Seitentitel pro Route, scrollt nach oben und legt den Fokus auf `#main`. Tab-Leiste und Desktop-Header zeigen den aktiven Bereich mit Akzentbalken statt nur über den Farbton. Räume, Meine Buchungen und 404 nutzen Tokens; Platzhaltertexte ohne Ticketnummern. Der Marken-Link trägt kein `aria-current` mehr.
+- Getestet: `npm run lint`, `npx tsc -b`, `npm test` (163 Tests in 7 Dateien), `npm run check:contrast` (31 Paare), `npm run build` grün. Im eingebetteten Browser (Chromium) gegen einen lokalen Ersatz für `/auth/login` und `/me`, hell und dunkel, 360 × 640 und Desktop: Login, Rollenwechsel Admin → Abmelden → Studentin landet auf Räume, Reload bleibt angemeldet, Serverfehler beim Start mit „Erneut versuchen“, abgelaufene Sitzung, Serverfehler beim Login, Tab-Leiste, Header, Ladezustand auf `/ui`.
+- Nicht getestet: echtes Backend (Docker lief auf Julians Rechner noch nicht), echte Handys, Safari, iOS, Firefox, Screenreader, `forced-colors`. Reduzierte Bewegung nur im erzeugten CSS und per Chrome-Emulation geprüft, nicht mit der Systemeinstellung.
+- Achtung: Sichtbare Änderungen an Bausteinen aus INT-55: Tab-Leiste ohne Pille, Header-Navigation mit Balken, Ladezustand ohne Beschriftung, `TextField` ohne Sternchen, Seitentitel in `text-3xl`. `docs/design/README.md` ist angepasst, u. a. die Bewegungsregel (Farbe und Rahmen dürfen übergehen, Layout-Eigenschaften nie).
+- Achtung: `npx prettier --check .` meldet auf Windows-Checkouts mit `core.autocrlf=true` 25 unveränderte Dateien (CRLF im Arbeitsverzeichnis, im Repo LF); mit `--end-of-line auto` ist es grün. Vorschlag fürs Team: `* text=auto eol=lf` in `.gitattributes`.
+- Achtung (offen, bewusst nicht Teil der Story): Auf der Seite „Der Server antwortet gerade nicht“ fehlt „Abmelden“. Der Header braucht bei 125 % Schriftgröße mehr als 360 px. `/verwaltung/*` zeigt die Verwaltungsseite für jeden Unterpfad. Die Seitentitel in `navigation.ts` müssen zu den Routen in `App.tsx` passen.
+- KI: Claude Code – Review beider PRs, Umsetzung, unabhängige Gegenprüfung und Browserprüfung. Story-Zuschnitt und Token-Ablage (sessionStorage) von Julian entschieden.
 
 ### INT-45 · Playwright-E2E-Tests mit axe-core für die Hauptflüsse
 Status: ⬜ Offen · Zuständig: – · Branch: – · Qualität/Frontend · Must · Sprint 7

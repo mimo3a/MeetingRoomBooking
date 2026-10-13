@@ -1,5 +1,5 @@
 import { LogOut } from 'lucide-react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
 import { roleLabel } from '@/auth/types';
 import { TabBar } from '@/components/TabBar';
@@ -26,14 +26,15 @@ export function Layout() {
       </a>
 
       <header className="material sticky top-0 z-30 border-b border-line pt-[var(--safe-top)]">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-6 px-4">
-          <NavLink
+        <div className="mx-auto flex h-[var(--header-height)] max-w-6xl items-center justify-between gap-6 px-4">
+          {/* Link statt NavLink: sonst trügen auf der Startseite zwei Links aria-current */}
+          <Link
             to="/"
-            className="flex items-center gap-2.5 rounded-control text-base font-semibold text-ink"
+            className="hit-44 flex items-center gap-2.5 rounded-control text-base font-semibold text-ink"
           >
             <Wordmark />
             MCI Raumbuchung
-          </NavLink>
+          </Link>
 
           <nav aria-label="Hauptnavigation" className="hidden flex-1 md:block">
             <ul className="flex items-center gap-1">
@@ -44,10 +45,14 @@ export function Layout() {
                     end={end}
                     className={({ isActive }) =>
                       cn(
-                        'pressable block rounded-control px-3 py-2 text-sm font-medium',
+                        // Die Links sind breiter als 44 px: `hit-44` wächst nur nach oben und unten
+                        'pressable hit-44 block rounded-control px-3 py-2 text-sm font-medium',
+                        // Aktiv: Akzentbalken an der Unterkante des Headers, nicht nur ein Farbton.
+                        // Als Rahmen eines ::before: ::after gehört der Trefferfläche, und ein
+                        // Rahmen bleibt im Kontrastmodus (forced-colors) sichtbar
                         isActive
-                          ? 'bg-surface-2 text-ink'
-                          : 'text-ink-2 hover:bg-surface-2/70 hover:text-ink',
+                          ? 'text-ink before:absolute before:inset-x-3 before:-bottom-2.5 before:border-b-2 before:border-accent'
+                          : 'text-ink-2 hover:bg-surface-2/70 hover:text-ink active:bg-surface-2 active:text-ink',
                       )
                     }
                   >
@@ -77,6 +82,7 @@ export function Layout() {
         </div>
       </header>
 
+      {/* Ziel des Skip-Links und des Fokus nach einem Seitenwechsel, daher ohne Fokusrahmen */}
       <main
         id="main"
         tabIndex={-1}

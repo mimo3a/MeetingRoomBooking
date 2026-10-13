@@ -19,12 +19,21 @@ export function setUnauthorizedHandler(handler: (() => void) | null) {
   onUnauthorized = handler;
 }
 
+export interface ApiFetchOptions {
+  /** `false` für Anfragen ohne Sitzung (Login): kein Bearer-Token, ein 401 meldet niemanden ab. */
+  auth?: boolean;
+}
+
 /**
  * Dünner Wrapper um fetch: Basis-URL, JSON, Bearer-Token, Fehler als ApiError.
- * Ein 401 auf eine Anfrage mit Token meldet den Nutzer ab.
+ * Ein 401 auf eine Anfrage mit Token meldet den Nutzer ab, solange dieses Token noch das aktuelle ist.
  */
-export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = tokenStore.get();
+export async function apiFetch<T>(
+  path: string,
+  init: RequestInit = {},
+  { auth = true }: ApiFetchOptions = {},
+): Promise<T> {
+  const token = auth ? tokenStore.get() : null;
   const response = await fetch(`${baseUrl}${path}`, {
     ...init,
     headers: {
@@ -44,7 +53,8 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   }
 
   if (!response.ok) {
-    if (response.status === 401 && token) {
+    // Eine späte Antwort auf ein altes Token darf eine neuere Anmeldung nicht beenden.
+    if (response.status === 401 && token && tokenStore.get() === token) {
       onUnauthorized?.();
     }
     throw new ApiError(response.status, body);

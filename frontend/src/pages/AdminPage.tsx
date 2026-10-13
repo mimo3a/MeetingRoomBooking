@@ -11,7 +11,7 @@ export function AdminPage() {
       <EmptyState
         icon={<Building2 className="size-6" />}
         title="Gebäude, Räume und Tags"
-        description="Hier legst du bald Gebäude, Stockwerke, Räume und Tags an. Die Schnittstellen dafür stehen schon."
+        description="Hier legst du bald Gebäude, Stockwerke, Räume und Tags an."
       />
     </section>
   );

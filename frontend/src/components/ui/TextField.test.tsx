@@ -1,6 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import { TextField } from '@/components/ui/TextField';
 
+// Die Tests laden kein CSS (vite.config.ts: `css: false`). Wo unten Klassen geprüft werden, ist das
+// nur ein Rauchtest, dass die Regel an der Komponente hängt. Ob sie im Browser wirkt (Fokusrahmen,
+// deaktiviert, nur lesbar), zeigt erst der Blick auf /ui.
 describe('TextField', () => {
   it('verknüpft Beschriftung, Hinweis und Fehler mit dem Feld', () => {
     render(
@@ -32,9 +35,67 @@ describe('TextField', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('kennzeichnet Pflichtfelder', () => {
+  it('setzt bei Pflichtfeldern required, aber kein Sternchen', () => {
     render(<TextField label="Passwort" type="password" required />);
 
-    expect(screen.getByLabelText(/Passwort/)).toBeRequired();
+    // Exakter Name: an der Beschriftung hängt nichts außer dem Text selbst.
+    expect(screen.getByLabelText('Passwort')).toBeRequired();
+    expect(screen.getByText('Passwort')).toHaveTextContent(/^Passwort$/);
+    expect(screen.queryByText(/\*/)).not.toBeInTheDocument();
+  });
+
+  it('kennzeichnet optionale Felder in der Beschriftung', () => {
+    render(<TextField label="Titel" optional />);
+
+    const input = screen.getByLabelText('Titel (optional)');
+    expect(input).not.toBeRequired();
+    expect(screen.getByText('(optional)')).toHaveClass('text-ink-3');
+  });
+
+  it('zeigt „optional“ nicht an einem Pflichtfeld', () => {
+    render(<TextField label="Titel" optional required />);
+
+    expect(screen.getByLabelText('Titel')).toBeRequired();
+    expect(screen.queryByText('(optional)')).not.toBeInTheDocument();
+  });
+
+  it('nutzt den globalen Fokusrahmen und schaltet ihn nicht ab', () => {
+    render(<TextField label="Name" />);
+
+    const input = screen.getByLabelText('Name');
+    expect(input.className).not.toMatch(/outline-none|ring-/);
+    expect(input).toHaveClass('focus-visible:border-focus');
+  });
+
+  it('lässt im Fehlerfall den roten Rahmen auch bei Fokus stehen', () => {
+    render(<TextField label="Name" error="Gib deinen Namen ein." />);
+
+    const input = screen.getByLabelText('Name');
+    expect(input).toHaveClass('border-danger');
+    expect(input).not.toHaveClass('focus-visible:border-focus');
+  });
+
+  it('hat einen sichtbaren deaktivierten Zustand', () => {
+    render(<TextField label="Raum" defaultValue="3.07" disabled />);
+
+    const input = screen.getByLabelText('Raum');
+    expect(input).toBeDisabled();
+    expect(input).toHaveClass(
+      'disabled:cursor-not-allowed',
+      'disabled:border-line',
+      'disabled:bg-surface-2',
+      'disabled:text-ink-3',
+    );
+  });
+
+  it('hat einen sichtbaren Nur-Lese-Zustand und bleibt fokussierbar', () => {
+    render(<TextField label="Raum" defaultValue="3.07" readOnly />);
+
+    const input = screen.getByLabelText('Raum');
+    expect(input).toHaveAttribute('readonly');
+    expect(input).not.toBeDisabled();
+    expect(input).toHaveClass('read-only:bg-surface-2');
+    input.focus();
+    expect(input).toHaveFocus();
   });
 });

@@ -49,7 +49,12 @@ export default function UiShowcasePage() {
   }
 
   return (
-    <div className="space-y-12">
+    // Steht außerhalb des Layouts und bringt deshalb Seitenrand und Fokusziel selbst mit.
+    <main
+      id="main"
+      tabIndex={-1}
+      className="mx-auto w-full max-w-6xl space-y-12 px-4 py-6 outline-none"
+    >
       <header>
         <p className="text-sm font-medium text-ink-3">Nur im Entwicklungsbuild</p>
         <h1 className="mt-1 text-3xl font-semibold text-ink">UI-Grundlage</h1>
@@ -103,6 +108,18 @@ export default function UiShowcasePage() {
             Buchen und Toast zeigen
           </Button>
         </div>
+        {/* Ladezustand: die Variante bleibt erkennbar, nur die Beschriftung wird blass */}
+        <div className="flex flex-wrap items-center gap-3">
+          <Button loading loadingLabel="Wird gebucht">
+            Buchen
+          </Button>
+          <Button variant="secondary" loading loadingLabel="Wird gespeichert">
+            Speichern
+          </Button>
+          <Button variant="danger" loading loadingLabel="Wird storniert">
+            Stornieren
+          </Button>
+        </div>
       </Section>
 
       <Section title="Eingabefelder">
@@ -122,9 +139,8 @@ export default function UiShowcasePage() {
               <Button
                 variant="ghost"
                 size="sm"
-                className="size-9 px-0"
+                iconOnly
                 aria-label={showPassword ? 'Passwort verbergen' : 'Passwort anzeigen'}
-                aria-pressed={showPassword}
                 onClick={() => setShowPassword((v) => !v)}
               >
                 {showPassword ? (
@@ -141,6 +157,19 @@ export default function UiShowcasePage() {
             inputMode="numeric"
             defaultValue={14}
             error="Der Raum hat nur 12 Plätze."
+          />
+          <TextField label="Anlass" optional placeholder="Teambesprechung" />
+          <TextField
+            label="Buchungscode"
+            defaultValue="MRB-4821"
+            readOnly
+            hint="Nur lesbar: du kannst den Code markieren und kopieren."
+          />
+          <TextField
+            label="Raum"
+            defaultValue="Raum 3.07"
+            disabled
+            hint="Deaktiviert: der Raum steht für diese Buchung fest."
           />
         </div>
       </Section>
@@ -230,7 +259,7 @@ export default function UiShowcasePage() {
           }
         >
           <div className="space-y-4 py-2">
-            <TextField label="Titel (optional)" placeholder="Teambesprechung" />
+            <TextField label="Titel" optional placeholder="Teambesprechung" />
             <p className="text-sm text-ink-2">
               Am Handy kannst du das Sheet am Griff nach unten ziehen. Ein kurzer Wisch reicht.
             </p>
@@ -259,6 +288,6 @@ export default function UiShowcasePage() {
           }
         />
       </Section>
-    </div>
+    </main>
   );
 }

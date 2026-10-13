@@ -29,6 +29,7 @@
   --on-accent: #ffffff;
 
   --danger: #b91c3c;
+  --danger-hover: #a11835;
   --danger-soft: #fde4ea;
   --on-danger: #ffffff;
 
@@ -50,6 +51,7 @@
 
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --header-height: 3.5rem;
   --tabbar-height: 4rem;
 }
 
@@ -73,6 +75,7 @@
     --on-accent: #0b111c;
 
     --danger: #ff8fa3;
+    --danger-hover: #ffa3b3;
     --danger-soft: #3a1420;
     --on-danger: #0b111c;
 
@@ -109,6 +112,7 @@
   --color-accent-soft: var(--accent-soft);
   --color-on-accent: var(--on-accent);
   --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
   --color-danger-soft: var(--danger-soft);
   --color-on-danger: var(--on-danger);
   --color-free: var(--free);
@@ -166,14 +170,26 @@
   }
 }
 
-/* Dauern: Druckfeedback, kleine Zustandswechsel, Flächenwechsel, Sheet */
+/*
+ * Dauern: Druckfeedback, kleine Zustandswechsel, Flächenwechsel. Wie die Tailwind-eigenen
+ * duration-Klassen setzen sie auch --tw-duration, damit sie neben transition-* unabhängig von der
+ * Reihenfolge im erzeugten CSS gelten. Die Variable darf sich nicht vererben, sonst gälte die Dauer
+ * auch für alle Kinder; Tailwind registriert sie nur für seine eigenen duration-Klassen.
+ */
+@property --tw-duration {
+  syntax: '*';
+  inherits: false;
+}
 @utility duration-press {
+  --tw-duration: 120ms;
   transition-duration: 120ms;
 }
 @utility duration-fast {
+  --tw-duration: 160ms;
   transition-duration: 160ms;
 }
 @utility duration-base {
+  --tw-duration: 220ms;
   transition-duration: 220ms;
 }
 
@@ -182,15 +198,47 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Druckbares Element: reagiert beim Drücken (pointer-down), nicht erst beim Loslassen */
+/*
+ * Druckbares Element: reagiert beim Drücken (pointer-down), nicht erst beim Loslassen. Die Klasse
+ * besitzt die Übergänge allein (Skalierung 120 ms, Farben 160 ms); Komponenten setzen daneben keine
+ * eigene transition. Beim Drücken springt die Farbe sofort, beim Loslassen läuft sie aus. Die
+ * gedrückte Farbe selbst kommt von der Komponente (`active:bg-…`).
+ */
 @utility pressable {
-  transition-property: transform, background-color, color, border-color, filter;
-  transition-duration: 120ms;
-  transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+  transition:
+    transform 120ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    color 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    border-color 160ms cubic-bezier(0.23, 1, 0.32, 1);
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
   &:active:not(:disabled):not([aria-disabled='true']) {
     transform: scale(0.97);
+    transition:
+      transform 120ms cubic-bezier(0.23, 1, 0.32, 1),
+      background-color 0s,
+      color 0s,
+      border-color 0s;
+  }
+}
+
+/*
+ * Trefferfläche von mindestens 44 × 44 px für kleine Bedienelemente auf Touch-Geräten; die sichtbare
+ * Größe bleibt. Nicht auf Elementen einsetzen, die selbst absolute, fixed oder sticky sind, und
+ * zwischen zwei solchen Elementen mindestens 8 px Abstand lassen, sonst überlappen die Flächen.
+ */
+@utility hit-44 {
+  position: relative;
+  @media (pointer: coarse) {
+    &::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 2.75rem);
+      height: max(100%, 2.75rem);
+      transform: translate(-50%, -50%);
+    }
   }
 }
 
@@ -211,10 +259,21 @@
     /* rem folgt der Browser-Einstellung; kein Textzoom-Verbot auf iOS */
     font-size: 100%;
     -webkit-text-size-adjust: 100%;
+    /* Fokussierte Elemente und Sprungziele landen nicht unter Header oder Tab-Leiste (WCAG 2.4.11) */
+    scroll-padding-top: calc(var(--header-height) + var(--safe-top) + 0.75rem);
+    scroll-padding-bottom: calc(var(--tabbar-height) + var(--safe-bottom) + 0.75rem);
+  }
+
+  /* Ab 768 px gibt es keine Tab-Leiste mehr (Tailwind `md`) */
+  @media (min-width: 48rem) {
+    html {
+      scroll-padding-bottom: 0.75rem;
+    }
   }
 
   body {
-    @apply min-w-[360px] bg-canvas font-sans text-ink antialiased;
+    /* Keine Mindestbreite: 360 px ist die Zielbreite, bis 320 px darf nichts horizontal scrollen */
+    @apply bg-canvas font-sans text-ink antialiased;
     font-optical-sizing: auto;
   }
 
@@ -228,17 +287,27 @@
     background: var(--accent-soft);
     color: var(--ink);
   }
+}
 
-  @media (prefers-reduced-motion: reduce) {
-    /* Weniger Bewegung heißt nicht keine Rückmeldung: Druck- und Farbwechsel bleiben, Positionswechsel entfallen */
-    .pressable:active {
-      transform: none !important;
-    }
-    .animate-pulse-soft {
-      animation: none;
-    }
-    .animate-spin-fast {
-      animation-duration: 1.4s;
-    }
+/*
+ * Reduzierte Bewegung. Muss außerhalb von @layer und am Dateiende bleiben: Regeln ohne Layer
+ * schlagen jede Utility, in @layer base würden die Utilities gewinnen.
+ * Weniger Bewegung heißt nicht keine Rückmeldung: der Farbwechsel beim Drücken bleibt, die
+ * Skalierung entfällt. Unter dem Mauszeiger ist die gedrückte Farbe aber schon die Hover-Farbe,
+ * deshalb wird das gedrückte Element hier zusätzlich leicht durchscheinend. Das springt, ohne
+ * Übergang.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .pressable:active {
+    transform: none;
+  }
+  .pressable:active:not(:disabled):not([aria-disabled='true']) {
+    opacity: 0.85;
+  }
+  .animate-pulse-soft {
+    animation: none;
+  }
+  .animate-spin-fast {
+    animation-duration: 1.4s;
   }
 }

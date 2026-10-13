@@ -33,9 +33,10 @@ Zwei Paletten, eine je Modus. Namen statt Farbbegriffe, damit `text-ink-2` in be
 | `line` | Trennlinien (dekorativ) | `#d6dae2` | `#2a3548` |
 | `line-strong` | Rahmen von Bedienelementen (≥ 3:1) | `#7c8699` | `#66728a` |
 | `ink`, `ink-2`, `ink-3` | Text in drei Stufen, alle ≥ 4,5:1 | `#0f1626`, `#4a5366`, `#5e6880` | `#eef1f6`, `#b3bccb`, `#8a96a9` |
-| `accent` | „Enzian“: alles, was eine Handlung ist (Primär-Schaltfläche, Links, aktiver Tab) | `#2b49d6` | `#8fa1ff` |
-| `accent-soft` | getönte Akzentfläche (aktiver Tab, Auswahl) | `#e4e9ff` | `#1f2a4d` |
+| `accent` | „Enzian“: alles, was eine Handlung ist (Primär-Schaltfläche, Links, Balken am aktiven Tab) | `#2b49d6` | `#8fa1ff` |
+| `accent-soft` | getönte Akzentfläche (Auswahl, markierter Text) | `#e4e9ff` | `#1f2a4d` |
 | `danger` | zerstörende Handlung, Fehlertext | `#b91c3c` | `#ff8fa3` |
+| `accent-hover`, `danger-hover` | Primär- und Gefahr-Schaltfläche unter dem Mauszeiger und gedrückt | `#2340bf`, `#a11835` | `#a3b2ff`, `#ffa3b3` |
 | `free` / `free-soft` / `free-solid` | Status frei: Text, Fläche, Balken | `#0f6b3f` / `#d8f3e3` / `#1c9a5f` | `#6fd79f` / `#10301f` / `#2fb474` |
 | `reserved` / `-soft` / `-solid` | Status reserviert | `#7a4d00` / `#fbecc4` / `#b97e05` | `#f2c14e` / `#332608` / `#e0a41e` |
 | `occupied` / `-soft` / `-solid` | Status belegt | `#a1183a` / `#fbdde3` / `#e0405e` | `#ff8fa3` / `#3a1420` / `#f0506c` |
@@ -43,7 +44,8 @@ Zwei Paletten, eine je Modus. Namen statt Farbbegriffe, damit `text-ink-2` in be
 Regeln:
 
 - Farbe ist nie das einzige Merkmal. Status immer mit Icon und Text (`StatusBadge`), Fehler immer
-  mit Text, Links unterstrichen oder als Schaltfläche.
+  mit Text, Links unterstrichen oder als Schaltfläche, der aktive Tab mit Balken und kräftigerer
+  Schrift.
 - Im Dunkeln ist der Akzent hell und der Text darauf dunkel (`on-accent`). Keine weißen Texte auf
   Pastell.
 - Der Dark Mode ist kein invertierter Light Mode: Flächen werden heller, je höher sie liegen
@@ -75,31 +77,44 @@ Klasse `tnum`. Keine Großbuchstaben-Labels, keine Zierpunkte zwischen Metadaten
 
 ## Layout
 
-- Mobile first ab 360 px. Am Handy eine Tab-Leiste unten mit Icon und Text (Räume, Buchungen,
-  später Verwaltung und Statistik), mit Safe-Area für die Home-Geste. Am Desktop (ab 768 px)
-  stattdessen Navigation im Header.
+- Mobile first ab 360 px. 360 px ist die Zielbreite; bis 320 px darf nichts horizontal scrollen
+  (WCAG 1.4.10), deshalb hat die Seite keine feste Mindestbreite. Am Handy eine Tab-Leiste unten
+  mit Icon und Text (Räume, Buchungen, später Verwaltung und Statistik), mit Safe-Area für die
+  Home-Geste. Am Desktop (ab 768 px) stattdessen Navigation im Header.
+- Der aktive Tab hat einen 3 px hohen Akzentbalken an der Oberkante und halbfette Schrift in `ink`;
+  inaktive Tabs stehen in `ink-2` mit mittlerem Gewicht. Keine getönte Pille: ein Farbton allein
+  unterscheidet zu wenig. Im Header am Desktop gilt dasselbe: der aktive Eintrag steht in `ink` und
+  trägt einen 2 px hohen Akzentbalken an der Unterkante des Headers.
 - Header und Tab-Leiste sind durchscheinend (`material`): Inhalt läuft darunter durch. Bei
   `prefers-reduced-transparency` werden sie deckend.
+- Fokussierte Elemente landen nie unter Header oder Tab-Leiste: `scroll-padding` am `html` hält
+  deren Höhe frei (`--header-height`, `--tabbar-height`). Wer die Höhen ändert, ändert die Variablen.
 - Inhalt linksbündig, maximal 72 rem breit. Zentrierter Text nur in leeren Zuständen am Desktop.
 - Radien nach Hierarchie: Bedienelemente 0,5 rem (`rounded-control`), Karten 0,875 rem
   (`rounded-card`), Sheets und Dialoge 1,25 rem (`rounded-sheet`). Je größer die Fläche, desto runder.
 - Listen sind Listen, keine Kartenraster. Eine Karte bekommt nur, was man einzeln anfassen kann
   (ein Raum, eine Buchung).
-- Mindestgröße für Berührung 44 × 44 px; Schaltflächen sind 36/44/52 px hoch.
+- Trefferfläche mindestens 44 × 44 px; sichtbar sind Schaltflächen 36/44/52 px hoch. Was kleiner
+  als 44 px ist, bekommt mit der Klasse `hit-44` auf Touch-Geräten eine unsichtbare, größere
+  Trefferfläche. Zwischen kleinen Schaltflächen mindestens 8 px Abstand.
 
 ## Komponenten
 
 Alle Basiskomponenten liegen in `frontend/src/components/ui/`. Neue Komponenten nutzen diese, statt
-Tailwind-Klassen zu wiederholen.
+Tailwind-Klassen zu wiederholen. Komponenten schalten den globalen Fokusrahmen nie ab: Der Fokus
+sieht an jedem Bedienelement gleich aus (3 px in `focus`, 2 px Abstand; in der Tab-Leiste nach
+innen versetzt, weil ihn sonst der Bildschirmrand abschneidet). Ohne Rahmen bleiben nur Behälter,
+die den Fokus per Skript bekommen (Dialog, Sheet, `main`).
 
 | Komponente | Wofür | Regeln |
 |---|---|---|
-| `Button` | jede Handlung | Varianten `primary` (eine pro Ansicht), `secondary`, `ghost`, `danger`. Reagiert beim Drücken (Skalierung 0,97 auf `:active`), nicht erst beim Loslassen. Ladezustand hält die Breite, Inhalt wird unscharf statt zu verschwinden. Beschriftung sagt, was passiert („Buchen“, nicht „OK“). `asChild` für Links. |
-| `TextField` | Texteingaben | Beschriftung sichtbar über dem Feld, Hinweis darunter, Fehler darunter mit `role="alert"`, beides per `aria-describedby`. Schrift 16 px. Fehler sagen, was zu tun ist. |
+| `Button` | jede Handlung | Varianten `primary` (eine pro Ansicht), `secondary`, `ghost`, `danger`. Reagiert beim Drücken (Skalierung 0,97 und gedrückte Farbe auf `:active`), nicht erst beim Loslassen; die Übergänge dafür gehören allein der Klasse `pressable`. Ladezustand hält Breite und Aussehen der Variante: die Beschriftung wird unsichtbar und behält ihren Platz, der Spinner steht allein; grau ist nur eine deaktivierte Schaltfläche. Beschriftung sagt, was passiert („Buchen“, nicht „OK“). `asChild` für Links. `iconOnly` für die wenigen Schaltflächen nur mit Icon, immer mit `aria-label`. |
+| `TextField` | Texteingaben | Beschriftung sichtbar über dem Feld, Hinweis darunter, Fehler darunter mit `role="alert"`, beides per `aria-describedby`. Schrift 16 px. Fehler sagen, was zu tun ist; der rote Rahmen bleibt auch bei Fokus. Pflichtfelder bekommen kein Sternchen, gekennzeichnet werden nur optionale Felder (`optional`). Nur lesbare Felder liegen vertieft, deaktivierte zusätzlich mit gedämpftem Text. |
 | `Surface` | Karten und Gruppen | `card` mit Rand, `inset` vertieft. Kein Schatten. |
+| `Notice` | Hinweis in einer Seite oder einem Formular, der an keinem einzelnen Feld hängt | `info` für ruhige Hinweise („Deine Sitzung ist abgelaufen“), `danger` wenn etwas nicht geklappt hat. Immer mit Icon und Text. Die Rolle setzt die aufrufende Stelle: `role="alert"` für Fehler, `role="status"` für Hinweise. |
 | `StatusBadge` | Raumstatus | Icon und Text, drei Größen. Nie eigene Statusfarben außerhalb der Tokens. |
 | `Sheet` | Aufgaben mit Formular (Buchen, Filter) | Am Handy von unten, am Griff ziehbar, kurzer Wisch schließt; am Desktop mittig. Öffnet und schließt auf demselben Weg. Primäre Aktion am Handy oben, am Desktop rechts. |
-| `Dialog` | kurze, unumkehrbare Entscheidung | Nur für Dinge, die wirklich nicht rückgängig gehen (Stornieren). Fokus landet auf der harmlosen Aktion. Sparsam einsetzen. |
+| `Dialog` | kurze, unumkehrbare Entscheidung | Nur für Dinge, die wirklich nicht rückgängig gehen (Stornieren). Fokus landet auf der harmlosen Aktion. Sparsam einsetzen. Ist er höher als der Bildschirm, scrollt er in sich. |
 | `Toaster` / `toast()` | Rückmeldung nach Handlungen | Oben zentriert. Erfolg kurz und konkret („Buchung bestätigt“ plus Raum und Zeit). Fehler mit Grund. Keine Toasts für Dinge, die der Nutzer gerade vor sich sieht. |
 | `Skeleton` | Laden von Listen | Form des späteren Inhalts andeuten, nicht Spinner. Statisch bei reduzierter Bewegung. |
 | `EmptyState` | Leere Listen | Titel sagt, was fehlt; Text sagt, was man tun kann; eine Handlung. Keine Entschuldigungen. |
@@ -112,22 +127,28 @@ von allein, keine Einblend-Kaskaden beim Laden, keine Hover-Animation auf jeder 
 
 | Fall | Dauer | Kurve |
 |---|---|---|
-| Druckfeedback | 120 ms | `ease-out-strong` |
-| Farb- und Rahmenwechsel | 160 ms | `ease-out-strong` |
-| Flächenwechsel (Tab-Pille, Umschalter) | 220 ms | `ease-out-strong` |
+| Druckfeedback (Skalierung) | 120 ms | `ease-out-strong` |
+| Farb- und Rahmenwechsel | 160 ms; die gedrückte Farbe springt beim Drücken sofort an und läuft beim Loslassen in 160 ms aus | `ease-out-strong` |
+| Flächenwechsel (Umschalter) | 220 ms | `ease-out-strong` |
 | Dialog ein / aus | 200 ms / 140 ms | `ease-out-strong` |
 | Sheet ein / aus | Spring, Dauer 0,42 s / 0,28 s, kein Überschwingen | Spring (`motion`) |
 | Toast | Sonner-Standard | Sonner-Standard |
 
 Regeln:
 
-- Nur `transform` und `opacity` animieren. Kein `transition: all`.
+- Layout-Eigenschaften (Breite, Höhe, Abstände, Position) nie animieren; `transform`, `opacity`,
+  Farbe und Rahmen sind erlaubt. Kein `transition: all`.
 - Ausblenden ist schneller als Einblenden. Nichts erscheint aus `scale(0)`; Start bei 0,96.
 - Springs für alles, was man anfassen und unterbrechen kann (Sheet). Überschwingen nur, wenn eine
   Geste Schwung mitbringt. Beim Loslassen zählt die Geschwindigkeit, nicht nur die Strecke.
 - Tastaturaktionen und Dinge, die man hundertmal am Tag tut, animieren nicht.
-- `prefers-reduced-motion`: Positionswechsel entfallen, Ein- und Ausblenden bleiben, der Spinner
-  dreht langsamer. In React über `useReducedMotion()` aus `motion/react`.
+- `prefers-reduced-motion`: Positionswechsel und die Skalierung beim Drücken entfallen, der
+  Farbwechsel beim Drücken sowie Ein- und Ausblenden bleiben, der Spinner dreht langsamer (1,4 s),
+  das Skeleton steht still. Statt der Skalierung wird ein gedrücktes Element leicht durchscheinend
+  (Deckkraft 0,85, ohne Übergang): Unter dem Mauszeiger ist die gedrückte Farbe schon die
+  Hover-Farbe und allein nicht zu sehen. In React über `useReducedMotion()` aus `motion/react`. In
+  CSS stehen diese Regeln am Ende von `index.css` außerhalb von `@layer`, sonst gewinnen die
+  Utilities.
 - Hover nur bei echtem Mauszeiger (Tailwind `hover:` ist bereits so gebaut).
 
 ## Schreiben in der Oberfläche
@@ -138,17 +159,21 @@ Regeln:
   kein „Ups“.
 - Zeiten in deutscher Schreibweise: „14:00 bis 15:00“, „Heute, Mittwoch 8. Oktober“.
 - Benennen, was es ist: „Räume“, „Meine Buchungen“, „Verwaltung“. Kein „Home“, kein „Dashboard“.
+- In Formularen wird nur gekennzeichnet, was optional ist: „Titel (optional)“. Pflichtfelder
+  bekommen kein Sternchen.
 
 ## Was wir bewusst nicht tun
 
 Creme-Hintergrund mit Serifen, Schwarz mit Neonakzent, Zeitungsraster, Kartenraster mit gleichem
 Schatten überall, Großbuchstaben-Eyebrows, Pfeile hinter Linktexten, Emojis als Icons, Icons ohne
-Text, Farbe als einziges Merkmal, Animationen zur Zierde.
+Text (Ausnahme: „Schließen“ und „Passwort anzeigen“, immer mit `aria-label`), Farbe als einziges
+Merkmal, Animationen zur Zierde.
 
 ## Prüfen
 
 1. `npm run check:contrast` nach jeder Farbänderung; Tabelle in `tokens.md` ersetzen.
-2. `/ui` im Entwicklungsbuild in beiden Modi und bei 360 px ansehen.
+2. `/ui` im Entwicklungsbuild in beiden Modi bei 360 px ansehen, dazu bei 320 px (oder 400 % Zoom
+   in einem 1280 px breiten Fenster): nichts scrollt horizontal.
 3. Tastatur: alles erreichbar, Fokus sichtbar, Escape schließt Sheet und Dialog.
 4. Reduzierte Bewegung und reduzierte Transparenz im System einschalten und gegenprüfen.
 5. Am echten Handy testen (Safari und Chrome), nicht nur im Emulator.

@@ -91,7 +91,7 @@ export function Sheet({
                       </DialogPrimitive.Description>
                     </div>
                     <DialogPrimitive.Close
-                      className="pressable -mt-1 -mr-2 grid size-10 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-ink"
+                      className="pressable hit-44 -mt-1 -mr-2 grid size-10 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-ink active:bg-surface-2 active:text-ink"
                       aria-label="Schließen"
                     >
                       <X className="size-5" aria-hidden />

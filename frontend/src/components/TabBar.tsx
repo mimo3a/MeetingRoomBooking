@@ -4,8 +4,9 @@ import { useAuth } from '@/auth/useAuth';
 import { navItemsFor } from '@/navigation';
 
 /**
- * Tab-Leiste am Handy: Icon und Text, aktiver Bereich als getönte Pille. Fest am unteren Rand mit
- * Safe-Area, damit sie unter der Home-Geste nicht abgeschnitten wird. Am Desktop ersetzt sie der Header.
+ * Tab-Leiste am Handy: Icon und Text. Den aktiven Bereich zeigen ein Akzentbalken an der Oberkante
+ * und kräftigere Schrift, nicht nur die Farbe. Fest am unteren Rand mit Safe-Area, damit sie unter
+ * der Home-Geste nicht abgeschnitten wird. Am Desktop ersetzt sie der Header.
  */
 export function TabBar() {
   const { user } = useAuth();
@@ -27,24 +28,18 @@ export function TabBar() {
               end={end}
               className={({ isActive }) =>
                 cn(
-                  'pressable flex flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium',
-                  isActive ? 'text-accent' : 'text-ink-2',
+                  // Fokusrahmen nach innen, sonst schneidet ihn der Bildschirmrand ab
+                  'pressable flex flex-1 flex-col items-center justify-center gap-0.5 text-xs outline-offset-[-3px] active:bg-surface-2',
+                  // Inaktiv gleich viel Innenabstand, damit nichts springt; kein durchsichtiger Rahmen,
+                  // der wäre im Kontrastmodus (forced-colors) an jedem Tab sichtbar
+                  isActive
+                    ? 'border-t-[3px] border-accent font-semibold text-ink'
+                    : 'pt-[3px] font-medium text-ink-2',
                 )
               }
             >
-              {({ isActive }) => (
-                <>
-                  <span
-                    className={cn(
-                      'grid h-7 w-12 place-items-center rounded-full transition-colors duration-base ease-out-strong',
-                      isActive && 'bg-accent-soft',
-                    )}
-                  >
-                    <Icon className="size-5" strokeWidth={isActive ? 2.25 : 2} aria-hidden />
-                  </span>
-                  {shortLabel ?? label}
-                </>
-              )}
+              <Icon className="size-5" aria-hidden />
+              {shortLabel ?? label}
             </NavLink>
           </li>
         ))}

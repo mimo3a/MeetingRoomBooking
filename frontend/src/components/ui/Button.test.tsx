@@ -3,6 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { Link, MemoryRouter } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 
+// Die Tests laden kein CSS (vite.config.ts: `css: false`). Wo unten Klassen geprüft werden, ist das
+// nur ein Rauchtest, dass die Regel an der Komponente hängt. Ob sie im Browser wirkt (Farben,
+// Übergänge, Trefferfläche, reduzierte Bewegung), zeigt erst der Blick auf /ui.
 describe('Button', () => {
   it('ist standardmäßig type=button und löst onClick aus', async () => {
     const onClick = vi.fn();
@@ -28,6 +31,95 @@ describe('Button', () => {
     expect(screen.getByRole('status', { name: 'Wird angemeldet' })).toBeInTheDocument();
     await userEvent.click(button);
     expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['primary', 'bg-accent', 'text-on-accent'],
+    ['secondary', 'bg-surface', 'text-ink'],
+    ['ghost', 'bg-transparent', 'text-ink'],
+    ['danger', 'bg-danger', 'text-on-danger'],
+  ] as const)(
+    'behält im Ladezustand das Aussehen der Variante %s und wird nicht grau',
+    (variant, background, text) => {
+      render(
+        <Button variant={variant} loading loadingLabel="Wird gebucht">
+          Buchen
+        </Button>,
+      );
+
+      const button = screen.getByRole('button', { name: 'Wird gebucht' });
+      expect(button).toBeDisabled();
+      expect(button).toHaveAttribute('aria-busy', 'true');
+      expect(button).toHaveClass(background, text, 'disabled:cursor-progress');
+      expect(button).not.toHaveClass('disabled:bg-surface-2');
+      expect(button).not.toHaveClass('disabled:text-ink-3');
+      expect(button).not.toHaveClass('disabled:border-transparent');
+    },
+  );
+
+  it('blendet die Beschriftung im Ladezustand aus, ohne Unschärfe, und lässt sie an ihrem Platz', () => {
+    render(
+      <Button loading loadingLabel="Wird gebucht">
+        Buchen
+      </Button>,
+    );
+
+    const label = screen.getByText('Buchen');
+    expect(label).toHaveClass('opacity-0');
+    expect(label).toHaveAttribute('aria-hidden', 'true');
+    expect(label.className).not.toMatch(/blur/);
+  });
+
+  it('wird nur grau, wenn sie deaktiviert ist und nicht lädt', () => {
+    render(<Button disabled>Nicht verfügbar</Button>);
+
+    const button = screen.getByRole('button', { name: 'Nicht verfügbar' });
+    expect(button).toBeDisabled();
+    expect(button).not.toHaveAttribute('aria-busy');
+    expect(button).toHaveClass(
+      'disabled:cursor-not-allowed',
+      'disabled:border-transparent',
+      'disabled:bg-surface-2',
+      'disabled:text-ink-3',
+    );
+  });
+
+  it.each([
+    ['primary', 'active:bg-accent-hover'],
+    ['secondary', 'active:bg-surface-2'],
+    ['ghost', 'active:bg-surface-2'],
+    ['danger', 'active:bg-danger-hover'],
+  ] as const)('hat für die Variante %s eine gedrückte Farbe', (variant, pressed) => {
+    render(<Button variant={variant}>Buchen</Button>);
+
+    const button = screen.getByRole('button', { name: 'Buchen' });
+    expect(button).toHaveClass('pressable', pressed);
+    // Die Übergänge gehören allein `pressable`, sonst läuft das Druckfeedback mit falscher Dauer.
+    expect(button.className).not.toMatch(/(^|\s)(transition|duration-)/);
+  });
+
+  it('vergrößert bei size=sm nur die Trefferfläche', () => {
+    render(
+      <>
+        <Button size="sm">Klein</Button>
+        <Button>Mittel</Button>
+      </>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Klein' })).toHaveClass('hit-44', 'h-9');
+    expect(screen.getByRole('button', { name: 'Mittel' })).not.toHaveClass('hit-44');
+  });
+
+  it('ist mit iconOnly quadratisch und ohne seitlichen Innenabstand', () => {
+    render(
+      <Button variant="ghost" size="sm" iconOnly aria-label="Passwort anzeigen">
+        <svg aria-hidden="true" />
+      </Button>,
+    );
+
+    const button = screen.getByRole('button', { name: 'Passwort anzeigen' });
+    expect(button).toHaveClass('size-9', 'hit-44');
+    expect(button.className).not.toMatch(/(^|\s)px-/);
   });
 
   it('rendert mit asChild das Kind als Schaltfläche, z. B. einen Link', () => {

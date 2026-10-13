@@ -682,3 +682,41 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - INT-21 Raumliste mit `/api/v1/rooms` (Seitenobjekt `content`).
+
+---
+
+## 2026-10-13 · Julian · INT-56 (Login-Nacharbeiten und UI-Grundlage härten)
+
+**Dauer:** KI-Läufe ca. 5 h über den 12. und 13.10. · **Branch:** aj8725/int-56-frontend-login-nacharbeiten-und-ui-grundlage-harten · **Commits/PR:** siehe Branch
+**KI:** Claude Code
+
+**Ziel:** Einstieg ins Frontend: Design-Grundlage (PR #13) und Login (PR #20) prüfen und die bestätigten Mängel beheben, bevor weitere Seiten darauf aufbauen.
+
+**Gemacht:**
+- Projekt lokal eingerichtet (Node 22, Abhängigkeiten, Lint/Tests/Build auf main geprüft).
+- UI-Grundlage aus PR #13 durch drei unabhängige Prüfungen mit Gegenprüfung am Code untersucht, Login aus PR #20 durch vier. Beide PRs wurden währenddessen gemergt, deshalb Folge-Story INT-56 in Linear angelegt.
+- INT-56 umgesetzt: Login-Nacharbeiten, Härtung der Grundlage, Seitentitel und Fokus bei Seitenwechsel, neuer Baustein `Notice`. Einzelheiten in TASKS.md.
+- `docs/design/README.md` und `docs/design/tokens.md` an den Code angepasst.
+
+**Entscheidungen:**
+- Token-Ablage sessionStorage (Julian, deckt sich mit Maksyms Entscheidung vom 13.10.). In CLAUDE.md eingetragen: nein (Story-Detail).
+- Aktiver Bereich in Tab-Leiste und Header mit Akzentbalken statt getönter Pille, weil ein Farbton allein gegen „Farbe ist nie das einzige Merkmal“ verstößt. In CLAUDE.md eingetragen: nein, steht in docs/design/README.md.
+- Ladezustand der Schaltfläche ohne Beschriftung: Ohne Unschärfe lag der Spinner über lesbarem Text. In docs/design/README.md geändert.
+- Neue Gestaltungsrichtung (Schrift, Statusdarstellung, Radien, Palette) bewusst nicht in dieser Story; braucht einen Teamentscheid.
+
+**Probleme / Erkenntnisse:**
+- Regeln für reduzierte Bewegung in `@layer base` verlieren gegen Utilities; sie müssen außerhalb der Layer stehen.
+- `check:contrast` prüft nur Token-Paare. Rohe Tailwind-Farben auf Seiten sieht es nicht (der Text der drei Platzhalterseiten war im Dunkelmodus kaum lesbar).
+- Windows mit `core.autocrlf=true`: `prettier --check .` meldet unveränderte Dateien wegen CRLF.
+- INT-13 war in Linear niemandem zugewiesen, Maksym und Julian wollten es am selben Abend angehen. Stories vor dem Start in Linear zuweisen.
+
+**KI-Einsatz:**
+- Wofür: Prüfung beider PRs, Umsetzung mit mehreren Agenten auf getrennten Dateien, unabhängige Gegenprüfung mit Wegwerf-Tests, Browserprüfung, diese Einträge.
+- Selbst geprüft/angepasst: Story-Zuschnitt, Token-Ablage und Reihenfolge entschieden. Der Code ist von Julian noch nicht Zeile für Zeile gelesen; das steht vor dem Pull Request an.
+
+**Getestet:** lint, tsc, 163 Tests, check:contrast, build grün; im eingebetteten Browser gegen einen lokalen API-Ersatz (siehe TASKS.md INT-56). Nicht getestet: echtes Backend, echte Handys, Safari/iOS/Firefox, Screenreader.
+
+**Nächste Schritte:**
+- Julian liest den Diff, dann Commit und Pull Request.
+- Einmal gegen das echte Backend prüfen (`docker compose up --build`).
+- Gestaltungsrichtung als eigene Story mit dem Team klären.
