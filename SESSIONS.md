@@ -453,3 +453,63 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - PR #13 (INT-55) reviewen lassen und mergen, danach INT-13 Login-Seite, INT-21 Raumliste, INT-23 Timeline.
 - Team: INT-9, INT-15/16/17/18/19/20, INT-49 in Linear übernehmen.
+## 2026-10-10 · Oleksandr · INT-20 (Timeline-Endpoint pro Raum und pro Gebäude)
+
+**Dauer:** ca. 0,5 h · **Branch:** oleksandrdemianov/int-20-backend-timeline-endpoint-pro-raum-und-pro-gebaude · **Commits/PR:** ebf6abc, PR #15
+**KI:** Claude Code
+
+**Ziel:** Backend-Endpunkte für die Timeline (Raum: Tag/Woche, Gebäude: Tagesübersicht) laut Akzeptanzkriterien.
+
+**Gemacht:**
+- `GET /api/v1/rooms/{id}/timeline?date=&days=1|7` und `GET /api/v1/buildings/{id}/timeline?date=` (`TimelineController`, `TimelineService`, Antwort-Records im Package `booking`).
+- Abfragen: `BookingRepository.findTimelineRows` (Projektion, eine Abfrage für alle Räume), `RoomRepository.findActiveById`/`findActiveByBuilding`, `OpeningHoursRepository.findForBuildingAndRooms`.
+- `TimelineIntegrationTest` mit 9 Tests.
+
+**Entscheidungen:**
+- `date` = Kalendertag in Europe/Vienna, alle Zeitpunkte in der Antwort UTC. In CLAUDE.md eingetragen: nein.
+- Fremde Buchungen: nur Zeitraum, `status` und `mine=false`, keine `id`, keine Personendaten. Sichtbar: RESERVED mit laufender Frist, CHECKED_IN, COMPLETED. In CLAUDE.md eingetragen: nein – Annahmen stehen in TASKS.md und sind im Review zu bestätigen.
+- Students: nicht freigegebene Räume liefern 404 bzw. fehlen in der Gebäudeübersicht (CLAUDE.md „ausgeblendet“).
+
+**Probleme / Erkenntnisse:**
+- Das Kriterium „50 Räume und 500 Buchungen (Seed)“ passt nicht zum Demo-Seed (15 Räume, 13 Buchungen); der Test legt die Menge selbst an, der Seed blieb unverändert.
+
+**KI-Einsatz:**
+- Wofür: Implementierung, Tests und diesen Eintrag erstellt.
+- Selbst geprüft/angepasst: noch offen – Code vor dem Commit lesen und Annahmen prüfen.
+
+**Getestet:** `./mvnw verify` grün (32 Tests: Smoke 5, Schema 8, Auth 8, Seed 2, Timeline 9). Der Lasttest im `TimelineIntegrationTest` (50 Räume, 500 Buchungen) prüft 4 SQL-Statements und < 200 ms. Nicht getestet: laufender Docker-Stack, Swagger-UI.
+
+**Nächste Schritte:**
+- PR #15: Code gegenlesen, Review und Genehmigung durch zweite Person.
+- INT-23 (Frontend-Timeline) kann auf diesen Endpunkten aufbauen.
+
+---
+
+## 2026-10-11 · Oleksandr · INT-20 abschließen (Merge, Status)
+
+**Dauer:** ca. 0,5 h · **Branch:** oleksandrdemianov/int-20-status-nach-merge · **Commits/PR:** PR #15 gemergt (daaf2d0); Status-PR siehe Branch
+**KI:** Claude Code
+
+**Ziel:** PR #15 mergen und den Status von INT-20 nachziehen.
+
+**Gemacht:**
+- PR #15 von wj5336 genehmigt und auf main gemergt; INT-20 in TASKS.md auf ✅.
+- Branch-Schutz von `main` in Gitea korrigiert: „Whitelisted reviewers“ war leer, deshalb zählte keine Genehmigung. Alle fünf Teammitglieder eingetragen.
+- Offene PRs gegen das neue main geprüft: #13 und #14 ohne Konflikte, #16 und #17 mit Konflikten in `RoomRepository.java` und `OpeningHoursRepository.java`.
+
+**Entscheidungen:**
+- Whitelist für Genehmigungen = ganzes Team; „Required approvals = 1“ und Push-Verbot bleiben. In CLAUDE.md eingetragen: nein (Notiz bei INT-5 in TASKS.md, Maksym prüft gegen).
+
+**Probleme / Erkenntnisse:**
+- Diese Gitea-Version zählt nur Genehmigungen von Personen auf der Whitelist; ohne Einträge ist kein PR mergebar.
+
+**KI-Einsatz:**
+- Wofür: Ursache der nicht gezählten Genehmigung eingegrenzt, Konfliktprüfung der offenen Branches, Status in TASKS.md und diesen Eintrag.
+- Selbst geprüft/angepasst: Einstellungen in Gitea selbst geändert, PR selbst gemergt.
+
+**Getestet:** keine Codeänderung in dieser Sitzung. Konfliktprüfung mit `git merge-tree` gegen origin/main. Docker-Stack/Swagger für INT-20 laut Review-Kommentar von wj5336 getestet, von mir nicht.
+
+**Nächste Schritte:**
+- lp4650: main in die Branches von #16 und #17 mergen, Konflikte lösen.
+- #13 und #14 brauchen eine Genehmigung.
+- Linear: INT-20 auf Done prüfen.

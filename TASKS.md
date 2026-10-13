@@ -63,6 +63,7 @@ Status: ✅ Fertig · Zuständig: Maksym · Branch: gemergt (PR #3, PR für PDF/
 - Erledigt (08.10.): Branch-Schutz für `main` in Gitea wird direkt nach dem Merge dieses PRs aktiviert: kein direkter Push, Merge nur per PR mit mindestens 1 Genehmigung (Entscheidung Maksym).
 - Geprüft (08.10., ca. 23:00): Branch-Schutz in Gitea gespeichert (Schutz an, Push-Whitelist leer = kein direkter Push, 1 erforderliche Zustimmung). Direkter Push auf main nicht praktisch getestet.
 - Achtung: Ab jetzt braucht jeder PR die Zustimmung einer zweiten Person, bevor er gemergt werden kann (Gitea: „Genehmigen“ im Review).
+- Achtung (Oleksandr, 11.10.): Im Branch-Schutz von `main` war „Whitelisted reviewers“ leer, dadurch zählte keine Genehmigung („0 of 1 approvals granted“) und kein PR war mergebar. Alle fünf Teammitglieder eingetragen; „Required approvals = 1“ und Push-Verbot unverändert. Bitte gegenprüfen (Maksym).
 - Achtung: Variablennamen in `.env.example` sind die Vorgabe für `application.yml` (INT-7) und `docker-compose.yml` (INT-6); bei Änderungen beide nachziehen.
 
 ### INT-6 · Docker Compose: PostgreSQL, Backend, Frontend, Mailhog
@@ -177,8 +178,19 @@ Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint
 - (noch keine Notizen)
 
 ### INT-20 · Backend: Timeline-Endpoint pro Raum und pro Gebäude
-Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 3
-- (noch keine Notizen)
+Status: ✅ Fertig · Zuständig: Oleksandr · Branch: gemergt (PR #15) · Backend · Must · Sprint 3
+- Erledigt (10.10.): `GET /api/v1/rooms/{id}/timeline?date=JJJJ-MM-TT&days=1|7` → `RoomTimelineResponse` (`roomId`, `roomName`, `from`, `to`, `openingHours[]` mit `date`/`open`/`close`, `bookings[]` mit `id`/`start`/`end`/`status`/`mine`); `GET /api/v1/buildings/{id}/timeline?date=` → `BuildingTimelineResponse` mit allen aktiven Räumen (sortiert nach Stockwerk, Name). Klassen in `booking`: `TimelineController`, `TimelineService`, `TimelineBookingRow`; neue Abfragen in `BookingRepository`, `RoomRepository`, `OpeningHoursRepository`.
+- Erledigt: Alle Zeitpunkte als UTC-Instant. `date` ist ein Kalendertag in Europe/Vienna (Öffnungszeiten sind Ortszeit), `from`/`to` = Mitternacht bis Mitternacht dieser Zone.
+- Erledigt: Fremde Buchungen ohne Personendaten und ohne `id` (`mine=false`), eigene mit `id` und `mine=true`. Sichtbar sind RESERVED (solange die Check-in-Frist nicht abgelaufen ist), CHECKED_IN und COMPLETED; CANCELLED/RELEASED nicht.
+- Erledigt: Kein N+1 – pro Gebäude immer 4 Abfragen (Gebäude, Räume, Öffnungszeiten, Buchungen), pro Raum 3; Buchungen als JPQL-Projektion ohne Laden von Nutzern.
+- Erledigt: Students sehen nur `student_bookable`-Räume (Raum sonst 404, in der Gebäudeübersicht ausgeblendet); deaktivierte Räume/Gebäude 404; `days` außer 1/7 oder fehlendes/ungültiges `date` → 400.
+- Getestet (10.10.): `TimelineIntegrationTest` (9 Tests, Testcontainers), darunter 50 Räume + 500 Buchungen: 4 SQL-Statements, schnellste von 5 Antworten < 200 ms. `./mvnw verify` grün (32 Tests).
+- Erledigt (10.10.): PR #15 angelegt.
+- Erledigt (11.10.): PR #15 von wj5336 genehmigt und auf main gemergt. Laut Review-Kommentar von wj5336 wurden die Annahmen im laufenden Docker-Stack und über Swagger getestet (von Oleksandr selbst dort nicht getestet).
+- Achtung (11.10.): PR #16 und #17 (INT-15, INT-16) haben seit dem Merge Konflikte in `RoomRepository.java` und `OpeningHoursRepository.java`; die Methoden überschneiden sich nicht, beide Sätze behalten.
+- Achtung: Annahmen zur API, im Review bestätigen: (1) `status` wird auch bei fremden Buchungen geliefert (kein Personenbezug, nötig für Gelb/Rot in INT-23) – das Kriterium sagt „nur belegt“; (2) vergangene COMPLETED-Buchungen erscheinen in der Timeline; (3) Zeitzone `Europe/Vienna` als Konstante in `TimelineService` (wie im `DemoDataSeeder`), kein Konfigurationsparameter.
+- Achtung: Das Kriterium nennt „50 Räume und 500 Buchungen (Seed)“; der Demo-Seed (INT-11) hat 15 Räume/13 Buchungen und wurde nicht verändert, die Datenmenge legt der Test selbst an.
+- KI: Claude Code – Implementierung und Tests.
 
 ### INT-21 · Frontend: Raumliste mit Filterleiste und Statusbadges
 Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprint 2
