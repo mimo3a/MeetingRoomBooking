@@ -101,6 +101,10 @@ public class Room {
         return floor;
     }
 
+    public void setFloor(Floor floor) {
+        this.floor = floor;
+    }
+
     public String getName() {
         return name;
     }

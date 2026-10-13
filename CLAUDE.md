@@ -334,6 +334,7 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
 
 - Beim Auftraggeber (Termin Mitte Oktober): Netzwerk-Regel in der simulierten Form
   akzeptabel? 5-Minuten-Fenster fix oder 10 Minuten erlaubt?
+- Im Team: Länge des Boxcodes (KEYBOX). Vorläufig genau 4 Ziffern (INT-15, Patrick, 10.10.2026).
 
 ## Funktionsumfang nach Priorität
 
