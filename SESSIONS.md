@@ -425,6 +425,34 @@ und Installation als PWA in einem echten Browser.
 
 ---
 
+## 2026-10-08 · Maksym · Sitzungsende (Branch-Schutz, Aufräumen)
+
+**Dauer:** ca. 0,25 h · **Branch:** maksymgulenko/sitzungsende-2-2026-10-08 · **Commits/PR:** PR #12 gemergt
+**KI:** Claude Code
+
+**Ziel:** INT-5 abschließen, Repo aufräumen, Stand für das Team zusammenfassen.
+
+**Gemacht:**
+- Branch-Schutz für `main` in Gitea eingerichtet und Einstellungen kontrolliert: kein direkter Push, Merge nur per PR mit 1 Genehmigung.
+- Alle gemergten Feature-Branches auf Gitea gelöscht (vorher geprüft, dass sie in `main` enthalten sind); offen bleibt nur der Branch zu PR #13 (INT-55).
+- Linear geprüft: INT-5 bis INT-8 und INT-10 bis INT-12 auf Done, Akzeptanzkriterien angehakt.
+- Statusnachricht für die Gruppe formuliert (inkl. Design-Grundlage INT-55 und offener Stories).
+
+**Entscheidungen:**
+- Nach dem Merge wird der Feature-Branch gelöscht (Vorschlag fürs Team). In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Parallel lief eine zweite Sitzung im selben Arbeitsordner (INT-55); dieser Eintrag wurde deshalb in einem separaten Git-Worktree erstellt.
+
+**KI-Einsatz:**
+- Wofür: Branch-Schutz eingestellt, Branches geprüft und gelöscht, Linear kontrolliert, Gruppennachricht entworfen.
+- Selbst geprüft/angepasst: Strenge des Branch-Schutzes entschieden, Nachricht an die Gruppe selbst verschickt.
+
+**Getestet:** Einstellungen des Branch-Schutzes im Formular kontrolliert. Nicht getestet: direkter Push auf `main` wird abgelehnt.
+
+**Nächste Schritte:**
+- PR #13 (INT-55) reviewen lassen und mergen, danach INT-13 Login-Seite, INT-21 Raumliste, INT-23 Timeline.
+- Team: INT-9, INT-15/16/17/18/19/20, INT-49 in Linear übernehmen.
 ## 2026-10-08 · Maksym · INT-55 (UI-Grundlage: Tokens, Typografie, Basiskomponenten, Motion)
 
 **Dauer:** ca. 2 h · **Branch:** maksymgulenko/int-55-frontend-ui-grundlage-design-tokens-helldunkel-typografie · **Commits/PR:** siehe Branch, PR in Gitea
