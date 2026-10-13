@@ -37,7 +37,7 @@ mit Namen und Datum ergänzen.
 
 | Sprint | Zeitraum | Stories |
 |---|---|---|
-| 1 | 05.–11.10. | INT-5, INT-6, INT-7, INT-8, INT-9, INT-10, INT-11, INT-12, INT-13, INT-50 |
+| 1 | 05.–11.10. | INT-5, INT-6, INT-7, INT-8, INT-9, INT-10, INT-11, INT-12, INT-13, INT-50, INT-55 |
 | 2 | 12.–18.10. | INT-15, INT-16, INT-17, INT-18, INT-19, INT-21, INT-49, INT-54 |
 | 3 | 19.–25.10. | INT-20, INT-22, INT-23, INT-24, INT-25, INT-26 |
 | 4 | 26.10.–01.11. | INT-27, INT-28, INT-29, INT-30, INT-31, INT-32 |
@@ -91,7 +91,7 @@ Status: ✅ Fertig · Zuständig: Maksym · Branch: maksymgulenko/int-7-spring-b
 - Achtung: Lokal ist JDK 25 installiert; Build zielt per `<java.version>21</java.version>` auf Java 21 (release 21). Mit JDK 21 nicht getestet.
 
 ### INT-8 · Vite/React/TypeScript-Skeleton mit Tailwind, Radix, PWA-Grundgerüst
-Status: 🔵 Review · Zuständig: Maksym · Branch: maksymgulenko/int-8-vitereacttypescript-skeleton-mit-tailwind-radix-pwa · Frontend · Must · Sprint 1
+Status: ✅ Fertig · Zuständig: Maksym · Branch: maksymgulenko/int-8-vitereacttypescript-skeleton-mit-tailwind-radix-pwa · Frontend · Must · Sprint 1
 - Erledigt: `frontend/` mit Vite 7, React 18.3, TypeScript 5.9 (strict, `noUncheckedIndexedAccess`), React Router 7, TanStack Query 5 (Refetch bei Fokus, staleTime 10 s), Alias `@/` → `src/`.
 - Erledigt: Tailwind 4 (`@tailwindcss/vite`) mit Design-Tokens in `src/index.css` (Marke, Statusfarben frei/reserviert/belegt mit Kontrast ≥ 7:1, Fokusfarbe), sichtbarer Fokus, `prefers-reduced-motion`, min. 360 px.
 - Erledigt: Radix Dialog für das mobile Menü; `StatusBadge` (Icon + Text, nie nur Farbe).
@@ -102,6 +102,7 @@ Status: 🔵 Review · Zuständig: Maksym · Branch: maksymgulenko/int-8-viterea
 - Getestet: `npm run lint`, `npm test` (3 grün), `npm run build` grün; Ansicht bei 360 px und Desktop sowie mobiles Menü im Browser geprüft; Manifest wird ausgeliefert.
 - Erledigt (08.10.): über PR #7 auf main gemergt (PR #6 automatisch geschlossen).
 - Achtung: Registrierung des Service Workers im eingebetteten Testbrowser nicht möglich, in Chrome/Safari **nicht getestet**. Status bleibt 🔵, bis das geprüft ist; danach ✅.
+- Erledigt (08.10., Maksym): Service Worker im Produktionsbuild (`vite preview`, Port 4173) im eingebetteten Chromium-Browser geprüft: registriert, Scope `/`, Zustand `activated`, Seite wird vom SW kontrolliert; Manifest wird ausgeliefert (4 Icons, `standalone`). Damit alle Kriterien erfüllt → ✅. Safari (iPhone) weiterhin **nicht getestet**, bei Gelegenheit am echten Gerät prüfen (Push braucht dort die installierte PWA).
 - Achtung: Vitest 4.x lässt sich mit npm 10.9 nicht installieren (npm-Fehler „edgesOut“); Vitest 5 läuft. Vitest ≤ 4.1.10 hat bekannte Sicherheitslücken, daher nicht downgraden.
 - Achtung: Login-Token im API-Client fehlt noch (INT-13).
 
@@ -130,6 +131,20 @@ Status: ✅ Fertig · Zuständig: Maksym · Branch: maksymgulenko/int-11-seed-da
 - Achtung: Boxcodes (KEYBOX) werden erst mit INT-35 (Verschlüsselung) gesetzt; `key_pickup_info` ist gefüllt.
 - Achtung: Bestehende Docker-Volumes mit leerer DB bekommen die Daten beim nächsten Start; wer alte Daten hat: `docker compose down -v`.
 
+### INT-55 · Frontend: UI-Grundlage – Design-Tokens (hell/dunkel), Typografie, Basiskomponenten, Motion
+Status: 🔵 Review · Zuständig: Maksym · Branch: maksymgulenko/int-55-frontend-ui-grundlage-design-tokens-helldunkel-typografie · Frontend · Must · Sprint 1
+- Entscheidungen (08.10., Maksym): eigenständige, moderne Gestaltung statt MCI-CI-Anlehnung; Dark Mode folgt dem System (`prefers-color-scheme`, kein Umschalter); Design-Fundament als eigene Story statt in INT-13.
+- Erledigt: Tokens in `frontend/src/index.css` (Flächen, Text, Akzent „Enzian“, Statusampel, Fokus, Radien, Typo-Skala, Kurven) als CSS-Variablen hell/dunkel, über `@theme inline` an Tailwind 4 gebunden; Utilities `tnum`, `pressable`, `material`, `duration-*`.
+- Erledigt: Schrift Instrument Sans Variable selbst gehostet (`@fontsource-variable/instrument-sans`), tabellarische Ziffern im Browser geprüft (gleiche Breite für 1111/0000 mit `tnum`).
+- Erledigt: Komponenten in `src/components/ui/`: `Button` (4 Varianten, 3 Größen, Ladezustand mit stabiler Breite, `asChild`), `TextField` (Label, Hinweis, Fehler per `aria-describedby`, 16 px), `Surface`, `Sheet` (Radix Dialog + `motion`: am Handy von unten mit Zieh-Griff und Wisch-Schließen, am Desktop mittig), `Dialog` (mittig, für unumkehrbare Entscheidungen), `Toaster` (Sonner, oben zentriert), `StatusBadge` (lucide-Icons, 3 Größen), `Skeleton`, `EmptyState`, `Spinner`, `Scrim`.
+- Erledigt: Layout mit durchscheinendem Header (Desktop-Navigation) und Tab-Leiste am Handy (`TabBar`, Safe-Area), `Wordmark`, zentrale `navigation.ts`; Theme-Color für hell/dunkel in `index.html`, Manifest-Farben angepasst.
+- Erledigt: Schaufenster `/ui` (nur Dev-Build, `lazy` + `import.meta.env.DEV`; im Produktionsbuild 404), `docs/design/README.md` (Leitidee, Farben, Typo, Layout, Komponenten-, Motion- und Schreibregeln), `docs/design/tokens.md` (Kontrasttabelle), Skript `npm run check:contrast` (liest `index.css`, Exit 1 bei Verstößen).
+- Getestet: `npm run lint`, `npm test` (9 Tests: Button 3, TextField 3, App 3), `npm run build`, `check:contrast` (27 Paare, alle ≥ Mindestwert) grün. Im eingebetteten Browser geprüft: `/ui` bei 375 px und Desktop, hell und dunkel; Sheet, Dialog, Toast öffnen/schließen (Escape); Produktionsbuild via `vite preview`.
+- Achtung: Wisch-Geste des Sheets nur per Maus-Drag geprüft, **nicht am echten Handy**. Reduced Motion / Reduced Transparency **nicht getestet** (nur per Code). Kein Vitest-Test für Sheet/Dialog (jsdom ohne Layout; `matchMedia`-Ersatz in `src/test/setup.ts`).
+- Achtung: Neue Abhängigkeiten `motion` 14, `sonner` 2, `lucide-react` 1.53, `@radix-ui/react-label`, `clsx`, `@fontsource-variable/instrument-sans`. Alte Komponente `src/components/StatusBadge.tsx` nach `ui/` verschoben.
+- Achtung: Skills `review-animations`, `prototype`, `pick-ui-library` (Emil Kowalski) sind lokal nicht installiert; verwendet wurden `apple-design`, `frontend-design`, `emil-design-eng`.
+- KI: Claude Code (Fable 5.1) für Konzept, Tokens, Komponenten, Tests, Doku; Entscheidungen Richtung/Dark Mode/Story-Zuschnitt von Maksym.
+
 ## 02 Auth & Rollen
 
 ### INT-12 · Backend: Login mit JWT, Rollen Admin/User/Student, /me-Endpoint
@@ -145,8 +160,9 @@ Status: ✅ Fertig · Zuständig: Maksym · Branch: maksymgulenko/int-12-backend
 - Achtung: Kein Refresh-Token und kein Logout-Endpunkt (Token läuft nach 12 h ab; Logout = Token im Frontend löschen, INT-13).
 
 ### INT-13 · Frontend: Login-Seite, Auth-Context, geschützte Routen, rollenabhängige Navigation
-Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprint 1
-- (noch keine Notizen)
+Status: ⬜ Offen · Zuständig: Maksym · Branch: – · Frontend · Must · Sprint 1
+- Wartet auf INT-55 (UI-Grundlage); baut auf `Button`, `TextField`, `Toaster` und `navigation.ts` auf. In Linear als „blocked by INT-55“ verknüpft.
+- Plan (08.10., Maksym): Login-Seite mit den Basiskomponenten, Token im Speicher + `/me` beim Laden, rollenabhängige Einträge in `navigation.ts` (Admin: Verwaltung, Statistik). Danach INT-21 Raumliste und INT-23 Timeline mit Mock-Daten vorziehen (für den Zwischenstand 14.10.), Status bleibt dort 🟡, bis INT-19/20 stehen.
 
 ### INT-14 · Nutzerverwaltung durch Admin und Passwort ändern
 Status: ⬜ Offen · Zuständig: – · Branch: – · Backend/Frontend · Should · Sprint 6

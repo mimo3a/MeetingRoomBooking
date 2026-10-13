@@ -1,4 +1,4 @@
-import { StatusBadge } from '@/components/StatusBadge';
+import { StatusBadge } from '@/components/ui/StatusBadge';
 
 export function RoomsPage() {
   return (

@@ -425,6 +425,42 @@ und Installation als PWA in einem echten Browser.
 
 ---
 
+## 2026-10-08 · Maksym · INT-55 (UI-Grundlage: Tokens, Typografie, Basiskomponenten, Motion)
+
+**Dauer:** ca. 2 h · **Branch:** maksymgulenko/int-55-frontend-ui-grundlage-design-tokens-helldunkel-typografie · **Commits/PR:** siehe Branch, PR in Gitea
+**KI:** Claude Code (Fable 5.1) mit den Skills apple-design, frontend-design, emil-design-eng
+
+**Ziel:** Gestalterisches Fundament für alle Frontend-Stories legen, bevor Login (INT-13), Raumliste (INT-21) und Timeline (INT-23) gebaut werden.
+
+**Gemacht:**
+- Story INT-55 in Linear angelegt (blockiert INT-13), Branch erstellt.
+- Design-Tokens hell/dunkel, Typo-Skala, Radien, Motion-Kurven in `frontend/src/index.css`; Schrift Instrument Sans selbst gehostet.
+- Basiskomponenten `Button`, `TextField`, `Surface`, `Sheet`, `Dialog`, `Toaster`, `StatusBadge`, `Skeleton`, `EmptyState`, `Spinner`; Layout mit Header und Tab-Leiste.
+- Schaufenster `/ui` (nur Dev), `docs/design/README.md` und `tokens.md`, Skript `npm run check:contrast`.
+- INT-8: Service Worker im Produktionsbuild geprüft, Story auf ✅ gesetzt (Linear: Done).
+
+**Entscheidungen:**
+- Design als eigene Story INT-55 statt Teil von INT-13 (Maksym).
+- Eigenständige, moderne Richtung, nicht MCI-CI-nah; Dark Mode folgt dem System (Maksym).
+- INT-21 und INT-23 dürfen nach INT-13 mit Mock-Daten vorgezogen werden, Status bleibt 🟡 bis Backend da ist (Maksym).
+- Schrift: Instrument Sans Variable, weil tabellarische Ziffern vorhanden (per fontTools und im Browser geprüft) und eigenständig genug; Google-Fonts-CDN wegen DSGVO/Offline nicht genutzt (Claude, von Maksym nicht gesondert bestätigt).
+
+**Probleme / Erkenntnisse:**
+- Tailwind 4 hat keinen Theme-Namespace für Dauern; Lösung über `@utility duration-*`.
+- Erster Palettenentwurf fiel bei drei Paaren durch (gedämpfter Text auf getönter Fläche, Reserviert-Gelb als Balken, Feldrahmen); Werte angepasst, danach alle 27 Paare ≥ Mindestwert.
+- Radix `Slot` verträgt nur ein Kind: `Button asChild` rendert deshalb ohne Spinner.
+- GNU sed statt BSD sed im PATH (`sed -i ''` schlägt fehl); Shell-cwd wechselt zwischen Aufrufen, deshalb absolute Pfade.
+
+**KI-Einsatz:**
+- Wofür: Design-Konzept und Palette, Kontrastrechnung, alle Komponenten, Tests, Doku, Browser-Prüfung (Screenshots hell/dunkel/mobil/desktop), TASKS/SESSIONS.
+- Selbst geprüft/angepasst: Richtung, Dark Mode, Story-Zuschnitt und Reihenfolge von Maksym entschieden; Code-Review im PR steht aus.
+
+**Getestet:** Lint, 9 Vitest-Tests, Build, Kontrastskript grün; `/ui` im eingebetteten Browser bei 375 px und Desktop, hell und dunkel; Sheet/Dialog/Toast; Produktionsbuild mit Service Worker. **Nicht getestet:** echtes Handy (Wisch-Geste, Safari), Reduced Motion/Transparency, Screenreader.
+
+**Nächste Schritte:**
+- PR zu INT-55 reviewen und mergen (zweite Person).
+- INT-13 Login-Seite auf der Grundlage bauen; danach INT-21 und INT-23 mit Mock-Daten für den 14.10.
+- Skills review-animations, prototype, pick-ui-library installieren, falls gewünscht.
 ## 2026-10-10 · Oleksandr · INT-20 (Timeline-Endpoint pro Raum und pro Gebäude)
 
 **Dauer:** ca. 0,5 h · **Branch:** oleksandrdemianov/int-20-backend-timeline-endpoint-pro-raum-und-pro-gebaude · **Commits/PR:** ebf6abc, PR #15
