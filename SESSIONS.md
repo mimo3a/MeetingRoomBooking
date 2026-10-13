@@ -687,7 +687,7 @@ und Installation als PWA in einem echten Browser.
 
 ## 2026-10-13 · Julian · INT-56 (Login-Nacharbeiten und UI-Grundlage härten)
 
-**Dauer:** KI-Läufe ca. 5 h über den 12. und 13.10. · **Branch:** aj8725/int-56-frontend-login-nacharbeiten-und-ui-grundlage-harten · **Commits/PR:** siehe Branch
+**Dauer:** KI-Läufe ca. 5 h über den 12. und 13.10. · **Branch:** aj8725/int-56-frontend-login-nacharbeiten-und-ui-grundlage-harten · **Commits/PR:** PR #23
 **KI:** Claude Code
 
 **Ziel:** Einstieg ins Frontend: Design-Grundlage (PR #13) und Login (PR #20) prüfen und die bestätigten Mängel beheben, bevor weitere Seiten darauf aufbauen.
