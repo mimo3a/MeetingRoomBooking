@@ -682,3 +682,44 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - INT-21 Raumliste mit `/api/v1/rooms` (Seitenobjekt `content`).
+
+---
+
+## 2026-10-13 · Josef · INT-21 (Raumliste mit Filterleiste und Statusbadges)
+
+**Dauer:** ca. 2 h · **Branch:** wj5336/int-21-frontend-raumliste-mit-filterleiste-und-statusbadges · **Commits/PR:** ein Commit auf dem Branch, noch nicht gepusht, kein PR
+**KI:** Claude Code (Opus 5.5), lokaler Skill `frontend-design`
+
+**Ziel:** Startseite nach dem Login für den Zwischenstand am 14.10.: Raumliste mit Filtern, Statusbadges, Lade- und Leerzustand, Polling.
+
+**Gemacht:**
+- `pages/RoomsPage.tsx` neu: Raumliste über `GET /api/v1/rooms`, Filter in der URL, Polling alle 15 s plus Refetch bei Fenster-Fokus (TanStack Query), Lade-, Leer- und Fehlerzustand, Trefferzahl als Live-Region.
+- `rooms/`: `roomFilters.ts` (URL lesen/schreiben, API-Parameter, Zeitfenster), `RoomFilterForm.tsx`, `RoomCard.tsx` (mit Skeleton), `roomTime.ts`; `api/rooms.ts` (Typen, Abrufe für Räume, Gebäude, Tags).
+- Handy: Filter im `Sheet` hinter der Schaltfläche „Filter“; Desktop: Seitenspalte, Karten ab 1024 px zweispaltig.
+- Auf Wunsch von Josef nachgezogen: Liste als aufklappbare Bereiche Gebäude → Stockwerke → Räume (`rooms/RoomGroups.tsx`), zu Beginn alles zugeklappt, dazu die Schaltflächen „Alle aufklappen“ und „Alle zuklappen“.
+- Neue Basiskomponenten `ui/SelectField.tsx` und `ui/Checkbox.tsx`; Platzhalterseite `pages/RoomDetailPage.tsx` unter `/raeume/:roomId` als Ziel der Karten.
+- Tests: `roomFilters.test.ts` (8), `roomTime.test.ts` (3), `RoomsPage.test.tsx` (16); `test/fakeApi.ts` um Gebäude, Tags und Raumsuche erweitert.
+- Doku: TASKS.md (INT-21, Hinweise bei INT-22 und INT-55), README (Abschnitt „Raumliste und Filter-Links“), `docs/design/README.md` (zwei neue Komponenten).
+
+**Entscheidungen:**
+- Gestaltung nach dem vorhandenen Design-System (`docs/design/README.md`), keine neuen Farben oder Schriften. In CLAUDE.md eingetragen: nein.
+- Gruppierung Gebäude → Stockwerke → Räume als aufklappbare Bereiche, zu Beginn zugeklappt, mit „Alle aufklappen“/„Alle zuklappen“ – Josef. Zustand nicht gespeichert: Annahme der KI. In CLAUDE.md eingetragen: nein.
+- Annahmen der KI, noch **nicht** im Team bestätigt (stehen in TASKS.md bei INT-21): Filter am Handy im Sheet; deutsche URL-Parameter; `size=100` ohne Seitennavigation; keine Sortierauswahl; Platzhalter-Route `/raeume/:roomId`. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- `git pull` in der KI-Shell nicht möglich (Gitea fragt nach Zugangsdaten); gearbeitet auf lokalem `main`-Stand ccc0a09.
+- `frontend/node_modules` fehlte, `npm ci` nötig.
+- Die API liefert nur die nächste Buchung nach jetzt; „Belegt bis …“ ist damit nicht darstellbar (Hinweis in TASKS.md).
+- `<output>` hat die ARIA-Rolle `status`; in Tests deshalb nicht als Hilfselement neben der Live-Region verwenden.
+- Bestehende Warnung in der Konsole beim Öffnen des `Sheet` (Ref an `Scrim`), bei INT-55 notiert, nicht geändert.
+- Prettier meldet auf Windows viele bestehende Dateien (Zeilenenden CRLF); nur die eigenen Dateien formatiert.
+
+**KI-Einsatz:**
+- Wofür: gesamte Umsetzung (Komponenten, Filterlogik, Tests), Prüfung im eingebetteten Browser gegen das Backend im Docker-Stack, TASKS/SESSIONS/README.
+- Selbst geprüft/angepasst: noch offen – Josef liest Code und diesen Eintrag vor dem Commit gegen.
+
+**Getestet:** `tsc -b`, `npm run lint`, `npm test` (47 Tests grün, 27 neu), `npm run build`, `npm run check:contrast` grün. Im eingebetteten Browser mit Demo-Daten (Nutzerin Lena): Liste, Filter-Link mit allen Parametern, leerer Zustand, Handy 375 px mit Sheet, hell/dunkel, Bereiche zu- und aufklappen, Tastatur bis zur ersten Karte (vor der Gruppierung geprüft), Polling nach 15–16 s. Nicht getestet: echtes Handy, Safari/iOS, Screenreader, reduzierte Bewegung, Rolle Student im Browser, Status Reserviert/Belegt gegen das echte Backend (nur Vitest mit Testdaten), Fenster-Fokus im Browser (nur Vitest), mehr als 100 Räume.
+
+**Nächste Schritte:**
+- Josef: Code gegenlesen, `git pull`, committen (`Part of INT-21: …`), pushen, PR anlegen; Annahmen im Review bestätigen.
+- INT-22 füllt die Platzhalterseite `/raeume/:roomId`.

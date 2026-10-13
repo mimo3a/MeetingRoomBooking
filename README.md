@@ -49,6 +49,25 @@ Alle Testnutzer haben das Passwort `demo1234` (**nur für die Entwicklung**):
 | User | `lena@demo.mci.local`, `max@demo.mci.local` |
 | Student | `sara@demo.mci.local`, `tom@demo.mci.local` |
 
+## Raumliste und Filter-Links
+
+Die Startseite nach dem Login zeigt alle Räume, die die angemeldete Rolle buchen darf, mit Status
+(frei, reserviert, belegt), Sitzplätzen, Ausstattung und Gehzeit, geordnet in aufklappbaren Bereichen
+nach Gebäude und Stockwerk (zu Beginn zugeklappt; „Alle aufklappen“ zeigt alle Räume). Die Liste lädt alle 15 Sekunden
+und beim Zurückkehren ins Fenster neu. Am Handy öffnet die Schaltfläche „Filter“ die Filter.
+
+Die Filter stehen in der Adresse, eine Suche lässt sich also als Link weitergeben, z. B.
+`http://localhost:5173/?gebaeude=1&datum=2026-10-14&von=09:00&bis=10:00&plaetze=8&tags=1,3&barrierefrei=1`.
+
+| Parameter | Bedeutung |
+|---|---|
+| `gebaeude` | ID des Gebäudes |
+| `datum` | Tag für das Zeitfenster (`JJJJ-MM-TT`); ohne Angabe heute |
+| `von`, `bis` | Zeitfenster in Ortszeit (`HH:MM`), nur gemeinsam; es bleiben Räume, die in dieser Zeit frei sind |
+| `plaetze` | Mindestzahl an Sitzplätzen |
+| `tags` | IDs der Ausstattungs-Tags, durch Komma getrennt; der Raum muss alle haben |
+| `barrierefrei` | `1` = nur barrierefreie Räume |
+
 ## Lokale Entwicklung
 
 Voraussetzungen: Java 21 (oder neuer), Node 22, Docker Desktop (für die Datenbank und die Tests).

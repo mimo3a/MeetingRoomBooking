@@ -96,6 +96,8 @@ Tailwind-Klassen zu wiederholen.
 |---|---|---|
 | `Button` | jede Handlung | Varianten `primary` (eine pro Ansicht), `secondary`, `ghost`, `danger`. Reagiert beim Drücken (Skalierung 0,97 auf `:active`), nicht erst beim Loslassen. Ladezustand hält die Breite, Inhalt wird unscharf statt zu verschwinden. Beschriftung sagt, was passiert („Buchen“, nicht „OK“). `asChild` für Links. |
 | `TextField` | Texteingaben | Beschriftung sichtbar über dem Feld, Hinweis darunter, Fehler darunter mit `role="alert"`, beides per `aria-describedby`. Schrift 16 px. Fehler sagen, was zu tun ist. |
+| `SelectField` | Auswahl aus wenigen festen Werten (Gebäude) | Natives `<select>` mit sichtbarer Beschriftung, gleiche Maße wie `TextField`. Am Handy öffnet es die Auswahl des Systems. |
+| `Checkbox` | Ja/Nein-Schalter und Mehrfachauswahl | Natives Ankreuzfeld. `row`: Kästchen mit Text. `chip`: kompakte Mehrfachauswahl (Tags); ausgewählt zeigt zusätzlich zur Farbe einen Haken. Fokusring um die ganze Beschriftung, mindestens 44 px hoch. |
 | `Surface` | Karten und Gruppen | `card` mit Rand, `inset` vertieft. Kein Schatten. |
 | `StatusBadge` | Raumstatus | Icon und Text, drei Größen. Nie eigene Statusfarben außerhalb der Tokens. |
 | `Sheet` | Aufgaben mit Formular (Buchen, Filter) | Am Handy von unten, am Griff ziehbar, kurzer Wisch schließt; am Desktop mittig. Öffnet und schließt auf demselben Weg. Primäre Aktion am Handy oben, am Desktop rechts. |
