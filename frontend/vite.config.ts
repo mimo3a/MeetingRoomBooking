@@ -60,5 +60,8 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    // Zeitzone des MCI für alle Tests: Tagesgrenzen und Uhrzeiten (auch über die Zeitumstellung)
+    // rechnen dann auf jedem Rechner gleich, egal wo er steht.
+    env: { TZ: 'Europe/Vienna' },
   },
 });

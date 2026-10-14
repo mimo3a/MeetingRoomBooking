@@ -45,6 +45,14 @@ export function fetchRooms(query: string): Promise<RoomPage> {
   return apiFetch<RoomPage>(`/rooms?${query}`);
 }
 
+/**
+ * Ein Raum (`GET /rooms/{id}`), etwa für die Raumdetails. Die Antwort enthält mehr Felder als
+ * `Room` (Zugangsart, Anzeige, Öffnungszeiten); wer sie braucht, ergänzt den Typ.
+ */
+export function fetchRoom(id: number): Promise<Room> {
+  return apiFetch<Room>(`/rooms/${id}`);
+}
+
 export function fetchBuildings(): Promise<Building[]> {
   return apiFetch<Building[]>('/buildings');
 }

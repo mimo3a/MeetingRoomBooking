@@ -878,3 +878,38 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - PR #23 mergen, danach PR #24 (Teamentscheid zum Look nötig).
+
+---
+
+## 2026-10-14 · Julian · INT-23 (Timeline-Komponente mit Listen-Alternative)
+
+**Dauer:** ca. 2 h · **Branch:** aj8725/int-23-frontend-timeline-komponente-tagwoche-mit-ampelstatus-und · **Commits/PR:** Commit „Fixes INT-23“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Kernansicht „Wann ist der Raum frei?“: Timeline für Tag und Woche, bedienbar mit Tastatur, mit gleichwertiger Liste, eingebaut in Raumliste und Raumdetails.
+
+**Gemacht:**
+- `timeline/slots.ts`: Viertelstunden in der Öffnungszeit, Blöcke, freie Lücken, Jetzt-Linie, Vorauswahl; Tagesgrenzen nach der Wanduhr, auch über die Zeitumstellung. `timeline/fromApi.ts` und `api/timeline.ts` für die beiden Timeline-Endpunkte aus INT-20.
+- `timeline/Timeline` mit `TimelineGrid` (CSS-Grid, `role="grid"`, roving tabindex, Pfeiltasten, Pos1/Ende, Eingabe) und `TimelineList` (gleichwertige Liste mit „Buchen“), Legende, Zeichen in den Blöcken.
+- `timeline/BuildingSchedule` auf der Raumliste (Umschalter „Ansicht: Liste | Zeitplan“, ein Gebäude auf einmal, Filter gelten mit), `timeline/RoomSchedule` (Woche oder Tag) auf `/raeume/:id`; beide per `lazy`.
+- `booking/BookingSheet` „Raum buchen“ mit vorausgefüllter Zeit, ohne Absenden (Buchungs-API fehlt noch).
+- `test/fakeApi.ts` um `GET /rooms/{id}` und die Timelines erweitert, `vite.config.ts`: Tests laufen in Europe/Vienna. Schaufenster `/ui` mit Abschnitt „Zeitplan“, `docs/design/README.md` um `Timeline` und `BookingSheet` ergänzt.
+- Tests: 58 neu (`slots.test.ts` 31, `Timeline.test.tsx` 12, `RoomSchedule.test.tsx` 4, `BookingSheet.test.tsx` 4, `RoomsPageSchedule.test.tsx` 7).
+
+**Entscheidungen:**
+- Annahmen der KI, im Review bestätigen: Ansicht in der URL (`?ansicht=zeitplan`); im Zeitplan gelten die übrigen Filter mit; Vorauswahl eine Stunde; abgeschlossene Buchungen zählen nur bis jetzt; „Deine Buchung“ statt „meine Buchung“; Viertelstunden mit Maus ab 768 px schmaler als 24 px, die Liste ist die Alternative; Raumdetails zeigen die Woche schon vor INT-22. In CLAUDE.md eingetragen: nein (Story-Details, stehen in TASKS.md).
+
+**Probleme / Erkenntnisse:**
+- Der Rechner läuft in America/Los_Angeles; ohne feste Zeitzone wären Tests mit Tagesgrenzen von Ort zu Ort verschieden. Deshalb `TZ=Europe/Vienna` für alle Vitest-Tests.
+- Zwei Umschalter mit „Liste“ auf der Raumliste im Zeitplan: beide bekommen einen sichtbaren Namen („Ansicht“, „Darstellung“).
+- Der Zeitplan ließ das Hauptbundle über 500 kB wachsen; per `lazy` jetzt 479 kB.
+
+**KI-Einsatz:**
+- Wofür: Umsetzung, Tests, Sichtprüfung mit Playwright gegen einen lokalen API-Ersatz, Doku.
+- Selbst geprüft/angepasst: nach der Sichtprüfung Fokusfläche für freie Viertelstunden, sichtbare Namen der Umschalter, Startposition beim Scrollen („jetzt“ statt erste freie Zeit) und Laden ohne Ende bei gescheiterter Suche korrigiert.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (337 grün), `npm run build`, `npm run check:contrast`; im Browser (Chromium) bei 1280, 1024, 768, 375 und 320 px gegen einen lokalen API-Ersatz. Nicht getestet: echtes Backend, echte Handys, Safari/iOS, Firefox, Screenreader, Kontrastmodus, Geräte außerhalb von Europe/Vienna.
+
+**Nächste Schritte:**
+- Julian: Code und diesen Eintrag gegenlesen, pushen, PR anlegen (nach INT-57).
+- INT-27 baut das Absenden in `BookingSheet` ein, INT-22 die übrige Raumseite um `RoomSchedule`.

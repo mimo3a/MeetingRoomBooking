@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import type { Building, Room, Tag } from '@/api/rooms';
+import type { BookingStatus, RoomTimeline } from '@/api/timeline';
 import type { Role, User } from '@/auth/types';
 
 export const users: Record<Role, User> = {
@@ -64,6 +65,118 @@ export const rooms: Room[] = [
   },
 ];
 
+/**
+ * Buchungen der Timeline, an jedem Werktag (Montag bis Freitag) gleich, in Ortszeit. Ob sie
+ * vorbei sind, entscheidet die Uhr des Tests: mit `vi.setSystemTime` auf 10:42 ist die erste
+ * Buchung von I-1.04 vorbei und I-2.01 gerade belegt.
+ */
+export const timelineBookings: Record<
+  number,
+  { from: string; to: string; status: BookingStatus; mine?: boolean; id?: number }[]
+> = {
+  11: [
+    { from: '08:00', to: '09:30', status: 'COMPLETED' },
+    { from: '13:00', to: '14:00', status: 'RESERVED', mine: true, id: 501 },
+    { from: '15:00', to: '17:00', status: 'RESERVED' },
+  ],
+  12: [
+    { from: '09:00', to: '12:00', status: 'CHECKED_IN' },
+    { from: '13:00', to: '15:00', status: 'RESERVED' },
+  ],
+  41: [
+    { from: '10:30', to: '11:30', status: 'RESERVED' },
+    { from: '14:00', to: '16:00', status: 'RESERVED' },
+  ],
+};
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Kalendertag `JJJJ-MM-TT` plus Tage, als Mitternacht in Ortszeit. */
+function localDay(date: string, plusDays = 0): Date {
+  const [year = 1970, month = 1, day = 1] = date.split('-').map(Number);
+  return new Date(year, month - 1, day + plusDays);
+}
+
+function localIso(day: Date): string {
+  const month = String(day.getMonth() + 1).padStart(2, '0');
+  return `${day.getFullYear()}-${month}-${String(day.getDate()).padStart(2, '0')}`;
+}
+
+function at(day: Date, time: string): string {
+  const [hours = 0, minutes = 0] = time.split(':').map(Number);
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hours, minutes).toISOString();
+}
+
+/**
+ * Timeline eines Raums wie im Backend: Öffnungszeiten wie im Demo-Seed (Montag bis Freitag 07:00
+ * bis 22:00, Samstag 08:00 bis 18:00, Sonntag geschlossen), alle Zeitpunkte in UTC.
+ */
+export function roomTimeline(room: Room, date: string, days: number): RoomTimeline {
+  const openingHours: RoomTimeline['openingHours'] = [];
+  const bookings: RoomTimeline['bookings'] = [];
+  for (let offset = 0; offset < days; offset += 1) {
+    const day = localDay(date, offset);
+    const weekday = day.getDay();
+    if (weekday === 0) continue;
+    const [open, close] = weekday === 6 ? ['08:00', '18:00'] : ['07:00', '22:00'];
+    openingHours.push({ date: localIso(day), open: at(day, open), close: at(day, close) });
+    if (weekday === 6) continue;
+    for (const booking of timelineBookings[room.id] ?? []) {
+      bookings.push({
+        id: booking.mine ? (booking.id ?? null) : null,
+        start: at(day, booking.from),
+        end: at(day, booking.to),
+        status: booking.status,
+        mine: booking.mine ?? false,
+      });
+    }
+  }
+  return {
+    roomId: room.id,
+    roomName: room.name,
+    from: localDay(date).toISOString(),
+    to: localDay(date, days).toISOString(),
+    openingHours,
+    bookings,
+  };
+}
+
+/** `GET /rooms/{id}/timeline`, `GET /buildings/{id}/timeline` und `GET /rooms/{id}`; sonst `undefined`. */
+function facilityRoute(url: URL): Response | undefined {
+  const date = url.searchParams.get('date') ?? '';
+  const roomTimelineMatch = /\/rooms\/(\d+)\/timeline$/.exec(url.pathname);
+  if (roomTimelineMatch) {
+    const room = rooms.find((candidate) => candidate.id === Number(roomTimelineMatch[1]));
+    const days = Number(url.searchParams.get('days') ?? 1);
+    if (!ISO_DATE.test(date) || (days !== 1 && days !== 7)) return json(400, {});
+    return room ? json(200, roomTimeline(room, date, days)) : json(404, {});
+  }
+  const buildingTimelineMatch = /\/buildings\/(\d+)\/timeline$/.exec(url.pathname);
+  if (buildingTimelineMatch) {
+    const building = buildings.find(
+      (candidate) => candidate.id === Number(buildingTimelineMatch[1]),
+    );
+    if (!ISO_DATE.test(date)) return json(400, {});
+    if (!building) return json(404, {});
+    const buildingRooms = rooms
+      .filter((room) => room.buildingId === building.id)
+      .sort((a, b) => a.floorLevel - b.floorLevel || a.name.localeCompare(b.name, 'de'));
+    return json(200, {
+      buildingId: building.id,
+      buildingName: building.name,
+      from: localDay(date).toISOString(),
+      to: localDay(date, 1).toISOString(),
+      rooms: buildingRooms.map((room) => roomTimeline(room, date, 1)),
+    });
+  }
+  const roomMatch = /\/rooms\/(\d+)$/.exec(url.pathname);
+  if (roomMatch) {
+    const room = rooms.find((candidate) => candidate.id === Number(roomMatch[1]));
+    return room ? json(200, room) : json(404, {});
+  }
+  return undefined;
+}
+
 export function json(status: number, body: unknown) {
   return new Response(JSON.stringify(body), {
     status,
@@ -83,7 +196,7 @@ type FakeHandler = (request: { url: URL; init?: RequestInit; headers: Headers })
 export interface FakeApiOverrides {
   login?: FakeHandler;
   me?: FakeHandler;
-  /** Alle übrigen Pfade (Standard: Gebäude, Tags und Raumsuche, sonst 404). */
+  /** Alle übrigen Pfade (Standard: Gebäude, Tags, Raumsuche, ein Raum und die Timelines, sonst 404). */
   other?: FakeHandler;
 }
 
@@ -104,7 +217,8 @@ function searchRooms(query: URLSearchParams) {
 
 /**
  * Ersetzt fetch durch ein kleines Backend: Login mit Passwort „demo1234“ für die drei Testnutzer,
- * `/me` mit gültigem Token „token-<id>“ (sonst 401), dazu Gebäude, Tags und die Raumsuche. Mit
+ * `/me` mit gültigem Token „token-<id>“ (sonst 401), dazu Gebäude, Tags, die Raumsuche, ein
+ * einzelner Raum und die Timelines pro Raum und Gebäude (`roomTimeline`). Mit
  * `overrides` lassen sich einzelne Routen für Fehlerfälle ersetzen (5xx, keine Verbindung,
  * verzögerte Antwort).
  */
@@ -137,6 +251,8 @@ export function installFakeApi(overrides: FakeApiOverrides = {}) {
     }
     const override = await overrides.other?.(request);
     if (override) return override;
+    const facility = facilityRoute(url);
+    if (facility) return facility;
     if (url.pathname.endsWith('/buildings')) return json(200, buildings);
     if (url.pathname.endsWith('/tags')) return json(200, tags);
     if (url.pathname.endsWith('/rooms')) return json(200, searchRooms(url.searchParams));

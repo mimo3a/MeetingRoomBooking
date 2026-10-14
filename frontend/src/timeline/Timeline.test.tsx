@@ -1,0 +1,303 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { BookingStatus } from '@/api/timeline';
+import { addDays, type TimelineRowInput } from '@/timeline/slots';
+import { Timeline } from '@/timeline/Timeline';
+
+// Mittwoch, 14. Oktober 2026, 10:42 (Tests laufen in Europe/Vienna)
+const DAY = new Date(2026, 9, 14);
+const NOW = new Date(2026, 9, 14, 10, 42);
+
+function at(hours: number, minutes = 0, day = DAY): Date {
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hours, minutes);
+}
+
+function booking(from: number, to: number, status: BookingStatus, mine = false, day = DAY) {
+  return { start: at(from, 0, day), end: at(to, 0, day), status, mine };
+}
+
+function room(id: string, name: string, bookings: TimelineRowInput['bookings']): TimelineRowInput {
+  return { id, name, day: DAY, opening: { open: at(7), close: at(22) }, bookings };
+}
+
+const rooms: TimelineRowInput[] = [
+  room('11', 'I-1.04 Meeting', [
+    booking(8, 9, 'COMPLETED'),
+    booking(13, 14, 'RESERVED', true),
+    booking(15, 17, 'RESERVED'),
+  ]),
+  room('12', 'I-2.01 Konferenz', [booking(10, 12, 'CHECKED_IN')]),
+];
+
+function renderTimeline(rows = rooms, onSelectSlot = vi.fn(), rowKind: 'room' | 'day' = 'room') {
+  render(
+    <Timeline
+      label="Zeitplan MCI I, Mittwoch, 14. Oktober"
+      rows={rows}
+      now={NOW}
+      rowKind={rowKind}
+      onSelectSlot={onSelectSlot}
+      closedText="Am Sonntag, 18. Oktober, ist MCI I geschlossen."
+    />,
+  );
+  return onSelectSlot;
+}
+
+/** Tab über die Umschalter „Zeitplan“ und „Liste“ ins Raster. */
+async function tabIntoGrid(user: ReturnType<typeof userEvent.setup>) {
+  await user.tab();
+  await user.tab();
+  await user.tab();
+  expect(document.activeElement).toHaveAttribute('role', 'gridcell');
+}
+
+function rowOf(name: string) {
+  return screen.getByRole('rowheader', { name }).closest<HTMLElement>('[role="row"]')!;
+}
+
+describe('Timeline als Raster', () => {
+  it('zeigt eine Zeile je Raum und Viertelstunden in der Öffnungszeit', () => {
+    renderTimeline();
+
+    const grid = screen.getByRole('grid', { name: 'Zeitplan MCI I, Mittwoch, 14. Oktober' });
+    expect(within(grid).getAllByRole('row')).toHaveLength(2);
+    expect(
+      within(grid)
+        .getAllByRole('rowheader')
+        .map((header) => header.getAttribute('aria-label')),
+    ).toEqual(['I-1.04 Meeting', 'I-2.01 Konferenz']);
+    expect(within(rowOf('I-1.04 Meeting')).getAllByRole('gridcell')).toHaveLength(60);
+    expect(grid).toHaveAccessibleDescription(/Pfeiltasten/);
+  });
+
+  it('nennt in jeder Viertelstunde Zeit und Zustand, belegte mit der ganzen Buchung', () => {
+    renderTimeline();
+    const conference = within(rowOf('I-2.01 Konferenz'));
+
+    const busy = conference.getByRole('gridcell', {
+      name: '11:00 bis 11:15, belegt von 10:00 bis 12:00',
+    });
+    expect(busy).toHaveAttribute('aria-disabled', 'true');
+    const free = conference.getByRole('gridcell', { name: '12:00 bis 12:15, frei' });
+    expect(free).not.toHaveAttribute('aria-disabled');
+    expect(conference.getByRole('gridcell', { name: '09:00 bis 09:15, vorbei' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+
+    const meeting = within(rowOf('I-1.04 Meeting'));
+    expect(
+      meeting.getByRole('gridcell', { name: '13:15 bis 13:30, deine Buchung von 13:00 bis 14:00' }),
+    ).toBeInTheDocument();
+    expect(
+      meeting.getByRole('gridcell', { name: '15:00 bis 15:15, reserviert von 15:00 bis 17:00' }),
+    ).toBeInTheDocument();
+    expect(
+      meeting.getByRole('gridcell', {
+        name: '08:30 bis 08:45, vorbei, gebucht von 08:00 bis 09:00',
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('zeigt Blöcke mit Farbe, Muster, Zeichen und Wort', () => {
+    renderTimeline();
+    const meeting = rowOf('I-1.04 Meeting');
+
+    const reserved = meeting.querySelector('[data-kind="reserved"]')!;
+    expect(reserved).toHaveClass('hatch');
+    expect(reserved).toHaveTextContent('Reserviert');
+    expect(reserved).toHaveTextContent('15:00 bis 17:00');
+    expect(reserved.querySelector('[data-glyph="half"]')).toBeInTheDocument();
+    const mine = meeting.querySelector('[data-kind="mine"]')!;
+    expect(mine).toHaveClass('bg-accent');
+    expect(mine).toHaveTextContent('Deine Buchung');
+    expect(meeting.querySelector('[data-kind="past"]')).toHaveClass('bg-past');
+    const occupied = rowOf('I-2.01 Konferenz').querySelector('[data-kind="occupied"]')!;
+    expect(occupied).toHaveClass('bg-occupied-solid');
+    expect(occupied).toHaveTextContent('Belegt');
+    expect(occupied.querySelector('[data-glyph="full"]')).toBeInTheDocument();
+  });
+
+  it('zeichnet die Jetzt-Linie und erklärt alles in einer Legende', () => {
+    renderTimeline();
+
+    expect(rowOf('I-1.04 Meeting').querySelector('[data-now]')).toHaveStyle({ left: '24.667%' });
+    const legend = screen.getByRole('list', { name: 'Legende' });
+    for (const word of ['Frei', 'Reserviert', 'Belegt', 'Deine Buchung', 'Vorbei', 'Jetzt']) {
+      expect(within(legend).getByText(word)).toBeInTheDocument();
+    }
+  });
+
+  it('hat genau einen Tab-Stopp, auf der ersten freien Viertelstunde', async () => {
+    const user = userEvent.setup();
+    renderTimeline();
+
+    const stops = screen.getAllByRole('gridcell').filter((cell) => cell.tabIndex === 0);
+    expect(stops).toHaveLength(1);
+    await tabIntoGrid(user);
+    expect(screen.getAllByRole('gridcell', { name: '10:45 bis 11:00, frei' })[0]).toHaveFocus();
+  });
+
+  it('wandert mit Pfeiltasten, Pos1 und Ende durch Zeit und Zeilen', async () => {
+    const user = userEvent.setup();
+    renderTimeline();
+    const meeting = within(rowOf('I-1.04 Meeting'));
+    const conference = within(rowOf('I-2.01 Konferenz'));
+
+    await tabIntoGrid(user);
+    await user.keyboard('{ArrowRight}');
+    expect(meeting.getByRole('gridcell', { name: '11:00 bis 11:15, frei' })).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    expect(
+      conference.getByRole('gridcell', { name: '11:00 bis 11:15, belegt von 10:00 bis 12:00' }),
+    ).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    expect(conference.getByRole('gridcell', { name: /^11:00 bis 11:15/ })).toHaveFocus();
+    await user.keyboard('{Home}');
+    expect(conference.getByRole('gridcell', { name: /^07:00 bis 07:15/ })).toHaveFocus();
+    await user.keyboard('{ArrowLeft}');
+    expect(conference.getByRole('gridcell', { name: /^07:00 bis 07:15/ })).toHaveFocus();
+    await user.keyboard('{End}');
+    expect(conference.getByRole('gridcell', { name: '21:45 bis 22:00, frei' })).toHaveFocus();
+    await user.keyboard('{Control>}{Home}{/Control}');
+    expect(meeting.getByRole('gridcell', { name: /^07:00 bis 07:15/ })).toHaveFocus();
+
+    // Der Tab-Stopp wandert mit: wer das Raster verlässt und zurückkommt, landet wieder hier
+    const stops = screen.getAllByRole('gridcell').filter((cell) => cell.tabIndex === 0);
+    expect(stops).toEqual([meeting.getByRole('gridcell', { name: /^07:00 bis 07:15/ })]);
+  });
+
+  it('startet mit Eingabe auf einer freien Viertelstunde die Buchung mit vorausgefüllter Zeit', async () => {
+    const user = userEvent.setup();
+    const onSelectSlot = renderTimeline();
+
+    await tabIntoGrid(user);
+    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{Enter}');
+
+    // 12:00 gewählt: eine Stunde vorausgefüllt, frei bis zur eigenen Buchung um 13:00
+    expect(onSelectSlot).toHaveBeenCalledWith({
+      rowId: '11',
+      start: at(12, 0),
+      end: at(13, 0),
+      freeFrom: at(10, 45),
+      freeUntil: at(13, 0),
+    });
+    await user.keyboard('{ArrowRight} ');
+    expect(onSelectSlot).toHaveBeenLastCalledWith(
+      expect.objectContaining({ start: at(12, 15), end: at(13, 0) }),
+    );
+  });
+
+  it('bucht nichts, wenn die Viertelstunde belegt, vorbei oder geschlossen ist', async () => {
+    const user = userEvent.setup();
+    const onSelectSlot = renderTimeline();
+
+    await tabIntoGrid(user);
+    await user.keyboard('{ArrowDown}{Enter}{Home}{Enter}');
+    await user.click(
+      within(rowOf('I-1.04 Meeting')).getByRole('gridcell', {
+        name: '13:15 bis 13:30, deine Buchung von 13:00 bis 14:00',
+      }),
+    );
+    expect(onSelectSlot).not.toHaveBeenCalled();
+  });
+
+  it('öffnet die Buchung auch per Klick in eine freie Lücke', async () => {
+    const user = userEvent.setup();
+    const onSelectSlot = renderTimeline();
+
+    await user.click(
+      within(rowOf('I-2.01 Konferenz')).getByRole('gridcell', { name: '16:30 bis 16:45, frei' }),
+    );
+    expect(onSelectSlot).toHaveBeenCalledWith({
+      rowId: '12',
+      start: at(16, 30),
+      end: at(17, 30),
+      freeFrom: at(12, 0),
+      freeUntil: at(22, 0),
+    });
+  });
+});
+
+describe('Timeline als Liste', () => {
+  it('schaltet auf eine gleichwertige Liste mit Zeiten und Buchen-Schaltflächen um', async () => {
+    const user = userEvent.setup();
+    const onSelectSlot = renderTimeline();
+
+    const toggles = within(screen.getByRole('group', { name: 'Darstellung' }));
+    expect(toggles.getByRole('button', { name: 'Zeitplan' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await user.click(toggles.getByRole('button', { name: 'Liste' }));
+
+    expect(toggles.getByRole('button', { name: 'Liste' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('grid')).not.toBeInTheDocument();
+    const meeting = within(screen.getByRole('region', { name: 'I-1.04 Meeting' }));
+    expect(
+      meeting.getAllByRole('listitem').map((item) => item.textContent?.replace(/\s+/g, ' ')),
+    ).toEqual([
+      '08:00 bis 09:00Vorbei',
+      '10:45 bis 13:00FreiBuchen',
+      '13:00 bis 14:00Deine Buchung',
+      '14:00 bis 15:00FreiBuchen',
+      '15:00 bis 17:00Reserviert',
+      '17:00 bis 22:00FreiBuchen',
+    ]);
+
+    await user.click(meeting.getByRole('button', { name: 'Buchen ab 14:00, I-1.04 Meeting' }));
+    expect(onSelectSlot).toHaveBeenCalledWith({
+      rowId: '11',
+      start: at(14, 0),
+      end: at(15, 0),
+      freeFrom: at(14, 0),
+      freeUntil: at(15, 0),
+    });
+    const conference = within(screen.getByRole('region', { name: 'I-2.01 Konferenz' }));
+    expect(conference.getByText('Belegt')).toBeInTheDocument();
+  });
+
+  it('zeigt in der Wochenansicht Tage als Zeilen, geschlossene Tage als geschlossen', async () => {
+    const user = userEvent.setup();
+    const monday = new Date(2026, 9, 12);
+    const week: TimelineRowInput[] = Array.from({ length: 7 }, (_, offset) => {
+      const day = addDays(monday, offset);
+      return {
+        id: String(offset),
+        name: new Intl.DateTimeFormat('de-AT', {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+        }).format(day),
+        day,
+        opening: offset === 6 ? null : { open: at(7, 0, day), close: at(22, 0, day) },
+        bookings: [],
+      };
+    });
+    renderTimeline(week, vi.fn(), 'day');
+
+    const headers = screen
+      .getAllByRole('rowheader')
+      .map((header) => header.getAttribute('aria-label'));
+    expect(headers[2]).toBe('Mittwoch, 14. Oktober, heute');
+    expect(headers[6]).toBe('Sonntag, 18. Oktober, geschlossen');
+    // Nur heute steht die Jetzt-Linie
+    expect(document.querySelectorAll('[data-now]')).toHaveLength(1);
+    expect(
+      screen.getAllByRole('gridcell').filter((cell) => cell.tabIndex === 0)[0],
+    ).toHaveAccessibleName('10:45 bis 11:00, frei');
+
+    await user.click(screen.getByRole('button', { name: 'Liste' }));
+    const sunday = within(screen.getByRole('region', { name: 'Sonntag, 18. Oktober' }));
+    expect(sunday.getByText('Geschlossen')).toBeInTheDocument();
+    const monday12 = within(screen.getByRole('region', { name: 'Montag, 12. Oktober' }));
+    expect(monday12.getByText('Keine freie Zeit mehr an diesem Tag.')).toBeInTheDocument();
+  });
+
+  it('sagt es, wenn nirgends geöffnet ist', () => {
+    renderTimeline([{ ...rooms[0]!, opening: null }]);
+
+    expect(screen.getByText('Am Sonntag, 18. Oktober, ist MCI I geschlossen.')).toBeInTheDocument();
+    expect(screen.queryByRole('grid')).not.toBeInTheDocument();
+  });
+});

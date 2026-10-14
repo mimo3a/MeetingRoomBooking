@@ -13,6 +13,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Surface } from '@/components/ui/Surface';
 import { TextField } from '@/components/ui/TextField';
 import { ToggleButton } from '@/components/ui/ToggleButton';
+import { TimelineShowcase } from '@/pages/TimelineShowcase';
 
 const swatches: { name: string; token: string; className: string }[] = [
   { name: 'Grund', token: 'canvas, surface', className: 'border border-line bg-canvas' },
@@ -205,6 +206,10 @@ export default function UiShowcasePage() {
             <p className="text-meta text-ink-2">Am Handy 24 px hoch</p>
             <DayTrack blocks={dayBlocks} now={NOW} size="sm" />
           </div>
+        </Section>
+
+        <Section title="Zeitplan">
+          <TimelineShowcase />
         </Section>
 
         <Section title="Schaltflächen">

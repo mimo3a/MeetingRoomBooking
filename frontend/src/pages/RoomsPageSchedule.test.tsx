@@ -1,0 +1,179 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { RoomsPage } from '@/pages/RoomsPage';
+import { installFakeApi, json } from '@/test/fakeApi';
+
+// Zeitplan der Raumliste (INT-23). Die Tests der Liste selbst stehen in RoomsPage.test.tsx.
+
+function LocationProbe() {
+  return <span data-testid="search">{useLocation().search}</span>;
+}
+
+function renderAt(path: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <RoomsPage />
+        <LocationProbe />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+function setViewport(desktop: boolean) {
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query) =>
+      ({
+        matches: desktop && query.includes('min-width'),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }) as unknown as MediaQueryList,
+  );
+}
+
+function timelineRequests(fetchMock: ReturnType<typeof installFakeApi>) {
+  return fetchMock.mock.calls
+    .map(([url]) => String(url))
+    .filter((url) => url.includes('/timeline'));
+}
+
+function rowOf(name: string) {
+  return screen.getByRole('rowheader', { name }).closest<HTMLElement>('[role="row"]')!;
+}
+
+describe('RoomsPage, Zeitplan', () => {
+  let fetchMock: ReturnType<typeof installFakeApi>;
+
+  beforeEach(() => {
+    // Mittwoch, 14. Oktober 2026, 10:42
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date(2026, 9, 14, 10, 42) });
+    fetchMock = installFakeApi();
+    setViewport(true);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('zeigt zuerst die Liste und schaltet auf den Zeitplan des ersten Gebäudes um', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderAt('/');
+
+    const views = within(screen.getByRole('group', { name: 'Ansicht' }));
+    expect(views.getByRole('button', { name: 'Liste' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('button', { name: 'Alle aufklappen' })).toBeInTheDocument();
+    expect(timelineRequests(fetchMock)).toHaveLength(0);
+
+    await user.click(views.getByRole('button', { name: 'Zeitplan' }));
+
+    expect(screen.getByTestId('search')).toHaveTextContent('?ansicht=zeitplan');
+    expect(
+      await screen.findByRole('grid', { name: 'Zeitplan MCI I, Mittwoch, 14. Oktober' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'MCI I' })).toBeInTheDocument();
+    expect(timelineRequests(fetchMock).at(-1)).toContain('/buildings/1/timeline?date=2026-10-14');
+    expect(screen.queryByRole('button', { name: 'Alle aufklappen' })).not.toBeInTheDocument();
+    expect(
+      screen.getAllByRole('rowheader').map((header) => header.getAttribute('aria-label')),
+    ).toEqual(['I-1.04 Meeting', 'I-2.01 Konferenz']);
+  });
+
+  it('wechselt das Gebäude mit den Umschaltern und schreibt es in den Filter', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderAt('/?ansicht=zeitplan');
+
+    const buildings = within(await screen.findByRole('group', { name: 'Gebäude im Zeitplan' }));
+    expect(buildings.getByRole('button', { name: 'MCI I' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await user.click(buildings.getByRole('button', { name: 'MCI IV' }));
+
+    expect(screen.getByTestId('search')).toHaveTextContent('?gebaeude=4&ansicht=zeitplan');
+    expect(
+      await screen.findByRole('grid', { name: 'Zeitplan MCI IV, Mittwoch, 14. Oktober' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('rowheader', { name: 'IV-0.01 Altbau Salon' })).toBeInTheDocument();
+    // Der Filter in der Seitenspalte zeigt dasselbe Gebäude
+    expect(screen.getByRole('combobox', { name: 'Gebäude' })).toHaveValue('4');
+  });
+
+  it('zeigt den Tag aus dem Filter und behält die Ansicht beim Filtern', async () => {
+    renderAt('/?datum=2026-10-15&ansicht=zeitplan');
+
+    expect(
+      await screen.findByRole('grid', { name: 'Zeitplan MCI I, Donnerstag, 15. Oktober' }),
+    ).toBeInTheDocument();
+    expect(timelineRequests(fetchMock).at(-1)).toContain('date=2026-10-15');
+
+    fireEvent.change(screen.getByLabelText('Sitzplätze mindestens'), { target: { value: '10' } });
+    expect(screen.getByTestId('search')).toHaveTextContent(
+      '?datum=2026-10-15&plaetze=10&ansicht=zeitplan',
+    );
+  });
+
+  it('zeigt alle Räume und sagt es, wenn sich die Filter nicht anwenden lassen', async () => {
+    installFakeApi({
+      other: ({ url }) => (url.pathname.endsWith('/rooms') ? json(500, {}) : undefined),
+    });
+    renderAt('/?plaetze=10&ansicht=zeitplan');
+
+    await screen.findByRole('grid');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Die Filter ließen sich gerade nicht anwenden. Der Zeitplan zeigt alle Räume.',
+    );
+    expect(
+      screen.getAllByRole('rowheader').map((header) => header.getAttribute('aria-label')),
+    ).toEqual(['I-1.04 Meeting', 'I-2.01 Konferenz']);
+  });
+
+  it('zeigt im Zeitplan nur Räume, die zu den übrigen Filtern passen', async () => {
+    renderAt('/?plaetze=10&ansicht=zeitplan');
+
+    await screen.findByRole('grid');
+    expect(
+      screen.getAllByRole('rowheader').map((header) => header.getAttribute('aria-label')),
+    ).toEqual(['I-2.01 Konferenz']);
+  });
+
+  it('öffnet beim Klick in eine freie Lücke den Buchungsdialog mit vorausgefüllter Zeit', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderAt('/?ansicht=zeitplan');
+
+    await screen.findByRole('grid');
+    // I-2.01 ist bis 12:00 belegt und von 13:00 bis 15:00 reserviert
+    await user.click(
+      within(rowOf('I-2.01 Konferenz')).getByRole('gridcell', { name: '15:00 bis 15:15, frei' }),
+    );
+
+    const dialog = within(await screen.findByRole('dialog', { name: 'Raum buchen' }));
+    expect(dialog.getByText('I-2.01 Konferenz')).toBeInTheDocument();
+    expect(dialog.getByText(', MCI I')).toBeInTheDocument();
+    expect(dialog.getByText('Mittwoch, 14. Oktober')).toBeInTheDocument();
+    expect(dialog.getByLabelText('Von')).toHaveValue('15:00');
+    expect(dialog.getByLabelText('Bis')).toHaveValue('16:00');
+    expect(dialog.getByLabelText('Bis')).toHaveAccessibleDescription('Frei bis 22:00');
+    expect(dialog.getByRole('button', { name: 'Buchen' })).toBeDisabled();
+  });
+
+  it('zeigt eigene, belegte und reservierte Zeit aus der API', async () => {
+    renderAt('/?ansicht=zeitplan');
+
+    await screen.findByRole('grid');
+    const meeting = within(rowOf('I-1.04 Meeting'));
+    expect(
+      meeting.getByRole('gridcell', { name: '13:00 bis 13:15, deine Buchung von 13:00 bis 14:00' }),
+    ).toBeInTheDocument();
+    expect(
+      within(rowOf('I-2.01 Konferenz')).getByRole('gridcell', {
+        name: '11:45 bis 12:00, belegt von 09:00 bis 12:00',
+      }),
+    ).toBeInTheDocument();
+  });
+});

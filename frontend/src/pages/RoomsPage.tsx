@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { CloudOff, SearchX, SlidersHorizontal } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { fetchBuildings, fetchRooms, fetchTags } from '@/api/rooms';
 import { Clock } from '@/components/Clock';
@@ -8,6 +8,8 @@ import { PageTitle, Today } from '@/components/PageTitle';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Sheet } from '@/components/ui/Sheet';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { ToggleButton } from '@/components/ui/ToggleButton';
 import { cn } from '@/lib/cn';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { RoomCardSkeleton } from '@/rooms/RoomCard';
@@ -20,6 +22,7 @@ import {
   parseFilters,
   timeWindow,
   toApiQuery,
+  todayIso,
   toSearchParams,
   type RoomFilters,
 } from '@/rooms/roomFilters';
@@ -30,6 +33,15 @@ const POLL_INTERVAL_MS = 15_000;
 /** Gebäude und Tags ändern sich selten. */
 const MASTER_DATA_STALE_MS = 5 * 60_000;
 
+// Der Zeitplan lädt erst, wenn jemand ihn öffnet: die Liste ist die Startseite und bleibt schlank
+const BuildingSchedule = lazy(() =>
+  import('@/timeline/BuildingSchedule').then((module) => ({ default: module.BuildingSchedule })),
+);
+
+/** Ansicht in der URL: ohne Angabe die Liste, `?ansicht=zeitplan` der Zeitplan eines Gebäudes. */
+const VIEW_PARAM = 'ansicht';
+type RoomsView = 'list' | 'schedule';
+
 function countLabel(count: number): string {
   return count === 1 ? '1 Raum' : `${count} Räume`;
 }
@@ -38,10 +50,13 @@ function countLabel(count: number): string {
  * Startseite nach dem Login: Raumliste mit Filtern. Die Filter stehen in der URL; am Desktop
  * liegen sie in einer Seitenspalte, am Handy in einem Sheet hinter der Schaltfläche „Filter“, die
  * dort in der Randspalte des Titelblocks steht. Ab 768 px steht dort die Uhrzeit.
+ * Umschalter „Liste | Zeitplan“: der Zeitplan zeigt ein Gebäude am Filterdatum als Timeline,
+ * mit denselben Filtern wie die Liste.
  */
 export function RoomsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const filters = useMemo(() => parseFilters(searchParams), [searchParams]);
+  const view: RoomsView = searchParams.get(VIEW_PARAM) === 'zeitplan' ? 'schedule' : 'list';
   const isDesktop = useMediaQuery('(min-width: 768px)');
   const [sheetOpen, setSheetOpen] = useState(false);
 
@@ -65,15 +80,48 @@ export function RoomsPage() {
     staleTime: MASTER_DATA_STALE_MS,
   });
 
+  function paramsFor(nextFilters: RoomFilters, nextView: RoomsView): URLSearchParams {
+    const params = toSearchParams(nextFilters);
+    if (nextView === 'schedule') params.set(VIEW_PARAM, 'zeitplan');
+    return params;
+  }
+
   function setFilters(next: RoomFilters) {
     // replace: Tippen in einem Feld soll nicht für jede Ziffer einen Verlaufseintrag erzeugen
-    setSearchParams(toSearchParams(next), { replace: true });
+    setSearchParams(paramsFor(next, view), { replace: true });
+  }
+
+  function setView(next: RoomsView) {
+    if (next === view) return;
+    // Ohne replace: Zurück im Browser führt zur vorigen Ansicht
+    setSearchParams(paramsFor(filters, next));
   }
 
   const activeCount = activeFilterCount(filters);
   const window = timeWindow(filters);
   const page = rooms.data;
   const total = page?.totalElements ?? 0;
+
+  // Zeitplan: ein Gebäude auf einmal, das aus dem Filter oder sonst das erste nach Namen
+  const sortedBuildings = useMemo(
+    () => [...(buildings.data ?? [])].sort((a, b) => a.name.localeCompare(b.name, 'de')),
+    [buildings.data],
+  );
+  const scheduleBuilding =
+    sortedBuildings.find((building) => building.id === filters.buildingId) ?? sortedBuildings[0];
+  // Die übrigen Filter (Plätze, Ausstattung, Zeitfenster) gelten auch im Zeitplan: er zeigt nur
+  // die Räume, die auch die Liste zeigt. Das Gebäude wählt der Zeitplan selbst.
+  const filtersBeyondBuilding = isFiltering({ ...filters, buildingId: null });
+  const scheduleRoomIds = useMemo(
+    () =>
+      filtersBeyondBuilding && page ? new Set(page.content.map((room) => room.id)) : undefined,
+    [filtersBeyondBuilding, page],
+  );
+  // Nach einem Filterwechsel stehen bis zur neuen Antwort noch die alten Treffer da. Scheitert
+  // die Suche ganz, zeigt der Zeitplan alle Räume und sagt das (unten), statt ewig zu laden.
+  const scheduleWaiting =
+    filtersBeyondBuilding && ((!page && !rooms.isError) || rooms.isPlaceholderData);
+  const scheduleUnfiltered = filtersBeyondBuilding && !page && rooms.isError;
 
   let summary = 'Räume werden geladen';
   if (page) {
@@ -86,6 +134,14 @@ export function RoomsPage() {
   } else if (rooms.isError) {
     summary = 'Räume konnten nicht geladen werden';
   }
+
+  const scheduleSkeleton = (
+    <div aria-hidden="true" className="flex flex-col gap-3">
+      {Array.from({ length: 4 }, (_, index) => (
+        <Skeleton key={index} className="h-8 w-full" />
+      ))}
+    </div>
+  );
 
   const form = (
     <RoomFilterForm
@@ -151,7 +207,76 @@ export function RoomsPage() {
         )}
 
         <div>
-          {rooms.isPending && (
+          <div className="mb-5 flex flex-wrap items-center gap-x-6 gap-y-3">
+            <div className="flex items-center gap-3">
+              <span aria-hidden="true" className="text-sm font-medium text-ink">
+                Ansicht
+              </span>
+              <div role="group" aria-label="Ansicht" className="flex gap-2">
+                <ToggleButton pressed={view === 'list'} onClick={() => setView('list')}>
+                  Liste
+                </ToggleButton>
+                <ToggleButton pressed={view === 'schedule'} onClick={() => setView('schedule')}>
+                  Zeitplan
+                </ToggleButton>
+              </div>
+            </div>
+            {view === 'schedule' && sortedBuildings.length > 1 && (
+              <div role="group" aria-label="Gebäude im Zeitplan" className="flex flex-wrap gap-2">
+                {sortedBuildings.map((building) => (
+                  <ToggleButton
+                    key={building.id}
+                    pressed={building.id === scheduleBuilding?.id}
+                    onClick={() => setFilters({ ...filters, buildingId: building.id })}
+                  >
+                    {building.name}
+                  </ToggleButton>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {view === 'schedule' && (
+            <>
+              {buildings.isPending && scheduleSkeleton}
+              {buildings.isError && (
+                <EmptyState
+                  icon={<CloudOff className="size-6" />}
+                  title="Gebäude konnten nicht geladen werden"
+                  description="Der Server antwortet nicht. Prüfe deine Verbindung und versuch es noch einmal."
+                  action={
+                    <Button variant="secondary" onClick={() => buildings.refetch()}>
+                      Erneut laden
+                    </Button>
+                  }
+                />
+              )}
+              {buildings.data && !scheduleBuilding && (
+                <EmptyState
+                  icon={<SearchX className="size-6" />}
+                  title="Keine Gebäude eingetragen"
+                  description="Sobald Gebäude und Räume eingetragen sind, steht hier ihr Zeitplan."
+                />
+              )}
+              {scheduleBuilding && scheduleUnfiltered && (
+                <p role="alert" className="mb-3 text-sm text-ink-2">
+                  Die Filter ließen sich gerade nicht anwenden. Der Zeitplan zeigt alle Räume.
+                </p>
+              )}
+              {scheduleBuilding && (
+                <Suspense fallback={scheduleSkeleton}>
+                  <BuildingSchedule
+                    building={scheduleBuilding}
+                    date={filters.date || todayIso()}
+                    roomIds={scheduleRoomIds}
+                    waiting={scheduleWaiting}
+                  />
+                </Suspense>
+              )}
+            </>
+          )}
+
+          {view === 'list' && rooms.isPending && (
             <ul className="grid gap-3 lg:grid-cols-2" aria-hidden="true">
               {Array.from({ length: 6 }, (_, index) => (
                 <li key={index}>
@@ -161,7 +286,7 @@ export function RoomsPage() {
             </ul>
           )}
 
-          {rooms.isError && !page && (
+          {view === 'list' && rooms.isError && !page && (
             <EmptyState
               icon={<CloudOff className="size-6" />}
               title="Räume konnten nicht geladen werden"
@@ -174,13 +299,13 @@ export function RoomsPage() {
             />
           )}
 
-          {page && rooms.isError && (
+          {view === 'list' && page && rooms.isError && (
             <p role="alert" className="mb-3 text-sm text-ink-2">
               Aktualisierung fehlgeschlagen. Die Liste zeigt den letzten bekannten Stand.
             </p>
           )}
 
-          {page && total === 0 && (
+          {view === 'list' && page && total === 0 && (
             <EmptyState
               icon={<SearchX className="size-6" />}
               title="Keine Räume gefunden"
@@ -199,7 +324,7 @@ export function RoomsPage() {
             />
           )}
 
-          {page && total > 0 && (
+          {view === 'list' && page && total > 0 && (
             <>
               <div
                 aria-busy={rooms.isPlaceholderData}

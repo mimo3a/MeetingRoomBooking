@@ -1,24 +1,50 @@
-import { DoorOpen } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { DoorClosed } from 'lucide-react';
+import { lazy, Suspense } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import { PageTitle } from '@/components/PageTitle';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Notice } from '@/components/ui/Notice';
+import { Skeleton } from '@/components/ui/Skeleton';
 
-/** Raumdetails. Platzhalter, damit die Raumkarten ein Ziel haben; der Inhalt folgt mit INT-22. */
+// Die Timeline lädt mit der Seite nach, nicht schon mit der Startseite
+const RoomSchedule = lazy(() =>
+  import('@/timeline/RoomSchedule').then((module) => ({ default: module.RoomSchedule })),
+);
+
+/**
+ * Raumdetails. Bisher nur die Belegung als Timeline (Woche oder Tag, INT-23), damit die Raumkarten
+ * ein Ziel haben; Status, Ausstattung, Gehzeit und Zugang folgen mit INT-22, das die Seite frei
+ * umbauen kann.
+ */
 export function RoomDetailPage() {
+  const { roomId } = useParams();
+  const id = Number(roomId);
+  const valid = Number.isInteger(id) && id > 0;
+
   return (
-    <section aria-labelledby="room-heading">
+    <section aria-labelledby="room-heading" className="flex flex-col gap-6 pb-4">
       <PageTitle id="room-heading" title="Raumdetails" />
-      <EmptyState
-        icon={<DoorOpen className="size-6" />}
-        title="Diese Seite ist noch in Arbeit"
-        description="Status, Ausstattung, Zugang und Timeline des Raums stehen bald hier."
-        action={
-          <Button variant="secondary" asChild>
-            <Link to="/">Zur Raumliste</Link>
-          </Button>
-        }
-      />
+      {valid ? (
+        <>
+          <Notice>Status, Ausstattung und Zugang des Raums stehen bald hier.</Notice>
+          {/* Anderer Raum, neue Timeline: Zeitraum und Woche beginnen wieder bei heute */}
+          <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+            <RoomSchedule key={id} roomId={id} />
+          </Suspense>
+        </>
+      ) : (
+        <EmptyState
+          icon={<DoorClosed className="size-6" />}
+          title="Diesen Raum gibt es nicht"
+          description="Der Link ist unvollständig. Wähle den Raum in der Raumliste."
+          action={
+            <Button variant="secondary" asChild>
+              <Link to="/">Zur Raumliste</Link>
+            </Button>
+          }
+        />
+      )}
     </section>
   );
 }
