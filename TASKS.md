@@ -144,6 +144,7 @@ Status: ✅ Fertig · Zuständig: Maksym · Branch: maksymgulenko/int-55-fronten
 - Achtung: Wisch-Geste des Sheets nur per Maus-Drag geprüft, **nicht am echten Handy**. Reduced Motion / Reduced Transparency **nicht getestet** (nur per Code). Kein Vitest-Test für Sheet/Dialog (jsdom ohne Layout; `matchMedia`-Ersatz in `src/test/setup.ts`).
 - Achtung: Neue Abhängigkeiten `motion` 14, `sonner` 2, `lucide-react` 1.53, `@radix-ui/react-label`, `clsx`, `@fontsource-variable/instrument-sans`. Alte Komponente `src/components/StatusBadge.tsx` nach `ui/` verschoben.
 - Achtung: Skills `review-animations`, `prototype`, `pick-ui-library` (Emil Kowalski) sind lokal nicht installiert; verwendet wurden `apple-design`, `frontend-design`, `emil-design-eng`.
+- Achtung (Josef, 13.10.): Beim Öffnen des `Sheet` meldet React in der Konsole „Function components cannot be given refs … at Scrim“ (Radix reicht eine Ref an `Scrim` durch, die Komponente nimmt keine an). Funktioniert trotzdem; bei INT-21 aufgefallen, dort nicht geändert.
 - KI: Claude Code (Fable 5.1) für Konzept, Tokens, Komponenten, Tests, Doku; Entscheidungen Richtung/Dark Mode/Story-Zuschnitt von Maksym.
 
 ## 02 Auth & Rollen
@@ -228,6 +229,7 @@ Status: 🔵 Review · Zuständig: Oleksandr · Branch: oleksandrdemianov/int-19
 - Achtung: In `FacilityIntegrationTest` (INT-15, Patrick) wurden sechs Stellen an das Seitenformat angepasst (`getBody().get("content")`). Der N+1-Test dort zählt nur Hibernate-Statements; die native Suchabfrage läuft über JDBC und zählt nicht mit.
 - Achtung: Annahmen zur API, im Review bestätigen: (1) Seitenobjekt statt Liste; (2) `tags` als IDs, nicht Namen; (3) `accessible=false` filtert nicht (wie weggelassen); (4) Default-Sortierung Gehzeit; (5) Zeitfilter prüft nur Buchungen, keine Öffnungszeiten (das macht INT-24); (6) `facility` nutzt das Enum `roomstate.RoomState`.
 - Achtung: Frontend (INT-21) muss `content` aus der Antwort lesen.
+- Achtung (Josef, 14.10.): Die Raumliste (INT-21) lädt eine Seite mit `size=100` (= `RoomSearchCriteria.MAX_SIZE`) ohne Seitennavigation; bei mehr Treffern stimmen die Zähler je Gebäude nicht. Laut Maksym (PR INT-21) reicht das vorerst, später klären (z. B. `MAX_SIZE` auf 1000 anheben).
 - KI: Claude Code – Merge, Implementierung und Tests.
 
 ### INT-20 · Backend: Timeline-Endpoint pro Raum und pro Gebäude
@@ -246,12 +248,34 @@ Status: ✅ Fertig · Zuständig: Oleksandr · Branch: gemergt (PR #15) · Backe
 - KI: Claude Code – Implementierung und Tests.
 
 ### INT-21 · Frontend: Raumliste mit Filterleiste und Statusbadges
-Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprint 2
-- (noch keine Notizen)
+Status: 🔵 Review · Zuständig: Josef · Branch: wj5336/int-21-frontend-raumliste-mit-filterleiste-und-statusbadges (PR offen, von Maksym getestet und freigegeben) · Frontend · Must · Sprint 2
+- Erledigt (13.10.): `pages/RoomsPage.tsx` als Startseite: lädt `GET /api/v1/rooms` (liest `content`/`totalElements` aus dem Seitenobjekt), Gebäude und Tags für die Filter über `/buildings` und `/tags`. API-Funktionen und Typen in `api/rooms.ts`.
+- Erledigt: Filter Gebäude, Datum mit Von/Bis, Sitzplätze mindestens, Ausstattung (Tags, Mehrfachauswahl), nur barrierefreie Räume (`rooms/RoomFilterForm.tsx`). Jede Änderung gilt sofort, kein „Anwenden“.
+- Erledigt: Filter stehen in der URL und sind als Link teilbar: `?gebaeude=1&datum=2026-10-14&von=09:00&bis=10:00&plaetze=8&tags=1,3&barrierefrei=1` (`rooms/roomFilters.ts`: lesen, schreiben, in API-Parameter umrechnen). Ungültige Werte im Link zählen als nicht gesetzt. Datum/Uhrzeit sind Ortszeit des Geräts und gehen als UTC an die API; ohne Datum gilt heute; „Bis“ wird beim Setzen von „Von“ mit +1 h vorbelegt.
+- Erledigt: Raumkarten (`rooms/RoomCard.tsx`) mit Name, Gebäude/Stockwerk, Sitzplätzen, Gehzeit, „Barrierefrei“, Tags und `StatusBadge` (Farbe + Icon + Text); darunter eine Zeitzeile („Frei bis 14:00“, „Nächste Buchung ab …“, `rooms/roomTime.ts`). Zeile über der Liste nennt die Trefferzahl („4 Räume frei am Mi., 14.10. von 09:00 bis 10:00“) als Live-Region (`role="status"`).
+- Erledigt (13.10., Wunsch Josef): Liste als aufklappbare Bereiche Gebäude → Stockwerke → Räume (`rooms/RoomGroups.tsx`). Gebäude alphabetisch mit „n Räume, m frei“, Stockwerke von unten nach oben (`floorLevel`), darin die Raumkarten in der Reihenfolge der API (Gehzeit). Überschriften h2/h3 mit Schaltfläche (`aria-expanded`, `aria-controls`), Raumname jetzt h4. Zu Beginn ist alles zugeklappt (nur die Gebäude sichtbar, Stockwerke in einem geöffneten Gebäude ebenfalls zu); die Schaltflächen „Alle aufklappen“ und „Alle zuklappen“ über der Liste schalten alle Bereiche auf einmal. Geöffnetes bleibt beim Polling offen, wird aber nicht gespeichert (nach Reload wieder zu).
+- Erledigt (14.10., Wunsch Josef): Sobald die Liste gefiltert ist (`isFiltering` in `roomFilters.ts`: Gebäude, gültiges Zeitfenster, Sitzplätze, Tags oder barrierefrei), ist alles aufgeklappt, auch beim Öffnen eines Links mit Filter. Jeder Filterwechsel setzt den Auf-/Zu-Zustand zurück (`key={apiQuery}` an `RoomGroups`); ohne Filter, z. B. nach „Filter zurücksetzen“, ist wieder alles zu. Ein Datum ohne Von/Bis oder ein unvollständiges Zeitfenster zählt nicht als Filter. Getestet: `npm test` 51 grün (4 neu), `tsc -b`, Lint, Build; im Browser **nicht getestet** (Stack war gestoppt).
+- Erledigt: Ladezustand (Skeleton-Karten, Text für Screenreader), leerer Zustand mit „Filter zurücksetzen“, Fehlerzustand mit „Erneut laden“; schlägt nur eine Aktualisierung fehl, bleibt die Liste stehen und ein Hinweis erscheint.
+- Erledigt: Handy (< 768 px): Schaltfläche „Filter“ mit Zahl der aktiven Filter öffnet die Filter im `Sheet` (Escape und „n Räume anzeigen“ schließen), Karten einspaltig. Desktop: Filter als Seitenspalte, Karten je Stockwerk ab 1024 px zweispaltig.
+- Erledigt: Tastatur: alle Filter sind native Felder; die Karte ist über den Link im Raumnamen erreichbar, der Fokusring liegt um die ganze Karte.
+- Erledigt: Polling alle 15 s (`refetchInterval`) und Refetch bei Fenster-Fokus (`refetchOnWindowFocus: 'always'`); beim Filterwechsel bleibt die alte Liste stehen, bis die neue da ist (`keepPreviousData`).
+- Erledigt: Neue Basiskomponenten `ui/SelectField.tsx` (natives `<select>`) und `ui/Checkbox.tsx` (Varianten `row` und `chip`), in `docs/design/README.md` eingetragen. README um den Abschnitt „Raumliste und Filter-Links“ ergänzt. `test/fakeApi.ts` kennt jetzt `/buildings`, `/tags`, `/rooms`.
+- Getestet (13.10.): `tsc -b`, `npm run lint`, `npm test` (47 Tests, davon 27 neu: `roomFilters` 8, `roomTime` 3, `RoomsPage` 16), `npm run build`, `npm run check:contrast` grün. Im eingebetteten Browser gegen das echte Backend (Docker, Demo-Daten, Nutzerin Lena): Liste mit 15 Räumen, Filter-Link mit allen Parametern (Anfrage an die API geprüft), leerer Zustand, Handy 375 px mit Sheet, hell und dunkel, Gebäude und Stockwerk auf- und zuklappen, „Alle aufklappen“/„Alle zuklappen“ (Desktop, hell), Tab-Reihenfolge bis zur ersten Karte (Fokusring per berechnetem Stil geprüft), Polling (zweite Anfrage nach 15–16 s).
+- Nicht getestet: echtes Handy, Safari/iOS, Screenreader, reduzierte Bewegung; Status „Reserviert“/„Belegt“ nur mit Testdaten in Vitest (im Demo-Seed sind gerade alle Räume frei); Hinweis bei mehr als 100 Räumen; Refetch bei Fenster-Fokus nur in Vitest, nicht im Browser; Rolle Student im Browser.
+- Getestet (14.10., Maksym, im PR): lokal mit `docker compose` als Mitarbeiterin und Studentin, alle 12 Punkte der PR-Checkliste passen: Liste, Auf-/Zuklappen, Filter einzeln und kombiniert inkl. Link im neuen Tab, Zeitfenster-Fehler, leerer Zustand, Handy mit Sheet, Tastatur, hell/dunkel, Polling, Studentin sieht nur 8 Räume; „Reserviert“ und „Belegt“ mit laufenden Testbuchungen geprüft. Dazu lint, tsc, 47 Tests, build, `check:contrast` grün. Geprüft wurde der Stand von Commit c0662f1, ohne den Folge-Commit zum Aufklappen.
+- Offen: Folge-Commit (Aufklappen bei aktivem Filter, 14.10.) committen und pushen; nach dem Merge Status auf ✅.
+- Geklärt im PR (Maksym, 14.10.): (1) Filter am Handy im `Sheet` passt (so in `docs/design/README.md`); (2) bei aktivem Filter alle Gebäude mit Treffern automatisch aufklappen → umgesetzt als Folge-Commit (siehe oben), blockiert den Merge nicht; (3) Aufklapp-Zustand nach Reload nicht speichern reicht; (4) Limit 100 Räume (`size=100`, keine Seitennavigation) reicht für jetzt, später klären (Notiz bei INT-19); (5) „Belegt bis …“ später mit INT-30 (Notiz dort); (6) Pfad `/raeume/:roomId` passt für INT-22.
+- Ohne Rückmeldung im PR, bleiben wie umgesetzt: deutsche URL-Parameter (`gebaeude`, `datum`, `von`, `bis`, `plaetze`, `tags`, `barrierefrei`); keine Sortierauswahl (Standardsortierung Gehzeit); Zeile „Gebäude, Stockwerk“ in jeder Karte trotz Gliederung; Zeitfilter wird nur vollständig gesendet, bei „Bis“ ≤ „Von“ Fehler am Feld.
+- Achtung: Die Karten verlinken auf `/raeume/{id}`. Dort liegt bis INT-22 nur ein Platzhalter (`pages/RoomDetailPage.tsx`), damit der Klick in der Demo nicht auf „Seite nicht gefunden“ führt. INT-22 ersetzt die Seite; der Pfad ist bestätigt (Maksym, 14.10.).
+- Achtung: Die API liefert nur die nächste Buchung **nach** jetzt, nicht das Ende der laufenden. Bei reservierten/belegten Räumen steht deshalb nicht „Belegt bis …“, sondern nur die nächste Buchung. Für „bis wann“ bräuchte `RoomResponse` ein Feld für die laufende Buchung; Entscheidung (Maksym, 14.10.): später mit INT-30.
+- Achtung: Der Badge zeigt immer den Status **jetzt**, auch wenn nach einem Zeitfenster gefiltert wird; die Zeile über der Liste sagt, für welche Zeit die Räume frei sind.
+- Achtung: `SelectField` und `Checkbox` stehen noch nicht im Schaufenster `/ui`.
+- Achtung: `git pull` zu Sitzungsbeginn scheiterte (Gitea fragt in der KI-Shell nach Zugangsdaten); gearbeitet wurde auf dem lokalen Stand von `main` (ccc0a09). Vor dem PR selbst `git pull` ausführen.
+- KI: Claude Code (Opus 5.5) mit dem lokalen Skill `frontend-design`: Umsetzung, Tests, Browserprüfung, Doku.
 
 ### INT-22 · Frontend: Raumdetailseite mit Status, Ausstattung, Gehzeit, Zugangsart
 Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprint 3
-- (noch keine Notizen)
+- Achtung (Josef, 13.10.): Route `/raeume/:roomId` und Platzhalter `pages/RoomDetailPage.tsx` gibt es seit INT-21 (Ziel der Raumkarten); hier mit Inhalt füllen. Typen und `fetch`-Funktionen für Räume liegen in `api/rooms.ts`.
 
 ### INT-23 · Frontend: Timeline-Komponente (Tag/Woche) mit Ampelstatus und Listen-Alternative
 Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprint 3
@@ -287,7 +311,7 @@ Status: ⬜ Offen · Zuständig: – · Branch: – · Backend/Frontend · Must 
 
 ### INT-30 · Backend: Statusberechnung, Status-Events und Freigabe-Job (ShedLock)
 Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 4
-- (noch keine Notizen)
+- Achtung (Josef, 14.10.): Die Raumliste (INT-21) kann bei reservierten/belegten Räumen nicht „Belegt bis …“ anzeigen, weil `RoomResponse` nur `nextBooking` (nächste Buchung **nach** jetzt) liefert. Laut Maksym (PR INT-21, 14.10.) hier mit erledigen: Ende der laufenden Buchung mitliefern, Frontend in `rooms/roomTime.ts` (`availabilityText`) anpassen.
 
 ### INT-31 · Backend: Check-in-Endpoint mit Zeitfenster und Check-in-Quelle
 Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 4

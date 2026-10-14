@@ -6,6 +6,7 @@ import { AdminPage } from '@/pages/AdminPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { MyBookingsPage } from '@/pages/MyBookingsPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
+import { RoomDetailPage } from '@/pages/RoomDetailPage';
 import { RoomsPage } from '@/pages/RoomsPage';
 import { StatisticsPage } from '@/pages/StatisticsPage';
 
@@ -34,6 +35,7 @@ export function App() {
         }
       >
         <Route index element={<RoomsPage />} />
+        <Route path="raeume/:roomId" element={<RoomDetailPage />} />
         <Route path="buchungen" element={<MyBookingsPage />} />
         <Route
           path="verwaltung/*"
