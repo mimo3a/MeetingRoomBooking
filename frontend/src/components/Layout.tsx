@@ -7,7 +7,7 @@ import { Clock } from '@/components/Clock';
 import { TabBar } from '@/components/TabBar';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
-import { headerTitleFor, navItemsFor } from '@/navigation';
+import { areaFor, headerTitleFor, navItemsFor } from '@/navigation';
 
 /**
  * Grundlayout: Skip-Link, orange Markenlinie, weißer Header, Inhalt, am Handy die Tab-Leiste.
@@ -17,6 +17,8 @@ import { headerTitleFor, navItemsFor } from '@/navigation';
 export function Layout() {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
+  // Auf Unterseiten (Raumdetails) bleibt der Bereich markiert, zu dem sie gehören
+  const current = areaFor(pathname);
   const navItems = navItemsFor(user?.role);
 
   return (
@@ -71,7 +73,7 @@ export function Layout() {
                         // Aktiv: kräftigere Schrift und ein Akzentbalken an der Unterkante des
                         // Headers, nicht nur ein Farbton. Als Rahmen eines ::before, denn ein
                         // Rahmen bleibt im Kontrastmodus (forced-colors) sichtbar, ein Schatten nicht
-                        isActive
+                        isActive || current?.to === to
                           ? 'font-semibold text-ink before:absolute before:inset-x-0 before:bottom-0 before:border-b-[3px] before:border-accent'
                           : 'font-medium text-ink-2 hover:text-ink',
                       )

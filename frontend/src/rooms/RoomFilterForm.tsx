@@ -1,0 +1,125 @@
+import type { Building, Tag } from '@/api/rooms';
+import { Checkbox } from '@/components/ui/Checkbox';
+import { SelectField } from '@/components/ui/SelectField';
+import { TextField } from '@/components/ui/TextField';
+import { oneHourLater, timeWindow, todayIso, type RoomFilters } from '@/rooms/roomFilters';
+
+/**
+ * Filterfelder der Raumliste. Jede Änderung gilt sofort (kein „Anwenden“): die Seite schreibt sie
+ * in die URL und lädt die Liste neu. Dieselbe Komponente steht am Desktop in der Seitenspalte und
+ * am Handy im Sheet.
+ */
+export function RoomFilterForm({
+  filters,
+  onChange,
+  buildings,
+  tags,
+}: {
+  filters: RoomFilters;
+  onChange: (next: RoomFilters) => void;
+  buildings: Building[];
+  tags: Tag[];
+}) {
+  const window = timeWindow(filters);
+
+  function toggleTag(id: number, checked: boolean) {
+    const tagIds = checked
+      ? [...filters.tagIds, id].sort((a, b) => a - b)
+      : filters.tagIds.filter((tagId) => tagId !== id);
+    onChange({ ...filters, tagIds });
+  }
+
+  return (
+    <form className="flex flex-col gap-5" onSubmit={(event) => event.preventDefault()}>
+      <SelectField
+        label="Gebäude"
+        value={filters.buildingId ?? ''}
+        onChange={(event) =>
+          onChange({
+            ...filters,
+            buildingId: event.target.value ? Number(event.target.value) : null,
+          })
+        }
+      >
+        <option value="">Alle Gebäude</option>
+        {buildings.map((building) => (
+          <option key={building.id} value={building.id}>
+            {building.name}
+          </option>
+        ))}
+      </SelectField>
+
+      <fieldset className="flex flex-col gap-3">
+        <legend className="mb-1.5 text-sm font-medium text-ink">Frei im Zeitraum</legend>
+        <TextField
+          label="Datum"
+          type="date"
+          value={filters.date}
+          min={todayIso()}
+          onChange={(event) => onChange({ ...filters, date: event.target.value })}
+          hint={filters.date ? undefined : 'Ohne Datum gilt heute.'}
+        />
+        <div className="grid grid-cols-2 gap-3">
+          <TextField
+            label="Von"
+            type="time"
+            step={900}
+            value={filters.from}
+            onChange={(event) => {
+              const from = event.target.value;
+              onChange({ ...filters, from, to: filters.to || (from ? oneHourLater(from) : '') });
+            }}
+          />
+          <TextField
+            label="Bis"
+            type="time"
+            step={900}
+            value={filters.to}
+            onChange={(event) => onChange({ ...filters, to: event.target.value })}
+            error={window.kind === 'invalid' ? 'Das Ende muss nach dem Beginn liegen.' : undefined}
+          />
+        </div>
+        {window.kind === 'incomplete' && (
+          <p className="text-sm text-ink-2">
+            Wähle Beginn und Ende, dann zeigt die Liste nur Räume, die in dieser Zeit frei sind.
+          </p>
+        )}
+      </fieldset>
+
+      <TextField
+        label="Sitzplätze mindestens"
+        type="number"
+        inputMode="numeric"
+        min={1}
+        value={filters.minSeats ?? ''}
+        onChange={(event) => {
+          const value = Math.floor(Number(event.target.value));
+          onChange({ ...filters, minSeats: value >= 1 ? value : null });
+        }}
+      />
+
+      {tags.length > 0 && (
+        <fieldset>
+          <legend className="mb-2 text-sm font-medium text-ink">Ausstattung</legend>
+          <div className="flex flex-wrap gap-2">
+            {tags.map((tag) => (
+              <Checkbox
+                key={tag.id}
+                variant="chip"
+                label={tag.name}
+                checked={filters.tagIds.includes(tag.id)}
+                onChange={(event) => toggleTag(tag.id, event.target.checked)}
+              />
+            ))}
+          </div>
+        </fieldset>
+      )}
+
+      <Checkbox
+        label="Nur barrierefreie Räume"
+        checked={filters.accessible}
+        onChange={(event) => onChange({ ...filters, accessible: event.target.checked })}
+      />
+    </form>
+  );
+}

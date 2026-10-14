@@ -754,3 +754,127 @@ und Installation als PWA in einem echten Browser.
 - Pull Requests für INT-56 und INT-57 öffnen, das Team stimmt über die neue Gestaltung ab.
 - Einmal gegen das echte Backend prüfen (`docker compose up --build`).
 - Fachseiten nach dem Entwurf: Raumdetail und Timeline (INT-22, INT-23), Verwaltung (INT-17, INT-18).
+## 2026-10-13 · Josef · INT-21 (Raumliste mit Filterleiste und Statusbadges)
+
+**Dauer:** ca. 2 h · **Branch:** wj5336/int-21-frontend-raumliste-mit-filterleiste-und-statusbadges · **Commits/PR:** ein Commit auf dem Branch, noch nicht gepusht, kein PR
+**KI:** Claude Code (Opus 5.5), lokaler Skill `frontend-design`
+
+**Ziel:** Startseite nach dem Login für den Zwischenstand am 14.10.: Raumliste mit Filtern, Statusbadges, Lade- und Leerzustand, Polling.
+
+**Gemacht:**
+- `pages/RoomsPage.tsx` neu: Raumliste über `GET /api/v1/rooms`, Filter in der URL, Polling alle 15 s plus Refetch bei Fenster-Fokus (TanStack Query), Lade-, Leer- und Fehlerzustand, Trefferzahl als Live-Region.
+- `rooms/`: `roomFilters.ts` (URL lesen/schreiben, API-Parameter, Zeitfenster), `RoomFilterForm.tsx`, `RoomCard.tsx` (mit Skeleton), `roomTime.ts`; `api/rooms.ts` (Typen, Abrufe für Räume, Gebäude, Tags).
+- Handy: Filter im `Sheet` hinter der Schaltfläche „Filter“; Desktop: Seitenspalte, Karten ab 1024 px zweispaltig.
+- Auf Wunsch von Josef nachgezogen: Liste als aufklappbare Bereiche Gebäude → Stockwerke → Räume (`rooms/RoomGroups.tsx`), zu Beginn alles zugeklappt, dazu die Schaltflächen „Alle aufklappen“ und „Alle zuklappen“.
+- Neue Basiskomponenten `ui/SelectField.tsx` und `ui/Checkbox.tsx`; Platzhalterseite `pages/RoomDetailPage.tsx` unter `/raeume/:roomId` als Ziel der Karten.
+- Tests: `roomFilters.test.ts` (8), `roomTime.test.ts` (3), `RoomsPage.test.tsx` (16); `test/fakeApi.ts` um Gebäude, Tags und Raumsuche erweitert.
+- Doku: TASKS.md (INT-21, Hinweise bei INT-22 und INT-55), README (Abschnitt „Raumliste und Filter-Links“), `docs/design/README.md` (zwei neue Komponenten).
+
+**Entscheidungen:**
+- Gestaltung nach dem vorhandenen Design-System (`docs/design/README.md`), keine neuen Farben oder Schriften. In CLAUDE.md eingetragen: nein.
+- Gruppierung Gebäude → Stockwerke → Räume als aufklappbare Bereiche, zu Beginn zugeklappt, mit „Alle aufklappen“/„Alle zuklappen“ – Josef. Zustand nicht gespeichert: Annahme der KI. In CLAUDE.md eingetragen: nein.
+- Annahmen der KI, noch **nicht** im Team bestätigt (stehen in TASKS.md bei INT-21): Filter am Handy im Sheet; deutsche URL-Parameter; `size=100` ohne Seitennavigation; keine Sortierauswahl; Platzhalter-Route `/raeume/:roomId`. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- `git pull` in der KI-Shell nicht möglich (Gitea fragt nach Zugangsdaten); gearbeitet auf lokalem `main`-Stand ccc0a09.
+- `frontend/node_modules` fehlte, `npm ci` nötig.
+- Die API liefert nur die nächste Buchung nach jetzt; „Belegt bis …“ ist damit nicht darstellbar (Hinweis in TASKS.md).
+- `<output>` hat die ARIA-Rolle `status`; in Tests deshalb nicht als Hilfselement neben der Live-Region verwenden.
+- Bestehende Warnung in der Konsole beim Öffnen des `Sheet` (Ref an `Scrim`), bei INT-55 notiert, nicht geändert.
+- Prettier meldet auf Windows viele bestehende Dateien (Zeilenenden CRLF); nur die eigenen Dateien formatiert.
+
+**KI-Einsatz:**
+- Wofür: gesamte Umsetzung (Komponenten, Filterlogik, Tests), Prüfung im eingebetteten Browser gegen das Backend im Docker-Stack, TASKS/SESSIONS/README.
+- Selbst geprüft/angepasst: noch offen – Josef liest Code und diesen Eintrag vor dem Commit gegen.
+
+**Getestet:** `tsc -b`, `npm run lint`, `npm test` (47 Tests grün, 27 neu), `npm run build`, `npm run check:contrast` grün. Im eingebetteten Browser mit Demo-Daten (Nutzerin Lena): Liste, Filter-Link mit allen Parametern, leerer Zustand, Handy 375 px mit Sheet, hell/dunkel, Bereiche zu- und aufklappen, Tastatur bis zur ersten Karte (vor der Gruppierung geprüft), Polling nach 15–16 s. Nicht getestet: echtes Handy, Safari/iOS, Screenreader, reduzierte Bewegung, Rolle Student im Browser, Status Reserviert/Belegt gegen das echte Backend (nur Vitest mit Testdaten), Fenster-Fokus im Browser (nur Vitest), mehr als 100 Räume.
+
+**Nächste Schritte:**
+- Josef: Code gegenlesen, `git pull`, committen (`Part of INT-21: …`), pushen, PR anlegen; Annahmen im Review bestätigen.
+- INT-22 füllt die Platzhalterseite `/raeume/:roomId`.
+
+---
+
+## 2026-10-14 · Josef · INT-21 (Nacharbeit: Aufklappen beim Filtern, Review-Antworten)
+
+**Dauer:** ca. 0,5 h · **Branch:** wj5336/int-21-frontend-raumliste-mit-filterleiste-und-statusbadges · **Commits/PR:** Folge-Commit zu c0662f1, PR offen
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Treffer nach dem Filtern sofort sichtbar machen und die Antworten aus dem Review im Repo festhalten.
+
+**Gemacht:**
+- Beim Filtern ist alles aufgeklappt, ohne Filter alles zu (`isFiltering` in `rooms/roomFilters.ts`, `defaultExpanded` in `rooms/RoomGroups.tsx`, `key={apiQuery}` in `pages/RoomsPage.tsx`); 4 neue Tests.
+- Ein Versuch, den Badge bei Zeitfilter auf den Status im Zeitfenster umzustellen, wurde verworfen und der Branch auf c0662f1 zurückgesetzt: Mit Zeitfilter liefert die API ohnehin nur freie Räume.
+- Antworten von Maksym aus dem PR in TASKS.md eingetragen (INT-21), Folgepunkte bei INT-19 (Limit 100) und INT-30 („Belegt bis …“) notiert; INT-21 auf 🔵 Review.
+
+**Entscheidungen:**
+- Von Maksym im PR: Filter am Handy im Sheet; bei aktivem Filter aufklappen; Aufklapp-Zustand nicht speichern; Limit 100 vorerst; „Belegt bis …“ mit INT-30; Pfad `/raeume/:roomId` für INT-22. In CLAUDE.md eingetragen: nein (Story-Details, stehen in TASKS.md).
+- Status bleibt 🔵 Review, bis der PR gemergt ist (CLAUDE.md, Regeln für den Status) – Josef.
+
+**Probleme / Erkenntnisse:**
+- Mit Zeitfilter ist jeder Treffer im Zeitfenster frei; ein eigener Badge für das Zeitfenster bringt deshalb nichts.
+
+**KI-Einsatz:**
+- Wofür: Aufklappen beim Filtern samt Tests, Pflege von TASKS.md, SESSIONS.md, README.
+- Selbst geprüft/angepasst: Badge-Änderung selbst verworfen und Branch zurückgesetzt; Review durch Maksym.
+
+**Getestet:** `tsc -b`, `npm run lint`, `npm test` (51 Tests grün, 4 neu), `npm run build`. Nicht getestet: Aufklappen beim Filtern im Browser (Stack war gestoppt); Maksyms Prüfung bezog sich auf c0662f1 ohne diese Änderung.
+
+**Nächste Schritte:**
+- Folge-Commit pushen, PR mergen, danach INT-21 auf ✅ (TASKS.md und Linear).
+---
+
+## 2026-10-14 · Julian · INT-56 (main mit INT-21 gemergt)
+
+**Dauer:** ca. 0,5 h · **Branch:** aj8725/int-56-frontend-login-nacharbeiten-und-ui-grundlage-harten · **Commits/PR:** Merge-Commit, PR #23
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** PR #23 wieder mergebar machen, nachdem Josefs Raumliste (INT-21) auf main ist.
+
+**Gemacht:**
+- `origin/main` in den Branch gemergt. Konflikte gelöst: `App.tsx` (Route `/raeume/:roomId` übernommen), `RoomsPage.tsx` (Josefs Raumliste), `test/fakeApi.ts` (Raumdaten und Raumsuche von main, Overrides für Fehlerfälle aus INT-56; Handler bekommen jetzt ein `URL`-Objekt), `docs/design/README.md` (Zeilen für `SelectField` und `Checkbox` ergänzt).
+- Seitentitel für die Raumdetails: `navigation.ts` kennt Unterseiten (`pages`), `/raeume/:roomId` heißt „Raumdetails“ und gehört zum Bereich Räume; vorher stand dort „Seite nicht gefunden“. 2 Testfälle dazu.
+
+**Entscheidungen:**
+- Override `other` greift vor Gebäuden, Tags und Raumsuche, damit Fehlerfall-Tests weiter für alle übrigen Pfade gelten – Julian.
+
+**Probleme / Erkenntnisse:**
+- Lokaler Build schlug fehl, weil `node_modules` noch die Schrift aus dem INT-57-Branch hatte; `npm install` nach dem Branchwechsel behebt das.
+
+**KI-Einsatz:**
+- Wofür: Konflikte lösen, Seitentitel, Tests.
+- Selbst geprüft/angepasst: Ergebnis jedes Konflikts gegen beide Seiten gelesen.
+
+**Getestet:** `tsc -b`, `npm run lint`, `npm test` (196 grün), `npm run build`, `npm run check:contrast`. Nicht getestet: Raumliste gegen das echte Backend (Docker fehlt noch).
+
+**Nächste Schritte:**
+- PR #23 reviewen und mergen; danach INT-57 (PR #24) mit main abgleichen und Josefs Raumliste an die neuen Bausteine anpassen.
+---
+
+## 2026-10-14 · Julian · INT-57 (INT-56 und INT-21 gemergt, Raumliste im neuen Look)
+
+**Dauer:** ca. 1 h · **Branch:** aj8725/int-57-frontend-neue-gestaltung-leitsystem-hell-mci-bezug-fur · **Commits/PR:** Merge-Commit, PR #24
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** PR #24 wieder mergebar machen und Josefs Raumliste (INT-21) an die Bausteine aus INT-57 anpassen.
+
+**Gemacht:**
+- INT-56-Branch (enthält main mit INT-21) gemergt. Konflikte: `navigation.ts` (Unterseiten aus INT-56 mit Header-Titeln aus INT-57 verbunden), `RoomsPage.tsx` (Josefs Liste mit `PageTitle`), `docs/design/README.md` (Zeilen für `SelectField` und `Checkbox` im Ton von INT-57).
+- Raumliste im Leitsystem-Look: Datum und Uhrzeit im Titelblock, am Handy „Filter“ daneben; Raum- und Gebäudenamen in der Schildstimme; Ausstattung als eckige Marken; `SelectField` und `Checkbox` wie `TextField` (44/48 px, `line-strong`, gemeinsamer Fokusrahmen, Radius 4 px).
+- Raumdetails: Titel „Raumdetails“ im Header, „Räume“ bleibt in Header und Tab-Leiste markiert.
+- `Scrim` mit `forwardRef`: die Warnung beim Öffnen des Sheets (von Josef am 13.10. notiert) ist weg; neuer Test `ui/Sheet.test.tsx`, der mit dem alten `Scrim` fehlschlägt.
+
+**Entscheidungen:**
+- Karten bleiben vorerst; Zeilen mit Tagesspur aus dem Entwurf kommen mit INT-22/INT-23, sobald die API die Buchungen des Tages liefert – Julian.
+
+**Probleme / Erkenntnisse:**
+- Die Uhr im Titelblock muss per CSS (`hidden md:block`) ausgeblendet werden, nicht per `useMediaQuery`, sonst fehlt sie beim ersten Rendern und der Test für den Tageswechsel schlägt fehl.
+
+**KI-Einsatz:**
+- Wofür: Konflikte, Anpassung der Raumliste, Scrim-Fix, Tests, Sichtprüfung im Browser.
+- Selbst geprüft/angepasst: Schriftgrößen nach der Sichtprüfung verkleinert (lange Raumnamen brachen in zwei Spalten um).
+
+**Getestet:** `tsc -b`, `npm run lint`, `npm test` (279 grün), `npm run build`, `npm run check:contrast`; Raumliste, Filter-Sheet und Raumdetails im Browser bei 1024 px und 375 px gegen einen lokalen API-Ersatz. Nicht getestet: echtes Backend, Safari, echte Handys.
+
+**Nächste Schritte:**
+- PR #23 mergen, danach PR #24 (Teamentscheid zum Look nötig).

@@ -1,7 +1,7 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { cn } from '@/lib/cn';
 import { useAuth } from '@/auth/useAuth';
-import { navItemsFor } from '@/navigation';
+import { areaFor, navItemsFor } from '@/navigation';
 
 /**
  * Tab-Leiste am Handy: weiß mit Haarlinie, je Tab ein Icon über dem Text. Den aktiven Bereich
@@ -12,6 +12,8 @@ import { navItemsFor } from '@/navigation';
 export function TabBar() {
   const { user } = useAuth();
   const navItems = navItemsFor(user?.role);
+  // Auf Unterseiten (Raumdetails) bleibt der Bereich markiert, zu dem sie gehören
+  const current = areaFor(useLocation().pathname);
 
   return (
     <nav
@@ -35,7 +37,7 @@ export function TabBar() {
                   // Der Balken ist der Rahmen eines ::before: so bleibt der Inhalt in beiden
                   // Zuständen mittig, und im Kontrastmodus (forced-colors) ist er nur am aktiven
                   // Tab zu sehen
-                  isActive
+                  isActive || current?.to === to
                     ? 'font-semibold text-ink before:absolute before:inset-x-0 before:top-0 before:border-t-[3px] before:border-accent'
                     : 'font-medium text-ink-2',
                 )

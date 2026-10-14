@@ -213,6 +213,19 @@ describe('App', () => {
       expect(within(tabBar).getByRole('link', { current: 'page' })).toHaveTextContent('Räume');
     });
 
+    it('hebt auf den Raumdetails „Räume“ hervor, meldet es aber nicht als aktuelle Seite', async () => {
+      renderAt('/raeume/12', tokenFor('USER'));
+
+      const header = await screen.findByRole('banner');
+      const tabBar = screen.getByRole('navigation', { name: 'Bereiche' });
+      for (const nav of [within(header), within(tabBar)]) {
+        const rooms = nav.getByRole('link', { name: 'Räume' });
+        expect(rooms).toHaveClass('font-semibold');
+        expect(rooms).not.toHaveAttribute('aria-current');
+        expect(nav.getByRole('link', { name: /Buchungen/ })).toHaveClass('font-medium');
+      }
+    });
+
     it('meldet bei einem 401 in laufender Sitzung ab, sagt warum und führt nach dem Anmelden zurück', async () => {
       const user = userEvent.setup();
       // Jeder Datenabruf wird abgelehnt, z. B. weil das Token abgelaufen ist
@@ -420,6 +433,7 @@ describe('App', () => {
     it.each<[string, Role, string]>([
       ['/', 'USER', 'Räume'],
       ['/buchungen', 'USER', 'Meine Buchungen'],
+      ['/raeume/12', 'STUDENT', 'Raumdetails'],
       ['/verwaltung', 'ADMIN', 'Verwaltung'],
       ['/statistik', 'ADMIN', 'Statistik'],
       ['/gibt-es-nicht', 'USER', 'Seite nicht gefunden'],
@@ -546,6 +560,7 @@ describe('pageTitleFor', () => {
     ['/verwaltung/gebaeude', 'Verwaltung'],
     ['/statistik', 'Statistik'],
     ['/login', 'Anmelden'],
+    ['/raeume/12', 'Raumdetails'],
     ['/buchungen/7', 'Seite nicht gefunden'],
     ['/gibt-es-nicht', 'Seite nicht gefunden'],
   ])('nennt %s „%s“', (pathname, title) => {
@@ -584,6 +599,7 @@ describe('headerTitleFor', () => {
     ['/buchungen', 'Buchungen'],
     ['/verwaltung/gebaeude', 'Verwaltung'],
     ['/statistik', 'Statistik'],
+    ['/raeume/12', 'Raumdetails'],
     ['/buchungen/7', 'Nicht gefunden'],
     ['/gibt-es-nicht', 'Nicht gefunden'],
   ])('nennt %s im Header am Handy „%s“', (pathname, title) => {

@@ -14,11 +14,19 @@ export interface NavItem {
   end?: boolean;
   /** Nur für diese Rollen sichtbar; leer = alle Angemeldeten. */
   roles?: Role[];
+  /** Unterseiten mit eigenem Titel, die zum Bereich gehören (Rechte wie der Bereich). */
+  pages?: { route: string; title: string }[];
 }
 
 /** Hauptbereiche. Verwaltung und Statistik nur für Admins (CLAUDE.md, Rollenmodell). */
 export const navItems: NavItem[] = [
-  { to: '/', label: 'Räume', icon: DoorClosed, end: true },
+  {
+    to: '/',
+    label: 'Räume',
+    icon: DoorClosed,
+    end: true,
+    pages: [{ route: '/raeume/:roomId', title: 'Raumdetails' }],
+  },
   { to: '/buchungen', label: 'Meine Buchungen', shortLabel: 'Buchungen', icon: Calendar },
   {
     to: '/verwaltung',
@@ -46,13 +54,21 @@ export function navItemsFor(role: Role | undefined): NavItem[] {
  * damit sie zum selben Ergebnis kommen wie die Routen in App.tsx.
  */
 export function areaFor(pathname: string): NavItem | undefined {
-  let path = pathname;
+  const path = decoded(pathname);
+  return navItems.find(
+    (item) =>
+      matchPath(item.route ?? item.to, path) ||
+      item.pages?.some((page) => matchPath(page.route, path)),
+  );
+}
+
+function decoded(pathname: string): string {
   try {
-    path = decodeURI(pathname);
+    return decodeURI(pathname);
   } catch {
     // ungültige Kodierung: unverändert vergleichen
+    return pathname;
   }
-  return navItems.find((item) => matchPath(item.route ?? item.to, path));
 }
 
 const APP_NAME = 'MCI Raumbuchung';
@@ -77,7 +93,9 @@ function pageFor(pathname: string, role?: Role, serverDown = false): PageName {
   if (!area) return NOT_FOUND;
   // Ohne Rolle (Prüfung läuft noch) bleibt es beim Namen des Bereichs.
   if (role && !canSee(area, role)) return { label: 'Kein Zugriff' };
-  return area;
+  const path = decoded(pathname);
+  const page = area.pages?.find((sub) => matchPath(sub.route, path));
+  return page ? { label: page.title } : area;
 }
 
 /** Titel der Seite hinter einem Pfad: die Hauptüberschrift. */
