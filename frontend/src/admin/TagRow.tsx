@@ -1,0 +1,200 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Lock } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { toast } from 'sonner';
+import { ApiError } from '@/api/client';
+import { renameTag } from '@/api/admin';
+import type { Tag } from '@/api/rooms';
+import {
+  refreshTagData,
+  tagActionId,
+  tagErrorText,
+  tagsKey,
+  usageLabel,
+  validateTagName,
+  type TagErrorText,
+  type TagUsage,
+  type UsageStatus,
+} from '@/admin/tags';
+import { Button } from '@/components/ui/Button';
+import { Notice } from '@/components/ui/Notice';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { TextField } from '@/components/ui/TextField';
+
+interface TagRowProps {
+  tag: Tag;
+  usage: TagUsage;
+  usageStatus: UsageStatus;
+  onRename: () => void;
+  onDelete: () => void;
+}
+
+/**
+ * Eine Zeile der Liste: Name, darunter in wie vielen Räumen der Tag steckt, rechts die Aktionen.
+ * Vordefinierte Tags haben keine Aktionen; an ihrer Stelle steht der Grund (Schloss und Text).
+ * Am Handy rücken die Aktionen unter den Namen und teilen sich die Breite.
+ */
+export function TagRow({ tag, usage, usageStatus, onRename, onDelete }: TagRowProps) {
+  return (
+    <li className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line py-3">
+      <div className="min-w-0 flex-[1_1_14rem]">
+        <p className="text-base font-semibold wrap-break-word text-ink">{tag.name}</p>
+        {usageStatus === 'success' && (
+          <p className="tnum text-meta text-ink-2">{usageLabel(usage)}</p>
+        )}
+        {usageStatus === 'pending' && <Skeleton className="mt-1 h-3.5 w-24" />}
+      </div>
+      {tag.predefined ? (
+        <p className="flex items-center gap-1.5 text-sm text-ink-2 md:min-h-11">
+          <Lock className="size-4 shrink-0" aria-hidden />
+          Vordefiniert, nicht änderbar
+        </p>
+      ) : (
+        <div className="flex w-full gap-2 md:w-auto">
+          {/* Name mit Tag, damit Screenreader in der Liste wissen, welche Zeile gemeint ist */}
+          <Button
+            id={tagActionId(tag.id, 'rename')}
+            variant="secondary"
+            aria-label={`${tag.name} umbenennen`}
+            onClick={onRename}
+            className="flex-1 md:flex-none"
+          >
+            Umbenennen
+          </Button>
+          <Button
+            id={tagActionId(tag.id, 'delete')}
+            variant="danger"
+            aria-label={`${tag.name} löschen`}
+            onClick={onDelete}
+            className="flex-1 md:flex-none"
+          >
+            Löschen
+          </Button>
+        </div>
+      )}
+    </li>
+  );
+}
+
+interface TagEditRowProps {
+  tag: Tag;
+  /** Bearbeiten beenden; `focusId` bekommt danach den Fokus (Schaltfläche oder Überschrift). */
+  onDone: (focusId?: string) => void;
+}
+
+/**
+ * Dieselbe Zeile im Bearbeiten: das Feld mit dem bisherigen Namen, „Speichern“ und „Abbrechen“.
+ * Escape bricht ab. Der Fokus springt beim Öffnen ins Feld und danach zurück auf „Umbenennen“.
+ * Ein unveränderter Name schließt ohne Anfrage.
+ */
+export function TagEditRow({ tag, onDone }: TagEditRowProps) {
+  const queryClient = useQueryClient();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [name, setName] = useState(tag.name);
+  const [error, setError] = useState<TagErrorText>({});
+
+  useEffect(() => {
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  }, []);
+
+  const rename = useMutation({
+    mutationFn: (value: string) => renameTag(tag.id, value),
+    onSuccess: (renamed) => {
+      queryClient.setQueryData<Tag[]>(tagsKey, (old) =>
+        old?.map((entry) => (entry.id === renamed.id ? renamed : entry)),
+      );
+      refreshTagData(queryClient, { rooms: true });
+      toast.success('Tag umbenannt', {
+        description: `„${tag.name}“ heißt jetzt „${renamed.name}“.`,
+      });
+      onDone(tagActionId(tag.id, 'rename'));
+    },
+    onError: (failure, value) => {
+      // Gelöscht, während das Feld offen war: die Zeile verschwindet, der Hinweis kommt als Toast
+      if (failure instanceof ApiError && failure.status === 404) {
+        refreshTagData(queryClient, { rooms: true });
+        toast.error(tagErrorText(failure, 'rename', value).notice ?? 'Tag nicht gefunden');
+        onDone();
+        return;
+      }
+      const text = tagErrorText(failure, 'rename', value);
+      setError(text);
+      if (text.field) inputRef.current?.focus();
+    },
+  });
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (rename.isPending) return;
+    const invalid = validateTagName(name);
+    if (invalid) {
+      setError({ field: invalid });
+      inputRef.current?.focus();
+      return;
+    }
+    const value = name.trim();
+    if (value === tag.name) {
+      onDone(tagActionId(tag.id, 'rename'));
+      return;
+    }
+    setError({});
+    rename.mutate(value);
+  }
+
+  return (
+    <li className="border-t border-line py-3">
+      <form
+        onSubmit={submit}
+        noValidate
+        aria-label={`${tag.name} umbenennen`}
+        className="flex flex-col gap-3"
+      >
+        <div className="flex flex-col gap-3 md:flex-row md:items-start">
+          <TextField
+            ref={inputRef}
+            label={`Neuer Name für „${tag.name}“`}
+            error={error.field}
+            value={name}
+            autoComplete="off"
+            onChange={(event) => {
+              setName(event.target.value);
+              if (error.field || error.notice) setError({});
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                onDone(tagActionId(tag.id, 'rename'));
+              }
+            }}
+            className="md:w-80"
+          />
+          {/* Ab 768 px neben dem Feld, um Beschriftung und Abstand nach unten gerückt */}
+          <div className="flex gap-2 md:mt-6.5">
+            <Button
+              type="submit"
+              variant="secondary"
+              loading={rename.isPending}
+              loadingLabel="Wird gespeichert"
+              className="flex-1 md:flex-none"
+            >
+              Speichern
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => onDone(tagActionId(tag.id, 'rename'))}
+              className="flex-1 md:flex-none"
+            >
+              Abbrechen
+            </Button>
+          </div>
+        </div>
+        {error.notice && (
+          <Notice variant="danger" role="alert">
+            {error.notice}
+          </Notice>
+        )}
+      </form>
+    </li>
+  );
+}

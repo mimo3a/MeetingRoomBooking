@@ -13,6 +13,12 @@ export interface DialogProps {
   /** Aktionen; die bestätigende Aktion steht rechts bzw. am Handy oben. */
   actions: ReactNode;
   className?: string;
+  /**
+   * Fokus nach dem Schließen (Radix `onCloseAutoFocus`). Der Dialog wird ohne Radix-Auslöser
+   * geöffnet; ohne diesen Handler landet der Fokus danach auf `body`. Der Handler ruft
+   * `event.preventDefault()` und fokussiert selbst.
+   */
+  onCloseAutoFocus?: (event: Event) => void;
 }
 
 /**
@@ -29,6 +35,7 @@ export function Dialog({
   children,
   actions,
   className,
+  onCloseAutoFocus,
 }: DialogProps) {
   const reduceMotion = useReducedMotion() ?? false;
   const hidden = reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 };
@@ -40,7 +47,7 @@ export function Dialog({
           <DialogPrimitive.Portal forceMount>
             <Scrim />
             <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
-              <DialogPrimitive.Content asChild forceMount>
+              <DialogPrimitive.Content asChild forceMount onCloseAutoFocus={onCloseAutoFocus}>
                 <motion.div
                   role="alertdialog"
                   className={cn(

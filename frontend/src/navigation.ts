@@ -34,6 +34,8 @@ export const navItems: NavItem[] = [
     label: 'Verwaltung',
     icon: Settings2,
     roles: ['ADMIN'],
+    // Wie die Routen in pages/AdminPage.tsx; „Gebäude & Räume“ ist die Startseite /verwaltung
+    pages: [{ route: '/verwaltung/tags', title: 'Tags' }],
   },
   { to: '/statistik', label: 'Statistik', icon: BarChart3, roles: ['ADMIN'] },
 ];
@@ -95,7 +97,11 @@ function pageFor(pathname: string, role?: Role, serverDown = false): PageName {
   if (role && !canSee(area, role)) return { label: 'Kein Zugriff' };
   const path = decoded(pathname);
   const page = area.pages?.find((sub) => matchPath(sub.route, path));
-  return page ? { label: page.title } : area;
+  if (page) return { label: page.title };
+  // Ein Bereich mit eigenen Routen darunter (`route` mit /*) kennt dort nur seine Startseite und
+  // die eingetragenen Unterseiten; jede andere Adresse zeigt „Seite nicht gefunden“ (AdminPage)
+  if (area.route && !matchPath(area.to, path)) return NOT_FOUND;
+  return area;
 }
 
 /** Titel der Seite hinter einem Pfad: die Hauptüberschrift. */

@@ -878,3 +878,40 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - PR #23 mergen, danach PR #24 (Teamentscheid zum Look nötig).
+---
+
+## 2026-10-14 · Julian · INT-18 (Tag-Verwaltung im Admin-Bereich)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-18-frontend-tag-verwaltung-im-admin-bereich · **Commits/PR:** Commit „Fixes INT-18“, kein PR (nicht gepusht)
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Admin-Seite „Tags“ mit Liste, Anlegen, Umbenennen und Löschen (vordefinierte nur lesbar), Rückfrage vor dem Löschen mit der Zahl der betroffenen Räume; dazu die Verwaltung als Rahmen mit Unterseiten.
+
+**Gemacht:**
+- Verwaltung mit Unterseiten: Routen in `pages/AdminPage.tsx` (`/verwaltung` = Gebäude & Räume als Platzhalter für INT-17, `/verwaltung/tags`, sonst „Seite nicht gefunden“), Rahmen `admin/AdminSection.tsx` mit neuem Baustein `components/SubNav.tsx`, Titel „Tags“ in `navigation.ts`.
+- Seite „Tags“: `admin/TagsPage.tsx`, `TagCreateForm.tsx`, `TagRow.tsx` (Zeile und Umbenennen in der Zeile), `DeleteTagDialog.tsx`, Hilfen in `admin/tags.ts` (Prüfung des Namens, Zählung, Fehlertexte, Abfrageschlüssel), API in `api/admin.ts`.
+- Raumzahl aus `GET /admin/rooms` (alle Räume inkl. deaktivierter), weil das Löschen den Tag aus genau diesen Räumen entfernt; ohne diese Liste sagt die Seite, dass die Zahl fehlt.
+- `ui/Dialog.tsx`: Prop `onCloseAutoFocus`, damit der Fokus nach dem Dialog nicht auf `body` fällt.
+- Tests: `admin/tags.test.ts`, `admin/TagsPage.test.tsx`, `pages/AdminPage.test.tsx`, Titel in `App.test.tsx`; Testbackend `test/fakeAdminApi.ts` (Speicher je Test).
+- Doku: TASKS.md (INT-18, Notizen bei INT-16, INT-17, INT-56, INT-57), `docs/design/README.md` (Zeile `SubNav`, Satz bei `Dialog`).
+
+**Entscheidungen:**
+- Vordefinierte Tags nur lesbar im Frontend, wie das Kriterium sagt; das Backend erlaubt das Umbenennen weiter (Notiz bei INT-16) – Annahme der KI aus dem Kriterium. In CLAUDE.md eingetragen: nein.
+- Anlegen über ein Feld über der Liste, Umbenennen in der Zeile statt im Sheet; Löschen mit „Behalten“ als harmloser Aktion – Annahme der KI. In CLAUDE.md eingetragen: nein.
+- Unbekannte Adressen unter `/verwaltung` zeigen „Seite nicht gefunden“ (vorher die Verwaltung); die Titel in `navigation.ts` folgen dem – Annahme der KI, offene Notiz aus INT-56. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Radix gibt den Fokus nach `Dialog` und `Sheet` nur an einen Radix-Auslöser zurück; ohne ihn landet er auf `body`. Für den Dialog gelöst, für das Filter-Sheet notiert (INT-57).
+- Im Browser fiel auf, was jsdom nicht zeigt: `setQueryData` rendert die Seite vor dem Ende des Bearbeitens, der Fokus nach dem Umbenennen ging verloren. Jetzt wartet er, bis die Schaltfläche wieder da ist.
+- Sonner hält Toasts modulweit und spielt sie einem neuen Toaster vor; in Tests nach jedem Fall `toast.dismiss()`.
+- Die Standardantwort in `test/fakeApi.ts` beantwortet auch `/admin/rooms` mit der Raumsuche (Seitenobjekt); `fetchAdminRooms` weist das zurück.
+
+**KI-Einsatz:**
+- Wofür: Umsetzung, Tests, Prüfung im Browser (Playwright, Chromium headless, lokaler API-Ersatz), TASKS/SESSIONS/Design-Doku.
+- Selbst geprüft/angepasst: noch offen – Julian liest Code und Eintrag vor dem Push gegen.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (332 grün, 53 neu), `npm run build`, `npm run check:contrast`, `prettier --check` der geänderten Dateien. Im Browser bei 1280, 768, 375 und 320 px gegen einen lokalen API-Ersatz: Liste, Anlegen, Umbenennen, Löschen mit Toasts, Fehler am Feld, Fokus nach jeder Aktion, kein seitliches Scrollen. Nicht getestet: echtes Backend (Docker), echte Handys, Safari/iOS, Firefox, Screenreader, reduzierte Bewegung über die Systemeinstellung, Windows-Kontrastmodus.
+
+**Nächste Schritte:**
+- Julian: Code gegenlesen, pushen, PR nach PR #24 anlegen; im Team klären, ob das Kernset auch über die API fest sein soll (INT-16).
+- INT-17 füllt `admin/FacilitiesPage.tsx` und weist Räumen Tags zu.
