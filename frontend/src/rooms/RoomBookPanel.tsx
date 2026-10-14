@@ -4,9 +4,8 @@ import { BookingSheet, type BookingDraft } from '@/booking/BookingSheet';
 import { Button } from '@/components/ui/Button';
 import type { RoomStatus } from '@/components/ui/StatusBadge';
 import { Surface } from '@/components/ui/Surface';
-import { cn } from '@/lib/cn';
 import { timeFormat } from '@/lib/time';
-import { nextOpening, openingText, type DayHours } from '@/rooms/openingHours';
+import { openingText } from '@/rooms/openingHours';
 import { timeRange } from '@/timeline/labels';
 import { isClosedNow, roomNow, SPONTANEOUS_MIN_MINUTES, type RoomNow } from '@/timeline/roomNow';
 import type { TimelineRowInput } from '@/timeline/slots';
@@ -24,7 +23,6 @@ function describeNow(
   status: RoomStatus,
   state: RoomNow | null,
   todayState: 'pending' | 'error' | 'ready',
-  week: (DayHours | null)[] | null,
   now: Date,
 ): { text: string; hint?: string } {
   if (!state) {
@@ -42,10 +40,9 @@ function describeNow(
 
   const later = 'Eine freie Zeit wählst du im Wochenplan.';
   if (isClosedNow(status, state)) {
-    const opens = week ? nextOpening(week, now) : null;
     return {
-      text: opens
-        ? `Gerade geschlossen, der Raum öffnet ${openingText(opens, now)}.`
+      text: state.opensAt
+        ? `Gerade geschlossen, der Raum öffnet ${openingText(state.opensAt, now)}.`
         : 'Gerade geschlossen.',
       hint: later,
     };
@@ -62,10 +59,14 @@ function describeNow(
     return { text: `Gerade ${word} bis ${timeFormat.format(current.end)}.`, hint: later };
   }
   if (status !== 'FREE') return { text: `Gerade ${statusWord[status]}.`, hint: later };
+  if (!state.freeUntil) return { text: 'Gerade nicht frei.', hint: later };
+  // Frei, aber zu kurz: Schluss oder die nächste Buchung kommt zu bald
+  const until = timeFormat.format(state.freeUntil);
   return {
-    text: state.freeUntil
-      ? `Nur bis ${timeFormat.format(state.freeUntil)} frei, das reicht nicht für ${SPONTANEOUS_MIN_MINUTES} Minuten.`
-      : 'Gerade nicht frei.',
+    text:
+      state.freeUntil.getTime() === state.closes?.getTime()
+        ? `Der Raum schließt um ${until}, das reicht nicht mehr für ${SPONTANEOUS_MIN_MINUTES} Minuten.`
+        : `Nur bis ${until} frei, das reicht nicht für ${SPONTANEOUS_MIN_MINUTES} Minuten.`,
     hint: later,
   };
 }
@@ -78,24 +79,23 @@ function describeNow(
  */
 export function RoomBookPanel({
   room,
-  status,
   today,
+  later,
   state,
   todayState,
   onRetryToday,
-  week,
   now,
   onChooseTime,
   className,
 }: {
   room: RoomDetails;
-  status: RoomStatus;
   /** Die Zeile von heute aus der Timeline; `null`, solange sie lädt. */
   today: TimelineRowInput | null;
+  /** Die Tage danach (für die nächste freie Zeit und die nächste Öffnung). */
+  later: TimelineRowInput[];
   state: RoomNow | null;
   todayState: 'pending' | 'error' | 'ready';
   onRetryToday: () => void;
-  week: (DayHours | null)[] | null;
   now: Date;
   onChooseTime: () => void;
   className?: string;
@@ -104,13 +104,13 @@ export function RoomBookPanel({
   const textId = useId();
   const hintId = useId();
   const [draft, setDraft] = useState<BookingDraft | null>(null);
-  const ready = status === 'FREE' && Boolean(state?.spontaneous);
-  const { text, hint } = describeNow(status, state, todayState, week, now);
+  const ready = room.status === 'FREE' && Boolean(state?.spontaneous);
+  const { text, hint } = describeNow(room.status, state, todayState, now);
 
   function bookNow() {
     if (!ready || !today) return;
     // Frisch rechnen: zwischen Anzeige und Klick kann die nächste Viertelstunde begonnen haben
-    const selection = roomNow(today, new Date()).spontaneous;
+    const selection = roomNow(today, new Date(), later).spontaneous;
     if (!selection) return;
     setDraft({
       roomId: room.id,
@@ -139,16 +139,14 @@ export function RoomBookPanel({
         )}
         <div className="flex flex-col gap-2">
           {/* aria-disabled statt disabled: Ändert sich der Status beim Neuladen, während der Fokus
-              hier liegt, bliebe er sonst nicht auf der Schaltfläche */}
+              hier liegt, bliebe er sonst nicht auf der Schaltfläche. Im Kontrastmodus ersetzt der
+              Browser die Farben; dort zeigt GrayText, dass sie gerade nicht geht. */}
           <Button
             size="lg"
             fullWidth
             aria-disabled={!ready || undefined}
             aria-describedby={hint ? `${textId} ${hintId}` : textId}
-            className={cn(
-              !ready &&
-                'aria-disabled:border-transparent aria-disabled:bg-surface-2 aria-disabled:text-ink-3 aria-disabled:hover:border-transparent aria-disabled:hover:bg-surface-2 aria-disabled:active:border-transparent aria-disabled:active:bg-surface-2',
-            )}
+            className="aria-disabled:border-transparent aria-disabled:bg-surface-2 aria-disabled:text-ink-3 aria-disabled:hover:border-transparent aria-disabled:hover:bg-surface-2 aria-disabled:active:border-transparent aria-disabled:active:bg-surface-2 forced-colors:aria-disabled:forced-color-adjust-none forced-colors:aria-disabled:border-[color:GrayText] forced-colors:aria-disabled:bg-[color:Canvas] forced-colors:aria-disabled:text-[color:GrayText]"
             onClick={bookNow}
           >
             Jetzt buchen

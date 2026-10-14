@@ -30,7 +30,8 @@ const accessIcon: Record<AccessType, LucideIcon> = {
 
 /**
  * Die wichtigsten Angaben als Zeilen mit Haarlinien, wie auf den Zeichenflächen: am Handy zwei,
- * am Tablet drei Spalten, ab 1024 px eine Zeile.
+ * am Tablet drei Spalten, ab 1024 px eine Zeile. Ab dem Tablet trennt eine senkrechte Haarlinie
+ * die Spalten einer Zeile, am Handy nicht (wie gezeichnet).
  */
 export function RoomFactList({ room }: { room: RoomDetails }) {
   const facts: { term: string; value: string; numeric?: boolean }[] = [
@@ -43,8 +44,16 @@ export function RoomFactList({ room }: { room: RoomDetails }) {
   ];
   return (
     <dl className="grid grid-cols-2 border-b border-line md:grid-cols-3 lg:grid-cols-6">
-      {facts.map(({ term, value, numeric }) => (
-        <div key={term} className="min-w-0 border-t border-line py-3 pr-4">
+      {facts.map(({ term, value, numeric }, index) => (
+        <div
+          key={term}
+          className={cn(
+            'min-w-0 border-t border-line py-3 pr-4',
+            // Erste Spalte einer Zeile ohne Linie links: am Tablet jede dritte, ab 1024 px nur die erste
+            index % 3 !== 0 && 'md:border-l md:pl-6',
+            index === 3 && 'lg:border-l lg:pl-6',
+          )}
+        >
           <dt className="text-meta text-ink-2">{term}</dt>
           <dd className={cn('font-semibold wrap-break-word', numeric && 'tnum')}>{value}</dd>
         </div>
@@ -95,7 +104,7 @@ function OpeningHoursRows({ week, now }: { week: (DayHours | null)[]; now: Date 
             {group.first <= today && today <= group.last && (
               <>
                 {' '}
-                <span className="ml-1 text-meta font-semibold text-accent">heute</span>
+                <span className="text-meta font-semibold text-accent">heute</span>
               </>
             )}
           </>

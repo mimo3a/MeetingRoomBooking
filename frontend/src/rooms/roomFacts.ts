@@ -6,21 +6,22 @@ import type { AccessType, DisplayType, Orientation, RoomDetails } from '@/api/ro
  */
 
 /**
- * Zugangsart in einem Satz: was nach dem Buchen passiert und wie man hineinkommt. Codes und PINs
- * stehen nie hier, nur bei der eigenen Buchung (CLAUDE.md, „Zutritt nur für die buchende Person“).
+ * Zugangsart in zwei kurzen Sätzen: wie man hineinkommt und wie man eincheckt (ohne Check-in wird
+ * der Raum nach Beginn wieder frei). Codes und PINs stehen nie hier, nur bei der eigenen Buchung
+ * (CLAUDE.md, „Zutritt nur für die buchende Person“ und „Zugangsarten pro Raum“).
  */
 export const accessInfo: Record<AccessType, { title: string; text: string }> = {
   DIGITAL: {
     title: 'Zutritt per PIN',
-    text: 'Nach dem Buchen bekommst nur du einen PIN für die Tür; gibst du ihn dort ein, bist du auch gleich eingecheckt.',
+    text: 'Nach dem Buchen bekommst nur du einen PIN für die Tür. Gibst du ihn dort ein, bist du gleich eingecheckt.',
   },
   KEYBOX: {
     title: 'Schlüssel in der Box',
-    text: 'Nach dem Buchen siehst nur du bei deiner Buchung den Code der Schlüsselbox; leg den Schlüssel danach wieder zurück.',
+    text: 'Nach dem Buchen siehst nur du bei deiner Buchung den Code der Schlüsselbox. Checke nach Beginn in der App ein, sonst wird der Raum wieder frei, und leg den Schlüssel am Ende zurück.',
   },
   OPEN: {
     title: 'Raum ist offen',
-    text: 'Die Tür ist nicht versperrt; checke nach Beginn in der App ein, sonst wird der Raum wieder frei.',
+    text: 'Die Tür ist nicht versperrt. Checke nach Beginn in der App ein, sonst wird der Raum wieder frei.',
   },
 };
 
@@ -61,7 +62,7 @@ export function yesNo(value: boolean): string {
   return value ? 'Ja' : 'Nein';
 }
 
-/** Wer den Raum buchen darf; Students sehen nur Räume mit Student-Flag. */
+/** Wer den Raum buchen darf (CLAUDE.md, Rollenmodell); Students sehen nur Räume mit Student-Flag. */
 export function bookableByLabel(studentBookable: boolean): string {
-  return studentBookable ? 'Alle, auch Studierende' : 'Nur Mitarbeitende';
+  return studentBookable ? 'Alle, auch Studierende' : 'Lehrende und Mitarbeitende';
 }

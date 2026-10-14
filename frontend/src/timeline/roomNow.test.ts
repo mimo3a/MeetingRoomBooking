@@ -5,8 +5,29 @@ import type { TimelineBookingInput, TimelineRowInput } from '@/timeline/slots';
 // Die Tests laufen in Europe/Vienna (vite.config.ts). Beispieltag Mittwoch, 14. Oktober 2026.
 const DAY = new Date(2026, 9, 14);
 
-function at(hours: number, minutes = 0, seconds = 0): Date {
-  return new Date(2026, 9, 14, hours, minutes, seconds);
+function at(hours: number, minutes = 0, seconds = 0, ms = 0): Date {
+  return new Date(2026, 9, 14, hours, minutes, seconds, ms);
+}
+
+/** Ein Folgetag (`plus` Tage nach dem Beispieltag), geöffnet wie angegeben, mit Buchungen in Stunden. */
+function laterDay(
+  plus: number,
+  opening: [number, number] | null = [7, 22],
+  booked: [number, number][] = [],
+): TimelineRowInput {
+  const on = (hour: number) => new Date(2026, 9, 14 + plus, hour);
+  return {
+    id: `+${plus}`,
+    name: `Tag +${plus}`,
+    day: new Date(2026, 9, 14 + plus),
+    opening: opening ? { open: on(opening[0]), close: on(opening[1]) } : null,
+    bookings: booked.map(([from, to]) => ({
+      start: on(from),
+      end: on(to),
+      status: 'RESERVED' as const,
+      mine: false,
+    })),
+  };
 }
 
 function booking(
@@ -65,6 +86,16 @@ describe('roomNow', () => {
     // Kurz vor Schluss reicht es nicht mehr
     expect(roomNow(today(), at(21, 40)).spontaneous).toBeNull();
     expect(roomNow(today(), at(21, 40)).freeUntil).toEqual(at(22, 0));
+    expect(roomNow(today(), at(21, 40)).closes).toEqual(at(22, 0));
+  });
+
+  // Die Uhr der App tickt knapp nach dem Minutenwechsel; um 10:45:00,003 ist 10:45 im Raster schon
+  // vorbei. „Jetzt buchen“ blieb dann eine Minute lang aus, obwohl der Raum bis 22:00 frei war.
+  it('bietet „Jetzt buchen“ auch im Takt der Uhr zur vollen Viertelstunde an', () => {
+    const state = roomNow(today(), at(10, 45, 0, 3));
+
+    expect(state.freeUntil).toEqual(at(22, 0));
+    expect(state.spontaneous).toMatchObject({ start: at(11, 0), end: at(12, 0) });
   });
 
   it('bietet nichts an, wenn die nächste Viertelstunde schon gebucht ist', () => {
@@ -115,6 +146,34 @@ describe('roomNow', () => {
     }
     // Vor der Öffnung steht die erste freie Zeit des Tages bereit
     expect(roomNow(today(), at(6, 30)).nextFree?.start).toEqual(at(7, 0));
+  });
+
+  it('sucht die nächste freie Zeit an den Folgetagen, wenn heute nichts mehr frei ist', () => {
+    // Belegt bis Schluss; morgen bis 09:00 gebucht, danach frei
+    const state = roomNow(today([booking([10, 0], [22, 0], 'CHECKED_IN')]), at(10, 42), [
+      laterDay(1, [7, 22], [[7, 9]]),
+    ]);
+
+    expect(state.current).toMatchObject({ kind: 'occupied', end: at(22, 0) });
+    expect(state.nextFree?.start).toEqual(new Date(2026, 9, 15, 9, 0));
+    // Ohne Folgetage weiß die Seite nur, dass heute nichts mehr frei ist
+    expect(
+      roomNow(today([booking([10, 0], [22, 0], 'CHECKED_IN')]), at(10, 42)).nextFree,
+    ).toBeNull();
+  });
+
+  it('nennt die nächste Öffnung: heute vor der Öffnung, sonst am nächsten offenen Tag', () => {
+    expect(roomNow(today(), at(6, 30)).opensAt).toEqual(at(7, 0));
+    // Mittwochabend, Donnerstag zu, Freitag ab 08:00
+    const late = roomNow(today(), at(22, 15), [laterDay(1, null), laterDay(2, [8, 18])]);
+    expect(late.opensAt).toEqual(new Date(2026, 9, 16, 8, 0));
+    expect(late.nextFree?.start).toEqual(new Date(2026, 9, 16, 8, 0));
+    // Heute ganz zu: die Folgetage zählen
+    expect(roomNow(today([], null), at(10, 42), [laterDay(1)]).opensAt).toEqual(
+      new Date(2026, 9, 15, 7, 0),
+    );
+    // Offen: keine Öffnung zu nennen
+    expect(roomNow(today(), at(10, 42), [laterDay(1)]).opensAt).toBeNull();
   });
 
   it('nennt einen Raum nur geschlossen, wenn der Server ihn frei sieht und nichts läuft', () => {

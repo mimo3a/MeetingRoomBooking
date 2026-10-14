@@ -1,5 +1,6 @@
 import type { OpeningHours, Weekday } from '@/api/rooms';
-import { addDays, atMinutes, isSameDay, startOfDay } from '@/timeline/slots';
+import { timeFormat } from '@/lib/time';
+import { addDays, isSameDay, startOfDay } from '@/timeline/slots';
 
 /*
  * Öffnungszeiten als Woche für die Raumseite. Die API liefert Wochentage mit Uhrzeiten in Ortszeit
@@ -108,26 +109,22 @@ export function weekIndex(date: Date): number {
   return (date.getDay() + 6) % 7;
 }
 
-/**
- * Wann der Raum das nächste Mal öffnet: heute, wenn die Öffnung noch kommt, sonst am nächsten
- * geöffneten Tag. `null`, wenn er an keinem Tag der Woche öffnet.
- */
-export function nextOpening(week: (DayHours | null)[], now: Date): Date | null {
-  const today = startOfDay(now);
-  for (let offset = 0; offset <= 7; offset += 1) {
-    const day = addDays(today, offset);
-    const hours = week[weekIndex(day)];
-    if (!hours) continue;
-    const opens = atMinutes(day, hours.open);
-    if (opens.getTime() > now.getTime()) return opens;
-  }
-  return null;
+/** „heute“, „morgen“ oder der Wochentag: ein Tag der kommenden Woche, von `now` aus gesehen. */
+function dayWord(date: Date, now: Date): string {
+  if (isSameDay(date, now)) return 'heute';
+  if (isSameDay(date, addDays(startOfDay(now), 1))) return 'morgen';
+  return dayName(weekIndex(date));
 }
 
-/** „heute um 07:00“, „morgen um 07:00“, „am Montag um 07:00“. */
+/** „heute um 07:00“, „morgen um 07:00“, „am Montag um 07:00“ (für „öffnet …“). */
 export function openingText(opens: Date, now: Date): string {
-  const time = clockText(opens.getHours() * 60 + opens.getMinutes());
-  if (isSameDay(opens, now)) return `heute um ${time}`;
-  if (isSameDay(opens, addDays(startOfDay(now), 1))) return `morgen um ${time}`;
-  return `am ${dayName(weekIndex(opens))} um ${time}`;
+  const day = dayWord(opens, now);
+  const time = timeFormat.format(opens);
+  return day === 'heute' || day === 'morgen' ? `${day} um ${time}` : `am ${day} um ${time}`;
+}
+
+/** „12:00“ heute, sonst „morgen um 07:00“ oder „Montag um 07:00“ (für „Frei ab …“). */
+export function laterText(date: Date, now: Date): string {
+  const time = timeFormat.format(date);
+  return isSameDay(date, now) ? time : `${dayWord(date, now)} um ${time}`;
 }

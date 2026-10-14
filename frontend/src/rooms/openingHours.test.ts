@@ -3,7 +3,7 @@ import {
   daysLabel,
   groupWeek,
   hoursLabel,
-  nextOpening,
+  laterText,
   openingText,
   parseTime,
   weekHours,
@@ -57,17 +57,19 @@ describe('openingHours', () => {
     ]);
   });
 
-  it('weiß, wann der Raum das nächste Mal öffnet', () => {
-    const week = weekHours([], building);
-    // Mittwoch früh: heute; Mittwoch spät: morgen; Samstag spät: am Montag (Sonntag zu)
-    const wednesdayEarly = new Date(2026, 9, 14, 6, 30);
-    const wednesdayLate = new Date(2026, 9, 14, 22, 15);
-    const saturdayLate = new Date(2026, 9, 17, 19, 0);
+  it('nennt eine kommende Zeit mit heute, morgen oder dem Wochentag', () => {
+    const wednesday = new Date(2026, 9, 14, 22, 15);
+    const sameDay = new Date(2026, 9, 14, 23, 0);
+    const thursday = new Date(2026, 9, 15, 7, 0);
+    const monday = new Date(2026, 9, 19, 7, 0);
 
-    expect(nextOpening(week, wednesdayEarly)).toEqual(new Date(2026, 9, 14, 7, 0));
-    expect(openingText(nextOpening(week, wednesdayEarly)!, wednesdayEarly)).toBe('heute um 07:00');
-    expect(openingText(nextOpening(week, wednesdayLate)!, wednesdayLate)).toBe('morgen um 07:00');
-    expect(openingText(nextOpening(week, saturdayLate)!, saturdayLate)).toBe('am Montag um 07:00');
-    expect(nextOpening(weekHours([], []), wednesdayEarly)).toBeNull();
+    // „öffnet …“
+    expect(openingText(sameDay, wednesday)).toBe('heute um 23:00');
+    expect(openingText(thursday, wednesday)).toBe('morgen um 07:00');
+    expect(openingText(monday, wednesday)).toBe('am Montag um 07:00');
+    // „Frei ab …“: heute nur die Uhrzeit
+    expect(laterText(sameDay, wednesday)).toBe('23:00');
+    expect(laterText(thursday, wednesday)).toBe('morgen um 07:00');
+    expect(laterText(monday, wednesday)).toBe('Montag um 07:00');
   });
 });

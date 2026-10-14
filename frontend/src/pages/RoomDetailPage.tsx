@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { CloudOff, DoorClosed } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
-import { lazy, Suspense, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { fetchBuildings, fetchRoom } from '@/api/rooms';
@@ -19,16 +19,17 @@ import { roomsListPath } from '@/rooms/roomFilters';
 import { RoomStatusNow } from '@/rooms/RoomStatusNow';
 import { roomDayRows } from '@/timeline/fromApi';
 import { splitRoomName } from '@/timeline/labels';
+import { RoomSchedule } from '@/timeline/RoomSchedule';
 import { roomNow } from '@/timeline/roomNow';
 import { isoDate } from '@/timeline/slots';
 
-// Die Timeline lädt mit der Seite nach, nicht schon mit der Startseite
-const RoomSchedule = lazy(() =>
-  import('@/timeline/RoomSchedule').then((module) => ({ default: module.RoomSchedule })),
-);
-
-/** Status und Belegung von heute so oft wie die Raumliste (CLAUDE.md: Polling 10–30 s). */
+/** Status und Belegung ab heute so oft wie die Raumliste (CLAUDE.md: Polling 10–30 s). */
 const POLL_INTERVAL_MS = 15_000;
+/**
+ * Belegung ab heute für sieben Tage: heute für Status und „Jetzt buchen“, die Tage danach für die
+ * nächste freie Zeit, wenn heute nichts mehr frei ist, und für die nächste Öffnung.
+ */
+const AHEAD_DAYS = 7;
 /** Gebäude (mit Öffnungszeiten) ändern sich selten; derselbe Cache wie auf der Raumliste. */
 const MASTER_DATA_STALE_MS = 5 * 60_000;
 /** Titel, solange der Raum nicht geladen ist; wie in der Titeltabelle (`navigation.ts`). */
@@ -109,11 +110,12 @@ export function RoomDetailPage() {
     staleTime: MASTER_DATA_STALE_MS,
     enabled: valid,
   });
-  // Eigener Schlüssel: der Zeitplan darunter speichert seine Tage in anderer Form
-  const todayTimeline = useQuery({
-    queryKey: ['timeline', 'room-now', id, todayIso],
-    queryFn: () => fetchRoomTimeline(id, todayIso, 1),
-    enabled: valid && room.data !== undefined,
+  // Eigener Schlüssel: der Zeitplan darunter speichert seine Tage in anderer Form und beginnt am
+  // Montag. Lädt neben dem Raum statt danach; gibt es den Raum nicht, zählt nur dessen 404.
+  const ahead = useQuery({
+    queryKey: ['timeline', 'room-now', id, todayIso, AHEAD_DAYS],
+    queryFn: () => fetchRoomTimeline(id, todayIso, AHEAD_DAYS),
+    enabled: valid,
     refetchInterval: POLL_INTERVAL_MS,
     refetchOnWindowFocus: 'always',
   });
@@ -178,11 +180,9 @@ export function RoomDetailPage() {
   const building = buildings.data?.find((candidate) => candidate.id === data.buildingId);
   const week = building ? weekHours(data.openingHours, building.openingHours) : null;
   const weekState = week ? 'ready' : buildings.isPending ? 'pending' : 'error';
-  const today = todayTimeline.data
-    ? (roomDayRows(todayTimeline.data, todayIso, 1)[0] ?? null)
-    : null;
-  const state = today ? roomNow(today, now) : null;
-  const todayState = today ? 'ready' : todayTimeline.isError ? 'error' : 'pending';
+  const [today = null, ...later] = ahead.data ? roomDayRows(ahead.data, todayIso, AHEAD_DAYS) : [];
+  const state = today ? roomNow(today, now, later) : null;
+  const todayState = today ? 'ready' : ahead.isError ? 'error' : 'pending';
 
   // „Zeit wählen“: zum Wochenplan scrollen und den Fokus auf seine Überschrift setzen, damit
   // Tastatur und Screenreader dort weitermachen, wo man eine Zeit wählt
@@ -204,7 +204,7 @@ export function RoomDetailPage() {
           context={[data.buildingName, data.floorName, building?.address]
             .filter(Boolean)
             .join(', ')}
-          aside={<RoomStatusNow status={data.status} state={state} week={week} now={now} />}
+          aside={<RoomStatusNow status={data.status} state={state} now={now} />}
         />
         {room.isError && (
           <p role="alert" className="mb-3 text-sm text-ink-2">
@@ -220,12 +220,11 @@ export function RoomDetailPage() {
         <RoomBookPanel
           className="lg:col-start-2 lg:row-start-1 lg:self-start"
           room={data}
-          status={data.status}
           today={today}
+          later={later}
           state={state}
           todayState={todayState}
-          onRetryToday={() => todayTimeline.refetch()}
-          week={week}
+          onRetryToday={() => ahead.refetch()}
           now={now}
           onChooseTime={chooseTime}
         />
@@ -239,11 +238,11 @@ export function RoomDetailPage() {
         />
       </div>
 
+      {/* Die Seite selbst lädt schon nach (App.tsx); die Timeline kommt im selben Schritt mit, so
+          hat „Zeit wählen“ sofort ein Ziel. Anderer Raum, neue Timeline: Zeitraum und Woche
+          beginnen wieder bei heute. */}
       <div ref={scheduleArea}>
-        {/* Anderer Raum, neue Timeline: Zeitraum und Woche beginnen wieder bei heute */}
-        <Suspense fallback={<Skeleton className="h-64 w-full" />}>
-          <RoomSchedule key={id} roomId={id} headingRef={scheduleHeading} />
-        </Suspense>
+        <RoomSchedule key={id} roomId={id} headingRef={scheduleHeading} />
       </div>
     </section>
   );

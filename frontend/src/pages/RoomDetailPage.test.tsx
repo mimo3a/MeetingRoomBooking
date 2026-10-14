@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   MemoryRouter,
@@ -11,7 +11,7 @@ import {
 } from 'react-router-dom';
 import { RoomDetailPage } from '@/pages/RoomDetailPage';
 import { RoomsPage } from '@/pages/RoomsPage';
-import { installFakeApi, json, rooms, type FakeApiOverrides } from '@/test/fakeApi';
+import { installFakeApi, json, rooms, roomTimeline, type FakeApiOverrides } from '@/test/fakeApi';
 
 /** Wo der Router gerade steht, und „Zurück“ wie im Browser. */
 function RouterProbe() {
@@ -71,6 +71,11 @@ describe('RoomDetailPage', () => {
   });
 
   afterEach(() => {
+    // jsdom zeichnet Frames über die (hier falschen) Timer. Ein Frame, der beim Wechsel zurück auf
+    // echte Timer noch aussteht, ginge verloren, und Animationen (Sheet schließen) blieben in den
+    // folgenden Tests hängen: erst abräumen, dann die ausstehenden Timer laufen lassen.
+    cleanup();
+    vi.runOnlyPendingTimers();
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
@@ -113,19 +118,19 @@ describe('RoomDetailPage', () => {
     [
       'DIGITAL',
       'Zutritt per PIN',
-      'Nach dem Buchen bekommst nur du einen PIN für die Tür; gibst du ihn dort ein, bist du auch gleich eingecheckt.',
+      'Nach dem Buchen bekommst nur du einen PIN für die Tür. Gibst du ihn dort ein, bist du gleich eingecheckt.',
     ],
     [
       'KEYBOX',
       'Schlüssel in der Box',
-      'Nach dem Buchen siehst nur du bei deiner Buchung den Code der Schlüsselbox; leg den Schlüssel danach wieder zurück.',
+      'Nach dem Buchen siehst nur du bei deiner Buchung den Code der Schlüsselbox. Checke nach Beginn in der App ein, sonst wird der Raum wieder frei, und leg den Schlüssel am Ende zurück.',
     ],
     [
       'OPEN',
       'Raum ist offen',
-      'Die Tür ist nicht versperrt; checke nach Beginn in der App ein, sonst wird der Raum wieder frei.',
+      'Die Tür ist nicht versperrt. Checke nach Beginn in der App ein, sonst wird der Raum wieder frei.',
     ],
-  ])('erklärt die Zugangsart %s in einem Satz', async (accessType, title, sentence) => {
+  ])('erklärt die Zugangsart %s und wie man eincheckt', async (accessType, title, sentence) => {
     installFakeApi(roomWith(11, { accessType }));
     renderAt('/raeume/11');
 
@@ -216,6 +221,33 @@ describe('RoomDetailPage', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('nennt die nächste freie Zeit auch an einem der nächsten Tage', async () => {
+    // 14:30: reserviert bis Schluss; morgen ist 07:00 bis 09:00 frei
+    vi.setSystemTime(new Date(2026, 9, 14, 14, 30));
+    const room = rooms.find((candidate) => candidate.id === 12)!;
+    installFakeApi({
+      other: ({ url }) => {
+        if (url.pathname.endsWith('/rooms/12')) return json(200, { ...room, status: 'RESERVED' });
+        if (!url.pathname.endsWith('/rooms/12/timeline')) return undefined;
+        const days = Number(url.searchParams.get('days'));
+        const timeline = roomTimeline(room, url.searchParams.get('date') ?? '', days);
+        timeline.bookings.push({
+          id: null,
+          start: new Date(2026, 9, 14, 15, 0).toISOString(),
+          end: new Date(2026, 9, 14, 22, 0).toISOString(),
+          status: 'RESERVED',
+          mine: false,
+        });
+        return json(200, timeline);
+      },
+    });
+    renderAt('/raeume/12');
+
+    const status = (await screen.findByText('bis 22:00')).closest<HTMLElement>('[role="status"]')!;
+    expect(status).toHaveTextContent('Reserviert bis 22:00');
+    expect(status).toHaveTextContent('Frei ab morgen um 07:00');
+  });
+
   it('nennt einen reservierten Raum reserviert', async () => {
     renderAt('/raeume/41');
 
@@ -257,12 +289,40 @@ describe('RoomDetailPage', () => {
     expect(bookNow).toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('sagt es, wenn die Belegung von heute nicht lädt, und lädt sie erneut', async () => {
+  it('nennt kurz vor Schluss den Schluss als Grund', async () => {
+    vi.setSystemTime(new Date(2026, 9, 14, 21, 40));
+    renderAt('/raeume/11');
+
+    const bookNow = await screen.findByRole('button', { name: 'Jetzt buchen' });
+    await waitFor(() =>
+      expect(bookNow).toHaveAccessibleDescription(
+        'Der Raum schließt um 22:00, das reicht nicht mehr für 30 Minuten. Eine freie Zeit wählst du im Wochenplan.',
+      ),
+    );
+    expect(bookNow).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('gibt den Fokus nach dem Buchungsdialog an „Jetzt buchen“ zurück', async () => {
+    const actor = user();
+    renderAt('/raeume/11');
+
+    const bookNow = await screen.findByRole('button', { name: 'Jetzt buchen' });
+    await waitFor(() => expect(bookNow).not.toHaveAttribute('aria-disabled'));
+    await actor.click(bookNow);
+    await screen.findByRole('dialog', { name: 'Raum buchen' });
+
+    await actor.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(bookNow).toHaveFocus());
+  });
+
+  it('sagt es, wenn die Belegung ab heute nicht lädt, und lädt sie erneut', async () => {
     const actor = user();
     let fail = true;
+    // Nur die Abfrage ab heute; der Wochenplan darunter beginnt am Montag
     installFakeApi({
       other: ({ url }) =>
-        fail && url.pathname.endsWith('/timeline') && url.searchParams.get('days') === '1'
+        fail && url.pathname.endsWith('/timeline') && url.searchParams.get('date') === '2026-10-14'
           ? json(503, {})
           : undefined,
     });

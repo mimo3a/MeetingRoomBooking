@@ -1,7 +1,7 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { AnimatePresence, motion, useDragControls, useReducedMotion } from 'motion/react';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { Scrim } from '@/components/ui/Scrim';
 import { cn } from '@/lib/cn';
 import { useMediaQuery } from '@/lib/useMediaQuery';
@@ -35,6 +35,9 @@ export function Sheet({
   const isDesktop = useMediaQuery('(min-width: 768px)');
   const reduceMotion = useReducedMotion() ?? false;
   const dragControls = useDragControls();
+  // Radix gibt den Fokus beim Schließen nur an einen `Dialog.Trigger` zurück. Sheets öffnen über
+  // `open`, ohne Trigger; der Fokus fiele sonst auf die Seite und die Tastatur stünde ganz oben.
+  const returnFocus = useRef<HTMLElement | null>(null);
 
   const hidden = reduceMotion
     ? { opacity: 0 }
@@ -50,7 +53,19 @@ export function Sheet({
           <DialogPrimitive.Portal forceMount>
             <Scrim />
             <div className="pointer-events-none fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6">
-              <DialogPrimitive.Content asChild forceMount>
+              <DialogPrimitive.Content
+                asChild
+                forceMount
+                onOpenAutoFocus={() => {
+                  const active = document.activeElement;
+                  returnFocus.current = active instanceof HTMLElement ? active : null;
+                }}
+                onCloseAutoFocus={(event) => {
+                  event.preventDefault();
+                  if (returnFocus.current?.isConnected) returnFocus.current.focus();
+                  returnFocus.current = null;
+                }}
+              >
                 <motion.div
                   className={cn(
                     'pointer-events-auto flex max-h-[min(90dvh,48rem)] w-full flex-col bg-surface text-ink shadow-float outline-none',
