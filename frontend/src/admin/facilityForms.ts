@@ -56,7 +56,10 @@ export function focusFirstError(errors: FormErrors, order: [key: string, id: str
   for (const [key, id] of order) {
     const field = errors[key] ? document.getElementById(id) : null;
     if (field) {
-      field.focus();
+      // Mittig scrollen statt an den Rand: sonst steht das Feld oben im Sheet und seine
+      // Beschriftung darüber ist abgeschnitten (am Handy gesehen)
+      field.focus({ preventScroll: true });
+      field.scrollIntoView?.({ block: 'center' });
       return;
     }
   }

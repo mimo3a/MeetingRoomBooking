@@ -1014,3 +1014,30 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Julian: gegenlesen, im Docker-Stack gegen das echte Backend prüfen (auch einen sehr langen Raumnamen bei 320 px), pushen, PR nach PR #24 und INT-18.
 - Im Team: ob Formulare bei ungespeicherten Eingaben nachfragen sollen und ob `ui/Button.tsx` im Ladezustand fokussierbar bleiben soll (betrifft die ganze App).
+---
+
+## 2026-10-14 · Julian · INT-18 und INT-17 (Sichtprüfung nach der Umsetzung)
+
+**Dauer:** ca. 0,5 h · **Branch:** aj8725/int-17-frontend-admin-bereich-gebaudestockwerkeraume-mit-formularen · **Commits/PR:** Folge-Commit zu INT-17, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Verwaltung (Tags, Gebäude & Räume) im Browser prüfen, bevor sie ins Review geht.
+
+**Gemacht:**
+- Tags und Gebäudebaum bei 1280 und 375 px angesehen; Raumformular durchgespielt (Zugangsart wechseln blendet Boxcode und Abholhinweis aus, leerer Name zeigt den Fehler am Feld); Tag per Tastatur angelegt und gelöscht (Fokus erst auf „Behalten“, danach sichtbar auf „Alle Tags“, Toast).
+- Fehlerfokus im Sheet: Das Feld landete am Handy am oberen Rand, die Beschriftung war abgeschnitten; `focusFirstError` scrollt es jetzt in die Mitte.
+
+**Entscheidungen:**
+- Trennpunkte „·“ in der Verwaltung bleiben, weil die Zeichenfläche „Verwaltung“ sie so zeigt (die Raumseite nutzt Kommas) – im Review klären – Julian.
+
+**Probleme / Erkenntnisse:**
+- Keine neuen; offene Backend-Lücken stehen bei INT-15 und INT-16.
+
+**KI-Einsatz:**
+- Wofür: Sichtprüfung per Playwright, eine Korrektur.
+- Selbst geprüft/angepasst: Screenshot vor und nach der Korrektur verglichen.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (408 grün), `npm run build`, `npm run check:contrast`. Nicht getestet: echtes Backend, Safari/iOS, Screenreader.
+
+**Nächste Schritte:**
+- Nach PR #23 und #24 pushen und PRs für INT-18 und INT-17 öffnen.
