@@ -15,6 +15,11 @@ export interface SheetProps {
   children: ReactNode;
   footer?: ReactNode;
   className?: string;
+  /**
+   * Fokus nach dem Schließen (Radix `onCloseAutoFocus`). Ohne Radix-Auslöser landet der Fokus
+   * sonst auf `body`; der Handler ruft `event.preventDefault()` und fokussiert selbst.
+   */
+  onCloseAutoFocus?: (event: Event) => void;
 }
 
 /**
@@ -31,6 +36,7 @@ export function Sheet({
   children,
   footer,
   className,
+  onCloseAutoFocus,
 }: SheetProps) {
   const isDesktop = useMediaQuery('(min-width: 768px)');
   const reduceMotion = useReducedMotion() ?? false;
@@ -50,7 +56,7 @@ export function Sheet({
           <DialogPrimitive.Portal forceMount>
             <Scrim />
             <div className="pointer-events-none fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6">
-              <DialogPrimitive.Content asChild forceMount>
+              <DialogPrimitive.Content asChild forceMount onCloseAutoFocus={onCloseAutoFocus}>
                 <motion.div
                   className={cn(
                     'pointer-events-auto flex max-h-[min(90dvh,48rem)] w-full flex-col bg-surface text-ink shadow-float outline-none',

@@ -29,11 +29,13 @@ describe('AdminPage', () => {
     vi.unstubAllGlobals();
   });
 
-  it('zeigt auf /verwaltung den Platzhalter für Gebäude und Räume und markiert ihn als aktuelle Seite', () => {
+  it('zeigt auf /verwaltung Gebäude und Räume und markiert die Seite als aktuelle', async () => {
     renderAt('/verwaltung');
 
     expect(screen.getByRole('heading', { level: 1, name: 'Verwaltung' })).toBeInTheDocument();
-    expect(screen.getByText('Hier legst du bald Räume an')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: /^MCI I, Universitätsstraße 15/ }),
+    ).toBeInTheDocument();
     const nav = subNav();
     expect(within(nav).getByRole('link', { name: 'Gebäude & Räume' })).toHaveAttribute(
       'aria-current',

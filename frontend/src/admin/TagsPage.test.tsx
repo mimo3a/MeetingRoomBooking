@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Toaster } from '@/components/ui/Toaster';
 import { AdminPage } from '@/pages/AdminPage';
-import { createFakeAdminApi, type FakeAdminApi } from '@/test/fakeAdminApi';
+import { adminRoom, createFakeAdminApi, type FakeAdminApi } from '@/test/fakeAdminApi';
 import { installFakeApi, json, networkError, type FakeApiOverrides } from '@/test/fakeApi';
 
 type Handler = NonNullable<FakeApiOverrides['other']>;
@@ -553,12 +553,9 @@ describe('TagsPage', () => {
       const user = userEvent.setup();
       renderTags(undefined, (admin) => {
         const koffer = admin.tags.find((tag) => tag.id === 5)!;
-        admin.rooms = Array.from({ length: 7 }, (_, index) => ({
-          id: 100 + index,
-          name: `II-1.0${index} Seminar`,
-          active: true,
-          tags: [koffer],
-        }));
+        admin.rooms = Array.from({ length: 7 }, (_, index) =>
+          adminRoom({ id: 100 + index, name: `II-1.0${index} Seminar`, tags: [koffer] }),
+        );
       });
       expect(
         await within(await rowOf('Moderationskoffer')).findByText('In 7 Räumen'),

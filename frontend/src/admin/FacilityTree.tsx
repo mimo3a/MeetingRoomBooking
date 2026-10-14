@@ -1,0 +1,261 @@
+import { ChevronDown, Plus } from 'lucide-react';
+import type { AdminBuilding, AdminFloor, AdminRoom } from '@/api/admin';
+import {
+  accessTypeLabel,
+  floorTitle,
+  levelText,
+  roomCountLabel,
+  seatsLabel,
+  splitRoomName,
+  treeIds,
+  type BuildingNode,
+  type FloorNode,
+} from '@/admin/facilities';
+import { Button } from '@/components/ui/Button';
+import { cn } from '@/lib/cn';
+
+export interface FacilityTreeActions {
+  onToggle: (buildingId: number) => void;
+  onEditBuilding: (building: AdminBuilding) => void;
+  onAddFloor: (building: AdminBuilding) => void;
+  onEditFloor: (building: AdminBuilding, floor: AdminFloor) => void;
+  onAddRoom: (building: AdminBuilding, floor: AdminFloor) => void;
+  onEditRoom: (room: AdminRoom) => void;
+}
+
+interface FacilityTreeProps extends FacilityTreeActions {
+  nodes: BuildingNode[];
+  expanded: ReadonlySet<number>;
+}
+
+/** „Deaktiviert“ als Wort, nie nur als blassere Zeile. */
+function InactiveMark() {
+  return <span className="text-sm font-medium text-ink-2">Deaktiviert</span>;
+}
+
+/**
+ * Name einer Zeile mit mehreren Teilen für Screenreader, mit Kommas dazwischen. Als `aria-label`,
+ * weil Browser zwischen Flex-Elementen eigene Leerzeichen einfügen („MCI I , Adresse“); er
+ * beginnt mit dem sichtbaren Namen (WCAG 2.5.3).
+ */
+function spokenName(...parts: (string | false | null | undefined)[]): string {
+  return parts.filter(Boolean).join(', ');
+}
+
+/**
+ * Baum Gebäude → Stockwerk → Raum als Zeilen mit Haarlinien (Muster „Disclosure“ wie in der
+ * Raumliste, kein `role="tree"`): Jedes Gebäude ist eine Überschrift mit Schaltfläche
+ * (`aria-expanded`, `aria-controls`), Tab und Enter bzw. Leertaste reichen zur Bedienung. Darin die
+ * Stockwerke von unten nach oben mit ihren Räumen; jeder Raum ist eine Schaltfläche, die sein
+ * Formular öffnet. „Stockwerk anlegen“ und „Raum anlegen“ stehen am Ende ihrer Gruppe, dort, wo
+ * das Neue erscheint. Zugeklappt wird der Inhalt nicht gerendert.
+ */
+export function FacilityTree({ nodes, expanded, ...actions }: FacilityTreeProps) {
+  return (
+    <ul className="border-b border-line">
+      {nodes.map((node) => (
+        <BuildingItem
+          key={node.building.id}
+          node={node}
+          open={expanded.has(node.building.id)}
+          {...actions}
+        />
+      ))}
+    </ul>
+  );
+}
+
+function BuildingItem({
+  node,
+  open,
+  onToggle,
+  onEditBuilding,
+  onAddFloor,
+  ...actions
+}: FacilityTreeActions & { node: BuildingNode; open: boolean }) {
+  const { building, floors, roomCount } = node;
+  const contentId = treeIds.buildingContent(building.id);
+  return (
+    <li className="border-t border-line">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2">
+        <h2 className="min-w-0 flex-[1_1_12rem]">
+          <button
+            id={treeIds.buildingToggle(building.id)}
+            type="button"
+            aria-expanded={open}
+            aria-controls={contentId}
+            aria-label={spokenName(
+              building.name,
+              building.address,
+              !building.active && 'deaktiviert',
+              roomCountLabel(roomCount),
+            )}
+            onClick={() => onToggle(building.id)}
+            className={cn(
+              '-mx-2 flex min-h-14 w-[calc(100%+1rem)] cursor-pointer items-center gap-2.5 rounded-control px-2 text-left',
+              'transition-[background-color] duration-fast ease-out-strong hover:bg-surface-2',
+            )}
+          >
+            <ChevronDown
+              className={cn(
+                'size-5 shrink-0 text-ink-2 transition-transform duration-fast ease-out-strong motion-reduce:transition-none',
+                !open && '-rotate-90',
+              )}
+              aria-hidden
+            />
+            {/* Am Handy stehen Adresse und Zahl der Räume unter dem Namen, ab 640 px die Zahl rechts */}
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5 py-1.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-2.5">
+              <span className="flex flex-wrap items-baseline gap-x-2.5">
+                <span className="schild text-2xl wrap-break-word text-ink">{building.name}</span>
+                {!building.active && <InactiveMark />}
+              </span>
+              <span className="text-sm wrap-break-word text-ink-2">
+                {building.address}
+                <span className="tnum sm:hidden">
+                  {building.address && ' · '}
+                  {roomCountLabel(roomCount)}
+                </span>
+              </span>
+            </span>
+            <span className="tnum hidden shrink-0 text-sm text-ink-2 sm:block">
+              {roomCountLabel(roomCount)}
+            </span>
+          </button>
+        </h2>
+        <Button
+          id={treeIds.buildingEdit(building.id)}
+          variant="secondary"
+          aria-label={`${building.name} bearbeiten`}
+          onClick={() => onEditBuilding(building)}
+        >
+          Bearbeiten
+        </Button>
+      </div>
+
+      {open && (
+        <div id={contentId} className="pb-3">
+          {floors.length === 0 && (
+            <p className="border-t border-line py-3 pl-7 text-sm text-ink-2">
+              Noch keine Stockwerke.
+            </p>
+          )}
+          {floors.map((floorNode) => (
+            <FloorGroup
+              key={floorNode.floor.id}
+              building={building}
+              node={floorNode}
+              {...actions}
+            />
+          ))}
+          <div className="border-t border-line pt-2 pl-5">
+            <Button
+              id={treeIds.addFloor(building.id)}
+              variant="ghost"
+              leadingIcon={<Plus className="size-5" aria-hidden />}
+              aria-label={`Stockwerk anlegen in ${building.name}`}
+              onClick={() => onAddFloor(building)}
+            >
+              Stockwerk anlegen
+            </Button>
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}
+
+function FloorGroup({
+  building,
+  node,
+  onEditFloor,
+  onAddRoom,
+  onEditRoom,
+}: Pick<FacilityTreeActions, 'onEditFloor' | 'onAddRoom' | 'onEditRoom'> & {
+  building: AdminBuilding;
+  node: FloorNode;
+}) {
+  const { floor, rooms } = node;
+  const title = floorTitle(floor);
+  const headingId = `floor-${floor.id}-title`;
+  return (
+    <section aria-labelledby={headingId} className="border-t border-line">
+      {/* Am Handy rücken die Aktionen unter den Titel */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 py-1.5 pl-7">
+        <h3
+          id={headingId}
+          className="min-w-0 flex-[1_1_12rem] text-sm font-semibold wrap-break-word text-ink-2"
+        >
+          {title}{' '}
+          <span className="tnum font-normal">
+            · {levelText(floor.level)} · {roomCountLabel(rooms.length)}
+          </span>
+        </h3>
+        <div className="-ml-3 flex flex-wrap gap-2 md:ml-0">
+          <Button
+            id={treeIds.addRoom(floor.id)}
+            variant="ghost"
+            leadingIcon={<Plus className="size-5" aria-hidden />}
+            aria-label={`Raum anlegen in ${building.name}, ${title}`}
+            onClick={() => onAddRoom(building, floor)}
+          >
+            Raum anlegen
+          </Button>
+          <Button
+            id={treeIds.floorEdit(floor.id)}
+            variant="ghost"
+            aria-label={`${title} in ${building.name} bearbeiten`}
+            onClick={() => onEditFloor(building, floor)}
+          >
+            Bearbeiten
+          </Button>
+        </div>
+      </div>
+      {rooms.length > 0 ? (
+        <ul aria-labelledby={headingId}>
+          {rooms.map((room) => (
+            <RoomRow key={room.id} room={room} onEdit={() => onEditRoom(room)} />
+          ))}
+        </ul>
+      ) : (
+        <p className="border-t border-line py-3 pl-7 text-sm text-ink-2">Noch keine Räume.</p>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Ein Raum als Zeile: Code in der Schildstimme, Name, rechts Plätze und Zugangsart. Die ganze
+ * Zeile ist die Schaltfläche, die das Formular öffnet; ihr Name beginnt mit dem Raumnamen.
+ */
+function RoomRow({ room, onEdit }: { room: AdminRoom; onEdit: () => void }) {
+  const { code, rest } = splitRoomName(room.name);
+  return (
+    <li className="border-t border-line">
+      <button
+        id={treeIds.room(room.id)}
+        type="button"
+        onClick={onEdit}
+        aria-label={spokenName(
+          room.name,
+          !room.active && 'deaktiviert',
+          seatsLabel(room.seats),
+          accessTypeLabel(room.accessType),
+          'bearbeiten',
+        )}
+        className={cn(
+          'flex min-h-12 w-full cursor-pointer flex-wrap items-center gap-x-3 gap-y-0.5 py-2 pr-2 pl-7 text-left',
+          'transition-[background-color] duration-fast ease-out-strong hover:bg-surface-2 active:bg-surface-2',
+        )}
+      >
+        <span className="flex min-w-0 flex-[1_1_12rem] flex-wrap items-baseline gap-x-2">
+          {code && <span className="schild text-xl text-ink">{code}</span>}
+          <span className="text-base wrap-break-word text-ink">{rest}</span>
+          {!room.active && <InactiveMark />}
+        </span>
+        <span className="tnum shrink-0 text-sm text-ink-2">
+          {seatsLabel(room.seats)} · {accessTypeLabel(room.accessType)}
+        </span>
+      </button>
+    </li>
+  );
+}

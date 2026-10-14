@@ -20,17 +20,20 @@ export function AdminSection({
   id,
   title,
   context,
+  aside,
   children,
 }: {
   /** Für `aria-labelledby` am Abschnitt und die Überschrift. */
   id: string;
   title: string;
   context: ReactNode;
+  /** Hauptaktion der Unterseite rechts im Titelblock (z. B. „Gebäude anlegen“). */
+  aside?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <section aria-labelledby={id}>
-      <PageTitle id={id} title={title} context={context} />
+      <PageTitle id={id} title={title} context={context} aside={aside} />
       <SubNav label="Bereiche der Verwaltung" items={adminPages} />
       <div className="pt-6 md:pt-8">{children}</div>
     </section>

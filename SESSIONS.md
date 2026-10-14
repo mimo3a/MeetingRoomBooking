@@ -944,3 +944,40 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Julian: gegenlesen, kurz im Browser prüfen (Fokusrahmen auf „Alle Tags“ nach dem Löschen per Tastatur), pushen, PR nach PR #24.
+
+---
+
+## 2026-10-14 · Julian · INT-17 (Admin-Bereich Gebäude/Stockwerke/Räume)
+
+**Dauer:** ca. 3 h · **Branch:** aj8725/int-17-frontend-admin-bereich-gebaudestockwerkeraume-mit-formularen (von INT-18) · **Commits/PR:** „Fixes INT-17“, kein PR (nicht gepusht)
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Seite „Gebäude & Räume“ in der Verwaltung: Baum Gebäude → Stockwerk → Raum, Formulare für alle drei mit Prüfung am Feld und Toast, Räume deaktivieren statt löschen, am Handy einspaltig.
+
+**Gemacht:**
+- Baum `admin/FacilityTree.tsx` (Gebäude aufklappbar per Schaltfläche mit `aria-expanded`, Stockwerke von unten nach oben, Räume als Schaltflächen), Seite `admin/FacilitiesPage.tsx` mit Sheet-Steuerung und Fokus nach dem Schließen, „Gebäude anlegen“ im Titelblock (`aside` an `AdminSection`).
+- Formulare im `Sheet`: `admin/BuildingSheet.tsx`, `admin/FloorSheet.tsx` (Löschen mit Rückfrage nur ohne Räume), `admin/RoomSheet.tsx` (alle Felder aus `RoomRequest`, Zugangsart mit Erklärsatz, Boxcode/Abholhinweis nur bei Schlüsselbox, Tags als Chips, eigene Öffnungszeiten), gemeinsamer Rahmen `admin/FormSheet.tsx`, Baustein `admin/OpeningHoursField.tsx`.
+- Logik ohne Oberfläche: `admin/facilityForms.ts` (Werte, Prüfung wie das Backend, Anfragen, Fehler des Servers am Feld), `admin/openingHours.ts`, `admin/facilities.ts` (Baum, Beschriftungen, Cache); API in `api/admin.ts`.
+- Bausteine: `ui/Sheet.tsx` mit `onCloseAutoFocus` (minimal, durchgereicht), neu `ui/TextAreaField.tsx`; `docs/design/README.md` nachgezogen.
+- Tests: `admin/facilityForms.test.ts` (25), `admin/FacilitiesPage.test.tsx` (31); Testbackend `test/fakeAdminApi.ts` um Gebäude, Stockwerke und Räume erweitert. TASKS.md: INT-17, Notizen bei INT-15, INT-18 und INT-57.
+
+**Entscheidungen:**
+- Alle Formulare im Sheet statt Raumformular neben dem Baum wie im Entwurf – so beauftragt; in TASKS.md als Abweichung notiert. In CLAUDE.md eingetragen: nein.
+- Deaktivieren nur über `DELETE` (Backend prüft dort die Buchungen); Speichern schickt immer den bisherigen `active`-Wert, „Wieder aktivieren“ speichert mit `active: true`. Die Lücke, dass PUT mit `active: false` die Prüfung umgeht, steht bei INT-15 – Annahme der KI aus dem Backend-Code. In CLAUDE.md eingetragen: nein.
+- Zugangsart ohne Vorauswahl beim Anlegen, Boxcode optional wie im Backend, neue Gebäude mit Vorschlag Mo–Fr 07:00–22:00, Sa 08:00–18:00 – Annahmen der KI. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Chrome fügt beim Namen für Screenreader zwischen Flex-Elementen eigene Leerzeichen ein („MCI I , Adresse“), jsdom schneidet dagegen Leerzeichen am Rand von Kindelementen ab. Zeilen mit mehreren Teilen haben deshalb ein `aria-label`, das mit dem sichtbaren Namen beginnt; Leerzeichen vor versteckten Teilen stehen im Elternelement.
+- Am Handy schob ein langer Straßenname die Zahl der Räume zur Seite; Adresse und Zahl stehen dort jetzt unter dem Namen.
+- Ein Raum-Eintrag bei den Öffnungszeiten überschreibt das Gebäude je Wochentag; „geschlossen“ für einen einzelnen Raum gibt das Datenmodell nicht her.
+- Docker lief nicht; geprüft wurde im Browser gegen den Vite-Entwicklungsserver mit dem Testbackend als Middleware (nur lokal, nicht im Repo).
+
+**KI-Einsatz:**
+- Wofür: Umsetzung, Tests, Prüfung im Browser (Playwright, Chromium headless), Doku; danach eigene Prüfung mit Nacharbeit (Namen für Screenreader, Handy-Layout, Hinweistexte).
+- Selbst geprüft/angepasst: noch offen – Julian liest Code und Eintrag vor dem Push gegen.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (400 grün, 56 neu), `npm run build`, `npm run check:contrast`, `prettier --check` der geänderten Dateien. Im Browser bei 1280, 768, 375 und 320 px: Baum ohne seitliches Scrollen, Formulare, Speichern und Anlegen mit Fokus auf der Zeile, 409 beim Deaktivieren, Stockwerk löschen mit Rückfrage, Escape. Nicht getestet: echtes Backend (Docker), echte Handys, Safari/iOS, Firefox, Screenreader, Wischen am Sheet, reduzierte Bewegung über die Systemeinstellung, Windows-Kontrastmodus.
+
+**Nächste Schritte:**
+- Julian: gegenlesen, im Docker-Stack gegen das echte Backend prüfen, pushen, PR nach PR #24 und INT-18.
+- Im Team (INT-15, Patrick): Buchungsprüfung auch bei PUT mit `active: false`; Text der 409 beim Stockwerk.
