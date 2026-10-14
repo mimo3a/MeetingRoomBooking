@@ -14,6 +14,7 @@ import { RoomGroups } from '@/rooms/RoomGroups';
 import {
   activeFilterCount,
   emptyFilters,
+  isFiltering,
   parseFilters,
   timeWindow,
   toApiQuery,
@@ -200,7 +201,12 @@ export function RoomsPage() {
                   rooms.isPlaceholderData && 'opacity-60',
                 )}
               >
-                <RoomGroups rooms={page.content} />
+                <RoomGroups
+                  // Neuer Filter = neue Liste: mit Filter alles aufgeklappt, ohne Filter alles zu
+                  key={apiQuery}
+                  rooms={page.content}
+                  defaultExpanded={isFiltering(filters)}
+                />
               </div>
               {total > page.content.length && (
                 <p className="mt-4 text-sm text-ink-2">

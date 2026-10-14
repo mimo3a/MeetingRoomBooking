@@ -53,7 +53,7 @@ Alle Testnutzer haben das Passwort `demo1234` (**nur für die Entwicklung**):
 
 Die Startseite nach dem Login zeigt alle Räume, die die angemeldete Rolle buchen darf, mit Status
 (frei, reserviert, belegt), Sitzplätzen, Ausstattung und Gehzeit, geordnet in aufklappbaren Bereichen
-nach Gebäude und Stockwerk (zu Beginn zugeklappt; „Alle aufklappen“ zeigt alle Räume). Die Liste lädt alle 15 Sekunden
+nach Gebäude und Stockwerk (ohne Filter zugeklappt, mit Filter aufgeklappt; „Alle aufklappen“ und „Alle zuklappen“ schalten alles um). Die Liste lädt alle 15 Sekunden
 und beim Zurückkehren ins Fenster neu. Am Handy öffnet die Schaltfläche „Filter“ die Filter.
 
 Die Filter stehen in der Adresse, eine Suche lässt sich also als Link weitergeben, z. B.

@@ -121,26 +121,43 @@ function Panel({
 }
 
 /**
- * Raumliste als aufklappbare Bereiche: Gebäude, darin Stockwerke, darin die Raumkarten. Zu Beginn
- * ist alles zugeklappt (Überblick über die Gebäude); „Alle aufklappen“ und „Alle zuklappen“
- * schalten sämtliche Bereiche auf einmal. Was jemand öffnet, bleibt auch beim Neuladen der Liste
- * (Polling, Filter) offen.
+ * Raumliste als aufklappbare Bereiche: Gebäude, darin Stockwerke, darin die Raumkarten. Ohne
+ * Filter ist zu Beginn alles zugeklappt (Überblick über die Gebäude), mit Filter alles aufgeklappt
+ * (`defaultExpanded`), damit die Treffer sofort sichtbar sind. „Alle aufklappen“ und „Alle
+ * zuklappen“ schalten sämtliche Bereiche auf einmal. Beim Polling bleibt der Zustand erhalten;
+ * bei einem Filterwechsel setzt die Seite ihn über `key` zurück.
  */
-export function RoomGroups({ rooms }: { rooms: Room[] }) {
-  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+export function RoomGroups({
+  rooms,
+  defaultExpanded = false,
+}: {
+  rooms: Room[];
+  defaultExpanded?: boolean;
+}) {
+  // Grundzustand für alle Bereiche plus Ausnahmen, die jemand einzeln umgeschaltet hat. So sind
+  // auch Gebäude und Stockwerke, die erst mit einer späteren Antwort dazukommen, richtig auf/zu.
+  const [state, setState] = useState<{ allOpen: boolean; toggled: ReadonlySet<string> }>({
+    allOpen: defaultExpanded,
+    toggled: new Set(),
+  });
+  const isOpen = (key: string) => state.allOpen !== state.toggled.has(key);
   const groups = groupRooms(rooms);
   const allKeys = groups.flatMap((building) => [
     buildingKey(building.id),
     ...building.floors.map((floor) => floorKey(floor.id)),
   ]);
-  const openCount = allKeys.filter((key) => open.has(key)).length;
+  const openCount = allKeys.filter(isOpen).length;
 
   function toggle(key: string) {
-    setOpen((current) => {
-      const next = new Set(current);
-      if (!next.delete(key)) next.add(key);
-      return next;
+    setState((current) => {
+      const toggled = new Set(current.toggled);
+      if (!toggled.delete(key)) toggled.add(key);
+      return { ...current, toggled };
     });
+  }
+
+  function setAll(allOpen: boolean) {
+    setState({ allOpen, toggled: new Set() });
   }
 
   return (
@@ -150,7 +167,7 @@ export function RoomGroups({ rooms }: { rooms: Room[] }) {
           variant="ghost"
           size="sm"
           disabled={openCount === allKeys.length}
-          onClick={() => setOpen(new Set(allKeys))}
+          onClick={() => setAll(true)}
           leadingIcon={<ChevronsUpDown className="size-4" aria-hidden />}
         >
           Alle aufklappen
@@ -159,7 +176,7 @@ export function RoomGroups({ rooms }: { rooms: Room[] }) {
           variant="ghost"
           size="sm"
           disabled={openCount === 0}
-          onClick={() => setOpen(new Set())}
+          onClick={() => setAll(false)}
           leadingIcon={<ChevronsDownUp className="size-4" aria-hidden />}
         >
           Alle zuklappen
@@ -174,7 +191,7 @@ export function RoomGroups({ rooms }: { rooms: Room[] }) {
               level="building"
               title={building.name}
               meta={`${roomCountLabel(building.roomCount)}, ${building.freeCount} frei`}
-              open={open.has(buildingKey(building.id))}
+              open={isOpen(buildingKey(building.id))}
               onToggle={() => toggle(buildingKey(building.id))}
             >
               <div className="flex flex-col gap-1 pb-3">
@@ -185,7 +202,7 @@ export function RoomGroups({ rooms }: { rooms: Room[] }) {
                     level="floor"
                     title={floor.name}
                     meta={roomCountLabel(floor.rooms.length)}
-                    open={open.has(floorKey(floor.id))}
+                    open={isOpen(floorKey(floor.id))}
                     onToggle={() => toggle(floorKey(floor.id))}
                   >
                     <ul

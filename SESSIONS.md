@@ -723,3 +723,33 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Josef: Code gegenlesen, `git pull`, committen (`Part of INT-21: …`), pushen, PR anlegen; Annahmen im Review bestätigen.
 - INT-22 füllt die Platzhalterseite `/raeume/:roomId`.
+
+---
+
+## 2026-10-14 · Josef · INT-21 (Nacharbeit: Aufklappen beim Filtern, Review-Antworten)
+
+**Dauer:** ca. 0,5 h · **Branch:** wj5336/int-21-frontend-raumliste-mit-filterleiste-und-statusbadges · **Commits/PR:** Folge-Commit zu c0662f1, PR offen
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Treffer nach dem Filtern sofort sichtbar machen und die Antworten aus dem Review im Repo festhalten.
+
+**Gemacht:**
+- Beim Filtern ist alles aufgeklappt, ohne Filter alles zu (`isFiltering` in `rooms/roomFilters.ts`, `defaultExpanded` in `rooms/RoomGroups.tsx`, `key={apiQuery}` in `pages/RoomsPage.tsx`); 4 neue Tests.
+- Ein Versuch, den Badge bei Zeitfilter auf den Status im Zeitfenster umzustellen, wurde verworfen und der Branch auf c0662f1 zurückgesetzt: Mit Zeitfilter liefert die API ohnehin nur freie Räume.
+- Antworten von Maksym aus dem PR in TASKS.md eingetragen (INT-21), Folgepunkte bei INT-19 (Limit 100) und INT-30 („Belegt bis …“) notiert; INT-21 auf 🔵 Review.
+
+**Entscheidungen:**
+- Von Maksym im PR: Filter am Handy im Sheet; bei aktivem Filter aufklappen; Aufklapp-Zustand nicht speichern; Limit 100 vorerst; „Belegt bis …“ mit INT-30; Pfad `/raeume/:roomId` für INT-22. In CLAUDE.md eingetragen: nein (Story-Details, stehen in TASKS.md).
+- Status bleibt 🔵 Review, bis der PR gemergt ist (CLAUDE.md, Regeln für den Status) – Josef.
+
+**Probleme / Erkenntnisse:**
+- Mit Zeitfilter ist jeder Treffer im Zeitfenster frei; ein eigener Badge für das Zeitfenster bringt deshalb nichts.
+
+**KI-Einsatz:**
+- Wofür: Aufklappen beim Filtern samt Tests, Pflege von TASKS.md, SESSIONS.md, README.
+- Selbst geprüft/angepasst: Badge-Änderung selbst verworfen und Branch zurückgesetzt; Review durch Maksym.
+
+**Getestet:** `tsc -b`, `npm run lint`, `npm test` (51 Tests grün, 4 neu), `npm run build`. Nicht getestet: Aufklappen beim Filtern im Browser (Stack war gestoppt); Maksyms Prüfung bezog sich auf c0662f1 ohne diese Änderung.
+
+**Nächste Schritte:**
+- Folge-Commit pushen, PR mergen, danach INT-21 auf ✅ (TASKS.md und Linear).

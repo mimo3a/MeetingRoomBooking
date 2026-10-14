@@ -167,6 +167,41 @@ describe('RoomsPage', () => {
     expect(screen.getByTestId('search')).toBeEmptyDOMElement();
   });
 
+  it('klappt alles auf, wenn ein Link mit Filter geöffnet wird', async () => {
+    renderAt('/?tags=1');
+
+    expect(await screen.findByRole('article', { name: 'I-1.04 Meeting' })).toBeInTheDocument();
+    expect(screen.getAllByRole('article')).toHaveLength(3);
+    expect(screen.getByRole('button', { name: 'Alle aufklappen' })).toBeDisabled();
+  });
+
+  it('klappt beim Filtern alles auf und beim Zurücksetzen wieder zu', async () => {
+    const user = userEvent.setup();
+    renderAt('/');
+    await screen.findByRole('button', { name: /MCI I\b/ });
+    expect(screen.queryByRole('article')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('checkbox', { name: 'Nur barrierefreie Räume' }));
+
+    expect(await screen.findByRole('article', { name: 'I-1.04 Meeting' })).toBeInTheDocument();
+    expect(screen.getByRole('article', { name: 'I-2.01 Konferenz' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
+
+    await waitFor(() => expect(screen.queryByRole('article')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: /MCI IV/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  });
+
+  it('klappt nicht auf, solange das Zeitfenster unvollständig ist', async () => {
+    renderAt('/?datum=2026-10-14');
+
+    await screen.findByRole('button', { name: /MCI I\b/ });
+    expect(screen.queryByRole('article')).not.toBeInTheDocument();
+  });
+
   it('zeigt zu Beginn nur die zugeklappten Gebäude', async () => {
     renderAt('/');
 

@@ -1,6 +1,7 @@
 import {
   activeFilterCount,
   emptyFilters,
+  isFiltering,
   oneHourLater,
   parseFilters,
   timeWindow,
@@ -84,5 +85,15 @@ describe('roomFilters', () => {
   it('schlägt als Ende eine Stunde nach dem Beginn vor', () => {
     expect(oneHourLater('09:15')).toBe('10:15');
     expect(oneHourLater('23:30')).toBe('23:59');
+  });
+
+  it('erkennt, ob die API tatsächlich einen Filter bekommt', () => {
+    expect(isFiltering(emptyFilters)).toBe(false);
+    expect(isFiltering({ ...emptyFilters, date: '2026-10-14' })).toBe(false);
+    expect(isFiltering({ ...emptyFilters, from: '09:00' })).toBe(false);
+    expect(isFiltering({ ...emptyFilters, from: '10:00', to: '09:00' })).toBe(false);
+    expect(isFiltering({ ...emptyFilters, from: '09:00', to: '10:00' })).toBe(true);
+    expect(isFiltering({ ...emptyFilters, accessible: true })).toBe(true);
+    expect(isFiltering(full)).toBe(true);
   });
 });

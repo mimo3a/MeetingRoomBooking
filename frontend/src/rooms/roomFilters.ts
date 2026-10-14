@@ -130,3 +130,17 @@ export function activeFilterCount(filters: RoomFilters): number {
     (filters.accessible ? 1 : 0)
   );
 }
+
+/**
+ * Ob die Liste tatsächlich gefiltert ist, d. h. ob die API einen Filter bekommt. Ein Datum ohne
+ * Von/Bis oder ein unvollständiges Zeitfenster filtert noch nicht.
+ */
+export function isFiltering(filters: RoomFilters, now = new Date()): boolean {
+  return (
+    filters.buildingId !== null ||
+    timeWindow(filters, now).kind === 'valid' ||
+    filters.minSeats !== null ||
+    filters.tagIds.length > 0 ||
+    filters.accessible
+  );
+}
