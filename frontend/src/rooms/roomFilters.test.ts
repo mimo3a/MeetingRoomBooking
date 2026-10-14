@@ -4,6 +4,7 @@ import {
   isFiltering,
   oneHourLater,
   parseFilters,
+  roomsListPath,
   timeWindow,
   toApiQuery,
   toSearchParams,
@@ -95,5 +96,14 @@ describe('roomFilters', () => {
     expect(isFiltering({ ...emptyFilters, from: '09:00', to: '10:00' })).toBe(true);
     expect(isFiltering({ ...emptyFilters, accessible: true })).toBe(true);
     expect(isFiltering(full)).toBe(true);
+  });
+
+  it('führt mit dem Router-State der Raumkarte zur gefilterten Liste zurück, sonst zur ganzen', () => {
+    expect(roomsListPath({ roomsSearch: '?gebaeude=1&plaetze=8' })).toBe('/?gebaeude=1&plaetze=8');
+    // Ohne Filter, ohne State (Link geteilt) oder mit fremdem State: die Liste ohne Filter
+    expect(roomsListPath({ roomsSearch: '' })).toBe('/');
+    expect(roomsListPath(null)).toBe('/');
+    expect(roomsListPath({ roomsSearch: 'https://example.org' })).toBe('/');
+    expect(roomsListPath({ roomsSearch: 42 })).toBe('/');
   });
 });

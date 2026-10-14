@@ -1,8 +1,9 @@
 import { Accessibility, Footprints, Users } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import type { Room } from '@/api/rooms';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import type { RoomsListState } from '@/rooms/roomFilters';
 import { availabilityText } from '@/rooms/roomTime';
 
 /**
@@ -12,6 +13,8 @@ import { availabilityText } from '@/rooms/roomTime';
  */
 export function RoomCard({ room }: { room: Room }) {
   const headingId = `room-${room.id}`;
+  // Die Filter reisen mit: „Zurück zur Raumliste“ auf der Raumseite stellt sie wieder her
+  const listState: RoomsListState = { roomsSearch: useLocation().search };
   return (
     <article
       aria-labelledby={headingId}
@@ -22,6 +25,7 @@ export function RoomCard({ room }: { room: Room }) {
           <h4 id={headingId} className="schild text-xl text-ink">
             <Link
               to={`/raeume/${room.id}`}
+              state={listState}
               className="after:absolute after:inset-0 after:rounded-card focus-visible:outline-none focus-visible:after:outline-[3px] focus-visible:after:outline-offset-2 focus-visible:after:outline-focus"
             >
               {room.name}

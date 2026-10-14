@@ -433,7 +433,6 @@ describe('App', () => {
     it.each<[string, Role, string]>([
       ['/', 'USER', 'Räume'],
       ['/buchungen', 'USER', 'Meine Buchungen'],
-      ['/raeume/12', 'STUDENT', 'Raumdetails'],
       ['/verwaltung', 'ADMIN', 'Verwaltung'],
       ['/statistik', 'ADMIN', 'Statistik'],
       ['/gibt-es-nicht', 'USER', 'Seite nicht gefunden'],
@@ -443,6 +442,17 @@ describe('App', () => {
 
       expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument();
       await waitFor(() => expect(document.title).toBe(`${title} – MCI Raumbuchung`));
+    });
+
+    // Die Titeltabelle kennt den Raum nicht; die Seite setzt seinen Namen, sobald er geladen ist
+    it('nennt auf den Raumdetails den Raum in Überschrift und Dokumenttitel, im Header „Raum“', async () => {
+      renderAt('/raeume/12', tokenFor('STUDENT'));
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'I-2.01 Konferenz' }),
+      ).toBeInTheDocument();
+      await waitFor(() => expect(document.title).toBe('I-2.01 Konferenz – MCI Raumbuchung'));
+      expect(within(screen.getByRole('banner')).getByText('Raum')).toBeInTheDocument();
     });
 
     it.each(['/login', '/buchungen'])(
@@ -599,7 +609,7 @@ describe('headerTitleFor', () => {
     ['/buchungen', 'Buchungen'],
     ['/verwaltung/gebaeude', 'Verwaltung'],
     ['/statistik', 'Statistik'],
-    ['/raeume/12', 'Raumdetails'],
+    ['/raeume/12', 'Raum'],
     ['/buchungen/7', 'Nicht gefunden'],
     ['/gibt-es-nicht', 'Nicht gefunden'],
   ])('nennt %s im Header am Handy „%s“', (pathname, title) => {

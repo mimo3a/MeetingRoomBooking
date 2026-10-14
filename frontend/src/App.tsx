@@ -7,9 +7,14 @@ import { AdminPage } from '@/pages/AdminPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { MyBookingsPage } from '@/pages/MyBookingsPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
-import { RoomDetailPage } from '@/pages/RoomDetailPage';
 import { RoomsPage } from '@/pages/RoomsPage';
 import { StatisticsPage } from '@/pages/StatisticsPage';
+
+// Die Raumseite lädt beim ersten Öffnen nach: Sie bringt Rechnen und Buchungsdialog der Timeline
+// mit, die Startseite (Raumliste) bleibt schlank. Die installierte App hat sie im Cache.
+const RoomDetailPage = lazy(() =>
+  import('@/pages/RoomDetailPage').then((module) => ({ default: module.RoomDetailPage })),
+);
 
 // Komponenten-Schaufenster nur im Entwicklungsbuild; im Produktionsbuild landet es nicht im Bundle.
 const UiShowcasePage = import.meta.env.DEV ? lazy(() => import('@/pages/UiShowcasePage')) : null;
@@ -38,7 +43,14 @@ export function App() {
           }
         >
           <Route index element={<RoomsPage />} />
-          <Route path="raeume/:roomId" element={<RoomDetailPage />} />
+          <Route
+            path="raeume/:roomId"
+            element={
+              <Suspense fallback={null}>
+                <RoomDetailPage />
+              </Suspense>
+            }
+          />
           <Route path="buchungen" element={<MyBookingsPage />} />
           <Route
             path="verwaltung/*"

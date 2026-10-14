@@ -1,14 +1,28 @@
+import { ChevronLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Link, type To } from 'react-router-dom';
 import { cn } from '@/lib/cn';
 import { dateFormat } from '@/lib/time';
 import { useMinuteClock } from '@/lib/useMinuteClock';
 
 interface PageTitleProps {
   title: string;
+  /**
+   * Sichtbare Form der Überschrift, wenn sie mehr als Text braucht (Raumcode groß, Name daneben,
+   * Platzhalter beim Laden). Vorgelesen wird weiter `title`; beides muss dasselbe sagen.
+   */
+  heading?: ReactNode;
   /** Kleine Zeile über dem Titel: das Datum oder worum es auf der Seite geht. */
   context?: ReactNode;
   /** Rechts neben dem Titel: eine Kennzahl oder die Aktion der Seite. */
   aside?: ReactNode;
+  /** Rückweg über dem Titelblock, für Unterseiten (Raumdetails zurück zur Raumliste). */
+  back?: { to: To; label: string };
+  /**
+   * Überschrift auch am Handy zeigen, nicht nur im Header: für Unterseiten, deren Header nur sagt,
+   * was für eine Seite es ist („Raum“), und deren Titel als großes Schild dasteht (Raumcode).
+   */
+  showOnPhone?: boolean;
   /** Für `aria-labelledby` am umgebenden Abschnitt. */
   id?: string;
 }
@@ -17,33 +31,67 @@ interface PageTitleProps {
  * Titelblock einer Seite. Ab 768 px steht die Kontextzeile über einer großen Überschrift in der
  * Schildstimme, rechts daneben die Randspalte. Darunter zeigt der Header des Layouts den Titel:
  * die Überschrift bleibt für Screenreader und Gliederung im Dokument, sichtbar sind nur
- * Kontextzeile und Randspalte.
+ * Kontextzeile und Randspalte (außer mit `showOnPhone`).
  */
-export function PageTitle({ title, context, aside, id }: PageTitleProps) {
-  const hasContent = Boolean(context) || Boolean(aside);
+export function PageTitle({
+  title,
+  heading,
+  context,
+  aside,
+  back,
+  showOnPhone = false,
+  id,
+}: PageTitleProps) {
+  const hasContent = Boolean(context) || Boolean(aside) || showOnPhone;
 
   return (
-    <div
-      className={cn(
-        'flex flex-wrap items-end justify-between gap-x-10 gap-y-4 md:pt-7 md:pb-5 lg:pt-10 lg:pb-7',
-        // Am Handy ohne Kontext und Randspalte unsichtbar: dann auch kein Abstand
-        hasContent && 'pb-4',
+    <>
+      {back && (
+        // Der Rückweg steht über dem Titel wie im Entwurf; der Titel rückt dafür näher heran
+        <div className="md:pt-4">
+          <Link
+            to={back.to}
+            className="inline-flex min-h-11 items-center gap-1 rounded-control text-label font-medium text-accent underline underline-offset-[0.15em] hover:text-accent-hover"
+          >
+            <ChevronLeft className="-ml-1.5 size-4.5 shrink-0" aria-hidden />
+            {back.label}
+          </Link>
+        </div>
       )}
-    >
-      {/* Abstand über `gap` statt Außenabstand an der Überschrift: `md:not-sr-only` setzt margin auf 0 */}
-      <div className="flex min-w-0 flex-col md:gap-2 lg:gap-1.5">
-        {context && <p className="text-label text-ink-2">{context}</p>}
-        {/* Im Kontrastmodus hinterlegt der Browser Text deckend: bei Zeilenhöhe 1 läge die
-            Hinterlegung der Überschrift über den Unterlängen der Kontextzeile */}
-        <h1
-          id={id}
-          className="schild sr-only wrap-break-word md:not-sr-only md:text-5xl lg:text-display forced-colors:leading-[1.2]"
-        >
-          {title}
-        </h1>
+      <div
+        className={cn(
+          'flex flex-wrap items-end justify-between gap-x-10 gap-y-4 md:pb-5 lg:pb-7',
+          back ? 'md:pt-2 lg:pt-3' : 'md:pt-7 lg:pt-10',
+          // Am Handy ohne Kontext, Randspalte und sichtbare Überschrift unsichtbar: dann kein Abstand
+          hasContent && 'pb-4',
+        )}
+      >
+        {/* Abstand über `gap` statt Außenabstand an der Überschrift: `md:not-sr-only` setzt margin auf 0 */}
+        <div className={cn('flex min-w-0 flex-col md:gap-2 lg:gap-1.5', showOnPhone && 'gap-1.5')}>
+          {context && <p className="text-label text-ink-2">{context}</p>}
+          {/* Im Kontrastmodus hinterlegt der Browser Text deckend: bei Zeilenhöhe 1 läge die
+              Hinterlegung der Überschrift über den Unterlängen der Kontextzeile */}
+          <h1
+            id={id}
+            className={cn(
+              'schild wrap-break-word md:text-5xl lg:text-display forced-colors:leading-[1.2]',
+              showOnPhone ? 'text-display' : 'sr-only md:not-sr-only',
+            )}
+          >
+            {/* Vorgelesen wird der Titel als Ganzes; die sichtbare Form darf in Teile zerfallen */}
+            {heading ? (
+              <>
+                <span className="sr-only">{title}</span>
+                <span aria-hidden="true">{heading}</span>
+              </>
+            ) : (
+              title
+            )}
+          </h1>
+        </div>
+        {aside && <div className="flex flex-wrap items-end gap-x-8 gap-y-3">{aside}</div>}
       </div>
-      {aside && <div className="flex flex-wrap items-end gap-x-8 gap-y-3">{aside}</div>}
-    </div>
+    </>
   );
 }
 

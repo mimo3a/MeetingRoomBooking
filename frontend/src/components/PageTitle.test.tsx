@@ -1,4 +1,5 @@
 import { act, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { PageTitle, Today } from '@/components/PageTitle';
 
 describe('PageTitle', () => {
@@ -54,6 +55,48 @@ describe('PageTitle', () => {
     expect(heading).toHaveClass('sr-only', 'md:not-sr-only', 'schild');
     expect(heading).not.toHaveAttribute('hidden');
     expect(heading).not.toHaveAttribute('aria-hidden');
+  });
+
+  it('liest bei eigener sichtbarer Form den Titel als Ganzes vor', () => {
+    render(
+      <PageTitle
+        title="I-1.04 Meeting"
+        heading={
+          <span>
+            <span>I-1.04</span>
+            <span>Meeting</span>
+          </span>
+        }
+      />,
+    );
+
+    const heading = screen.getByRole('heading', { level: 1, name: 'I-1.04 Meeting' });
+    expect(heading).toHaveTextContent('I-1.04 MeetingI-1.04Meeting');
+  });
+
+  it('zeigt mit showOnPhone die Überschrift auch am Handy', () => {
+    render(<PageTitle title="I-1.04 Meeting" showOnPhone />);
+
+    const heading = screen.getByRole('heading', { level: 1 });
+    expect(heading).not.toHaveClass('sr-only');
+    expect(heading).toHaveClass('schild', 'text-display');
+  });
+
+  it('setzt den Rückweg vor die Überschrift', () => {
+    render(
+      <MemoryRouter>
+        <PageTitle
+          title="Raumdetails"
+          back={{ to: '/?plaetze=8', label: 'Zurück zur Raumliste' }}
+        />
+      </MemoryRouter>,
+    );
+
+    const back = screen.getByRole('link', { name: 'Zurück zur Raumliste' });
+    expect(back).toHaveAttribute('href', '/?plaetze=8');
+    expect(back.compareDocumentPosition(screen.getByRole('heading', { level: 1 }))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
   });
 });
 

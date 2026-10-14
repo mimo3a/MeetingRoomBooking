@@ -7,13 +7,35 @@ export interface Tag {
   predefined: boolean;
 }
 
+/** ISO-Wochentag wie im Backend (`java.time.DayOfWeek`). */
+export type Weekday =
+  'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY';
+
+/**
+ * Öffnungszeit an einem Wochentag (Backend `OpeningHoursDto`); kein Eintrag für einen Tag heißt
+ * geschlossen. `open` und `close` sind Ortszeit des MCI als `HH:MM` oder `HH:MM:SS`.
+ */
+export interface OpeningHours {
+  weekday: Weekday;
+  open: string;
+  close: string;
+}
+
+/** Gebäude aus `GET /buildings`; die Stockwerke braucht das Frontend bisher nicht. */
 export interface Building {
   id: number;
   name: string;
   address: string;
+  openingHours: OpeningHours[];
 }
 
-/** Raum aus der Suche (`GET /rooms`); nur die Felder, die das Frontend bisher braucht. */
+/** Zugangsart (CLAUDE.md, „Zugangsarten pro Raum“): PIN am Türsystem, Schlüsselbox oder offen. */
+export type AccessType = 'DIGITAL' | 'KEYBOX' | 'OPEN';
+export type DisplayType = 'NONE' | 'SCREEN' | 'PROJECTOR' | 'INTERACTIVE_DISPLAY';
+/** Himmelsrichtung der Fensterseite. */
+export type Orientation = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW';
+
+/** Raum aus der Suche (`GET /rooms`); nur die Felder, die die Raumliste braucht. */
 export interface Room {
   id: number;
   name: string;
@@ -32,6 +54,27 @@ export interface Room {
   nextBooking?: { start: string; end: string };
 }
 
+/**
+ * Ein Raum mit allen Feldern von `RoomResponse` (`GET /rooms/{id}`; die Suche liefert dieselben).
+ * Den Code der Schlüsselbox gibt es nur in Admin-Antworten; das Frontend liest ihn hier nie.
+ */
+export interface RoomDetails extends Room {
+  doors: number;
+  displayType: DisplayType;
+  hasVentilation: boolean;
+  hasShading: boolean;
+  /** Fehlt, wenn niemand die Richtung eingetragen hat. */
+  orientation?: Orientation | null;
+  accessType: AccessType;
+  /** Dürfen Studierende den Raum buchen? */
+  studentBookable: boolean;
+  /** Freitext zum Schlüssel, z. B. wo die Box hängt; nie der Code selbst. */
+  keyPickupInfo?: string | null;
+  active: boolean;
+  /** Abweichende Öffnungszeiten des Raums je Wochentag; für alle übrigen Tage gilt das Gebäude. */
+  openingHours: OpeningHours[];
+}
+
 export interface RoomPage {
   content: Room[];
   page: number;
@@ -45,12 +88,9 @@ export function fetchRooms(query: string): Promise<RoomPage> {
   return apiFetch<RoomPage>(`/rooms?${query}`);
 }
 
-/**
- * Ein Raum (`GET /rooms/{id}`), etwa für die Raumdetails. Die Antwort enthält mehr Felder als
- * `Room` (Zugangsart, Anzeige, Öffnungszeiten); wer sie braucht, ergänzt den Typ.
- */
-export function fetchRoom(id: number): Promise<Room> {
-  return apiFetch<Room>(`/rooms/${id}`);
+/** Ein Raum mit allen Angaben (`GET /rooms/{id}`), für die Raumdetails. */
+export function fetchRoom(id: number): Promise<RoomDetails> {
+  return apiFetch<RoomDetails>(`/rooms/${id}`);
 }
 
 export function fetchBuildings(): Promise<Building[]> {

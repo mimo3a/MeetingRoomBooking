@@ -14,8 +14,11 @@ export interface NavItem {
   end?: boolean;
   /** Nur für diese Rollen sichtbar; leer = alle Angemeldeten. */
   roles?: Role[];
-  /** Unterseiten mit eigenem Titel, die zum Bereich gehören (Rechte wie der Bereich). */
-  pages?: { route: string; title: string }[];
+  /**
+   * Unterseiten mit eigenem Titel, die zum Bereich gehören (Rechte wie der Bereich). `shortTitle`
+   * steht im Header am Handy, wo es eine Kurzform gibt.
+   */
+  pages?: { route: string; title: string; shortTitle?: string }[];
 }
 
 /** Hauptbereiche. Verwaltung und Statistik nur für Admins (CLAUDE.md, Rollenmodell). */
@@ -25,7 +28,9 @@ export const navItems: NavItem[] = [
     label: 'Räume',
     icon: DoorClosed,
     end: true,
-    pages: [{ route: '/raeume/:roomId', title: 'Raumdetails' }],
+    // Den Raum selbst nennt die Seite, sobald er geladen ist: als großes Schild und im
+    // Dokumenttitel. Der Header am Handy sagt nur, was für eine Seite es ist, wie im Entwurf.
+    pages: [{ route: '/raeume/:roomId', title: 'Raumdetails', shortTitle: 'Raum' }],
   },
   { to: '/buchungen', label: 'Meine Buchungen', shortLabel: 'Buchungen', icon: Calendar },
   {
@@ -95,7 +100,7 @@ function pageFor(pathname: string, role?: Role, serverDown = false): PageName {
   if (role && !canSee(area, role)) return { label: 'Kein Zugriff' };
   const path = decoded(pathname);
   const page = area.pages?.find((sub) => matchPath(sub.route, path));
-  return page ? { label: page.title } : area;
+  return page ? { label: page.title, shortLabel: page.shortTitle } : area;
 }
 
 /** Titel der Seite hinter einem Pfad: die Hauptüberschrift. */
@@ -114,5 +119,13 @@ export function headerTitleFor(pathname: string, role?: Role): string {
 
 /** Text für `document.title`: Seitentitel, Halbgeviertstrich, Name der App. */
 export function documentTitleFor(pathname: string, role?: Role, serverDown = false): string {
-  return `${pageTitleFor(pathname, role, serverDown)} – ${APP_NAME}`;
+  return withAppName(pageTitleFor(pathname, role, serverDown));
+}
+
+/**
+ * Dokumenttitel aus einem eigenen Seitentitel, etwa dem Namen eines Raums, den die Titeltabelle
+ * nicht kennen kann. Gleiche Form wie `documentTitleFor`.
+ */
+export function withAppName(title: string): string {
+  return `${title} – ${APP_NAME}`;
 }

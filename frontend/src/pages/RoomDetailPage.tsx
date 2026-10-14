@@ -1,53 +1,135 @@
 import { useQuery } from '@tanstack/react-query';
-import { DoorClosed } from 'lucide-react';
-import { lazy, Suspense } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { CloudOff, DoorClosed } from 'lucide-react';
+import { useReducedMotion } from 'motion/react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { ApiError } from '@/api/client';
-import { fetchRoom } from '@/api/rooms';
+import { fetchBuildings, fetchRoom } from '@/api/rooms';
+import { fetchRoomTimeline } from '@/api/timeline';
 import { PageTitle } from '@/components/PageTitle';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { Notice } from '@/components/ui/Notice';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { useMinuteClock } from '@/lib/useMinuteClock';
+import { withAppName } from '@/navigation';
+import { weekHours } from '@/rooms/openingHours';
+import { RoomBookPanel } from '@/rooms/RoomBookPanel';
+import { RoomFactList, RoomInfo } from '@/rooms/RoomInfo';
+import { roomsListPath } from '@/rooms/roomFilters';
+import { RoomStatusNow } from '@/rooms/RoomStatusNow';
+import { roomDayRows } from '@/timeline/fromApi';
+import { splitRoomName } from '@/timeline/labels';
+import { roomNow } from '@/timeline/roomNow';
+import { isoDate } from '@/timeline/slots';
 
 // Die Timeline lädt mit der Seite nach, nicht schon mit der Startseite
 const RoomSchedule = lazy(() =>
   import('@/timeline/RoomSchedule').then((module) => ({ default: module.RoomSchedule })),
 );
 
+/** Status und Belegung von heute so oft wie die Raumliste (CLAUDE.md: Polling 10–30 s). */
+const POLL_INTERVAL_MS = 15_000;
+/** Gebäude (mit Öffnungszeiten) ändern sich selten; derselbe Cache wie auf der Raumliste. */
+const MASTER_DATA_STALE_MS = 5 * 60_000;
+/** Titel, solange der Raum nicht geladen ist; wie in der Titeltabelle (`navigation.ts`). */
+const FALLBACK_TITLE = 'Raumdetails';
+
+/** Raumcode groß in der Schildstimme, der Name daneben in der Lesestimme (Zeichenfläche „Raum“). */
+function RoomHeading({ name }: { name: string }) {
+  const { code, label } = splitRoomName(name);
+  if (!code) return <>{name}</>;
+  return (
+    <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1 md:gap-x-4">
+      <span>{code}</span>
+      {label && (
+        <span className="text-xl leading-none font-medium font-stretch-normal md:text-2xl">
+          {label}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** Platzhalter in der Form von Titel und Angaben, solange der Raum zum ersten Mal lädt. */
+function LoadingRoom({ back }: { back: { to: string; label: string } }) {
+  return (
+    <>
+      <PageTitle
+        id="room-heading"
+        title={FALLBACK_TITLE}
+        back={back}
+        showOnPhone
+        heading={
+          <span className="inline-block h-[0.85em] w-56 max-w-full animate-pulse-soft rounded-control bg-line align-bottom" />
+        }
+      />
+      <p role="status" className="sr-only">
+        Raum wird geladen
+      </p>
+      <div aria-hidden="true" className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
+        {Array.from({ length: 6 }, (_, index) => (
+          <div key={index} className="flex flex-col gap-2 border-t border-line py-3 pr-4">
+            <Skeleton className="h-3.5 w-16" />
+            <Skeleton className="h-5 w-24" />
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
 /**
- * Raumdetails. Bisher nur die Belegung als Timeline (Woche oder Tag, INT-23), damit die Raumkarten
- * ein Ziel haben; Status, Ausstattung, Gehzeit und Zugang folgen mit INT-22, das die Seite frei
- * umbauen kann.
+ * Raumdetails (`/raeume/:roomId`): Raumcode als großes Schild, der Status jetzt mit Zeiten, die
+ * Angaben des Raums, Zugang mit Erklärung, Öffnungszeiten, „Jetzt buchen“ und „Zeit wählen“ und
+ * darunter die Woche als Timeline. „Zurück zur Raumliste“ führt zu den Filtern, von denen man kam
+ * (Router-State der Raumkarte); Zurück im Browser behält sie ohnehin, sie stehen in der URL.
  */
 export function RoomDetailPage() {
   const { roomId } = useParams();
+  const { state: routerState } = useLocation();
+  const back = { to: roomsListPath(routerState), label: 'Zurück zur Raumliste' };
   const id = Number(roomId);
   const valid = Number.isInteger(id) && id > 0;
-  // Nur für die Kontextzeile: ohne sie sagt die Seite nirgends, welcher Raum zu sehen ist
+  const now = useMinuteClock();
+  const todayIso = isoDate(now);
+  const reduceMotion = useReducedMotion();
+  const scheduleHeading = useRef<HTMLHeadingElement>(null);
+  const scheduleArea = useRef<HTMLDivElement>(null);
+
   const room = useQuery({
     queryKey: ['room', id],
     queryFn: () => fetchRoom(id),
     enabled: valid,
+    refetchInterval: POLL_INTERVAL_MS,
+    refetchOnWindowFocus: 'always',
   });
+  const buildings = useQuery({
+    queryKey: ['buildings'],
+    queryFn: fetchBuildings,
+    staleTime: MASTER_DATA_STALE_MS,
+    enabled: valid,
+  });
+  // Eigener Schlüssel: der Zeitplan darunter speichert seine Tage in anderer Form
+  const todayTimeline = useQuery({
+    queryKey: ['timeline', 'room-now', id, todayIso],
+    queryFn: () => fetchRoomTimeline(id, todayIso, 1),
+    enabled: valid && room.data !== undefined,
+    refetchInterval: POLL_INTERVAL_MS,
+    refetchOnWindowFocus: 'always',
+  });
+
+  // Die Titeltabelle kennt nur „Raumdetails“; Tab, Verlauf und Lesezeichen sollen den Raum nennen
+  const roomName = room.data?.name;
+  useEffect(() => {
+    if (roomName) document.title = withAppName(roomName);
+  }, [roomName]);
+
   const missing = room.error instanceof ApiError && room.error.status === 404;
 
-  return (
-    <section aria-labelledby="room-heading" className="flex flex-col gap-6 pb-4">
-      <PageTitle
-        id="room-heading"
-        title="Raumdetails"
-        context={room.data ? `${room.data.name}, ${room.data.buildingName}` : undefined}
-      />
-      {valid && !missing ? (
-        <>
-          <Notice>Status, Ausstattung und Zugang des Raums stehen bald hier.</Notice>
-          {/* Anderer Raum, neue Timeline: Zeitraum und Woche beginnen wieder bei heute */}
-          <Suspense fallback={<Skeleton className="h-64 w-full" />}>
-            <RoomSchedule key={id} roomId={id} />
-          </Suspense>
-        </>
-      ) : (
+  if (!valid || missing) {
+    return (
+      <section aria-labelledby="room-heading">
+        <PageTitle id="room-heading" title={FALLBACK_TITLE} />
         <EmptyState
           icon={<DoorClosed className="size-6" />}
           title="Diesen Raum gibt es nicht"
@@ -58,11 +140,111 @@ export function RoomDetailPage() {
           }
           action={
             <Button variant="secondary" asChild>
-              <Link to="/">Zur Raumliste</Link>
+              <Link to={back.to}>Zur Raumliste</Link>
             </Button>
           }
         />
-      )}
+      </section>
+    );
+  }
+
+  if (room.isPending) {
+    return (
+      <section aria-labelledby="room-heading" aria-busy="true">
+        <LoadingRoom back={back} />
+      </section>
+    );
+  }
+
+  if (!room.data) {
+    return (
+      <section aria-labelledby="room-heading">
+        <PageTitle id="room-heading" title={FALLBACK_TITLE} back={back} />
+        <EmptyState
+          icon={<CloudOff className="size-6" />}
+          title="Raum konnte nicht geladen werden"
+          description="Der Server antwortet nicht. Prüfe deine Verbindung und versuch es noch einmal."
+          action={
+            <Button variant="secondary" onClick={() => room.refetch()}>
+              Erneut laden
+            </Button>
+          }
+        />
+      </section>
+    );
+  }
+
+  const data = room.data;
+  const building = buildings.data?.find((candidate) => candidate.id === data.buildingId);
+  const week = building ? weekHours(data.openingHours, building.openingHours) : null;
+  const weekState = week ? 'ready' : buildings.isPending ? 'pending' : 'error';
+  const today = todayTimeline.data
+    ? (roomDayRows(todayTimeline.data, todayIso, 1)[0] ?? null)
+    : null;
+  const state = today ? roomNow(today, now) : null;
+  const todayState = today ? 'ready' : todayTimeline.isError ? 'error' : 'pending';
+
+  // „Zeit wählen“: zum Wochenplan scrollen und den Fokus auf seine Überschrift setzen, damit
+  // Tastatur und Screenreader dort weitermachen, wo man eine Zeit wählt
+  function chooseTime() {
+    const target = scheduleHeading.current ?? scheduleArea.current;
+    target?.scrollIntoView?.({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    scheduleHeading.current?.focus({ preventScroll: true });
+  }
+
+  return (
+    <section aria-labelledby="room-heading" className="flex flex-col gap-8 pb-4 md:gap-10">
+      <div>
+        <PageTitle
+          id="room-heading"
+          title={data.name}
+          heading={<RoomHeading name={data.name} />}
+          showOnPhone
+          back={back}
+          context={[data.buildingName, data.floorName, building?.address]
+            .filter(Boolean)
+            .join(', ')}
+          aside={<RoomStatusNow status={data.status} state={state} week={week} now={now} />}
+        />
+        {room.isError && (
+          <p role="alert" className="mb-3 text-sm text-ink-2">
+            Aktualisierung fehlgeschlagen. Die Seite zeigt den letzten bekannten Stand.
+          </p>
+        )}
+        <RoomFactList room={data} />
+      </div>
+
+      {/* Am Handy und Tablet steht „Buchen“ vor den übrigen Angaben (es trägt die Hauptaktion),
+          ab 1024 px rechts daneben */}
+      <div className="grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_22.5rem]">
+        <RoomBookPanel
+          className="lg:col-start-2 lg:row-start-1 lg:self-start"
+          room={data}
+          status={data.status}
+          today={today}
+          state={state}
+          todayState={todayState}
+          onRetryToday={() => todayTimeline.refetch()}
+          week={week}
+          now={now}
+          onChooseTime={chooseTime}
+        />
+        <RoomInfo
+          className="lg:col-start-1 lg:row-start-1"
+          room={data}
+          week={week}
+          weekState={weekState}
+          onRetryWeek={() => buildings.refetch()}
+          now={now}
+        />
+      </div>
+
+      <div ref={scheduleArea}>
+        {/* Anderer Raum, neue Timeline: Zeitraum und Woche beginnen wieder bei heute */}
+        <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+          <RoomSchedule key={id} roomId={id} headingRef={scheduleHeading} />
+        </Suspense>
+      </div>
     </section>
   );
 }

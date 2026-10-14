@@ -944,3 +944,38 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Nach PR #23 und #24 pushen und PRs für INT-23 und INT-22 öffnen.
+
+---
+
+## 2026-10-14 · Julian · INT-22 (Raumdetailseite mit Status, Ausstattung, Gehzeit, Zugangsart)
+
+**Dauer:** ca. 2,5 h · **Branch:** aj8725/int-22-frontend-raumdetailseite-mit-status-ausstattung-gehzeit · **Commits/PR:** Commit „Fixes INT-22: Raumseite mit Status, Angaben, Zugang und Jetzt buchen“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Den Platzhalter unter `/raeume/:id` durch die Raumseite ersetzen: alle Angaben des Raums, Zugangsart verständlich erklärt, Öffnungszeiten, Status groß mit nächster freier Zeit, „Jetzt buchen“ und „Zeit wählen“, Rückweg mit Filtern.
+
+**Gemacht:**
+- `pages/RoomDetailPage.tsx` nach den Zeichenflächen „Raum“, „Tablet-Raum“ und „Phone-Raum“: Rückweg, Kontextzeile mit Adresse, Raumcode als großes Schild (auch am Handy), Status groß (`rooms/RoomStatusNow`, inkl. „Geschlossen, öffnet …“), Angaben als Zeilen (`rooms/RoomInfo`), Abschnitte Zugang, Öffnungszeiten, Weitere Angaben, darunter die Woche aus INT-23.
+- `rooms/RoomBookPanel`: „Jetzt buchen“ (nächste Viertelstunde, 30 bis 60 Minuten, sonst `aria-disabled` mit Begründung) öffnet den `BookingSheet` aus INT-23; „Zeit wählen“ scrollt zum Wochenplan und setzt den Fokus auf dessen Überschrift (`headingRef` an `RoomSchedule`).
+- Rechnen ohne React: `timeline/roomNow.ts`, `rooms/openingHours.ts`, `rooms/roomFacts.ts`; Typen `RoomDetails` und `Building.openingHours` in `api/rooms.ts`.
+- Rückweg: `RoomCard` gibt den Suchteil der Liste als Router-State mit, `roomsListPath` in `rooms/roomFilters.ts`; ohne State zur ganzen Liste.
+- Titel: `<h1>` und Dokumenttitel nennen den Raum, der Header am Handy „Raum“ (`shortTitle` in `navigation.ts`, `withAppName`); `PageTitle` mit den optionalen Eigenschaften `back`, `heading`, `showOnPhone`. Raumseite per `lazy` (Hauptbundle wieder unter 500 kB).
+- `test/fakeApi.ts` mit allen Raumfeldern und Öffnungszeiten der Gebäude; Tests: `RoomDetailPage.test.tsx` neu geschrieben (20), `roomNow.test.ts` (9), `openingHours.test.ts` (4), `PageTitle.test.tsx` (+3), `roomFilters.test.ts` (+1), `App.test.tsx` an den neuen Titel angepasst. `docs/design/README.md` (Zeile `PageTitle`) und README (Absatz zur Raumseite) ergänzt.
+
+**Entscheidungen:**
+- Annahmen der KI, im Review bestätigen: Header am Handy „Raum“ wie auf der Zeichenfläche, der Raum selbst steht als großes Schild darunter und im Dokumenttitel; „Jetzt buchen“ bleibt fokussierbar (`aria-disabled`) statt `disabled`; Status „Geschlossen“ auf der Raumseite, wenn der Server „frei“ meldet, aber außerhalb der Öffnungszeit; Kommas statt „·“ in der Kontextzeile; Öffnungszeiten je Wochentag wie im Backend (`TimelineService`). In CLAUDE.md eingetragen: nein (Story-Details, stehen in TASKS.md).
+
+**Probleme / Erkenntnisse:**
+- `roomFacts.ts` und eine Komponente `RoomFacts.tsx` vertragen sich unter Windows nicht (Groß-/Kleinschreibung); die Komponente heißt jetzt `RoomInfo.tsx`.
+- Die Raumseite zog Rechnen und Buchungsdialog der Timeline ins Hauptbundle (503 kB); per `lazy` wieder 479,65 kB.
+- Prettier über den ganzen Ordner `src/rooms` hatte vier fremde Dateien nur in den Zeilenenden geändert; zurückgesetzt.
+
+**KI-Einsatz:**
+- Wofür: Umsetzung, Tests, Sichtprüfung mit Playwright gegen einen lokalen API-Ersatz (auch in einer anderen Zeitzone für „geschlossen“), Doku; danach eigene Prüfung des Stands als Kritiker.
+- Selbst geprüft/angepasst: nach der Prüfung zwei fehlende Tests ergänzt („zu kurz für 30 Minuten“, Belegung von heute lädt nicht), README-Satz so geändert, dass er kein Buchen verspricht.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (384 grün in 26 Dateien), `npm run build`, `npm run check:contrast`; im Browser (Chromium) bei 1280, 1024, 768, 375 und 320 px gegen einen lokalen API-Ersatz (siehe TASKS.md). Nicht getestet: echtes Backend, echte Handys, Safari/iOS, Firefox, Screenreader, Kontrastmodus, Geräte außerhalb von Europe/Vienna.
+
+**Nächste Schritte:**
+- Julian: Code und diesen Eintrag gegenlesen, pushen, PR anlegen (nach INT-23).
+- INT-27 baut das Absenden in den `BookingSheet` ein (gilt dann auch für „Jetzt buchen“), INT-29 den Mindestvorlauf; der Status „frei“ nach Schluss gehört zu INT-30.

@@ -1,22 +1,63 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import {
+  MemoryRouter,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+  type InitialEntry,
+} from 'react-router-dom';
 import { RoomDetailPage } from '@/pages/RoomDetailPage';
-import { installFakeApi } from '@/test/fakeApi';
+import { RoomsPage } from '@/pages/RoomsPage';
+import { installFakeApi, json, rooms, type FakeApiOverrides } from '@/test/fakeApi';
 
-// Bisher nur Kontextzeile und Timeline (INT-23); der Rest der Seite kommt mit INT-22.
+/** Wo der Router gerade steht, und „Zurück“ wie im Browser. */
+function RouterProbe() {
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+  return (
+    <>
+      <p data-testid="location">{pathname + search}</p>
+      <button type="button" onClick={() => navigate(-1)}>
+        Zurück im Browser
+      </button>
+    </>
+  );
+}
 
-function renderAt(path: string) {
+function renderAt(...entries: InitialEntry[]) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[path]}>
+      <MemoryRouter initialEntries={entries}>
         <Routes>
+          <Route index element={<RoomsPage />} />
           <Route path="raeume/:roomId" element={<RoomDetailPage />} />
         </Routes>
+        <RouterProbe />
       </MemoryRouter>
     </QueryClientProvider>,
   );
+}
+
+/** Wert zu einem Begriff in einer Liste mit Angaben (`dl`). */
+function fact(term: string, scope: HTMLElement = document.body): string | null | undefined {
+  return within(scope).getByText(term, { selector: 'dt' }).nextElementSibling?.textContent;
+}
+
+/** Der Raum aus dem Ersatz-Backend mit geänderten Feldern. */
+function roomWith(id: number, changes: Record<string, unknown>): FakeApiOverrides {
+  const room = rooms.find((candidate) => candidate.id === id)!;
+  return {
+    other: ({ url }) =>
+      url.pathname.endsWith(`/rooms/${id}`) ? json(200, { ...room, ...changes }) : undefined,
+  };
+}
+
+function user() {
+  return userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 }
 
 describe('RoomDetailPage', () => {
@@ -24,6 +65,9 @@ describe('RoomDetailPage', () => {
     // Mittwoch, 14. Oktober 2026, 10:42
     vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date(2026, 9, 14, 10, 42) });
     installFakeApi();
+    // jsdom scrollt nicht
+    Element.prototype.scrollIntoView = vi.fn();
+    document.title = 'MCI Raumbuchung';
   });
 
   afterEach(() => {
@@ -31,25 +75,298 @@ describe('RoomDetailPage', () => {
     vi.unstubAllGlobals();
   });
 
-  it('sagt in der Kontextzeile, welcher Raum zu sehen ist, und zeigt seine Woche', async () => {
+  it('zeigt Raumcode, Lage, Status mit Zeit und alle Angaben des Raums', async () => {
     renderAt('/raeume/11');
 
-    expect(await screen.findByText('I-1.04 Meeting, MCI I')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: 'Raumdetails' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'I-1.04 Meeting' }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText('MCI I, 1. Obergeschoss, Universitätsstraße 15'),
+    ).toBeInTheDocument();
+    // Status groß: Zeichen, Wort und Zeit aus der Belegung von heute (frei bis zur eigenen Buchung)
+    const status = (await screen.findByText('bis 13:00')).closest<HTMLElement>('[role="status"]')!;
+    expect(status).toHaveTextContent('Frei bis 13:00');
+
+    expect(fact('Plätze')).toBe('8');
+    expect(fact('Anzeige')).toBe('Bildschirm');
+    expect(fact('Ausstattung')).toBe('Beamer, Videokonferenz');
+    expect(fact('Gehzeit')).toBe('4 Min ab Haupteingang');
+    expect(fact('Zugang')).toBe('Zutritt per PIN');
+    expect(fact('Barrierefrei')).toBe('Ja');
+
+    const more = screen.getByRole('region', { name: 'Weitere Angaben' });
+    expect(fact('Fenster', more)).toBe('nach Süden');
+    expect(fact('Türen', more)).toBe('1');
+    expect(fact('Lüftung', more)).toBe('Ja');
+    expect(fact('Beschattung', more)).toBe('Ja');
+    expect(fact('Buchbar für', more)).toBe('Alle, auch Studierende');
+
+    // Die Woche als Timeline darunter, und Tab und Verlauf nennen den Raum
     expect(
       await screen.findByRole('grid', { name: 'Wochenplan I-1.04 Meeting, 12. bis 18. Oktober' }),
     ).toBeInTheDocument();
+    expect(document.title).toBe('I-1.04 Meeting – MCI Raumbuchung');
   });
 
-  it('sagt es, wenn es den Raum nicht gibt, ohne Hinweis auf kommende Inhalte', async () => {
-    renderAt('/raeume/999');
+  it.each([
+    [
+      'DIGITAL',
+      'Zutritt per PIN',
+      'Nach dem Buchen bekommst nur du einen PIN für die Tür; gibst du ihn dort ein, bist du auch gleich eingecheckt.',
+    ],
+    [
+      'KEYBOX',
+      'Schlüssel in der Box',
+      'Nach dem Buchen siehst nur du bei deiner Buchung den Code der Schlüsselbox; leg den Schlüssel danach wieder zurück.',
+    ],
+    [
+      'OPEN',
+      'Raum ist offen',
+      'Die Tür ist nicht versperrt; checke nach Beginn in der App ein, sonst wird der Raum wieder frei.',
+    ],
+  ])('erklärt die Zugangsart %s in einem Satz', async (accessType, title, sentence) => {
+    installFakeApi(roomWith(11, { accessType }));
+    renderAt('/raeume/11');
+
+    const access = await screen.findByRole('region', { name: 'Zugang' });
+    expect(within(access).getByText(title)).toBeInTheDocument();
+    expect(within(access).getByText(sentence)).toBeInTheDocument();
+  });
+
+  it('zeigt beim Schlüssel den Hinweis, aber nie den Code der Box', async () => {
+    // Käme der Code doch einmal mit (Admin-Antwort), bliebe er trotzdem unsichtbar
+    installFakeApi(roomWith(41, { keyboxPin: '4711' }));
+    renderAt('/raeume/41');
+
+    const access = await screen.findByRole('region', { name: 'Zugang' });
+    expect(within(access).getByText('Schlüssel in der Box')).toBeInTheDocument();
+    expect(access).toHaveTextContent(
+      'Hinweis: Schlüsselbox neben der Tür, Code steht in der Buchung',
+    );
+    expect(document.body).not.toHaveTextContent('4711');
+  });
+
+  it('schreibt die Öffnungszeiten der Woche aus und markiert heute', async () => {
+    renderAt('/raeume/11');
+
+    const hours = await screen.findByRole('region', { name: 'Öffnungszeiten' });
+    expect(await within(hours).findByText('Wie im Gebäude MCI I.')).toBeInTheDocument();
+    const rows = within(hours)
+      .getAllByRole('term')
+      .map((term) => `${term.textContent}: ${term.nextElementSibling?.textContent}`);
+    expect(rows).toEqual([
+      'Montag bis Freitag heute: 07:00 bis 22:00',
+      'Samstag: 08:00 bis 18:00',
+      'Sonntag: geschlossen',
+    ]);
+  });
+
+  it('nimmt eigene Zeiten des Raums vor die des Gebäudes', async () => {
+    renderAt('/raeume/41');
+
+    const hours = await screen.findByRole('region', { name: 'Öffnungszeiten' });
+    expect(
+      await within(hours).findByText(
+        'Für diesen Raum gelten teils eigene Zeiten, sonst die von MCI IV.',
+      ),
+    ).toBeInTheDocument();
+    expect(fact('Freitag', hours)).toBe('08:00 bis 12:00');
+    // „heute“ steht als eigenes Wort neben den Tagen
+    expect(fact('Montag bis Donnerstag', hours)).toBe('07:00 bis 22:00');
+  });
+
+  it('schlägt mit „Jetzt buchen“ ab der nächsten Viertelstunde eine Stunde vor', async () => {
+    const actor = user();
+    renderAt('/raeume/11');
+
+    const bookNow = await screen.findByRole('button', { name: 'Jetzt buchen' });
+    await waitFor(() =>
+      expect(bookNow).toHaveAccessibleDescription(
+        'Jetzt frei bis 13:00. Vorschlag: 10:45 bis 11:45. Die Zeit kannst du im nächsten Schritt ändern.',
+      ),
+    );
+    expect(bookNow).not.toHaveAttribute('aria-disabled');
+
+    await actor.click(bookNow);
+    const dialog = within(await screen.findByRole('dialog', { name: 'Raum buchen' }));
+    expect(dialog.getByText('I-1.04 Meeting')).toBeInTheDocument();
+    expect(dialog.getByText(', MCI I')).toBeInTheDocument();
+    expect(dialog.getByLabelText('Von')).toHaveValue('10:45');
+    expect(dialog.getByLabelText('Bis')).toHaveValue('11:45');
+    expect(dialog.getByLabelText('Bis')).toHaveAccessibleDescription('Frei bis 13:00');
+    // Die Buchungs-API fehlt noch: keine vorgetäuschte Buchung
+    expect(dialog.getByRole('button', { name: 'Buchen' })).toBeDisabled();
+  });
+
+  it('sagt bei einem belegten Raum, bis wann und ab wann er wieder frei ist', async () => {
+    const actor = user();
+    renderAt('/raeume/12');
+
+    const status = (await screen.findByText('bis 12:00')).closest<HTMLElement>('[role="status"]')!;
+    expect(status).toHaveTextContent('Belegt bis 12:00');
+    expect(status).toHaveTextContent('Frei ab 12:00');
+
+    const bookNow = screen.getByRole('button', { name: 'Jetzt buchen' });
+    expect(bookNow).toHaveAttribute('aria-disabled', 'true');
+    expect(bookNow).toHaveAccessibleDescription(
+      'Gerade belegt bis 12:00. Eine freie Zeit wählst du im Wochenplan.',
+    );
+    await actor.click(bookNow);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('nennt einen reservierten Raum reserviert', async () => {
+    renderAt('/raeume/41');
+
+    const status = (await screen.findByText('bis 11:30')).closest<HTMLElement>('[role="status"]')!;
+    expect(status).toHaveTextContent('Reserviert bis 11:30');
+    expect(status).toHaveTextContent('Frei ab 11:30');
+    expect(screen.getByRole('button', { name: 'Jetzt buchen' })).toHaveAccessibleDescription(
+      'Gerade reserviert bis 11:30. Eine freie Zeit wählst du im Wochenplan.',
+    );
+  });
+
+  it('sagt nach Schluss, dass der Raum geschlossen ist und wann er öffnet', async () => {
+    vi.setSystemTime(new Date(2026, 9, 14, 22, 30));
+    renderAt('/raeume/11');
+
+    const status = (await screen.findByText('öffnet morgen um 07:00')).closest<HTMLElement>(
+      '[role="status"]',
+    )!;
+    expect(status).toHaveTextContent('Geschlossen öffnet morgen um 07:00');
+    expect(status).not.toHaveTextContent('Frei');
+    const bookNow = screen.getByRole('button', { name: 'Jetzt buchen' });
+    expect(bookNow).toHaveAttribute('aria-disabled', 'true');
+    expect(bookNow).toHaveAccessibleDescription(
+      'Gerade geschlossen, der Raum öffnet morgen um 07:00. Eine freie Zeit wählst du im Wochenplan.',
+    );
+  });
+
+  it('bietet „Jetzt buchen“ nicht an, wenn weniger als 30 Minuten frei bleiben', async () => {
+    // 12:40: die eigene Buchung beginnt um 13:00, frei wäre nur 12:45 bis 13:00
+    vi.setSystemTime(new Date(2026, 9, 14, 12, 40));
+    renderAt('/raeume/11');
+
+    const bookNow = await screen.findByRole('button', { name: 'Jetzt buchen' });
+    await waitFor(() =>
+      expect(bookNow).toHaveAccessibleDescription(
+        'Nur bis 13:00 frei, das reicht nicht für 30 Minuten. Eine freie Zeit wählst du im Wochenplan.',
+      ),
+    );
+    expect(bookNow).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('sagt es, wenn die Belegung von heute nicht lädt, und lädt sie erneut', async () => {
+    const actor = user();
+    let fail = true;
+    installFakeApi({
+      other: ({ url }) =>
+        fail && url.pathname.endsWith('/timeline') && url.searchParams.get('days') === '1'
+          ? json(503, {})
+          : undefined,
+    });
+    renderAt('/raeume/11');
+
+    const bookNow = await screen.findByRole('button', { name: 'Jetzt buchen' });
+    await waitFor(() =>
+      expect(bookNow).toHaveAccessibleDescription(
+        'Die Belegung von heute lässt sich gerade nicht laden.',
+      ),
+    );
+    expect(bookNow).toHaveAttribute('aria-disabled', 'true');
+    // Der Status vom Server steht trotzdem da, nur ohne Zeit
+    expect(
+      screen.getByText('Frei', { selector: '[role="status"] span' }).closest('[role="status"]'),
+    ).toHaveTextContent(/^Frei$/);
+
+    fail = false;
+    await actor.click(screen.getByRole('button', { name: 'Erneut laden' }));
+    await waitFor(() => expect(bookNow).toHaveAccessibleDescription(/^Jetzt frei bis 13:00\./));
+  });
+
+  it('springt mit „Zeit wählen“ zum Wochenplan und setzt den Fokus dorthin', async () => {
+    const actor = user();
+    renderAt('/raeume/11');
+    await screen.findByRole('grid');
+
+    await actor.click(screen.getByRole('button', { name: 'Zeit wählen' }));
+
+    const week = screen.getByRole('heading', { level: 2, name: 'Woche' });
+    expect(week).toHaveFocus();
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+  });
+
+  it('führt mit „Zurück zur Raumliste“ zu den Filtern, von denen man kam', async () => {
+    const actor = user();
+    renderAt('/?plaetze=10');
+
+    await actor.click(await screen.findByRole('link', { name: 'I-2.01 Konferenz' }));
+    expect(screen.getByTestId('location')).toHaveTextContent('/raeume/12');
+    const back = await screen.findByRole('link', { name: 'Zurück zur Raumliste' });
+    expect(back).toHaveAttribute('href', '/?plaetze=10');
+
+    await actor.click(back);
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/\?plaetze=10$/);
+    expect(await screen.findByRole('link', { name: 'I-2.01 Konferenz' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'I-1.04 Meeting' })).not.toBeInTheDocument();
+  });
+
+  it('behält die Filter auch mit Zurück im Browser', async () => {
+    const actor = user();
+    renderAt('/?plaetze=10');
+
+    await actor.click(await screen.findByRole('link', { name: 'IV-0.01 Altbau Salon' }));
+    await screen.findByRole('heading', { level: 1, name: 'IV-0.01 Altbau Salon' });
+
+    await actor.click(screen.getByRole('button', { name: 'Zurück im Browser' }));
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/\?plaetze=10$/);
+    expect(await screen.findByRole('link', { name: 'I-2.01 Konferenz' })).toBeInTheDocument();
+  });
+
+  it('führt ohne Herkunft (geteilter Link) zur ganzen Raumliste', async () => {
+    renderAt('/raeume/11');
+
+    expect(await screen.findByRole('link', { name: 'Zurück zur Raumliste' })).toHaveAttribute(
+      'href',
+      '/',
+    );
+  });
+
+  it('zeigt beim Laden Platzhalter und bei einem Fehler „Erneut laden“', async () => {
+    const actor = user();
+    let fail = true;
+    installFakeApi({
+      other: ({ url }) => (fail && url.pathname.endsWith('/rooms/11') ? json(503, {}) : undefined),
+    });
+    renderAt('/raeume/11');
+
+    expect(screen.getByRole('status')).toHaveTextContent('Raum wird geladen');
+    expect(
+      await screen.findByRole('heading', { name: 'Raum konnte nicht geladen werden' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('grid')).not.toBeInTheDocument();
+
+    fail = false;
+    await actor.click(screen.getByRole('button', { name: 'Erneut laden' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'I-1.04 Meeting' }),
+    ).toBeInTheDocument();
+  });
+
+  it('sagt es, wenn es den Raum nicht gibt, und führt zur Raumliste zurück', async () => {
+    renderAt({ pathname: '/raeume/999', state: { roomsSearch: '?plaetze=10' } });
 
     expect(
       await screen.findByText('Vielleicht wurde er entfernt, oder du darfst ihn nicht buchen.'),
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Diesen Raum gibt es nicht' })).toBeInTheDocument();
-    expect(screen.queryByText(/stehen bald hier/)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Zur Raumliste' })).toHaveAttribute(
+      'href',
+      '/?plaetze=10',
+    );
     expect(screen.queryByRole('grid')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Jetzt buchen' })).not.toBeInTheDocument();
   });
 
   it('erkennt einen unvollständigen Link', () => {

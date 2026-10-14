@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { CloudOff, DoorClosed } from 'lucide-react';
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useState, type Ref } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { fetchRoomTimeline } from '@/api/timeline';
@@ -53,9 +53,12 @@ function rangeText(span: ScheduleSpan, first: Date): string {
 export function RoomSchedule({
   roomId,
   initialSpan = 'week',
+  headingRef,
 }: {
   roomId: number;
   initialSpan?: ScheduleSpan;
+  /** Überschrift „Woche“ bzw. „Tag“: die Raumseite setzt mit „Zeit wählen“ den Fokus darauf. */
+  headingRef?: Ref<HTMLHeadingElement>;
 }) {
   const headingId = useId();
   const now = useMinuteClock();
@@ -119,7 +122,8 @@ export function RoomSchedule({
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
       <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1">
-        <h2 id={headingId} className="schild text-2xl">
+        {/* tabIndex -1: per Skript fokussierbar (Sprungziel), nicht in der Tab-Reihenfolge */}
+        <h2 id={headingId} ref={headingRef} tabIndex={-1} className="schild text-2xl">
           {span === 'week' ? 'Woche' : 'Tag'}
         </h2>
         <p className="tnum text-sm text-ink-2">{requested}</p>

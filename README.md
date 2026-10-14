@@ -68,6 +68,12 @@ Die Filter stehen in der Adresse, eine Suche lässt sich also als Link weitergeb
 | `tags` | IDs der Ausstattungs-Tags, durch Komma getrennt; der Raum muss alle haben |
 | `barrierefrei` | `1` = nur barrierefreie Räume |
 
+Ein Klick auf einen Raum öffnet `/raeume/{id}`: Status jetzt mit Zeiten, Angaben, Zugangsart mit
+Erklärung, Öffnungszeiten, „Jetzt buchen“ (Buchungsdialog ab der nächsten Viertelstunde, 30 bis
+60 Minuten; Absenden geht erst mit der Buchungs-API), „Zeit wählen“ und die Woche als Zeitplan.
+„Zurück zur Raumliste“ und Zurück im Browser führen zur Liste mit denselben Filtern; wer den Link
+eines Raums geteilt bekommt, landet über „Zurück“ in der Liste ohne Filter.
+
 ## Lokale Entwicklung
 
 Voraussetzungen: Java 21 (oder neuer), Node 22, Docker Desktop (für die Datenbank und die Tests).

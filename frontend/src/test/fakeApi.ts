@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { Building, Room, Tag } from '@/api/rooms';
+import type { Building, OpeningHours, RoomDetails, Tag, Weekday } from '@/api/rooms';
 import type { BookingStatus, RoomTimeline } from '@/api/timeline';
 import type { Role, User } from '@/auth/types';
 
@@ -15,12 +15,22 @@ const whiteboard: Tag = { id: 3, name: 'Whiteboard', predefined: true };
 
 export const tags: Tag[] = [beamer, video, whiteboard];
 
-export const buildings: Building[] = [
-  { id: 1, name: 'MCI I', address: 'Universitätsstraße 15' },
-  { id: 4, name: 'MCI IV', address: 'Maximilianstraße 2' },
+/** Öffnungszeiten wie im Demo-Seed: Montag bis Freitag 07:00 bis 22:00, Samstag 08:00 bis 18:00. */
+const seedHours: OpeningHours[] = [
+  ...(['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY'] as const).map((weekday) => ({
+    weekday,
+    open: '07:00:00',
+    close: '22:00:00',
+  })),
+  { weekday: 'SATURDAY', open: '08:00:00', close: '18:00:00' },
 ];
 
-export const rooms: Room[] = [
+export const buildings: Building[] = [
+  { id: 1, name: 'MCI I', address: 'Universitätsstraße 15', openingHours: seedHours },
+  { id: 4, name: 'MCI IV', address: 'Maximilianstraße 2', openingHours: seedHours },
+];
+
+export const rooms: RoomDetails[] = [
   {
     id: 11,
     name: 'I-1.04 Meeting',
@@ -34,6 +44,16 @@ export const rooms: Room[] = [
     walkMinutes: 4,
     tags: [beamer, video],
     status: 'FREE',
+    doors: 1,
+    displayType: 'SCREEN',
+    hasVentilation: true,
+    hasShading: true,
+    orientation: 'S',
+    accessType: 'DIGITAL',
+    studentBookable: true,
+    keyPickupInfo: null,
+    active: true,
+    openingHours: [],
   },
   {
     id: 12,
@@ -48,6 +68,16 @@ export const rooms: Room[] = [
     walkMinutes: 6,
     tags: [beamer, video, whiteboard],
     status: 'OCCUPIED',
+    doors: 2,
+    displayType: 'INTERACTIVE_DISPLAY',
+    hasVentilation: true,
+    hasShading: false,
+    orientation: 'W',
+    accessType: 'DIGITAL',
+    studentBookable: true,
+    keyPickupInfo: null,
+    active: true,
+    openingHours: [],
   },
   {
     id: 41,
@@ -62,6 +92,17 @@ export const rooms: Room[] = [
     walkMinutes: 9,
     tags: [beamer],
     status: 'RESERVED',
+    doors: 1,
+    displayType: 'PROJECTOR',
+    hasVentilation: false,
+    hasShading: false,
+    orientation: null,
+    accessType: 'KEYBOX',
+    studentBookable: false,
+    keyPickupInfo: 'Schlüsselbox neben der Tür, Code steht in der Buchung',
+    active: true,
+    // Eigene Zeit am Freitag, sonst gilt das Gebäude (wie im Backend je Wochentag)
+    openingHours: [{ weekday: 'FRIDAY', open: '08:00:00', close: '12:00:00' }],
   },
 ];
 
@@ -107,20 +148,44 @@ function at(day: Date, time: string): string {
   return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hours, minutes).toISOString();
 }
 
+const WEEKDAYS: Weekday[] = [
+  'SUNDAY',
+  'MONDAY',
+  'TUESDAY',
+  'WEDNESDAY',
+  'THURSDAY',
+  'FRIDAY',
+  'SATURDAY',
+];
+
+/** Öffnungszeit an einem Tag wie im Backend: ein Eintrag des Raums überschreibt das Gebäude. */
+function hoursOn(room: RoomDetails, day: Date): OpeningHours | undefined {
+  const weekday = WEEKDAYS[day.getDay()];
+  const building = buildings.find((candidate) => candidate.id === room.buildingId);
+  return (
+    room.openingHours.find((entry) => entry.weekday === weekday) ??
+    building?.openingHours.find((entry) => entry.weekday === weekday)
+  );
+}
+
 /**
- * Timeline eines Raums wie im Backend: Öffnungszeiten wie im Demo-Seed (Montag bis Freitag 07:00
- * bis 22:00, Samstag 08:00 bis 18:00, Sonntag geschlossen), alle Zeitpunkte in UTC.
+ * Timeline eines Raums wie im Backend: Öffnungszeiten aus Gebäude und Raum (im Seed Montag bis
+ * Freitag 07:00 bis 22:00, Samstag 08:00 bis 18:00, Sonntag geschlossen), alle Zeitpunkte in UTC.
+ * Buchungen gibt es nur an Werktagen.
  */
-export function roomTimeline(room: Room, date: string, days: number): RoomTimeline {
+export function roomTimeline(room: RoomDetails, date: string, days: number): RoomTimeline {
   const openingHours: RoomTimeline['openingHours'] = [];
   const bookings: RoomTimeline['bookings'] = [];
   for (let offset = 0; offset < days; offset += 1) {
     const day = localDay(date, offset);
-    const weekday = day.getDay();
-    if (weekday === 0) continue;
-    const [open, close] = weekday === 6 ? ['08:00', '18:00'] : ['07:00', '22:00'];
-    openingHours.push({ date: localIso(day), open: at(day, open), close: at(day, close) });
-    if (weekday === 6) continue;
+    const hours = hoursOn(room, day);
+    if (!hours) continue;
+    openingHours.push({
+      date: localIso(day),
+      open: at(day, hours.open),
+      close: at(day, hours.close),
+    });
+    if (day.getDay() === 6) continue;
     for (const booking of timelineBookings[room.id] ?? []) {
       bookings.push({
         id: booking.mine ? (booking.id ?? null) : null,

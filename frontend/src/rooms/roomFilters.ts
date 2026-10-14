@@ -144,3 +144,24 @@ export function isFiltering(filters: RoomFilters, now = new Date()): boolean {
     filters.accessible
   );
 }
+
+/**
+ * Router-State auf dem Weg von der Raumliste zu einem Raum: der Suchteil der Liste (`?plaetze=8`),
+ * damit „Zurück zur Raumliste“ die Filter wiederherstellt. Zurück im Browser braucht ihn nicht, die
+ * Filter stehen ohnehin in der URL.
+ */
+export interface RoomsListState {
+  roomsSearch: string;
+}
+
+/**
+ * Ziel für „Zurück zur Raumliste“: die Liste mit den Filtern aus dem Router-State, ohne State (Link
+ * geteilt, Seite neu geöffnet) die Liste ohne Filter. Übernommen wird nur ein Suchteil.
+ */
+export function roomsListPath(state: unknown): string {
+  const search =
+    typeof state === 'object' && state !== null && 'roomsSearch' in state
+      ? state.roomsSearch
+      : undefined;
+  return typeof search === 'string' && /^\?[^#]+$/.test(search) ? `/${search}` : '/';
+}
