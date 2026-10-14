@@ -44,6 +44,8 @@ const ids = {
 const focusOrder: [string, string][] = [
   ['name', ids.name],
   ['address', ids.address],
+  // Meldung des Servers zu allen Tagen: die Gruppe; ein Fehler an einem Tag: dessen Zeitfeld
+  ['openingHours', ids.hours],
   ...dayFocusOrder(ids.hours),
 ];
 
@@ -230,7 +232,8 @@ export function BuildingSheet({
                   Wieder aktivieren
                 </Button>
                 <p id={ids.removeHint} className="text-meta text-ink-2">
-                  Speichert deine Eingaben und macht die Räume im Gebäude wieder buchbar.
+                  Speichert deine Eingaben und macht die Räume im Gebäude wieder buchbar, außer
+                  denen, die selbst deaktiviert sind.
                 </p>
               </>
             )}

@@ -222,7 +222,6 @@ export function floorOptions(
 /** IDs der Bedienelemente im Baum; dorthin geht der Fokus, wenn ein Sheet schließt. */
 export const treeIds = {
   createBuilding: 'facility-create-building',
-  heading: 'facility-tree-heading',
   buildingToggle: (id: number) => `building-${id}-toggle`,
   buildingEdit: (id: number) => `building-${id}-edit`,
   buildingContent: (id: number) => `building-${id}-content`,

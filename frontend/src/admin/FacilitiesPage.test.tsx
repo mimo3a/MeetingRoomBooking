@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { toast } from 'sonner';
 import type { RoomRequest } from '@/api/admin';
+import { TAGS_GONE } from '@/admin/facilityForms';
 import { Toaster } from '@/components/ui/Toaster';
 import { AdminPage } from '@/pages/AdminPage';
 import { createFakeAdminApi, type FakeAdminApi } from '@/test/fakeAdminApi';
@@ -256,6 +257,31 @@ describe('FacilitiesPage', () => {
       expect(bodies(fetchMock, 'PUT', '/api/v1/admin/buildings/1')).toHaveLength(0);
     });
 
+    it('legt eine Meldung des Servers zu allen Öffnungszeiten an die Gruppe, mit deutschem Wochentag', async () => {
+      const user = userEvent.setup();
+      renderPage(({ init }) =>
+        init?.method === 'PUT'
+          ? json(400, {
+              status: 400,
+              detail: 'Die Eingaben sind ungültig.',
+              errors: { openingHours: 'Pro Wochentag ist nur ein Eintrag erlaubt (MONDAY).' },
+            })
+          : undefined,
+      );
+      await user.click(await screen.findByRole('button', { name: 'MCI I bearbeiten' }));
+      const sheet = await screen.findByRole('dialog', { name: 'Gebäude bearbeiten' });
+
+      await user.click(within(sheet).getByRole('button', { name: 'Speichern' }));
+
+      const hours = within(sheet).getByRole('group', { name: 'Öffnungszeiten' });
+      await waitFor(() =>
+        expect(hours).toHaveAccessibleDescription(
+          /Pro Wochentag ist nur ein Eintrag erlaubt \(Montag\)\.$/,
+        ),
+      );
+      expect(hours).toHaveFocus();
+    });
+
     it('meldet einen vergebenen Namen (409) am Feld', async () => {
       const user = userEvent.setup();
       renderPage();
@@ -460,6 +486,51 @@ describe('FacilitiesPage', () => {
       });
     });
 
+    it('warnt auch bei gerade eingetippten Werten, dass sie ohne Schlüsselbox wegfallen', async () => {
+      const user = userEvent.setup();
+      renderPage();
+      await expand(user, 'MCI I');
+      await user.click(screen.getByRole('button', { name: 'Raum anlegen in MCI I, Erdgeschoss' }));
+      const sheet = await screen.findByRole('dialog', { name: 'Raum anlegen' });
+
+      await user.click(within(sheet).getByRole('radio', { name: 'Schlüsselbox' }));
+      await user.type(within(sheet).getByLabelText(/^Boxcode/), '4711');
+      await user.click(within(sheet).getByRole('radio', { name: 'Offen' }));
+      expect(
+        within(sheet).getByText(/Boxcode und Abholhinweis gibt es nur bei der Schlüsselbox/),
+      ).toBeInTheDocument();
+
+      // Zurück zur Schlüsselbox: die Eingabe ist noch da, der Hinweis weg
+      await user.click(within(sheet).getByRole('radio', { name: 'Schlüsselbox' }));
+      expect(within(sheet).getByLabelText(/^Boxcode/)).toHaveValue('4711');
+      expect(
+        within(sheet).queryByText(/Boxcode und Abholhinweis gibt es nur/),
+      ).not.toBeInTheDocument();
+    });
+
+    it('nennt einen Abholhinweis an einem Raum ohne Schlüsselbox und schickt ihn nicht mit', async () => {
+      const user = userEvent.setup();
+      // Über die API möglich: das Backend nimmt einen Abholhinweis bei jeder Zugangsart an
+      const { fetchMock } = renderPage(undefined, (admin) => {
+        admin.rooms = admin.rooms.map((room) =>
+          room.id === 11 ? { ...room, keyPickupInfo: 'Schlüssel beim Empfang' } : room,
+        );
+      });
+      const sheet = await openRoom(user, 'MCI I', 'I-1.04 Meeting');
+
+      expect(
+        within(sheet).getByText(/Boxcode und Abholhinweis gibt es nur bei der Schlüsselbox/),
+      ).toBeInTheDocument();
+      await user.click(within(sheet).getByRole('button', { name: 'Speichern' }));
+
+      await screen.findByText('Raum „I-1.04 Meeting“ gespeichert');
+      expect(bodies<RoomRequest>(fetchMock, 'PUT', '/api/v1/admin/rooms/11')[0]).toMatchObject({
+        accessType: 'DIGITAL',
+        keyPickupInfo: null,
+        keyboxPin: null,
+      });
+    });
+
     it('legt einen Raum an: Pflichtfelder, Boxcode mit 4 Ziffern, Tags; Fokus auf die neue Zeile', async () => {
       const user = userEvent.setup();
       const { fetchMock } = renderPage();
@@ -484,6 +555,10 @@ describe('FacilitiesPage', () => {
       );
       expect(within(sheet).getByRole('group', { name: 'Zugangsart' })).toHaveAccessibleDescription(
         'Wähle eine Zugangsart.',
+      );
+      // Auch an jeder Option, weil der Fokus beim Durchgehen auf ihr landet, nicht auf der Gruppe
+      expect(within(sheet).getByRole('radio', { name: 'Digital' })).toHaveAccessibleDescription(
+        'PIN am Türsystem. Nur die buchende Person bekommt ihn. Wähle eine Zugangsart.',
       );
 
       await user.type(within(sheet).getByLabelText('Name'), 'I-0.20 Lernraum');
@@ -580,6 +655,59 @@ describe('FacilitiesPage', () => {
       expect(within(sheet).getByText('Ende fehlt.')).toBeInTheDocument();
     });
 
+    it('zeigt Meldungen des Servers zu Feldern ohne Fehlerzeile im Hinweis, statt sie zu verschlucken', async () => {
+      const user = userEvent.setup();
+      renderPage(({ init }) =>
+        init?.method === 'PUT'
+          ? json(400, {
+              status: 400,
+              detail: 'Die Eingaben sind ungültig.',
+              errors: {
+                displayType: 'Unbekannte Anzeige.',
+                keyboxPin: 'Ein Boxcode ist nur bei Zugangsart KEYBOX erlaubt.',
+              },
+            })
+          : undefined,
+      );
+      // Digital: das Feld für den Boxcode ist gar nicht zu sehen
+      const sheet = await openRoom(user, 'MCI I', 'I-1.04 Meeting');
+
+      await user.click(within(sheet).getByRole('button', { name: 'Speichern' }));
+
+      expect(await within(sheet).findByRole('alert')).toHaveTextContent(
+        'Unbekannte Anzeige. Ein Boxcode ist nur bei Zugangsart KEYBOX erlaubt.',
+      );
+    });
+
+    it('lädt die Tags neu, wenn einer inzwischen gelöscht wurde, und lässt ihn beim nächsten Speichern weg', async () => {
+      const user = userEvent.setup();
+      const { admin, fetchMock } = renderPage();
+      const sheet = await openRoom(user, 'MCI I', 'I-1.04 Meeting');
+      expect(await within(sheet).findByRole('checkbox', { name: 'Flipchart' })).toBeChecked();
+
+      // Jemand anderes löscht „Flipchart“, während das Formular offen ist
+      admin.tags = admin.tags.filter((tag) => tag.id !== 4);
+      await user.click(within(sheet).getByRole('button', { name: 'Speichern' }));
+
+      const tags = within(sheet).getByRole('group', { name: 'Ausstattung' });
+      await waitFor(() => expect(tags).toHaveAccessibleDescription(TAGS_GONE));
+      expect(within(sheet).getByRole('checkbox', { name: 'Beamer' })).toHaveFocus();
+      await waitFor(() =>
+        expect(
+          within(sheet).queryByRole('checkbox', { name: 'Flipchart' }),
+        ).not.toBeInTheDocument(),
+      );
+
+      await user.click(within(sheet).getByRole('button', { name: 'Speichern' }));
+      expect(await screen.findByText('Raum „I-1.04 Meeting“ gespeichert')).toBeInTheDocument();
+      expect(
+        bodies<RoomRequest>(fetchMock, 'PUT', '/api/v1/admin/rooms/11').map((body) => body.tagIds),
+      ).toEqual([
+        [1, 2, 4],
+        [1, 2],
+      ]);
+    });
+
     it('meldet einen auf dem Stockwerk vergebenen Namen (409) am Feld', async () => {
       const user = userEvent.setup();
       renderPage();
@@ -646,6 +774,21 @@ describe('FacilitiesPage', () => {
       expect(
         bodies<RoomRequest>(fetchMock, 'PUT', '/api/v1/admin/rooms/12')[0]?.openingHours,
       ).toEqual([]);
+    });
+
+    it('schlägt nach einem Wechsel des Stockwerks die Zeiten des neuen Gebäudes vor, eigene bleiben', async () => {
+      const user = userEvent.setup();
+      renderPage();
+      const sheet = await openRoom(user, 'MCI I', 'I-2.01 Konferenz');
+
+      await user.selectOptions(within(sheet).getByLabelText('Stockwerk'), '400');
+
+      // Freitag hat eine eigene Zeit; die übrigen Tage zeigen jetzt MCI IV (Mo bis Fr bis 20:00)
+      expect(within(sheet).getByLabelText('Freitag bis')).toHaveValue('12:00');
+      expect(within(sheet).getAllByText('Gebäude: 07:00 bis 20:00')).toHaveLength(4);
+      expect(within(sheet).getAllByText('Gebäude: geschlossen')).toHaveLength(2);
+      await user.click(within(sheet).getByRole('checkbox', { name: 'Wie das Gebäude am Montag' }));
+      expect(within(sheet).getByLabelText('Montag bis')).toHaveValue('20:00');
     });
 
     it('deaktiviert einen Raum statt ihn zu löschen und zeigt ihn danach als deaktiviert', async () => {

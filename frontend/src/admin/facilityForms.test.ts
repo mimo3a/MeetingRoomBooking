@@ -2,9 +2,12 @@ import { ApiError } from '@/api/client';
 import { buildFacilityTree, floorOptions, floorTitle, splitRoomName } from '@/admin/facilities';
 import {
   buildingValues,
+  focusFirstError,
+  moveToNotice,
   removeErrorText,
   roomValues,
   saveErrors,
+  TAGS_GONE,
   toBuildingRequest,
   toFloorRequest,
   toRoomRequest,
@@ -310,7 +313,7 @@ describe('Antworten des Servers', () => {
         badRequest({
           seats: 'Höchstens 1000 Sitzplätze.',
           'openingHours[0].close': 'Ende fehlt.',
-          'tagIds[1]': 'Tag-ID fehlt.',
+          tagIds: 'Tag existiert nicht: [5]',
         }),
         'room',
         { name: 'X' },
@@ -318,7 +321,8 @@ describe('Antworten des Servers', () => {
     ).toEqual({
       seats: 'Höchstens 1000 Sitzplätze.',
       openingHours: 'Ende fehlt.',
-      tagIds: 'Tag-ID fehlt.',
+      // Statt der Meldung des Servers ein Satz, der sagt, was passiert ist und was zu tun ist
+      tagIds: TAGS_GONE,
     });
   });
 
@@ -326,6 +330,14 @@ describe('Antworten des Servers', () => {
     expect(saveErrors(badRequest({ buildingId: 'Gebäude existiert nicht.' }), 'floor', {})).toEqual(
       { notice: 'Gebäude existiert nicht.' },
     );
+    // Auswahlfelder ohne Fehlerzeile: die Meldung gehört in den Hinweis, sonst stünde sie nirgends
+    expect(
+      saveErrors(
+        badRequest({ displayType: 'Unbekannte Anzeige.', orientation: 'Unbekannte Richtung.' }),
+        'room',
+        {},
+      ),
+    ).toEqual({ notice: 'Unbekannte Anzeige. Unbekannte Richtung.' });
     expect(saveErrors(new ApiError(400, { detail: 'Failed to read request' }), 'room', {})).toEqual(
       {
         notice:
@@ -366,5 +378,32 @@ describe('Antworten des Servers', () => {
     );
     expect(removeErrorText(conflict, 'building')).toMatch(/^Räume in diesem Gebäude haben/);
     expect(removeErrorText(conflict, 'floor')).toMatch(/auch deaktivierte zählen/);
+  });
+
+  it('schiebt Fehler zu ausgeblendeten Feldern in den Hinweis', () => {
+    expect(
+      moveToNotice({ name: 'A.', keyboxPin: 'B.', notice: 'C.' }, ['keyboxPin', 'keyPickupInfo']),
+    ).toEqual({ name: 'A.', notice: 'C. B.' });
+    const unchanged = { name: 'A.' };
+    expect(moveToNotice(unchanged, ['keyboxPin'])).toBe(unchanged);
+  });
+});
+
+describe('Fokus nach Fehlern', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('springt zum ersten Feld mit Fehler, das gerade im Dokument steht', () => {
+    document.body.innerHTML = '<input id="b" /><input id="c" />';
+
+    // „a“ hat einen Fehler, steht aber nicht im Dokument (z. B. ausgeblendet); „b“ hat keinen
+    focusFirstError({ a: 'Fehlt.', c: 'Fehlt.' }, [
+      ['a', 'a'],
+      ['b', 'b'],
+      ['c', 'c'],
+    ]);
+
+    expect(document.getElementById('c')).toHaveFocus();
   });
 });

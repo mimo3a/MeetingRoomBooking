@@ -981,3 +981,36 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Julian: gegenlesen, im Docker-Stack gegen das echte Backend prüfen, pushen, PR nach PR #24 und INT-18.
 - Im Team (INT-15, Patrick): Buchungsprüfung auch bei PUT mit `active: false`; Text der 409 beim Stockwerk.
+
+---
+
+## 2026-10-14 · Julian · INT-17 (Nacharbeit aus der Prüfung)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-17-frontend-admin-bereich-gebaudestockwerkeraume-mit-formularen · **Commits/PR:** Folge-Commit „Part of INT-17“ zu 7f1a1b9, kein PR (nicht gepusht)
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Den Stand von INT-17 kritisch gegen die Kriterien aus Linear, die DTOs und Services im Backend, die Entwürfe `Verwaltung.dc.html`/`Phone-Verwaltung.dc.html` und die Barrierefreiheit prüfen und gefundene Fehler beheben.
+
+**Gemacht:**
+- Kriterien geprüft: Baum (aufklappbar, per Tab/Enter/Leertaste bedienbar, jede Schaltfläche mit dem Objekt im Namen), Formulare für Gebäude, Stockwerk und Raum, Fehler am Feld, Erfolgs-Toast, Deaktivieren statt Löschen mit Hinweis, einspaltig unter 768 px: erfüllt. Anfragen gegen `BuildingRequest`, `FloorRequest`, `RoomRequest` und die Services verglichen (Feldnamen, Enums, Zeiten als „HH:MM“, `null` statt leerer Texte, Boxcode nur bei KEYBOX, PUT ersetzt Tags und Öffnungszeiten): passt.
+- Behoben: Meldungen des Servers zu Feldern ohne Fehlerzeile gingen verloren (jetzt im Hinweis); Fokus nach Fehlern übersprang keine ausgeblendeten Felder; Meldung zu allen Öffnungszeiten des Gebäudes ohne Fokusziel; Fehler der Zugangsart nur an der Gruppe, jetzt auch an jeder Option; Hinweis zum Wegfall von Boxcode/Abholhinweis auch für eingetippte Werte; gelöschter Tag beim Speichern mit verständlichem Text, neu geladener Liste und Weglassen beim nächsten Speichern; lange Namen ohne Leerzeichen im Baum (`min-w-0`); liegengebliebenes Fokusziel; Text unter „Wieder aktivieren“ beim Gebäude; ungenutztes `treeIds.heading`.
+- 8 neue Tests (`admin/facilityForms.test.ts` 2, `admin/FacilitiesPage.test.tsx` 6), zwei bestehende erweitert bzw. angepasst; TASKS.md (INT-17) nachgezogen.
+
+**Entscheidungen:**
+- Eine 400 zu `tagIds` heißt im Formular immer „Tag inzwischen gelöscht“, weil es nur Tags aus der geladenen Liste schickt – Annahme der KI. In CLAUDE.md eingetragen: nein.
+- Fehler zu Anzeige und Fensterseite stehen im Hinweis statt am Feld, weil `SelectField` keine Fehlerzeile hat und der Baustein dafür nicht geändert werden sollte – Annahme der KI. In CLAUDE.md eingetragen: nein.
+- Nicht geändert, als Notiz in TASKS.md: Rückfrage bei ungespeicherten Eingaben, Fokus beim Öffnen des Sheets, Ladezustand von `Button` (Fokus fällt heraus), ein `role="alert"` je Feldfehler, doppeltes `roomCountLabel` (Datei von INT-21), Auswahlfeld statt zwei Zeilen bei den Öffnungszeiten des Raums.
+
+**Probleme / Erkenntnisse:**
+- `aria-invalid` ist an `role="radio"` nicht erlaubt (jsx-a11y meldet es zu Recht); `role="radiogroup"` an einem `fieldset` lehnt die Regel `no-noninteractive-element-to-interactive-role` ab. Der Fehler hängt deshalb über `aria-describedby` an Gruppe und Optionen.
+- `overflow-wrap: break-word` verkleinert die Mindestbreite eines Flex-Elements nicht; ohne `min-w-0` bricht ein langes Wort nicht um, sondern schiebt die Zeile über den Rand.
+
+**KI-Einsatz:**
+- Wofür: Prüfung, Fehlerbehebung, Tests, Doku.
+- Selbst geprüft/angepasst: noch offen – Julian liest vor dem Push gegen. Die neuen Tests zu den Fehlern (alle außer dem zum Wechsel des Stockwerks) schlagen mit dem alten Stand fehl (geprüft).
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (408 grün, 8 neu), `npm run build`, `npm run check:contrast`, `prettier --check` der geänderten Dateien. Nicht getestet: die Nacharbeit im Browser (nur jsdom; das Umbrechen langer Namen ist aus den Klassen abgeleitet), echtes Backend (Docker), echte Handys, Safari/iOS, Firefox, Screenreader, Windows-Kontrastmodus.
+
+**Nächste Schritte:**
+- Julian: gegenlesen, im Docker-Stack gegen das echte Backend prüfen (auch einen sehr langen Raumnamen bei 320 px), pushen, PR nach PR #24 und INT-18.
+- Im Team: ob Formulare bei ungespeicherten Eingaben nachfragen sollen und ob `ui/Button.tsx` im Ladezustand fokussierbar bleiben soll (betrifft die ganze App).

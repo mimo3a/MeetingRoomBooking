@@ -6,7 +6,10 @@ import { Checkbox } from '@/components/ui/Checkbox';
 import { cn } from '@/lib/cn';
 
 interface OpeningHoursFieldProps {
-  /** Präfix der IDs; das Zeitfeld „von“ eines Tages heißt `<idPrefix>-MONDAY-open`. */
+  /**
+   * Präfix der IDs; das Zeitfeld „von“ eines Tages heißt `<idPrefix>-MONDAY-open`. Die Gruppe
+   * selbst trägt `idPrefix`: dorthin springt der Fokus bei einem Fehler zu allen Tagen.
+   */
   idPrefix: string;
   legend: ReactNode;
   hint?: ReactNode;
@@ -50,6 +53,8 @@ export function OpeningHoursField({
 
   return (
     <fieldset
+      id={idPrefix}
+      tabIndex={-1}
       className="min-w-0"
       aria-describedby={
         [hint ? hintId : null, groupError ? errorId : null].filter(Boolean).join(' ') || undefined

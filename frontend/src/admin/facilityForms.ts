@@ -48,12 +48,34 @@ export const dayKey = (weekday: Weekday) => `day:${weekday}`;
 
 /**
  * Setzt den Fokus auf das erste Feld mit Fehler, in der Reihenfolge des Formulars
- * (`order`: Fehlerschlüssel → ID des Felds). Ohne Feldfehler bleibt der Fokus, wo er ist; ein
- * Hinweis ohne Feld wird über `role="alert"` vorgelesen.
+ * (`order`: Fehlerschlüssel → ID des Felds). Felder, die gerade nicht im Dokument stehen, werden
+ * übersprungen. Ohne Feldfehler bleibt der Fokus, wo er ist; ein Hinweis ohne Feld wird über
+ * `role="alert"` vorgelesen.
  */
 export function focusFirstError(errors: FormErrors, order: [key: string, id: string][]) {
-  const first = order.find(([key]) => errors[key]);
-  if (first) document.getElementById(first[1])?.focus();
+  for (const [key, id] of order) {
+    const field = errors[key] ? document.getElementById(id) : null;
+    if (field) {
+      field.focus();
+      return;
+    }
+  }
+}
+
+/**
+ * Schiebt Fehler zu Feldern, die das Formular gerade nicht zeigt (Boxcode ohne Schlüsselbox), in
+ * den Hinweis unter dem Formular; sonst stünden sie nirgends.
+ */
+export function moveToNotice(errors: FormErrors, fields: readonly string[]): FormErrors {
+  const moved = fields.filter((field) => errors[field]);
+  if (moved.length === 0) return errors;
+  const rest = Object.fromEntries(
+    Object.entries(errors).filter(([key]) => !moved.includes(key) && key !== 'notice'),
+  );
+  return {
+    ...rest,
+    notice: [errors.notice, ...moved.map((field) => errors[field])].filter(Boolean).join(' '),
+  };
 }
 
 /** Reihenfolge der Tage für `focusFirstError`: Fehler am Montag vor Fehlern am Dienstag usw. */
@@ -298,7 +320,11 @@ export function toRoomRequest(values: RoomValues, active: boolean): RoomRequest 
 
 export type FacilityKind = 'building' | 'floor' | 'room';
 
-/** Felder, die ein Formular kennt; andere Schlüssel aus `errors` werden zum Hinweis. */
+/**
+ * Felder, an denen ein Formular Fehler zeigen kann; andere Schlüssel aus `errors` werden zum
+ * Hinweis. Anzeige und Fensterseite fehlen bewusst: ihre Auswahlfelder haben keine Fehlerzeile,
+ * eine Meldung dazu stünde sonst nirgends.
+ */
 const knownFields: Record<FacilityKind, string[]> = {
   building: ['name', 'address', 'openingHours'],
   floor: ['level', 'name'],
@@ -307,9 +333,7 @@ const knownFields: Record<FacilityKind, string[]> = {
     'name',
     'seats',
     'doors',
-    'displayType',
     'walkMinutes',
-    'orientation',
     'accessType',
     'keyboxPin',
     'keyPickupInfo',
@@ -321,6 +345,13 @@ const knownFields: Record<FacilityKind, string[]> = {
 const NO_CONNECTION =
   'Keine Verbindung zum Server. Prüfe deine Verbindung und versuch es noch einmal.';
 const NO_ADMIN = 'Dafür brauchst du eine gültige Anmeldung als Admin.';
+/**
+ * 400 zu `tagIds`: Das Formular schickt nur Tags aus der geladenen Liste, der Server kennt einen
+ * davon also nicht mehr (inzwischen gelöscht). Seine Meldung („Tag existiert nicht: [5]“) hilft
+ * niemandem; das Raumformular lädt die Tags neu und lässt den fehlenden beim nächsten Speichern weg.
+ */
+export const TAGS_GONE =
+  'Einen der gewählten Tags gibt es nicht mehr. Die Liste ist neu geladen, speichere noch einmal.';
 
 /** Ob es das Gebäude, Stockwerk oder den Raum nicht mehr gibt (404). */
 export function isGone(error: unknown): boolean {
@@ -343,7 +374,7 @@ export function saveErrors(
     const notices: string[] = [];
     for (const [key, message] of Object.entries(fieldErrors(error) ?? {})) {
       const field = key.replace(/[[.].*$/, '');
-      const text = localizeWeekdays(message);
+      const text = kind === 'room' && field === 'tagIds' ? TAGS_GONE : localizeWeekdays(message);
       if (knownFields[kind].includes(field)) errors[field] ??= text;
       else notices.push(text);
     }

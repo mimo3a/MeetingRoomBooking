@@ -31,6 +31,7 @@ import {
   focusFirstError,
   goneText,
   isGone,
+  moveToNotice,
   removeErrorText,
   roomValues,
   saveErrors,
@@ -121,9 +122,10 @@ export function RoomSheet({
   const building = values.floorId ? buildingOfFloor(buildings, Number(values.floorId)) : undefined;
   const buildingHours = building?.openingHours ?? [];
   const keybox = values.accessType === 'KEYBOX';
-  // Wer von Schlüsselbox weg wechselt, verliert beim Speichern Code und Hinweis: vorher sagen
-  const dropsKeyInfo =
-    room?.accessType === 'KEYBOX' && !keybox && Boolean(room.keyboxPin || room.keyPickupInfo);
+  // Ohne Schlüsselbox gehen Code und Hinweis beim Speichern verloren: vorher sagen. Gilt für
+  // gespeicherte wie für gerade eingetippte Werte, auch für einen Abholhinweis, den ein Raum mit
+  // anderer Zugangsart über die API bekommen hat (das Backend nimmt ihn dort an).
+  const dropsKeyInfo = !keybox && Boolean(values.keyboxPin.trim() || values.keyPickupInfo.trim());
 
   const focusOrder: [string, string][] = [
     ['name', ids.name],
@@ -166,7 +168,13 @@ export function RoomSheet({
     },
     onError: (failure, request) => {
       if (room && isGone(failure)) return gone();
-      const next = saveErrors(failure, 'room', { name: request.name });
+      const answer = saveErrors(failure, 'room', { name: request.name });
+      // Boxcode und Abholhinweis stehen nur bei Schlüsselbox im Formular
+      const next =
+        request.accessType === 'KEYBOX'
+          ? answer
+          : moveToNotice(answer, ['keyboxPin', 'keyPickupInfo']);
+      if (next.tagIds) void queryClient.invalidateQueries({ queryKey: tagsKey });
       setErrors(next);
       focusFirstError(next, focusOrder);
     },
@@ -388,7 +396,11 @@ export function RoomSheet({
                     value={option.value}
                     checked={values.accessType === option.value}
                     onChange={() => change({ accessType: option.value })}
-                    aria-describedby={descriptionId}
+                    // Der Fehler hängt auch an jeder Option: die Beschreibung der Gruppe lesen
+                    // nicht alle Screenreader vor, wenn der Fokus auf eine Option springt
+                    aria-describedby={
+                      errors.accessType ? `${descriptionId} ${ids.accessError}` : descriptionId
+                    }
                     className="mt-0.5 size-5 shrink-0 cursor-pointer"
                   />
                   <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-4 gap-y-0.5">

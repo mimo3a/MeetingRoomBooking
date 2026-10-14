@@ -87,6 +87,9 @@ export function FacilitiesPage() {
   }
 
   function toggle(buildingId: number) {
+    // Wer selbst auf- oder zuklappt, hat den Fokus, wo er ihn haben will; ein Ziel, das nach dem
+    // Schließen eines Sheets nicht erschienen ist, darf ihn danach nicht mehr wegziehen
+    pendingFocus.current = null;
     setExpanded((current) => {
       const next = new Set(current);
       if (!next.delete(buildingId)) next.add(buildingId);

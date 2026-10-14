@@ -103,13 +103,17 @@ function BuildingItem({
               )}
               aria-hidden
             />
-            {/* Am Handy stehen Adresse und Zahl der Räume unter dem Namen, ab 640 px die Zahl rechts */}
+            {/* Am Handy stehen Adresse und Zahl der Räume unter dem Namen, ab 640 px die Zahl rechts.
+                `min-w-0` an jedem Flex-Element mit Text: sonst bricht ein langes Wort nicht um,
+                sondern schiebt die Zeile über den Rand */}
             <span className="flex min-w-0 flex-1 flex-col gap-0.5 py-1.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-2.5">
-              <span className="flex flex-wrap items-baseline gap-x-2.5">
-                <span className="schild text-2xl wrap-break-word text-ink">{building.name}</span>
+              <span className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
+                <span className="schild min-w-0 text-2xl wrap-break-word text-ink">
+                  {building.name}
+                </span>
                 {!building.active && <InactiveMark />}
               </span>
-              <span className="text-sm wrap-break-word text-ink-2">
+              <span className="min-w-0 text-sm wrap-break-word text-ink-2">
                 {building.address}
                 <span className="tnum sm:hidden">
                   {building.address && ' · '}
@@ -248,8 +252,8 @@ function RoomRow({ room, onEdit }: { room: AdminRoom; onEdit: () => void }) {
         )}
       >
         <span className="flex min-w-0 flex-[1_1_12rem] flex-wrap items-baseline gap-x-2">
-          {code && <span className="schild text-xl text-ink">{code}</span>}
-          <span className="text-base wrap-break-word text-ink">{rest}</span>
+          {code && <span className="schild min-w-0 text-xl wrap-break-word text-ink">{code}</span>}
+          <span className="min-w-0 text-base wrap-break-word text-ink">{rest}</span>
           {!room.active && <InactiveMark />}
         </span>
         <span className="tnum shrink-0 text-sm text-ink-2">
