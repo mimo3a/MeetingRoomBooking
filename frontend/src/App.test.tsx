@@ -282,6 +282,7 @@ describe('App', () => {
     it.each<[string, Role, string]>([
       ['/', 'USER', 'Räume'],
       ['/buchungen', 'USER', 'Meine Buchungen'],
+      ['/raeume/12', 'STUDENT', 'Raumdetails'],
       ['/verwaltung', 'ADMIN', 'Verwaltung'],
       ['/statistik', 'ADMIN', 'Statistik'],
       ['/gibt-es-nicht', 'USER', 'Seite nicht gefunden'],
@@ -408,6 +409,7 @@ describe('pageTitleFor', () => {
     ['/verwaltung/gebaeude', 'Verwaltung'],
     ['/statistik', 'Statistik'],
     ['/login', 'Anmelden'],
+    ['/raeume/12', 'Raumdetails'],
     ['/buchungen/7', 'Seite nicht gefunden'],
     ['/gibt-es-nicht', 'Seite nicht gefunden'],
   ])('nennt %s „%s“', (pathname, title) => {

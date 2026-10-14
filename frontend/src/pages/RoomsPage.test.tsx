@@ -1,0 +1,336 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { RoomsPage } from '@/pages/RoomsPage';
+import { installFakeApi } from '@/test/fakeApi';
+
+/** Zeigt die aktuelle Query der URL an, damit Tests prüfen können, was im Link steht. */
+function LocationProbe() {
+  return <span data-testid="search">{useLocation().search}</span>;
+}
+
+function renderAt(path: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <RoomsPage />
+        <LocationProbe />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+/** jsdom hat kein Layout; der matchMedia-Ersatz entscheidet, ob die Seite Desktop oder Handy zeigt. */
+function setViewport(desktop: boolean) {
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query) =>
+      ({
+        matches: desktop && query.includes('min-width'),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }) as unknown as MediaQueryList,
+  );
+}
+
+/** Wartet auf die Liste und klappt alle Gebäude und Stockwerke auf (zu Beginn ist alles zu). */
+async function expandAll() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Alle aufklappen' }));
+}
+
+function roomRequests(fetchMock: ReturnType<typeof installFakeApi>) {
+  return fetchMock.mock.calls.map(([url]) => String(url)).filter((url) => url.includes('/rooms?'));
+}
+
+describe('RoomsPage', () => {
+  let fetchMock: ReturnType<typeof installFakeApi>;
+
+  beforeEach(() => {
+    fetchMock = installFakeApi();
+    setViewport(true);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('zeigt Raumkarten mit Lage, Sitzplätzen, Gehzeit, Tags und Status als Text', async () => {
+    renderAt('/');
+
+    await expandAll();
+    const card = await screen.findByRole('article', { name: 'I-1.04 Meeting' });
+    expect(within(card).getByText('MCI I, 1. Obergeschoss')).toBeInTheDocument();
+    expect(within(card).getByText('8 Sitzplätze')).toBeInTheDocument();
+    expect(within(card).getByText('4 Min Gehzeit')).toBeInTheDocument();
+    expect(within(card).getByText('Barrierefrei')).toBeInTheDocument();
+    expect(within(card).getByText('Frei')).toBeInTheDocument();
+    const equipment = within(card).getByRole('list', { name: 'Ausstattung' });
+    expect(within(equipment).getByText('Beamer')).toBeInTheDocument();
+    expect(within(equipment).getByText('Videokonferenz')).toBeInTheDocument();
+
+    expect(
+      within(screen.getByRole('article', { name: 'I-2.01 Konferenz' })).getByText('Belegt'),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('article', { name: 'IV-0.01 Altbau Salon' })).getByText('Reserviert'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('3 Räume');
+  });
+
+  it('macht jede Karte über einen Link erreichbar', async () => {
+    renderAt('/');
+    await expandAll();
+
+    expect(await screen.findByRole('link', { name: 'I-1.04 Meeting' })).toHaveAttribute(
+      'href',
+      '/raeume/11',
+    );
+  });
+
+  it('meldet den Ladezustand, bis die Räume da sind', async () => {
+    renderAt('/');
+
+    expect(screen.getByRole('status')).toHaveTextContent('Räume werden geladen');
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('3 Räume'));
+  });
+
+  it('übernimmt Filter aus der URL in Formular und Anfrage', async () => {
+    renderAt(
+      '/?gebaeude=1&plaetze=10&tags=1,2&barrierefrei=1&datum=2026-10-14&von=09:00&bis=10:00',
+    );
+
+    await expandAll();
+    expect(await screen.findByRole('article', { name: 'I-2.01 Konferenz' })).toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: 'I-1.04 Meeting' })).not.toBeInTheDocument();
+
+    await waitFor(() => expect(screen.getByLabelText('Gebäude')).toHaveValue('1'));
+    expect(screen.getByLabelText('Sitzplätze mindestens')).toHaveValue(10);
+    expect(screen.getByLabelText('Datum')).toHaveValue('2026-10-14');
+    expect(screen.getByLabelText('Von')).toHaveValue('09:00');
+    expect(screen.getByLabelText('Bis')).toHaveValue('10:00');
+    expect(screen.getByRole('checkbox', { name: 'Beamer' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Whiteboard' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Nur barrierefreie Räume' })).toBeChecked();
+    expect(screen.getByRole('status')).toHaveTextContent(/1 Raum frei am .* von 09:00 bis 10:00/);
+
+    const query = new URL(roomRequests(fetchMock).at(-1)!, 'http://localhost').searchParams;
+    expect(query.get('building')).toBe('1');
+    expect(query.get('minSeats')).toBe('10');
+    expect(query.get('tags')).toBe('1,2');
+    expect(query.get('accessible')).toBe('true');
+    expect(query.get('from')).toBe(new Date('2026-10-14T09:00:00').toISOString());
+    expect(query.get('to')).toBe(new Date('2026-10-14T10:00:00').toISOString());
+  });
+
+  it('schreibt geänderte Filter in die URL und lädt die Liste neu', async () => {
+    const user = userEvent.setup();
+    renderAt('/');
+    await expandAll();
+
+    await user.click(await screen.findByRole('checkbox', { name: 'Whiteboard' }));
+    await user.selectOptions(screen.getByLabelText('Gebäude'), 'MCI I');
+
+    expect(screen.getByTestId('search')).toHaveTextContent('?gebaeude=1&tags=3');
+    await waitFor(() =>
+      expect(screen.queryByRole('article', { name: 'I-1.04 Meeting' })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole('article', { name: 'I-2.01 Konferenz' })).toBeInTheDocument();
+  });
+
+  it('zeigt einen Fehler am Feld, wenn das Ende vor dem Beginn liegt, und filtert dann nicht nach Zeit', async () => {
+    renderAt('/?von=10:00&bis=09:00');
+
+    await expandAll();
+    expect(screen.getByLabelText('Bis')).toHaveAccessibleDescription(
+      'Das Ende muss nach dem Beginn liegen.',
+    );
+    expect(roomRequests(fetchMock).at(-1)).not.toContain('from=');
+  });
+
+  it('zeigt einen leeren Zustand und setzt die Filter auf Wunsch zurück', async () => {
+    const user = userEvent.setup();
+    renderAt('/?plaetze=500');
+
+    expect(
+      await screen.findByRole('heading', { name: 'Keine Räume gefunden' }),
+    ).toBeInTheDocument();
+
+    const [reset] = screen.getAllByRole('button', { name: 'Filter zurücksetzen' });
+    await user.click(reset!);
+
+    await expandAll();
+    expect(await screen.findByRole('article', { name: 'I-1.04 Meeting' })).toBeInTheDocument();
+    expect(screen.getByTestId('search')).toBeEmptyDOMElement();
+  });
+
+  it('klappt alles auf, wenn ein Link mit Filter geöffnet wird', async () => {
+    renderAt('/?tags=1');
+
+    expect(await screen.findByRole('article', { name: 'I-1.04 Meeting' })).toBeInTheDocument();
+    expect(screen.getAllByRole('article')).toHaveLength(3);
+    expect(screen.getByRole('button', { name: 'Alle aufklappen' })).toBeDisabled();
+  });
+
+  it('klappt beim Filtern alles auf und beim Zurücksetzen wieder zu', async () => {
+    const user = userEvent.setup();
+    renderAt('/');
+    await screen.findByRole('button', { name: /MCI I\b/ });
+    expect(screen.queryByRole('article')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('checkbox', { name: 'Nur barrierefreie Räume' }));
+
+    expect(await screen.findByRole('article', { name: 'I-1.04 Meeting' })).toBeInTheDocument();
+    expect(screen.getByRole('article', { name: 'I-2.01 Konferenz' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
+
+    await waitFor(() => expect(screen.queryByRole('article')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: /MCI IV/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  });
+
+  it('klappt nicht auf, solange das Zeitfenster unvollständig ist', async () => {
+    renderAt('/?datum=2026-10-14');
+
+    await screen.findByRole('button', { name: /MCI I\b/ });
+    expect(screen.queryByRole('article')).not.toBeInTheDocument();
+  });
+
+  it('zeigt zu Beginn nur die zugeklappten Gebäude', async () => {
+    renderAt('/');
+
+    const building = await screen.findByRole('button', { name: /MCI I\b.*2 Räume, 1 frei/ });
+    expect(building).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: /MCI IV/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument();
+    expect(screen.queryByRole('article')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Alle zuklappen' })).toBeDisabled();
+  });
+
+  it('öffnet ein Gebäude zuerst mit zugeklappten Stockwerken', async () => {
+    const user = userEvent.setup();
+    renderAt('/');
+
+    await user.click(await screen.findByRole('button', { name: /MCI I\b/ }));
+    const floor = screen.getByRole('button', { name: /1\. Obergeschoss/ });
+    expect(floor).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('article')).not.toBeInTheDocument();
+
+    await user.click(floor);
+    expect(screen.getByRole('article', { name: 'I-1.04 Meeting' })).toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: 'I-2.01 Konferenz' })).not.toBeInTheDocument();
+  });
+
+  it('klappt mit zwei Schaltflächen alles auf und alles zu', async () => {
+    const user = userEvent.setup();
+    renderAt('/');
+
+    await user.click(await screen.findByRole('button', { name: 'Alle aufklappen' }));
+    expect(screen.getAllByRole('article')).toHaveLength(3);
+    expect(screen.getByRole('button', { name: 'Alle aufklappen' })).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: 'Alle zuklappen' }));
+    expect(screen.queryByRole('article')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /MCI I\b/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  });
+
+  it('ordnet die Räume nach Gebäude und Stockwerk', async () => {
+    renderAt('/');
+    await expandAll();
+
+    const building = screen.getByRole('button', { name: /MCI I\b.*2 Räume, 1 frei/ });
+    expect(building).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: /MCI IV.*1 Raum, 0 frei/ })).toBeInTheDocument();
+
+    const floors = within(screen.getByRole('region', { name: 'MCI I' }))
+      .getAllByRole('heading', { level: 3 })
+      .map((heading) => heading.textContent);
+    expect(floors).toEqual(['1. Obergeschoss 1 Raum', '2. Obergeschoss 1 Raum']);
+    expect(
+      within(screen.getByRole('list', { name: '2. Obergeschoss' })).getByRole('article', {
+        name: 'I-2.01 Konferenz',
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('klappt Gebäude und Stockwerke zu und wieder auf', async () => {
+    const user = userEvent.setup();
+    renderAt('/');
+    await expandAll();
+
+    const floor = screen.getByRole('button', { name: /1\. Obergeschoss/ });
+    await user.click(floor);
+    expect(floor).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('article', { name: 'I-1.04 Meeting' })).not.toBeInTheDocument();
+    expect(screen.getByRole('article', { name: 'I-2.01 Konferenz' })).toBeInTheDocument();
+
+    const building = screen.getByRole('button', { name: /MCI I\b.*2 Räume/ });
+    await user.click(building);
+    expect(building).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('article', { name: 'I-2.01 Konferenz' })).not.toBeInTheDocument();
+    expect(screen.getByRole('article', { name: 'IV-0.01 Altbau Salon' })).toBeInTheDocument();
+
+    await user.click(building);
+    expect(screen.getByRole('article', { name: 'I-2.01 Konferenz' })).toBeInTheDocument();
+    // Das Stockwerk bleibt zu, bis man es selbst wieder öffnet
+    expect(screen.queryByRole('article', { name: 'I-1.04 Meeting' })).not.toBeInTheDocument();
+  });
+
+  it('zeigt bei einem Serverfehler eine Meldung mit erneutem Laden', async () => {
+    fetchMock.mockImplementation(async () => new Response('{}', { status: 500 }));
+    renderAt('/');
+
+    expect(
+      await screen.findByRole('heading', { name: 'Räume konnten nicht geladen werden' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Erneut laden' })).toBeInTheDocument();
+  });
+
+  it('lädt die Liste alle 15 Sekunden neu', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    renderAt('/');
+    await expandAll();
+    expect(roomRequests(fetchMock)).toHaveLength(1);
+
+    await vi.advanceTimersByTimeAsync(14_000);
+    expect(roomRequests(fetchMock)).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(roomRequests(fetchMock)).toHaveLength(2);
+  });
+
+  it('lädt neu, wenn das Fenster wieder den Fokus bekommt', async () => {
+    renderAt('/');
+    await expandAll();
+
+    window.dispatchEvent(new Event('visibilitychange'));
+
+    await waitFor(() => expect(roomRequests(fetchMock)).toHaveLength(2));
+  });
+
+  it('legt die Filter am Handy in ein Panel hinter der Schaltfläche Filter', async () => {
+    setViewport(false);
+    const user = userEvent.setup();
+    renderAt('/?tags=1');
+    await expandAll();
+
+    expect(screen.queryByLabelText('Gebäude')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Filter, 1 aktiv' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Filter' });
+    expect(within(dialog).getByLabelText('Gebäude')).toBeInTheDocument();
+    expect(within(dialog).getByRole('checkbox', { name: 'Beamer' })).toBeChecked();
+    expect(within(dialog).getByRole('button', { name: '3 Räume anzeigen' })).toBeInTheDocument();
+  });
+});
