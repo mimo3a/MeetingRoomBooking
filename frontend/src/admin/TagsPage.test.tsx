@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Toaster } from '@/components/ui/Toaster';
 import { AdminPage } from '@/pages/AdminPage';
-import { createFakeAdminApi } from '@/test/fakeAdminApi';
+import { createFakeAdminApi, type FakeAdminApi } from '@/test/fakeAdminApi';
 import { installFakeApi, json, networkError, type FakeApiOverrides } from '@/test/fakeApi';
 
 type Handler = NonNullable<FakeApiOverrides['other']>;
@@ -13,10 +13,11 @@ type Handler = NonNullable<FakeApiOverrides['other']>;
 /**
  * Tags-Seite hinter der Route der Verwaltung, mit Toaster und einem Admin-Backend im Speicher.
  * `before` darf einzelne Anfragen abfangen (Fehlerfälle); was es nicht beantwortet, geht an den
- * Speicher.
+ * Speicher. `setup` ändert den Speicher, bevor die Seite lädt.
  */
-function renderTags(before?: Handler) {
+function renderTags(before?: Handler, setup?: (admin: FakeAdminApi) => void) {
   const admin = createFakeAdminApi();
+  setup?.(admin);
   const fetchMock = installFakeApi({
     other: async (request) => (await before?.(request)) ?? admin.handle(request),
   });
@@ -45,6 +46,15 @@ function requests(fetchMock: ReturnType<typeof installFakeApi>, method: string, 
     ([url, init]) =>
       (init?.method ?? 'GET') === method && new URL(String(url), 'http://x').pathname === path,
   );
+}
+
+/** Eine Antwort, die erst nach `release()` weitergeht: die Anfrage läuft so lange. */
+function gate() {
+  let release!: () => void;
+  const opened = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { opened, release };
 }
 
 /** Wartet, bis die Räume gezählt sind (die Zeile von „Flipchart“ nennt ihre Zahl). */
@@ -105,6 +115,16 @@ describe('TagsPage', () => {
       expect(within(row).getByRole('button', { name: 'Flipchart löschen' })).toHaveTextContent(
         'Löschen',
       );
+    });
+
+    it('zeigt ohne Tags einen leeren Zustand mit Hinweis aufs Anlegen', async () => {
+      renderTags(undefined, (admin) => {
+        admin.tags = [];
+      });
+
+      expect(await screen.findByText('Noch keine Tags')).toBeInTheDocument();
+      expect(screen.getByText('0 Tags')).toBeInTheDocument();
+      expect(screen.queryByText(/Vordefinierte Tags gehören/)).not.toBeInTheDocument();
     });
 
     it('zeigt einen Fehlerzustand mit „Erneut laden“, wenn die Tags nicht laden', async () => {
@@ -245,6 +265,25 @@ describe('TagsPage', () => {
       expect(screen.queryByText('Tag „Stehtisch“ angelegt')).not.toBeInTheDocument();
       expect(admin.tags.some((tag) => tag.name === 'Stehtisch')).toBe(false);
     });
+
+    it('behält einen Namen, der während des Anlegens schon neu getippt wurde', async () => {
+      const user = userEvent.setup();
+      const post = gate();
+      renderTags(async ({ init }) => {
+        if (init?.method === 'POST') await post.opened;
+        return undefined;
+      });
+      await rowOf('Flipchart');
+
+      const field = screen.getByLabelText('Neuer Tag');
+      await user.type(field, 'Stehtisch{Enter}');
+      await user.clear(field);
+      await user.type(field, 'Pinnwand');
+      post.release();
+
+      expect(await screen.findByText('Tag „Stehtisch“ angelegt')).toBeInTheDocument();
+      expect(field).toHaveValue('Pinnwand');
+    });
   });
 
   describe('Umbenennen', () => {
@@ -320,6 +359,101 @@ describe('TagsPage', () => {
 
       expect(screen.getByText('Gib einen Namen ein.')).toBeInTheDocument();
       expect(requests(fetchMock, 'PUT', '/api/v1/admin/tags/4')).toHaveLength(0);
+    });
+
+    it('übernimmt die Meldung des Servers zum Namen (400) am Feld', async () => {
+      const user = userEvent.setup();
+      renderTags(({ init }) =>
+        init?.method === 'PUT'
+          ? json(400, { detail: 'Die Eingaben sind ungültig.', errors: { name: 'Name fehlt.' } })
+          : undefined,
+      );
+
+      await user.click(await screen.findByRole('button', { name: 'Flipchart umbenennen' }));
+      const field = screen.getByLabelText('Neuer Name für „Flipchart“');
+      await user.type(field, ' neu{Enter}');
+
+      await waitFor(() => expect(field).toHaveAttribute('aria-invalid', 'true'));
+      expect(field).toHaveAccessibleDescription('Name fehlt.');
+      expect(field).toHaveFocus();
+    });
+
+    it('bricht mit Escape auch auf „Speichern“ ab', async () => {
+      const user = userEvent.setup();
+      renderTags();
+
+      await user.click(await screen.findByRole('button', { name: 'Flipchart umbenennen' }));
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'Speichern' })).toHaveFocus();
+      await user.keyboard('{Escape}');
+
+      expect(screen.queryByLabelText('Neuer Name für „Flipchart“')).not.toBeInTheDocument();
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Flipchart umbenennen' })).toHaveFocus(),
+      );
+    });
+
+    it('lässt sich nicht abbrechen, solange das Speichern läuft', async () => {
+      const user = userEvent.setup();
+      const put = gate();
+      renderTags(async ({ init }) => {
+        if (init?.method === 'PUT') await put.opened;
+        return undefined;
+      });
+
+      await user.click(await screen.findByRole('button', { name: 'Flipchart umbenennen' }));
+      const field = screen.getByLabelText('Neuer Name für „Flipchart“');
+      await user.type(field, ' mobil{Enter}');
+      await user.keyboard('{Escape}');
+
+      expect(field).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Abbrechen' })).toBeDisabled();
+      put.release();
+      expect(
+        await screen.findByText('„Flipchart“ heißt jetzt „Flipchart mobil“.'),
+      ).toBeInTheDocument();
+    });
+
+    it('schließt nach einer späten Antwort nicht das Bearbeiten eines anderen Tags', async () => {
+      const user = userEvent.setup();
+      const put = gate();
+      renderTags(async ({ init }) => {
+        if (init?.method === 'PUT') await put.opened;
+        return undefined;
+      });
+
+      await user.click(await screen.findByRole('button', { name: 'Flipchart umbenennen' }));
+      await user.type(screen.getByLabelText('Neuer Name für „Flipchart“'), ' mobil{Enter}');
+      // Während die Antwort aussteht, wechselt man zum nächsten Tag
+      await user.click(screen.getByRole('button', { name: 'Moderationskoffer umbenennen' }));
+      expect(screen.getByLabelText('Neuer Name für „Moderationskoffer“')).toHaveFocus();
+
+      put.release();
+
+      expect(await screen.findByText('Tag umbenannt')).toBeInTheDocument();
+      expect(await rowOf('Flipchart mobil')).toBeInTheDocument();
+      expect(screen.getByLabelText('Neuer Name für „Moderationskoffer“')).toHaveFocus();
+    });
+
+    it('nimmt einen inzwischen gelöschten Tag (404) aus der Liste und meldet es', async () => {
+      const user = userEvent.setup();
+      const { admin } = renderTags(({ init }) => {
+        if (init?.method !== 'PUT') return undefined;
+        // Ein anderes Fenster war schneller
+        admin.tags = admin.tags.filter((tag) => tag.id !== 4);
+        return json(404, { detail: 'Tag 4 existiert nicht.' });
+      });
+
+      await user.click(await screen.findByRole('button', { name: 'Flipchart umbenennen' }));
+      await user.type(screen.getByLabelText('Neuer Name für „Flipchart“'), ' mobil{Enter}');
+
+      expect(
+        await screen.findByText(
+          'Diesen Tag gibt es nicht mehr. Die Liste ist jetzt wieder aktuell.',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('Flipchart', { selector: 'li p' })).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.getByRole('heading', { name: 'Alle Tags' })).toHaveFocus());
     });
   });
 
@@ -412,6 +546,115 @@ describe('TagsPage', () => {
         'Der Server konnte den Tag gerade nicht löschen. Versuch es noch einmal.',
       );
       expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+      expect(admin.tags.some((tag) => tag.id === 4)).toBe(true);
+    });
+
+    it('nennt höchstens fünf Räume beim Namen und zählt den Rest', async () => {
+      const user = userEvent.setup();
+      renderTags(undefined, (admin) => {
+        const koffer = admin.tags.find((tag) => tag.id === 5)!;
+        admin.rooms = Array.from({ length: 7 }, (_, index) => ({
+          id: 100 + index,
+          name: `II-1.0${index} Seminar`,
+          active: true,
+          tags: [koffer],
+        }));
+      });
+      expect(
+        await within(await rowOf('Moderationskoffer')).findByText('In 7 Räumen'),
+      ).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Moderationskoffer löschen' }));
+
+      const dialog = await screen.findByRole('alertdialog');
+      const affected = within(dialog).getByRole('list', { name: 'Betroffene Räume' });
+      expect(within(affected).getAllByRole('listitem')).toHaveLength(5);
+      expect(within(dialog).getByText('und 2 weitere')).toBeInTheDocument();
+    });
+
+    it('zählt die Räume beim Öffnen neu, damit die Zahl im Dialog stimmt', async () => {
+      const user = userEvent.setup();
+      const { admin } = renderTags();
+      await waitForCounts();
+      // Inzwischen hat jemand den Tag einem weiteren Raum gegeben
+      const flipchart = admin.tags.find((tag) => tag.id === 4)!;
+      admin.rooms = admin.rooms.map((room) =>
+        room.id === 41 ? { ...room, tags: [...room.tags, flipchart] } : room,
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Flipchart löschen' }));
+
+      const dialog = await screen.findByRole('alertdialog');
+      await waitFor(() =>
+        expect(dialog).toHaveAccessibleDescription(
+          '4 Räume haben diesen Tag und verlieren ihn, davon 1 deaktiviert. Das lässt sich nicht rückgängig machen.',
+        ),
+      );
+    });
+
+    it('bleibt offen, solange das Löschen läuft: „Behalten“ und Escape halten es nicht mehr auf', async () => {
+      const user = userEvent.setup();
+      const del = gate();
+      renderTags(async ({ init }) => {
+        if (init?.method === 'DELETE') await del.opened;
+        return undefined;
+      });
+      await waitForCounts();
+
+      await user.click(screen.getByRole('button', { name: 'Flipchart löschen' }));
+      const dialog = await screen.findByRole('alertdialog');
+      await user.click(within(dialog).getByRole('button', { name: 'Löschen' }));
+      await user.keyboard('{Escape}');
+
+      expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+      expect(within(dialog).getByRole('button', { name: 'Behalten' })).toBeDisabled();
+      del.release();
+
+      expect(await screen.findByText('Tag „Flipchart“ gelöscht')).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.getByRole('heading', { name: 'Alle Tags' })).toHaveFocus());
+    });
+
+    it('schließt den Dialog, wenn der Tag schon gelöscht ist (404), und nimmt ihn aus der Liste', async () => {
+      const user = userEvent.setup();
+      const { admin } = renderTags(({ init }) => {
+        if (init?.method !== 'DELETE') return undefined;
+        // Ein anderes Fenster war schneller
+        admin.tags = admin.tags.filter((tag) => tag.id !== 4);
+        return json(404, { detail: 'Tag 4 existiert nicht.' });
+      });
+      await waitForCounts();
+
+      await user.click(screen.getByRole('button', { name: 'Flipchart löschen' }));
+      const dialog = await screen.findByRole('alertdialog');
+      await user.click(within(dialog).getByRole('button', { name: 'Löschen' }));
+
+      expect(
+        await screen.findByText(
+          'Diesen Tag gibt es nicht mehr. Die Liste ist jetzt wieder aktuell.',
+        ),
+      ).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+      expect(screen.queryByText('Flipchart', { selector: 'li p' })).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.getByRole('heading', { name: 'Alle Tags' })).toHaveFocus());
+    });
+
+    it('zeigt die 409 für einen Tag aus dem Kernset im Dialog und löscht nichts', async () => {
+      const user = userEvent.setup();
+      const { admin } = renderTags(({ init }) =>
+        init?.method === 'DELETE'
+          ? json(409, { detail: 'Der Tag gehört zum Kernset und kann nicht gelöscht werden.' })
+          : undefined,
+      );
+      await waitForCounts();
+
+      await user.click(screen.getByRole('button', { name: 'Flipchart löschen' }));
+      const dialog = await screen.findByRole('alertdialog');
+      await user.click(within(dialog).getByRole('button', { name: 'Löschen' }));
+
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+        '„Flipchart“ gehört zum Kernset und lässt sich nicht löschen.',
+      );
       expect(admin.tags.some((tag) => tag.id === 4)).toBe(true);
     });
   });

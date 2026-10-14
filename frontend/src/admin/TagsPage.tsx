@@ -12,6 +12,7 @@ import { TagEditRow, TagRow } from '@/admin/TagRow';
 import {
   adminRoomsKey,
   countTagUsage,
+  dropTagFromCache,
   refreshTagData,
   sortTags,
   tagActionId,
@@ -48,6 +49,8 @@ export function TagsPage() {
   const usageStatus: UsageStatus = rooms.data ? 'success' : rooms.isError ? 'error' : 'pending';
 
   const [editingId, setEditingId] = useState<number | null>(null);
+  // Derselbe Wert für Rückrufe, die nach einem späteren Rendern ankommen (Antwort aufs Umbenennen)
+  const editing = useRef<number | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Tag | null>(null);
   const [deleteError, setDeleteError] = useState<string>();
@@ -67,9 +70,17 @@ export function TagsPage() {
     pendingFocus.current = null;
   });
 
-  function endEdit(focusId?: string) {
+  function startEdit(tagId: number | null) {
+    editing.current = tagId;
+    setEditingId(tagId);
+  }
+
+  function endEdit(tagId: number, focusId?: string) {
+    // Eine späte Antwort darf ein inzwischen anderes Bearbeiten (oder den Löschdialog) nicht
+    // schließen und den Fokus nicht wegziehen
+    if (editing.current !== tagId) return;
     pendingFocus.current = focusId ?? LIST_HEADING_ID;
-    setEditingId(null);
+    startEdit(null);
   }
 
   const remove = useMutation({
@@ -77,9 +88,7 @@ export function TagsPage() {
     onSuccess: (_result, tag) => {
       const affected = usageStatus === 'success' ? usageOf(usage, tag.id).total : 0;
       deleteDone.current = true;
-      queryClient.setQueryData<Tag[]>(tagsKey, (old) =>
-        old?.filter((entry) => entry.id !== tag.id),
-      );
+      dropTagFromCache(queryClient, tag.id);
       refreshTagData(queryClient, { rooms: true });
       toast.success(`Tag „${tag.name}“ gelöscht`, {
         description:
@@ -94,6 +103,7 @@ export function TagsPage() {
       // Schon weg (z. B. in einem anderen Fenster gelöscht): Liste auffrischen, Dialog schließen
       if (failure instanceof ApiError && failure.status === 404) {
         deleteDone.current = true;
+        dropTagFromCache(queryClient, tag.id);
         refreshTagData(queryClient, { rooms: true });
         toast.error(notice ?? 'Tag nicht gefunden');
         setDeleteOpen(false);
@@ -104,12 +114,20 @@ export function TagsPage() {
   });
 
   function askDelete(tag: Tag) {
-    setEditingId(null);
+    startEdit(null);
     setDeleteTarget(tag);
     setDeleteError(undefined);
     deleteDone.current = false;
     remove.reset();
+    // Die Zahl im Dialog soll stimmen, auch wenn jemand anderes inzwischen Räume geändert hat
+    if (rooms.isStale) void rooms.refetch();
     setDeleteOpen(true);
+  }
+
+  // Läuft das Löschen schon, schließen weder „Behalten“ noch Escape: der Tag wäre trotzdem weg
+  function changeDeleteOpen(open: boolean) {
+    if (!open && remove.isPending) return;
+    setDeleteOpen(open);
   }
 
   // Abgebrochen: zurück auf „Löschen“ in der Zeile. Gelöscht: die Zeile ist weg, also auf die
@@ -132,8 +150,9 @@ export function TagsPage() {
 
         <section aria-labelledby={LIST_HEADING_ID}>
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-3">
-            {/* Fokusziel nach dem Löschen; wie `main` ohne Fokusrahmen, weil nur per Skript erreichbar */}
-            <h2 id={LIST_HEADING_ID} tabIndex={-1} className="schild text-2xl outline-none">
+            {/* Fokusziel nach dem Löschen, nur per Skript erreichbar. Mit Fokusrahmen: kein Behälter
+                wie `main`, und wer per Tastatur gelöscht hat, soll sehen, wo er jetzt steht */}
+            <h2 id={LIST_HEADING_ID} tabIndex={-1} className="schild text-2xl">
               Alle Tags
             </h2>
             {sorted && <p className="tnum text-sm text-ink-2">{tagCount(sorted.length)}</p>}
@@ -149,7 +168,8 @@ export function TagsPage() {
               )}
               {usageStatus === 'error' && (
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                  <Notice role="status" className="flex-1">
+                  {/* Am Handy steht „Räume neu zählen“ unter dem Hinweis statt ihn zu quetschen */}
+                  <Notice role="status" className="min-w-0 flex-[1_1_16rem]">
                     Wie viele Räume einen Tag haben, konnte gerade nicht geladen werden.
                   </Notice>
                   <Button variant="secondary" size="sm" onClick={() => rooms.refetch()}>
@@ -204,14 +224,18 @@ export function TagsPage() {
             <ul className="border-b border-line">
               {sorted.map((tag) =>
                 tag.id === editingId && !tag.predefined ? (
-                  <TagEditRow key={tag.id} tag={tag} onDone={endEdit} />
+                  <TagEditRow
+                    key={tag.id}
+                    tag={tag}
+                    onDone={(focusId) => endEdit(tag.id, focusId)}
+                  />
                 ) : (
                   <TagRow
                     key={tag.id}
                     tag={tag}
                     usage={usageOf(usage, tag.id)}
                     usageStatus={usageStatus}
-                    onRename={() => setEditingId(tag.id)}
+                    onRename={() => startEdit(tag.id)}
                     onDelete={() => askDelete(tag)}
                   />
                 ),
@@ -223,7 +247,7 @@ export function TagsPage() {
 
       <DeleteTagDialog
         open={deleteOpen}
-        onOpenChange={setDeleteOpen}
+        onOpenChange={changeDeleteOpen}
         tag={deleteTarget}
         usage={usageOf(usage, deleteTarget?.id ?? -1)}
         usageStatus={usageStatus}

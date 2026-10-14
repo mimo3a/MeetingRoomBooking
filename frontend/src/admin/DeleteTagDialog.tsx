@@ -48,7 +48,8 @@ export function DeleteTagDialog({
       onCloseAutoFocus={onCloseAutoFocus}
       actions={
         <>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          {/* Läuft das Löschen, lässt es sich nicht mehr aufhalten */}
+          <Button variant="ghost" disabled={pending} onClick={() => onOpenChange(false)}>
             Behalten
           </Button>
           <Button

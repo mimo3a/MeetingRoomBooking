@@ -915,3 +915,32 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Julian: Code gegenlesen, pushen, PR nach PR #24 anlegen; im Team klären, ob das Kernset auch über die API fest sein soll (INT-16).
 - INT-17 füllt `admin/FacilitiesPage.tsx` und weist Räumen Tags zu.
+---
+
+## 2026-10-14 · Julian · INT-18 (Nacharbeit aus der Prüfung)
+
+**Dauer:** ca. 1 h · **Branch:** aj8725/int-18-frontend-tag-verwaltung-im-admin-bereich · **Commits/PR:** Folge-Commit „Part of INT-18“ zu fcb7cb4, kein PR (nicht gepusht)
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Den Stand von INT-18 kritisch gegen die Kriterien, das Backend und den Leitsystem-Look prüfen und gefundene Fehler beheben.
+
+**Gemacht:**
+- Kriterien geprüft: Liste, Anlegen, Umbenennen, Löschen erfüllt; vordefinierte Tags lassen sich über keinen Weg der Oberfläche ändern (keine Schaltflächen, Bearbeiten nur für eigene Tags, keine Adresse je Tag); die Raumzahl kommt aus `GET /admin/rooms` und passt zum Löschen per ON DELETE CASCADE.
+- Behoben: späte Antwort aufs Umbenennen schloss ein anderes Bearbeiten und zog den Fokus weg (`endEdit` prüft den Tag); Dialog ließ sich während des Löschens schließen, obwohl der Tag trotzdem gelöscht wurde; Überschrift „Alle Tags“ ohne Fokusrahmen; Raumzahl beim Öffnen des Dialogs neu laden; Escape auch auf den Schaltflächen beim Umbenennen, kein Abbrechen während des Speicherns; 404 nimmt den Tag sofort aus der Liste; neu getippter Name beim Anlegen bleibt; Hinweis „Räume neu zählen“ am Handy untereinander; ungenutzte Felder aus `AdminRoom` entfernt.
+- 12 neue Tests in `admin/TagsPage.test.tsx`; TASKS.md (INT-18) nachgezogen.
+
+**Entscheidungen:**
+- Läuft das Löschen, bleibt der Dialog offen und „Behalten“ ist deaktiviert: ein Abbrechen würde den Tag nicht retten – Annahme der KI. In CLAUDE.md eingetragen: nein.
+- Lange Namen ohne Leerzeichen im Dialogtitel nicht behoben, weil dafür `ui/Dialog.tsx` geändert werden müsste; als Notiz in TASKS.md – Annahme der KI.
+
+**Probleme / Erkenntnisse:**
+- Rückrufe von TanStack-Mutationen laufen auch, wenn die Zeile schon geschlossen ist; wer danach Zustand oder Fokus ändert, muss prüfen, ob die Lage noch dieselbe ist.
+
+**KI-Einsatz:**
+- Wofür: Prüfung, Fehlerbehebung, Tests, Doku.
+- Selbst geprüft/angepasst: noch offen – Julian liest vor dem Push gegen. Die fünf Tests zu Umbenennen-Antwort, Dialog beim Löschen, Neuzählen und Escape schlagen mit dem alten Stand fehl (geprüft).
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (344 grün, 12 neu), `npm run build`, `npm run check:contrast`, `prettier --check` der geänderten Dateien. Nicht getestet: die Nacharbeit im Browser (nur jsdom), echtes Backend (Docker), echte Handys, Safari/iOS, Firefox, Screenreader, Windows-Kontrastmodus.
+
+**Nächste Schritte:**
+- Julian: gegenlesen, kurz im Browser prüfen (Fokusrahmen auf „Alle Tags“ nach dem Löschen per Tastatur), pushen, PR nach PR #24.

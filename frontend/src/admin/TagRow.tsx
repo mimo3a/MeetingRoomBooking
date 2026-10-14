@@ -1,11 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Lock } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { toast } from 'sonner';
 import { ApiError } from '@/api/client';
 import { renameTag } from '@/api/admin';
 import type { Tag } from '@/api/rooms';
 import {
+  dropTagFromCache,
   refreshTagData,
   tagActionId,
   tagErrorText,
@@ -84,8 +85,9 @@ interface TagEditRowProps {
 
 /**
  * Dieselbe Zeile im Bearbeiten: das Feld mit dem bisherigen Namen, „Speichern“ und „Abbrechen“.
- * Escape bricht ab. Der Fokus springt beim Öffnen ins Feld und danach zurück auf „Umbenennen“.
- * Ein unveränderter Name schließt ohne Anfrage.
+ * Escape bricht ab (im Feld und auf beiden Schaltflächen). Der Fokus springt beim Öffnen ins Feld und danach zurück
+ * auf „Umbenennen“. Ein unveränderter Name schließt ohne Anfrage. Läuft das Speichern, lässt sich
+ * nicht mehr abbrechen: der Name wäre trotzdem geändert.
  */
 export function TagEditRow({ tag, onDone }: TagEditRowProps) {
   const queryClient = useQueryClient();
@@ -111,18 +113,29 @@ export function TagEditRow({ tag, onDone }: TagEditRowProps) {
       onDone(tagActionId(tag.id, 'rename'));
     },
     onError: (failure, value) => {
+      const text = tagErrorText(failure, 'rename', value);
       // Gelöscht, während das Feld offen war: die Zeile verschwindet, der Hinweis kommt als Toast
       if (failure instanceof ApiError && failure.status === 404) {
+        dropTagFromCache(queryClient, tag.id);
         refreshTagData(queryClient, { rooms: true });
-        toast.error(tagErrorText(failure, 'rename', value).notice ?? 'Tag nicht gefunden');
+        toast.error(text.notice ?? 'Tag nicht gefunden');
         onDone();
         return;
       }
-      const text = tagErrorText(failure, 'rename', value);
       setError(text);
       if (text.field) inputRef.current?.focus();
     },
   });
+
+  function cancel() {
+    if (!rename.isPending) onDone(tagActionId(tag.id, 'rename'));
+  }
+
+  function cancelOnEscape(event: KeyboardEvent) {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    cancel();
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -161,12 +174,7 @@ export function TagEditRow({ tag, onDone }: TagEditRowProps) {
               setName(event.target.value);
               if (error.field || error.notice) setError({});
             }}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                event.preventDefault();
-                onDone(tagActionId(tag.id, 'rename'));
-              }
-            }}
+            onKeyDown={cancelOnEscape}
             className="md:w-80"
           />
           {/* Ab 768 px neben dem Feld, um Beschriftung und Abstand nach unten gerückt */}
@@ -176,13 +184,16 @@ export function TagEditRow({ tag, onDone }: TagEditRowProps) {
               variant="secondary"
               loading={rename.isPending}
               loadingLabel="Wird gespeichert"
+              onKeyDown={cancelOnEscape}
               className="flex-1 md:flex-none"
             >
               Speichern
             </Button>
             <Button
               variant="ghost"
-              onClick={() => onDone(tagActionId(tag.id, 'rename'))}
+              disabled={rename.isPending}
+              onClick={cancel}
+              onKeyDown={cancelOnEscape}
               className="flex-1 md:flex-none"
             >
               Abbrechen

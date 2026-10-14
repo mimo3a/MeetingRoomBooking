@@ -24,6 +24,14 @@ export function refreshTagData(client: QueryClient, { rooms }: { rooms: boolean 
   void client.invalidateQueries({ queryKey: adminRoomsKey });
 }
 
+/**
+ * Nimmt einen gelöschten (oder schon verschwundenen) Tag sofort aus der Liste; der Abgleich mit
+ * dem Server folgt über `refreshTagData`.
+ */
+export function dropTagFromCache(client: QueryClient, tagId: number) {
+  client.setQueryData<Tag[]>(tagsKey, (old) => old?.filter((entry) => entry.id !== tagId));
+}
+
 /** IDs der Schaltflächen einer Zeile; die Seite gibt ihnen nach Dialog und Bearbeiten den Fokus zurück. */
 export function tagActionId(tagId: number, action: 'rename' | 'delete'): string {
   return `tag-${tagId}-${action}`;
@@ -101,15 +109,12 @@ export function usageLabel(usage: TagUsage): string {
  * Satz für den Löschdialog: wie viele Räume den Tag verlieren. Ohne verlässliche Zahl (lädt
  * noch, Fehler) sagt er das, statt eine Zahl zu raten.
  */
-export function deleteImpact(
-  usage: TagUsage | undefined,
-  state: 'pending' | 'error' | 'success',
-): string {
+export function deleteImpact(usage: TagUsage, state: UsageStatus): string {
   const final = 'Das lässt sich nicht rückgängig machen.';
   if (state === 'pending') {
     return `Die betroffenen Räume werden noch gezählt. Jeder Raum mit diesem Tag verliert ihn. ${final}`;
   }
-  if (state === 'error' || !usage) {
+  if (state === 'error') {
     return `Wie viele Räume diesen Tag haben, konnte nicht geladen werden. Jeder Raum mit diesem Tag verliert ihn. ${final}`;
   }
   if (usage.total === 0) return `Kein Raum hat diesen Tag. ${final}`;

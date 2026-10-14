@@ -8,8 +8,6 @@ import type { Tag } from '@/api/rooms';
 export interface AdminRoom {
   id: number;
   name: string;
-  buildingName: string;
-  floorName: string;
   active: boolean;
   tags: Tag[];
 }

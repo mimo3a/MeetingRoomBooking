@@ -29,12 +29,13 @@ export function TagCreateForm() {
 
   const create = useMutation({
     mutationFn: (value: string) => createTag(value),
-    onSuccess: (tag) => {
+    onSuccess: (tag, value) => {
       // Sofort in der Liste zeigen; der Abgleich mit dem Server folgt über die Invalidierung
       queryClient.setQueryData<Tag[]>(tagsKey, (old) => (old ? [...old, tag] : old));
       refreshTagData(queryClient, { rooms: false });
       toast.success(`Tag „${tag.name}“ angelegt`);
-      setName('');
+      // Wer während der Anfrage schon den nächsten Namen tippt, verliert ihn nicht
+      setName((current) => (current.trim() === value ? '' : current));
       inputRef.current?.focus();
     },
     onError: (failure, value) => {
