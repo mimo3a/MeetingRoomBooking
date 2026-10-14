@@ -883,7 +883,7 @@ und Installation als PWA in einem echten Browser.
 
 ## 2026-10-14 · Julian · INT-23 (Timeline-Komponente mit Listen-Alternative)
 
-**Dauer:** ca. 2 h · **Branch:** aj8725/int-23-frontend-timeline-komponente-tagwoche-mit-ampelstatus-und · **Commits/PR:** Commit „Fixes INT-23“, noch kein PR
+**Dauer:** ca. 3 h (inkl. Prüfung) · **Branch:** aj8725/int-23-frontend-timeline-komponente-tagwoche-mit-ampelstatus-und · **Commits/PR:** Commits „Fixes INT-23“ und „Part of INT-23: Nacharbeit aus der Prüfung“, noch kein PR
 **KI:** Claude Code (Opus 5.5)
 
 **Ziel:** Die Kernansicht „Wann ist der Raum frei?“: Timeline für Tag und Woche, bedienbar mit Tastatur, mit gleichwertiger Liste, eingebaut in Raumliste und Raumdetails.
@@ -895,6 +895,7 @@ und Installation als PWA in einem echten Browser.
 - `booking/BookingSheet` „Raum buchen“ mit vorausgefüllter Zeit, ohne Absenden (Buchungs-API fehlt noch).
 - `test/fakeApi.ts` um `GET /rooms/{id}` und die Timelines erweitert, `vite.config.ts`: Tests laufen in Europe/Vienna. Schaufenster `/ui` mit Abschnitt „Zeitplan“, `docs/design/README.md` um `Timeline` und `BookingSheet` ergänzt.
 - Tests: 58 neu (`slots.test.ts` 31, `Timeline.test.tsx` 12, `RoomSchedule.test.tsx` 4, `BookingSheet.test.tsx` 4, `RoomsPageSchedule.test.tsx` 7).
+- Nacharbeit nach einer kritischen Prüfung des eigenen Stands (zweiter Commit): Spaltenköpfe im Raster (`columnheader` je Stunde mit `aria-colspan`), Leertaste wählt beim Loslassen, gehaltene Eingabetaste nur einmal; Darstellung Raster/Liste bleibt bei Gebäude-, Filter- und Wochenwechsel; „Heute“ mit `aria-disabled` statt `disabled` (Fokusverlust); „Vorbei“ an vergangenen Tagen; Liste ohne eine Landmarke je Zeile und mit „Keine freie Zeit mehr …“/„Dieser Tag ist vorbei.“; Legende mit den Zeichen der Blöcke; Blockname als `title` an den Zellen; Überschneidungen in `blocksFor` abschnittsweise; Beginn hinter der freien Lücke wird am Feld „Von“ gemeldet; Raumdetails nennen den Raum in der Kontextzeile (`fetchRoom`), 404 ohne „stehen bald hier“. 13 Tests dazu (`slots.test.ts` 4, `Timeline.test.tsx` 3, `RoomSchedule.test.tsx` 1, `BookingSheet.test.tsx` 1, `RoomsPageSchedule.test.tsx` 1, neu `RoomDetailPage.test.tsx` 3).
 
 **Entscheidungen:**
 - Annahmen der KI, im Review bestätigen: Ansicht in der URL (`?ansicht=zeitplan`); im Zeitplan gelten die übrigen Filter mit; Vorauswahl eine Stunde; abgeschlossene Buchungen zählen nur bis jetzt; „Deine Buchung“ statt „meine Buchung“; Viertelstunden mit Maus ab 768 px schmaler als 24 px, die Liste ist die Alternative; Raumdetails zeigen die Woche schon vor INT-22. In CLAUDE.md eingetragen: nein (Story-Details, stehen in TASKS.md).
@@ -903,12 +904,13 @@ und Installation als PWA in einem echten Browser.
 - Der Rechner läuft in America/Los_Angeles; ohne feste Zeitzone wären Tests mit Tagesgrenzen von Ort zu Ort verschieden. Deshalb `TZ=Europe/Vienna` für alle Vitest-Tests.
 - Zwei Umschalter mit „Liste“ auf der Raumliste im Zeitplan: beide bekommen einen sichtbaren Namen („Ansicht“, „Darstellung“).
 - Der Zeitplan ließ das Hauptbundle über 500 kB wachsen; per `lazy` jetzt 479 kB.
+- Die Prüfung fand Fehler, die die Tests nicht sahen, weil die Timeline beim Laden kurz verschwindet (Darstellung zurück auf Raster) und weil `pointer-events: none` an der Spur den `title` der Blöcke schluckte. Offen geblieben (klein, in TASKS.md): Am Handy liegt der Anfang eines Blocks und die erste Stundenzahl beim Scrollen unter dem stehenden Zeilenkopf.
 
 **KI-Einsatz:**
-- Wofür: Umsetzung, Tests, Sichtprüfung mit Playwright gegen einen lokalen API-Ersatz, Doku.
-- Selbst geprüft/angepasst: nach der Sichtprüfung Fokusfläche für freie Viertelstunden, sichtbare Namen der Umschalter, Startposition beim Scrollen („jetzt“ statt erste freie Zeit) und Laden ohne Ende bei gescheiterter Suche korrigiert.
+- Wofür: Umsetzung, Tests, Sichtprüfung mit Playwright gegen einen lokalen API-Ersatz, Doku; danach eine Prüfung als kritischer Reviewer (Akzeptanzkriterien, Rechnung an den Rändern, Tastatur und Screenreader, Entwurf) mit Nacharbeit.
+- Selbst geprüft/angepasst: nach der Sichtprüfung Fokusfläche für freie Viertelstunden, sichtbare Namen der Umschalter, Startposition beim Scrollen („jetzt“ statt erste freie Zeit) und Laden ohne Ende bei gescheiterter Suche korrigiert; Funde der Prüfung siehe „Gemacht“.
 
-**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (337 grün), `npm run build`, `npm run check:contrast`; im Browser (Chromium) bei 1280, 1024, 768, 375 und 320 px gegen einen lokalen API-Ersatz. Nicht getestet: echtes Backend, echte Handys, Safari/iOS, Firefox, Screenreader, Kontrastmodus, Geräte außerhalb von Europe/Vienna.
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (nach der Nacharbeit 350 grün in 24 Dateien), `npm run build`, `npm run check:contrast`; im Browser (Chromium) bei 1280, 1024, 768, 375 und 320 px gegen einen lokalen API-Ersatz; nach der Nacharbeit nur das Schaufenster `/ui` (headless Chromium) bei 375, 768 und 1280 px. Nicht getestet: echtes Backend, echte Handys, Safari/iOS, Firefox, Screenreader (auch nicht die neuen Spaltenköpfe), Kontrastmodus, Geräte außerhalb von Europe/Vienna; die Nacharbeit auf Raumliste und Raumseite nur in Vitest.
 
 **Nächste Schritte:**
 - Julian: Code und diesen Eintrag gegenlesen, pushen, PR anlegen (nach INT-57).

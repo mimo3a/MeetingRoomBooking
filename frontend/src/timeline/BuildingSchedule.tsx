@@ -10,7 +10,7 @@ import { useMinuteClock } from '@/lib/useMinuteClock';
 import { buildingRows } from '@/timeline/fromApi';
 import { longDay } from '@/timeline/labels';
 import { isSameDay, parseIsoDate, type SlotSelection } from '@/timeline/slots';
-import { Timeline } from '@/timeline/Timeline';
+import { Timeline, type TimelineView } from '@/timeline/Timeline';
 
 /** Wie die Raumliste: alle 15 s neu laden (CLAUDE.md: Polling 10–30 s), zusätzlich bei Fokus. */
 const POLL_INTERVAL_MS = 15_000;
@@ -56,6 +56,9 @@ export function BuildingSchedule({
   const headingId = useId();
   const now = useMinuteClock();
   const [draft, setDraft] = useState<BookingDraft | null>(null);
+  // Hier statt in der Timeline: die verschwindet beim Laden eines anderen Gebäudes oder Filters
+  // kurz, und wer die Liste gewählt hat (Screenreader, kleiner Bildschirm), soll sie behalten
+  const [view, setView] = useState<TimelineView>('grid');
   const timeline = useQuery({
     queryKey: ['timeline', 'building', building.id, date],
     queryFn: () => fetchBuildingTimeline(building.id, date),
@@ -136,6 +139,8 @@ export function BuildingSchedule({
           rowKind="room"
           onSelectSlot={select}
           closedText={`Am ${dayText}, ist ${building.name} geschlossen.`}
+          view={view}
+          onViewChange={setView}
         />
       )}
 

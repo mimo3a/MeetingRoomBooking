@@ -8,6 +8,7 @@ import {
   buildTimeline,
   fractionOf,
   gridBounds,
+  hourColumns,
   isoDate,
   listEntries,
   minutesInDay,
@@ -128,6 +129,15 @@ describe('Raster', () => {
     expect(slotAt(timeline.rows[1]!, 21, 45).state).toBe('closed');
   });
 
+  it('fasst die Viertelstunden je Stunde zu Spaltenköpfen zusammen, auch angebrochene', () => {
+    expect(hourColumns({ from: 450, to: 600 })).toEqual([
+      { hour: 7, first: 0, span: 2 },
+      { hour: 8, first: 2, span: 4 },
+      { hour: 9, first: 6, span: 4 },
+    ]);
+    expect(hourColumns({ from: 420, to: 1320 })).toHaveLength(15);
+  });
+
   it('liefert kein Raster, wenn nirgends geöffnet ist', () => {
     expect(buildTimeline([row({ opening: null })], NOW)).toBeNull();
     expect(gridBounds([])).toBeNull();
@@ -236,6 +246,52 @@ describe('Blöcke', () => {
     ]);
   });
 
+  it('zeigt eine umschließende Buchung vor und nach der wichtigeren weiter', () => {
+    // Die Datenbank verhindert das für aktive Buchungen; die Rechnung verliert trotzdem nichts
+    const rowModel = model(
+      row({
+        bookings: [
+          booking([9, 0], [12, 0], 'CHECKED_IN'),
+          booking([10, 0], [11, 0], 'RESERVED', true),
+        ],
+      }),
+    );
+
+    expect(rowModel.blocks.map((block) => [block.kind, block.from, block.to])).toEqual([
+      ['occupied', 540, 600],
+      ['mine', 600, 660],
+      ['occupied', 660, 720],
+    ]);
+    expect(rowModel.blocks[2]!.start).toEqual(at(11, 0));
+    expect(rowModel.blocks[2]!.end).toEqual(at(12, 0));
+    expect(slotAt(rowModel, 11, 30).state).toBe('occupied');
+    expect(rowModel.gaps[0]!.from).toBe(720);
+  });
+
+  it('zeigt Buchungen über Mitternacht an beiden Tagen, beschnitten auf die Öffnungszeit', () => {
+    const nextDay = addDays(DAY, 1);
+    const overnight: TimelineBookingInput = {
+      start: at(21, 0),
+      end: at(8, 30, nextDay),
+      status: 'RESERVED',
+      mine: false,
+    };
+    const today = model(row({ bookings: [overnight] }), at(6, 0));
+    const tomorrow = model(row({ day: nextDay, bookings: [overnight] }), at(6, 0));
+
+    expect(today.blocks.map((block) => [block.from, block.to])).toEqual([[1260, 1320]]);
+    expect(today.blocks[0]!.end).toEqual(at(22, 0));
+    expect(tomorrow.blocks.map((block) => [block.from, block.to])).toEqual([[420, 510]]);
+    expect(tomorrow.blocks[0]!.start).toEqual(at(7, 0, nextDay));
+    expect(slotAt(tomorrow, 8, 15).state).toBe('reserved');
+    expect(slotAt(tomorrow, 8, 30).state).toBe('free');
+  });
+
+  it('zeigt Buchungen ganz außerhalb der Öffnungszeit nicht', () => {
+    const rowModel = model(row({ bookings: [booking([22, 0], [23, 0]), booking([5, 0], [7, 0])] }));
+    expect(rowModel.blocks).toEqual([]);
+  });
+
   it('schneidet Blöcke auf die Öffnungszeit zu', () => {
     const rowModel = model(
       row({
@@ -325,6 +381,17 @@ describe('Jetzt-Linie', () => {
     ]);
     expect(timeline.rows[2]!.isToday).toBe(true);
     expect(fractionOf(642, timeline)).toBeCloseTo(0.24667, 4);
+    // Montag und Dienstag sind vorbei: kein freier Platz mehr, und die Zeile weiß es
+    expect(timeline.rows.map((rowModel) => rowModel.isPast)).toEqual([
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
+    expect(timeline.rows[0]!.gaps).toEqual([]);
   });
 
   it('fehlt, wenn jetzt außerhalb des Rasters liegt', () => {

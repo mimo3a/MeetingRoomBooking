@@ -63,6 +63,15 @@ describe('BookingSheet', () => {
     );
   });
 
+  it('sagt schon beim Beginn, wenn er hinter der freien Zeit liegt', () => {
+    const { dialog } = renderSheet();
+    const from = dialog.getByLabelText('Von');
+
+    fireEvent.change(from, { target: { value: '13:00' } });
+    expect(from).toHaveAccessibleDescription('Frei ist der Raum nur bis 13:00.');
+    expect(dialog.queryByText('Deine Auswahl')).not.toBeInTheDocument();
+  });
+
   it('täuscht keine Buchung vor: Buchen ist aus, ein Hinweis sagt warum', async () => {
     const user = userEvent.setup();
     const { dialog, onClose } = renderSheet();

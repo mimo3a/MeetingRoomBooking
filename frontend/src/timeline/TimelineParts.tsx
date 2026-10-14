@@ -1,6 +1,7 @@
 import { UserRound } from 'lucide-react';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { cn } from '@/lib/cn';
+import { blockClasses, blockTextClasses } from '@/timeline/kindStyles';
 import { kindWord } from '@/timeline/labels';
 import type { BlockKind } from '@/timeline/slots';
 
@@ -58,35 +59,48 @@ export function EntryStatus({ kind }: { kind: BlockKind | 'free' }) {
   );
 }
 
-const legend: { label: string; swatch: string }[] = [
-  { label: 'Frei', swatch: 'border border-line bg-surface-2' },
-  { label: 'Reserviert', swatch: 'hatch' },
-  { label: 'Belegt', swatch: 'bg-occupied-solid' },
-  { label: 'Deine Buchung', swatch: 'bg-accent' },
-  { label: 'Vorbei', swatch: 'bg-past' },
-];
+const legendKinds: BlockKind[] = ['reserved', 'occupied', 'mine', 'past'];
 
-/** Sichtbare Legende zum Raster: was Fläche, Schraffur, Farbe und Linie bedeuten. */
+/**
+ * Sichtbare Legende zum Raster: was Fläche, Schraffur, Farbe, Zeichen und Linie bedeuten. Die
+ * Muster sind kleine Blöcke mit demselben Zeichen wie im Raster; ein schmaler Block zeigt nur das
+ * Zeichen, und erst die Legende sagt, welches Wort dazu gehört.
+ */
 export function TimelineLegend({ showNow, showClosed }: { showNow: boolean; showClosed: boolean }) {
   return (
     <ul
       aria-label="Legende"
       className="flex flex-wrap items-center gap-x-5 gap-y-2 text-meta text-ink-2"
     >
-      {legend.map(({ label, swatch }) => (
-        <li key={label} className="flex items-center gap-2">
+      <li className="flex items-center gap-2">
+        <span
+          aria-hidden="true"
+          className="h-4 w-7 rounded-block border border-line bg-surface-2 forced-color-adjust-none"
+        />
+        {kindWord.free}
+      </li>
+      {legendKinds.map((kind) => (
+        <li key={kind} className="flex items-center gap-2">
           <span
             aria-hidden="true"
-            className={cn('h-3 w-7 rounded-block forced-color-adjust-none', swatch)}
-          />
-          {label}
+            data-kind={kind}
+            className={cn(
+              'flex h-4 w-7 items-center rounded-block px-0.5 forced-color-adjust-none',
+              blockClasses[kind],
+            )}
+          >
+            <span className={cn('flex rounded-block', blockTextClasses[kind])}>
+              <KindGlyph kind={kind} />
+            </span>
+          </span>
+          {kindWord[kind]}
         </li>
       ))}
       {showClosed && (
         <li className="flex items-center gap-2">
           <span
             aria-hidden="true"
-            className="h-3 w-7 rounded-block border border-line bg-surface"
+            className="h-4 w-7 rounded-block border border-line bg-surface"
           />
           Geschlossen
         </li>

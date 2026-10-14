@@ -22,7 +22,7 @@ import {
   startOfWeek,
   type SlotSelection,
 } from '@/timeline/slots';
-import { Timeline } from '@/timeline/Timeline';
+import { Timeline, type TimelineView } from '@/timeline/Timeline';
 
 /** Seltener als die Raumliste: eine Woche ändert sich langsamer als der Status jetzt. */
 const POLL_INTERVAL_MS = 30_000;
@@ -62,6 +62,8 @@ export function RoomSchedule({
   const [span, setSpan] = useState<ScheduleSpan>(initialSpan);
   const [anchor, setAnchor] = useState(() => startOfDay(new Date()));
   const [draft, setDraft] = useState<BookingDraft | null>(null);
+  // Die gewählte Darstellung (Raster oder Liste) bleibt beim Blättern und nach einem Fehler stehen
+  const [view, setView] = useState<TimelineView>('grid');
 
   const first = span === 'week' ? startOfWeek(anchor) : anchor;
   const days = span === 'week' ? 7 : 1;
@@ -136,10 +138,15 @@ export function RoomSchedule({
           <Button variant="secondary" onClick={() => setAnchor(addDays(anchor, -step))}>
             {span === 'week' ? 'Vorige Woche' : 'Voriger Tag'}
           </Button>
+          {/* aria-disabled statt disabled: Eine deaktivierte Schaltfläche verlöre nach dem Klick
+              den Fokus an die Seite, die Tastatur stünde wieder ganz oben */}
           <Button
             variant="ghost"
-            disabled={showsToday}
-            onClick={() => setAnchor(startOfDay(new Date()))}
+            aria-disabled={showsToday || undefined}
+            className="aria-disabled:text-ink-3 aria-disabled:hover:bg-transparent"
+            onClick={() => {
+              if (!showsToday) setAnchor(startOfDay(new Date()));
+            }}
           >
             Heute
           </Button>
@@ -198,6 +205,8 @@ export function RoomSchedule({
                 ? 'In dieser Woche ist der Raum geschlossen.'
                 : `Am ${shown}, ist der Raum geschlossen.`
             }
+            view={view}
+            onViewChange={setView}
           />
         </div>
       )}

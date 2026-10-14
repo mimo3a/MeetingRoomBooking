@@ -52,19 +52,21 @@ function RowSection({
 }) {
   const headingId = useId();
   const entries = listEntries(rowModel);
-  let empty: string | null = null;
-  if (rowModel.open === null) empty = 'Geschlossen';
-  else if (entries.length === 0) empty = 'Keine freie Zeit mehr an diesem Tag.';
+  // Was das Raster nur durch fehlende freie Flächen zeigt, sagt die Liste in Worten
+  let note: string | null = null;
+  if (rowModel.open === null) note = 'Geschlossen';
+  else if (rowModel.isPast) note = 'Dieser Tag ist vorbei.';
+  else if (rowModel.gaps.length === 0) note = 'Keine freie Zeit mehr an diesem Tag.';
 
   return (
-    <section aria-labelledby={headingId}>
+    // Kein <section> mit Namen: bei 30 Räumen wären das 30 Landmarken; die Überschriften und die
+    // benannten Listen reichen zum Springen
+    <div>
       <div className="border-b border-ink pb-2">
         <Heading id={headingId} rowModel={rowModel} rowKind={rowKind} />
       </div>
-      {empty ? (
-        <p className="border-b border-line py-3 text-ink-2">{empty}</p>
-      ) : (
-        <ul>
+      {entries.length > 0 && (
+        <ul aria-labelledby={headingId}>
           {entries.map((entry) => (
             <li
               key={`${entry.kind}-${entry.from}`}
@@ -94,7 +96,8 @@ function RowSection({
           ))}
         </ul>
       )}
-    </section>
+      {note && <p className="border-b border-line py-3 text-ink-2">{note}</p>}
+    </div>
   );
 }
 

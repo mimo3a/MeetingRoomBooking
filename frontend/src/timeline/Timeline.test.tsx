@@ -55,12 +55,18 @@ function rowOf(name: string) {
   return screen.getByRole('rowheader', { name }).closest<HTMLElement>('[role="row"]')!;
 }
 
+/** Abschnitt der Liste unter der Überschrift eines Raums oder Tages. */
+function sectionOf(name: string) {
+  return screen.getByRole('heading', { level: 3, name }).parentElement!.parentElement!;
+}
+
 describe('Timeline als Raster', () => {
   it('zeigt eine Zeile je Raum und Viertelstunden in der Öffnungszeit', () => {
     renderTimeline();
 
     const grid = screen.getByRole('grid', { name: 'Zeitplan MCI I, Mittwoch, 14. Oktober' });
-    expect(within(grid).getAllByRole('row')).toHaveLength(2);
+    // Kopfzeile und zwei Räume
+    expect(within(grid).getAllByRole('row')).toHaveLength(3);
     expect(
       within(grid)
         .getAllByRole('rowheader')
@@ -68,6 +74,23 @@ describe('Timeline als Raster', () => {
     ).toEqual(['I-1.04 Meeting', 'I-2.01 Konferenz']);
     expect(within(rowOf('I-1.04 Meeting')).getAllByRole('gridcell')).toHaveLength(60);
     expect(grid).toHaveAccessibleDescription(/Pfeiltasten/);
+  });
+
+  it('hat Spaltenköpfe: „Raum“ über den Zeilenköpfen und je Stunde einen über vier Viertelstunden', () => {
+    renderTimeline();
+
+    const headers = screen.getAllByRole('columnheader');
+    expect(headers.map((header) => header.textContent)).toEqual([
+      'Raum',
+      ...Array.from({ length: 15 }, (_, offset) => `${7 + offset} Uhr`),
+    ]);
+    expect(headers[1]).toHaveAttribute('aria-colspan', '4');
+    // Zusammen decken die Stunden genau die 60 Viertelstunden einer Zeile ab
+    expect(
+      headers
+        .slice(1)
+        .reduce((sum, header) => sum + Number(header.getAttribute('aria-colspan')), 0),
+    ).toBe(60);
   });
 
   it('nennt in jeder Viertelstunde Zeit und Zustand, belegte mit der ganzen Buchung', () => {
@@ -78,8 +101,11 @@ describe('Timeline als Raster', () => {
       name: '11:00 bis 11:15, belegt von 10:00 bis 12:00',
     });
     expect(busy).toHaveAttribute('aria-disabled', 'true');
+    // Unter dem Mauszeiger: die ganze Buchung, auch wenn der Block für Wort und Zeit zu schmal ist
+    expect(busy).toHaveAttribute('title', 'Belegt 10:00 bis 12:00');
     const free = conference.getByRole('gridcell', { name: '12:00 bis 12:15, frei' });
     expect(free).not.toHaveAttribute('aria-disabled');
+    expect(free).toHaveAttribute('title', 'Ab 12:00 buchen');
     expect(conference.getByRole('gridcell', { name: '09:00 bis 09:15, vorbei' })).toHaveAttribute(
       'aria-disabled',
       'true',
@@ -126,6 +152,10 @@ describe('Timeline als Raster', () => {
     for (const word of ['Frei', 'Reserviert', 'Belegt', 'Deine Buchung', 'Vorbei', 'Jetzt']) {
       expect(within(legend).getByText(word)).toBeInTheDocument();
     }
+    // Die Legende zeigt die Zeichen der Blöcke: Schmale Blöcke tragen nur das Zeichen
+    expect(legend.querySelector('[data-kind="occupied"] [data-glyph="full"]')).toBeInTheDocument();
+    expect(legend.querySelector('[data-kind="reserved"] [data-glyph="half"]')).toBeInTheDocument();
+    expect(legend.querySelector('[data-kind="mine"] svg')).toBeInTheDocument();
   });
 
   it('hat genau einen Tab-Stopp, auf der ersten freien Viertelstunde', async () => {
@@ -188,6 +218,18 @@ describe('Timeline als Raster', () => {
     );
   });
 
+  it('wählt mit der Leertaste erst beim Loslassen', async () => {
+    // Sonst landete das Loslassen als Klick auf „Schließen“ im eben geöffneten Dialog
+    const user = userEvent.setup();
+    const onSelectSlot = renderTimeline();
+
+    await tabIntoGrid(user);
+    await user.keyboard('[Space>]');
+    expect(onSelectSlot).not.toHaveBeenCalled();
+    await user.keyboard('[/Space]');
+    expect(onSelectSlot).toHaveBeenCalledWith(expect.objectContaining({ start: at(10, 45) }));
+  });
+
   it('bucht nichts, wenn die Viertelstunde belegt, vorbei oder geschlossen ist', async () => {
     const user = userEvent.setup();
     const onSelectSlot = renderTimeline();
@@ -233,7 +275,10 @@ describe('Timeline als Liste', () => {
 
     expect(toggles.getByRole('button', { name: 'Liste' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByRole('grid')).not.toBeInTheDocument();
-    const meeting = within(screen.getByRole('region', { name: 'I-1.04 Meeting' }));
+    // Eine Überschrift je Raum, keine Landmarke je Raum
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(2);
+    expect(screen.queryByRole('region')).not.toBeInTheDocument();
+    const meeting = within(screen.getByRole('list', { name: 'I-1.04 Meeting' }));
     expect(
       meeting.getAllByRole('listitem').map((item) => item.textContent?.replace(/\s+/g, ' ')),
     ).toEqual([
@@ -253,8 +298,22 @@ describe('Timeline als Liste', () => {
       freeFrom: at(14, 0),
       freeUntil: at(15, 0),
     });
-    const conference = within(screen.getByRole('region', { name: 'I-2.01 Konferenz' }));
+    const conference = within(screen.getByRole('list', { name: 'I-2.01 Konferenz' }));
     expect(conference.getByText('Belegt')).toBeInTheDocument();
+  });
+
+  it('sagt in der Liste, wenn heute keine Zeit mehr frei ist', async () => {
+    const user = userEvent.setup();
+    renderTimeline([room('11', 'I-1.04 Meeting', [booking(10, 22, 'CHECKED_IN')])]);
+
+    await user.click(screen.getByRole('button', { name: 'Liste' }));
+    expect(
+      within(screen.getByRole('list', { name: 'I-1.04 Meeting' }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['10:00 bis 22:00Belegt']);
+    expect(sectionOf('I-1.04 Meeting')).toHaveTextContent('Keine freie Zeit mehr an diesem Tag.');
+    expect(screen.queryByRole('button', { name: /^Buchen/ })).not.toBeInTheDocument();
   });
 
   it('zeigt in der Wochenansicht Tage als Zeilen, geschlossene Tage als geschlossen', async () => {
@@ -279,8 +338,12 @@ describe('Timeline als Liste', () => {
     const headers = screen
       .getAllByRole('rowheader')
       .map((header) => header.getAttribute('aria-label'));
+    // Vergangene Tage sagen es in Worten; auf der Spur sähen sie sonst frei aus
+    expect(headers[0]).toBe('Montag, 12. Oktober, vorbei');
+    expect(within(rowOf('Montag, 12. Oktober, vorbei')).getByText('Vorbei')).toBeInTheDocument();
     expect(headers[2]).toBe('Mittwoch, 14. Oktober, heute');
     expect(headers[6]).toBe('Sonntag, 18. Oktober, geschlossen');
+    expect(screen.getAllByRole('columnheader')[0]).toHaveTextContent('Tag');
     // Nur heute steht die Jetzt-Linie
     expect(document.querySelectorAll('[data-now]')).toHaveLength(1);
     expect(
@@ -288,10 +351,9 @@ describe('Timeline als Liste', () => {
     ).toHaveAccessibleName('10:45 bis 11:00, frei');
 
     await user.click(screen.getByRole('button', { name: 'Liste' }));
-    const sunday = within(screen.getByRole('region', { name: 'Sonntag, 18. Oktober' }));
-    expect(sunday.getByText('Geschlossen')).toBeInTheDocument();
-    const monday12 = within(screen.getByRole('region', { name: 'Montag, 12. Oktober' }));
-    expect(monday12.getByText('Keine freie Zeit mehr an diesem Tag.')).toBeInTheDocument();
+    expect(sectionOf('Sonntag, 18. Oktober')).toHaveTextContent('Geschlossen');
+    expect(sectionOf('Montag, 12. Oktober')).toHaveTextContent('Dieser Tag ist vorbei.');
+    expect(sectionOf('Donnerstag, 15. Oktober')).toHaveTextContent('07:00 bis 22:00FreiBuchen');
   });
 
   it('sagt es, wenn nirgends geöffnet ist', () => {

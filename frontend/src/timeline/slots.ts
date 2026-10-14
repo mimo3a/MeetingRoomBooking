@@ -84,6 +84,8 @@ export interface TimelineRowModel {
   /** Jetzt in Minuten seit Mitternacht, wenn die Zeile heute ist und jetzt im Raster liegt. */
   now: number | null;
   isToday: boolean;
+  /** Der Tag liegt ganz vor heute: nichts mehr buchbar. */
+  isPast: boolean;
 }
 
 export interface TimelineModel {
@@ -185,11 +187,19 @@ function kindOf(booking: TimelineBookingInput, end: Date, now: Date): BlockKind 
   return booking.status === 'CHECKED_IN' ? 'occupied' : 'reserved';
 }
 
+function strongest(blocks: TimelineBlock[]): TimelineBlock | undefined {
+  let best: TimelineBlock | undefined;
+  for (const block of blocks) {
+    if (!best || PRIORITY[block.kind] > PRIORITY[best.kind]) best = block;
+  }
+  return best;
+}
+
 /**
- * Buchungen als Blöcke: auf die Öffnungszeit des Tages beschnitten, nach Beginn sortiert,
- * aneinanderstoßende oder überlappende Blöcke derselben Art zu einem zusammengefasst. Überlagern
- * sich verschiedene Arten (eine abgeschlossene Buchung und eine neue Reservierung), behält der
- * wichtigere Block seine Zeit und der andere wird gekürzt.
+ * Buchungen als Blöcke: auf die Öffnungszeit des Tages beschnitten, aneinanderstoßende oder
+ * überlappende Blöcke derselben Art zu einem zusammengefasst. Überlagern sich verschiedene Arten
+ * (eine abgeschlossene Buchung und eine neue Reservierung), zeigt jeder Abschnitt die wichtigere;
+ * die andere Buchung bleibt davor und danach sichtbar, auch wenn sie die wichtigere umschließt.
  */
 export function blocksFor(row: TimelineRowInput, now: Date): TimelineBlock[] {
   const opening = row.opening;
@@ -212,31 +222,28 @@ export function blocksFor(row: TimelineRowInput, now: Date): TimelineBlock[] {
       to: minutesInDay(clippedEnd, row.day),
     });
   }
-  candidates.sort((a, b) => a.from - b.from || a.to - b.to);
+
+  // Alle Grenzen der Buchungen; zwischen zwei Grenzen gilt die wichtigste Art, die dort liegt
+  const points = new Map<number, Date>();
+  for (const candidate of candidates) {
+    points.set(candidate.from, candidate.start);
+    points.set(candidate.to, candidate.end);
+  }
+  const sorted = [...points.entries()].sort(([a], [b]) => a - b);
 
   const blocks: TimelineBlock[] = [];
-  for (const candidate of candidates) {
-    const block = { ...candidate };
+  for (let index = 0; index + 1 < sorted.length; index += 1) {
+    const [from, start] = sorted[index]!;
+    const [to, end] = sorted[index + 1]!;
+    const kind = strongest(candidates.filter((block) => block.from < to && block.to > from))?.kind;
+    if (!kind) continue;
     const last = blocks.at(-1);
-    if (last && block.kind === last.kind && block.from <= last.to) {
-      if (block.to > last.to) {
-        last.to = block.to;
-        last.end = block.end;
-      }
-      continue;
+    if (last && last.kind === kind && last.to === from) {
+      last.to = to;
+      last.end = end;
+    } else {
+      blocks.push({ kind, start, end, from, to });
     }
-    if (last && block.from < last.to) {
-      if (PRIORITY[block.kind] > PRIORITY[last.kind]) {
-        last.to = block.from;
-        last.end = block.start;
-        if (last.to <= last.from) blocks.pop();
-      } else {
-        if (block.to <= last.to) continue;
-        block.from = last.to;
-        block.start = last.end;
-      }
-    }
-    blocks.push(block);
   }
   return blocks;
 }
@@ -252,14 +259,6 @@ export function gridBounds(rows: TimelineRowInput[]): { from: number; to: number
     to = Math.max(to, Math.ceil(open.to / SLOT_MINUTES) * SLOT_MINUTES);
   }
   return from < to ? { from, to } : null;
-}
-
-function strongest(blocks: TimelineBlock[]): TimelineBlock | undefined {
-  let best: TimelineBlock | undefined;
-  for (const block of blocks) {
-    if (!best || PRIORITY[block.kind] > PRIORITY[best.kind]) best = block;
-  }
-  return best;
 }
 
 /**
@@ -318,6 +317,7 @@ export function buildRow(
         ? nowMinutes
         : null,
     isToday,
+    isPast: !isToday && row.day.getTime() < now.getTime(),
   };
 }
 
@@ -330,6 +330,23 @@ export function buildTimeline(rows: TimelineRowInput[], now: Date): TimelineMode
     hours.push(hour);
   }
   return { ...bounds, hours, rows: rows.map((row) => buildRow(row, bounds, now)) };
+}
+
+/**
+ * Spaltenköpfe des Rasters: je angebrochene Stunde die erste Viertelstunden-Spalte und wie viele
+ * Spalten zu ihr gehören (beginnt das Raster um 07:30, hat die erste Stunde zwei).
+ */
+export function hourColumns(
+  model: Pick<TimelineModel, 'from' | 'to'>,
+): { hour: number; first: number; span: number }[] {
+  const columns: { hour: number; first: number; span: number }[] = [];
+  for (let from = model.from, index = 0; from < model.to; from += SLOT_MINUTES, index += 1) {
+    const hour = Math.floor(from / 60);
+    const last = columns.at(-1);
+    if (last && last.hour === hour) last.span += 1;
+    else columns.push({ hour, first: index, span: 1 });
+  }
+  return columns;
 }
 
 /** Lage einer Minute im Raster als Anteil zwischen 0 und 1. */

@@ -50,6 +50,9 @@ function check(
   else if (start.getMinutes() % QUARTER !== 0) errors.start = 'Wähle eine volle Viertelstunde.';
   else if (start < draft.freeFrom)
     errors.start = `Frei ist der Raum ab ${timeFormat.format(draft.freeFrom)}.`;
+  // Ein Beginn hinter der freien Lücke fiele sonst erst beim Ende auf, und dort mit falschem Grund
+  else if (start >= draft.freeUntil)
+    errors.start = `Frei ist der Raum nur bis ${timeFormat.format(draft.freeUntil)}.`;
   if (!end) errors.end = 'Wähle eine Uhrzeit.';
   else if (end.getMinutes() % QUARTER !== 0) errors.end = 'Wähle eine volle Viertelstunde.';
   else if (start && end <= start) errors.end = 'Das Ende muss nach dem Beginn liegen.';

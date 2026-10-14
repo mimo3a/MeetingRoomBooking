@@ -104,6 +104,29 @@ describe('RoomsPage, Zeitplan', () => {
     expect(screen.getByRole('combobox', { name: 'Gebäude' })).toHaveValue('4');
   });
 
+  it('behält die Liste, wenn Gebäude oder Filter wechseln', async () => {
+    // Wer die Liste gewählt hat (Screenreader, kleiner Bildschirm), bekommt nicht wieder das Raster
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderAt('/?ansicht=zeitplan');
+
+    await screen.findByRole('grid');
+    await user.click(
+      within(screen.getByRole('group', { name: 'Darstellung' })).getByRole('button', {
+        name: 'Liste',
+      }),
+    );
+    await user.click(
+      within(screen.getByRole('group', { name: 'Gebäude im Zeitplan' })).getByRole('button', {
+        name: 'MCI IV',
+      }),
+    );
+    expect(await screen.findByRole('list', { name: 'IV-0.01 Altbau Salon' })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Sitzplätze mindestens'), { target: { value: '2' } });
+    expect(await screen.findByRole('list', { name: 'IV-0.01 Altbau Salon' })).toBeInTheDocument();
+    expect(screen.queryByRole('grid')).not.toBeInTheDocument();
+  });
+
   it('zeigt den Tag aus dem Filter und behält die Ansicht beim Filtern', async () => {
     renderAt('/?datum=2026-10-15&ansicht=zeitplan');
 

@@ -12,6 +12,7 @@ import {
 } from '@/timeline/labels';
 import {
   fractionOf,
+  hourColumns,
   selectionAt,
   SLOT_MINUTES,
   type SlotSelection,
@@ -64,8 +65,17 @@ function tickBackground(model: TimelineModel): string {
   return `repeating-linear-gradient(to right, var(--line) ${first}, var(--line) calc(${first} + 1px), transparent calc(${first} + 1px), transparent calc(${first} + ${tick}))`;
 }
 
+/**
+ * Zustand der ganzen Zeile in Worten, neben dem Namen: Ein vergangener Tag sieht auf der Spur sonst
+ * aus wie ein freier, nur ohne Blöcke.
+ */
+function rowState(rowModel: TimelineRowModel): string | null {
+  if (rowModel.open === null) return 'Geschlossen';
+  return rowModel.isPast ? 'Vorbei' : null;
+}
+
 function RowHeading({ rowModel, rowKind }: { rowModel: TimelineRowModel; rowKind: RowKind }) {
-  const closed = rowModel.open === null;
+  const state = rowState(rowModel);
   if (rowKind === 'room') {
     const { code, label } = splitRoomName(rowModel.row.name);
     return (
@@ -78,7 +88,7 @@ function RowHeading({ rowModel, rowKind }: { rowModel: TimelineRowModel; rowKind
         ) : (
           <span className="text-label font-semibold wrap-break-word">{label}</span>
         )}
-        {closed && <span className="text-meta text-ink-2">Geschlossen</span>}
+        {state && <span className="text-meta text-ink-2">{state}</span>}
       </>
     );
   }
@@ -89,9 +99,20 @@ function RowHeading({ rowModel, rowKind }: { rowModel: TimelineRowModel; rowKind
         {weekday} <span className="tnum font-normal text-ink-2">{date}</span>
       </span>
       {rowModel.isToday && <span className="text-meta font-semibold text-accent">Heute</span>}
-      {closed && <span className="text-meta text-ink-2">Geschlossen</span>}
+      {state && <span className="text-meta text-ink-2">{state}</span>}
     </>
   );
+}
+
+/** Name des Zeilenkopfs: „Mittwoch, 14. Oktober, heute“ oder „I-1.04 Meeting, geschlossen“. */
+function rowHeaderLabel(rowModel: TimelineRowModel, rowKind: RowKind): string {
+  return [
+    rowModel.row.name,
+    rowKind === 'day' && rowModel.isToday ? 'heute' : null,
+    rowState(rowModel)?.toLowerCase(),
+  ]
+    .filter(Boolean)
+    .join(', ');
 }
 
 /** Spur einer Zeile: Öffnungszeit als ruhige Fläche, Stundenstriche, Blöcke, Jetzt-Linie. */
@@ -126,7 +147,6 @@ function RowTrack({
         <span
           key={`${block.kind}-${block.from}`}
           data-kind={block.kind}
-          title={blockLabel(block)}
           className={cn(
             '@container absolute inset-y-[11px] flex items-center overflow-hidden rounded-block',
             blockClasses[block.kind],
@@ -177,7 +197,8 @@ export interface TimelineGridProps {
  *
  * Tastatur nach dem Grid-Muster der ARIA Authoring Practices: ein Tab-Stopp (roving tabindex),
  * Pfeiltasten wandern, Pos1/Ende springen an Anfang und Ende der Zeile, mit Strg an Anfang und
- * Ende des Rasters, Eingabe oder Leertaste wählt eine freie Viertelstunde.
+ * Ende des Rasters, Eingabe oder Leertaste wählt eine freie Viertelstunde. Spaltenköpfe je Stunde
+ * und Zeilenköpfe je Raum oder Tag sagen beim Wandern, wo man ist.
  *
  * Am Handy und auf Touch-Geräten ist jede Viertelstunde mindestens 24 px breit; das Raster scrollt
  * dann waagrecht in sich, die Zeilenköpfe bleiben stehen. Mit Maus ab 768 px passt der ganze Tag
@@ -252,9 +273,13 @@ export function TimelineGrid({ model, label, rowKind, onSelectSlot }: TimelineGr
         next = event.ctrlKey ? { row: lastRow, col: lastCol } : { row, col: lastCol };
         break;
       case 'Enter':
-      case ' ':
         event.preventDefault();
-        choose(row, col);
+        // Gehaltene Taste: die Wiederholung landete sonst auf „Schließen“ im eben geöffneten Dialog
+        if (!event.repeat) choose(row, col);
+        return;
+      case ' ':
+        // Nur das Scrollen der Seite verhindern; gewählt wird beim Loslassen (onKeyUp)
+        event.preventDefault();
         return;
       default:
         return;
@@ -263,11 +288,19 @@ export function TimelineGrid({ model, label, rowKind, onSelectSlot }: TimelineGr
     focusCell(next);
   }
 
+  // Leertaste erst beim Loslassen: Öffnete der Dialog schon beim Drücken, löste das Loslassen in
+  // manchen Browsern einen Klick auf die Schaltfläche aus, die dann den Fokus hat („Schließen“)
+  function onKeyUp(event: KeyboardEvent<HTMLDivElement>, row: number, col: number) {
+    if (event.key !== ' ') return;
+    event.preventDefault();
+    choose(row, col);
+  }
+
   return (
     <div>
       <p id={descriptionId} className="sr-only">
-        Mit den Pfeiltasten wechselst du Zeit und Zeile, mit Eingabe buchst du eine freie
-        Viertelstunde.
+        Mit den Pfeiltasten wechselst du Zeit und Zeile. Mit der Eingabetaste oder der Leertaste
+        wählst du eine freie Viertelstunde und öffnest die Buchung.
       </p>
       <div
         ref={scroller}
@@ -284,15 +317,33 @@ export function TimelineGrid({ model, label, rowKind, onSelectSlot }: TimelineGr
             gridTemplateColumns: `var(--head) repeat(${colCount}, minmax(var(--slot), 1fr))`,
           }}
         >
-          {/* Stundenleiste: nur zum Sehen, die Zeiten stehen im Namen jeder Zelle */}
-          <div
-            aria-hidden="true"
-            className="col-span-full grid grid-cols-subgrid border-b border-ink"
-          >
-            <div className="sticky left-0 z-20 bg-surface pt-3 pb-1.5 text-meta font-semibold text-ink-2">
+          {/* Kopfzeile: „Raum“ bzw. „Tag“ über den Zeilenköpfen, dann je Stunde ein Spaltenkopf
+              über ihre Viertelstunden. Die Köpfe der Stunden sind nur für Screenreader da;
+              sichtbar stehen die Stunden an den Strichen, wie auf der Tagesleiste */}
+          <div role="row" className="col-span-full grid grid-cols-subgrid border-b border-ink">
+            <div
+              role="columnheader"
+              className="sticky left-0 z-20 bg-surface pt-3 pb-1.5 text-meta font-semibold text-ink-2"
+              style={{ gridColumn: 1, gridRow: 1 }}
+            >
               {rowKind === 'room' ? 'Raum' : 'Tag'}
             </div>
-            <div className="relative" style={{ gridColumn: '2 / -1' }}>
+            {hourColumns(model).map(({ hour, first, span }) => (
+              <div
+                key={hour}
+                role="columnheader"
+                aria-colspan={span}
+                className="sr-only"
+                style={{ gridColumn: `${first + 2} / span ${span}`, gridRow: 1 }}
+              >
+                {hour} Uhr
+              </div>
+            ))}
+            <div
+              aria-hidden="true"
+              className="relative"
+              style={{ gridColumn: '2 / -1', gridRow: 1 }}
+            >
               {model.hours.map((hour) => {
                 const at = fractionOf(hour * 60, model);
                 return (
@@ -320,13 +371,7 @@ export function TimelineGrid({ model, label, rowKind, onSelectSlot }: TimelineGr
             >
               <div
                 role="rowheader"
-                aria-label={[
-                  rowModel.row.name,
-                  rowKind === 'day' && rowModel.isToday ? 'heute' : null,
-                  rowModel.open === null ? 'geschlossen' : null,
-                ]
-                  .filter(Boolean)
-                  .join(', ')}
+                aria-label={rowHeaderLabel(rowModel, rowKind)}
                 className="sticky left-0 z-20 flex min-h-11 min-w-0 flex-col justify-center gap-0.5 bg-surface py-1.5 pr-3 shadow-[1px_0_0_var(--line)]"
                 style={{ gridColumn: 1, gridRow: 1 }}
               >
@@ -349,12 +394,19 @@ export function TimelineGrid({ model, label, rowKind, onSelectSlot }: TimelineGr
                     aria-label={slotLabel(slot)}
                     aria-disabled={free ? undefined : true}
                     data-state={slot.state}
-                    title={free ? `Ab ${formatTime(slot.start)} buchen` : undefined}
+                    // Die Spur nimmt keine Zeiger an; den Namen eines schmalen Blocks zeigt
+                    // deshalb die Zelle darüber
+                    title={
+                      free
+                        ? `Ab ${formatTime(slot.start)} buchen`
+                        : slot.block && blockLabel(slot.block)
+                    }
                     onFocus={() => {
                       if (!isActive) setActive(cell);
                     }}
                     onClick={() => choose(row, slot.index)}
                     onKeyDown={(event) => onKeyDown(event, row, slot.index)}
+                    onKeyUp={(event) => onKeyUp(event, row, slot.index)}
                     className={cn(
                       // Die Zelle liegt über der Spur; mit Fokus auch über den Nachbarn, damit
                       // der Fokusrahmen ganz zu sehen ist
