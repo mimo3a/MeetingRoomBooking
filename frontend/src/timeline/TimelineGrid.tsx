@@ -318,8 +318,9 @@ export function TimelineGrid({ model, label, rowKind, onSelectSlot }: TimelineGr
           }}
         >
           {/* Kopfzeile: „Raum“ bzw. „Tag“ über den Zeilenköpfen, dann je Stunde ein Spaltenkopf
-              über ihre Viertelstunden. Die Köpfe der Stunden sind nur für Screenreader da;
-              sichtbar stehen die Stunden an den Strichen, wie auf der Tagesleiste */}
+              über ihre Viertelstunden. Die Zahl steht rechts neben dem Stundenstrich und klebt beim
+              seitlichen Scrollen am Rand neben den Zeilenköpfen, bis ihre Stunde ganz verschwunden
+              ist: sonst schöbe sie sich halb unter die Zeilenköpfe („4“ statt „14“) */}
           <div role="row" className="col-span-full grid grid-cols-subgrid border-b border-ink">
             <div
               role="columnheader"
@@ -333,34 +334,15 @@ export function TimelineGrid({ model, label, rowKind, onSelectSlot }: TimelineGr
                 key={hour}
                 role="columnheader"
                 aria-colspan={span}
-                className="sr-only"
+                className="flex min-w-0 items-end pb-1.5"
                 style={{ gridColumn: `${first + 2} / span ${span}`, gridRow: 1 }}
               >
-                {hour} Uhr
+                <span className="tnum sticky left-(--head) pl-1 text-xs whitespace-nowrap text-ink-2">
+                  <span aria-hidden="true">{String(hour).padStart(2, '0')}</span>
+                  <span className="sr-only">{hour} Uhr</span>
+                </span>
               </div>
             ))}
-            <div
-              aria-hidden="true"
-              className="relative"
-              style={{ gridColumn: '2 / -1', gridRow: 1 }}
-            >
-              {model.hours.map((hour) => {
-                const at = fractionOf(hour * 60, model);
-                return (
-                  <span
-                    key={hour}
-                    className={cn(
-                      'tnum absolute bottom-1.5 text-xs text-ink-2',
-                      at > 0 && at < 1 && '-translate-x-1/2',
-                      at >= 1 && '-translate-x-full',
-                    )}
-                    style={{ left: percent(at) }}
-                  >
-                    {String(hour).padStart(2, '0')}
-                  </span>
-                );
-              })}
-            </div>
           </div>
 
           {model.rows.map((rowModel, row) => (

@@ -33,12 +33,12 @@ const POLL_INTERVAL_MS = 15_000;
 /** Gebäude und Tags ändern sich selten. */
 const MASTER_DATA_STALE_MS = 5 * 60_000;
 
-// Der Zeitplan lädt erst, wenn jemand ihn öffnet: die Liste ist die Startseite und bleibt schlank
+// Die Belegung lädt erst, wenn jemand sie öffnet: die Liste ist die Startseite und bleibt schlank
 const BuildingSchedule = lazy(() =>
   import('@/timeline/BuildingSchedule').then((module) => ({ default: module.BuildingSchedule })),
 );
 
-/** Ansicht in der URL: ohne Angabe die Liste, `?ansicht=zeitplan` der Zeitplan eines Gebäudes. */
+/** Ansicht in der URL: ohne Angabe die Liste, `?ansicht=belegung` die Belegung eines Gebäudes. */
 const VIEW_PARAM = 'ansicht';
 type RoomsView = 'list' | 'schedule';
 
@@ -50,13 +50,14 @@ function countLabel(count: number): string {
  * Startseite nach dem Login: Raumliste mit Filtern. Die Filter stehen in der URL; am Desktop
  * liegen sie in einer Seitenspalte, am Handy in einem Sheet hinter der Schaltfläche „Filter“, die
  * dort in der Randspalte des Titelblocks steht. Ab 768 px steht dort die Uhrzeit.
- * Umschalter „Liste | Zeitplan“: der Zeitplan zeigt ein Gebäude am Filterdatum als Timeline,
- * mit denselben Filtern wie die Liste.
+ * Umschalter „Räume | Belegung“: die Belegung zeigt ein Gebäude am Filterdatum als Timeline, mit
+ * denselben Filtern wie die Liste. Bewusst andere Wörter als der Umschalter „Zeitplan | Liste“ der
+ * Timeline darunter, sonst stünden zweimal „Liste“ und „Zeitplan“ übereinander.
  */
 export function RoomsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const filters = useMemo(() => parseFilters(searchParams), [searchParams]);
-  const view: RoomsView = searchParams.get(VIEW_PARAM) === 'zeitplan' ? 'schedule' : 'list';
+  const view: RoomsView = searchParams.get(VIEW_PARAM) === 'belegung' ? 'schedule' : 'list';
   const isDesktop = useMediaQuery('(min-width: 768px)');
   const [sheetOpen, setSheetOpen] = useState(false);
 
@@ -82,7 +83,7 @@ export function RoomsPage() {
 
   function paramsFor(nextFilters: RoomFilters, nextView: RoomsView): URLSearchParams {
     const params = toSearchParams(nextFilters);
-    if (nextView === 'schedule') params.set(VIEW_PARAM, 'zeitplan');
+    if (nextView === 'schedule') params.set(VIEW_PARAM, 'belegung');
     return params;
   }
 
@@ -102,15 +103,15 @@ export function RoomsPage() {
   const page = rooms.data;
   const total = page?.totalElements ?? 0;
 
-  // Zeitplan: ein Gebäude auf einmal, das aus dem Filter oder sonst das erste nach Namen
+  // Belegung: ein Gebäude auf einmal, das aus dem Filter oder sonst das erste nach Namen
   const sortedBuildings = useMemo(
     () => [...(buildings.data ?? [])].sort((a, b) => a.name.localeCompare(b.name, 'de')),
     [buildings.data],
   );
   const scheduleBuilding =
     sortedBuildings.find((building) => building.id === filters.buildingId) ?? sortedBuildings[0];
-  // Die übrigen Filter (Plätze, Ausstattung, Zeitfenster) gelten auch im Zeitplan: er zeigt nur
-  // die Räume, die auch die Liste zeigt. Das Gebäude wählt der Zeitplan selbst.
+  // Die übrigen Filter (Plätze, Ausstattung, Zeitfenster) gelten auch in der Belegung: sie zeigt nur
+  // die Räume, die auch die Liste zeigt. Das Gebäude wählt die Belegung selbst.
   const filtersBeyondBuilding = isFiltering({ ...filters, buildingId: null });
   const scheduleRoomIds = useMemo(
     () =>
@@ -118,7 +119,7 @@ export function RoomsPage() {
     [filtersBeyondBuilding, page],
   );
   // Nach einem Filterwechsel stehen bis zur neuen Antwort noch die alten Treffer da. Scheitert
-  // die Suche ganz, zeigt der Zeitplan alle Räume und sagt das (unten), statt ewig zu laden.
+  // die Suche ganz, zeigt die Belegung alle Räume und sagt das (unten), statt ewig zu laden.
   const scheduleWaiting =
     filtersBeyondBuilding && ((!page && !rooms.isError) || rooms.isPlaceholderData);
   const scheduleUnfiltered = filtersBeyondBuilding && !page && rooms.isError;
@@ -214,15 +215,15 @@ export function RoomsPage() {
               </span>
               <div role="group" aria-label="Ansicht" className="flex gap-2">
                 <ToggleButton pressed={view === 'list'} onClick={() => setView('list')}>
-                  Liste
+                  Räume
                 </ToggleButton>
                 <ToggleButton pressed={view === 'schedule'} onClick={() => setView('schedule')}>
-                  Zeitplan
+                  Belegung
                 </ToggleButton>
               </div>
             </div>
             {view === 'schedule' && sortedBuildings.length > 1 && (
-              <div role="group" aria-label="Gebäude im Zeitplan" className="flex flex-wrap gap-2">
+              <div role="group" aria-label="Gebäude der Belegung" className="flex flex-wrap gap-2">
                 {sortedBuildings.map((building) => (
                   <ToggleButton
                     key={building.id}
@@ -255,12 +256,12 @@ export function RoomsPage() {
                 <EmptyState
                   icon={<SearchX className="size-6" />}
                   title="Keine Gebäude eingetragen"
-                  description="Sobald Gebäude und Räume eingetragen sind, steht hier ihr Zeitplan."
+                  description="Sobald Gebäude und Räume eingetragen sind, steht hier ihre Belegung."
                 />
               )}
               {scheduleBuilding && scheduleUnfiltered && (
                 <p role="alert" className="mb-3 text-sm text-ink-2">
-                  Die Filter ließen sich gerade nicht anwenden. Der Zeitplan zeigt alle Räume.
+                  Die Filter ließen sich gerade nicht anwenden. Die Belegung zeigt alle Räume.
                 </p>
               )}
               {scheduleBuilding && (

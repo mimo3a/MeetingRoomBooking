@@ -80,10 +80,13 @@ describe('Timeline als Raster', () => {
     renderTimeline();
 
     const headers = screen.getAllByRole('columnheader');
-    expect(headers.map((header) => header.textContent)).toEqual([
-      'Raum',
-      ...Array.from({ length: 15 }, (_, offset) => `${7 + offset} Uhr`),
-    ]);
+    expect(headers).toHaveLength(16);
+    expect(headers[0]).toHaveAccessibleName('Raum');
+    // Vorgelesen „7 Uhr“, sichtbar „07“ wie auf der Tagesleiste
+    headers
+      .slice(1)
+      .forEach((header, offset) => expect(header).toHaveAccessibleName(`${7 + offset} Uhr`));
+    expect(headers[1]).toHaveTextContent(/^07/);
     expect(headers[1]).toHaveAttribute('aria-colspan', '4');
     // Zusammen decken die Stunden genau die 60 Viertelstunden einer Zeile ab
     expect(

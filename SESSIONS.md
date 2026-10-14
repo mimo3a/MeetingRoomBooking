@@ -915,3 +915,32 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Julian: Code und diesen Eintrag gegenlesen, pushen, PR anlegen (nach INT-57).
 - INT-27 baut das Absenden in `BookingSheet` ein, INT-22 die übrige Raumseite um `RoomSchedule`.
+---
+
+## 2026-10-14 · Julian · INT-23 und INT-22 (Sichtprüfung nach der Umsetzung)
+
+**Dauer:** ca. 0,5 h · **Branch:** aj8725/int-23-frontend-timeline-komponente-tagwoche-mit-ampelstatus-und, danach INT-22 neu darauf gesetzt · **Commits/PR:** Folge-Commit zu INT-23, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Timeline und Raumseite im Browser prüfen, bevor sie ins Review gehen.
+
+**Gemacht:**
+- Raumseite, Woche, Belegung der Raumliste bei 1280 und 375 px gegen einen lokalen API-Ersatz angesehen (Playwright, keine Konsolenfehler, kein seitliches Scrollen der Seite).
+- Stundenzahlen am Handy: rutschten beim Scrollen halb unter die Zeilenköpfe („4“ statt „14“); jetzt je Stunde ein Spaltenkopf mit klebender Zahl.
+- Umschalter der Raumliste heißt „Räume | Belegung“ (`?ansicht=belegung`), damit er sich vom „Zeitplan | Liste“ der Timeline unterscheidet.
+- INT-22 per Rebase auf den neuen Stand von INT-23 gesetzt (nichts war gepusht).
+
+**Entscheidungen:**
+- „Räume | Belegung“ statt „Liste | Zeitplan“ – Julian.
+
+**Probleme / Erkenntnisse:**
+- Der PC läuft in der Zeitzone Pacific; die App rechnet in Gerätezeit, das Backend in Europe/Vienna. Siehe Achtung bei INT-23.
+
+**KI-Einsatz:**
+- Wofür: Sichtprüfung, beide Korrekturen, Tests angepasst.
+- Selbst geprüft/angepasst: Screenshots vor und nach der Korrektur verglichen.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (391 grün auf INT-22), `npm run build`, `npm run check:contrast`. Nicht getestet: echtes Backend, Safari/iOS, Screenreader.
+
+**Nächste Schritte:**
+- Nach PR #23 und #24 pushen und PRs für INT-23 und INT-22 öffnen.
