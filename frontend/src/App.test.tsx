@@ -177,10 +177,12 @@ describe('App', () => {
       ['ADMIN', '/verwaltung', 'Verwaltung'],
       ['ADMIN', '/statistik', 'Statistik'],
       ['ADMIN', '/Verwaltung', 'Verwaltung'],
+      ['ADMIN', '/verwaltung/tags', 'Tags'],
       ['USER', '/', 'Räume'],
       ['USER', '/buchungen', 'Meine Buchungen'],
       ['USER', '/verwaltung', null],
       ['USER', '/verwaltung/raeume', null],
+      ['USER', '/verwaltung/tags', null],
       ['USER', '/statistik', null],
       ['STUDENT', '/', 'Räume'],
       ['STUDENT', '/buchungen', 'Meine Buchungen'],
@@ -434,9 +436,12 @@ describe('App', () => {
       ['/', 'USER', 'Räume'],
       ['/buchungen', 'USER', 'Meine Buchungen'],
       ['/verwaltung', 'ADMIN', 'Verwaltung'],
+      ['/verwaltung/tags', 'ADMIN', 'Tags'],
+      ['/verwaltung/gibt-es-nicht', 'ADMIN', 'Seite nicht gefunden'],
       ['/statistik', 'ADMIN', 'Statistik'],
       ['/gibt-es-nicht', 'USER', 'Seite nicht gefunden'],
       ['/verwaltung', 'STUDENT', 'Kein Zugriff'],
+      ['/verwaltung/tags', 'STUDENT', 'Kein Zugriff'],
     ])('setzt auf %s als %s den Titel „%s“', async (path, role, title) => {
       renderAt(path, tokenFor(role));
 
@@ -567,7 +572,9 @@ describe('pageTitleFor', () => {
     ['/', 'Räume'],
     ['/buchungen', 'Meine Buchungen'],
     ['/verwaltung', 'Verwaltung'],
-    ['/verwaltung/gebaeude', 'Verwaltung'],
+    ['/verwaltung/', 'Verwaltung'],
+    ['/verwaltung/tags', 'Tags'],
+    ['/verwaltung/gebaeude', 'Seite nicht gefunden'],
     ['/statistik', 'Statistik'],
     ['/login', 'Anmelden'],
     ['/raeume/12', 'Raumdetails'],
@@ -584,7 +591,8 @@ describe('pageTitleFor', () => {
 
   it('erkennt Bereiche wie der Router auch in anderer Schreibweise', () => {
     expect(pageTitleFor('/Verwaltung', 'ADMIN')).toBe('Verwaltung');
-    expect(pageTitleFor('/%76erwaltung/gebaeude', 'ADMIN')).toBe('Verwaltung');
+    expect(pageTitleFor('/%76erwaltung/tags', 'ADMIN')).toBe('Tags');
+    expect(pageTitleFor('/Verwaltung/Tags', 'ADMIN')).toBe('Tags');
     expect(pageTitleFor('/STATISTIK', 'STUDENT')).toBe('Kein Zugriff');
   });
 
@@ -607,7 +615,8 @@ describe('headerTitleFor', () => {
   it.each([
     ['/', 'Räume'],
     ['/buchungen', 'Buchungen'],
-    ['/verwaltung/gebaeude', 'Verwaltung'],
+    ['/verwaltung/tags', 'Tags'],
+    ['/verwaltung/gebaeude', 'Nicht gefunden'],
     ['/statistik', 'Statistik'],
     ['/raeume/12', 'Raum'],
     ['/buchungen/7', 'Nicht gefunden'],

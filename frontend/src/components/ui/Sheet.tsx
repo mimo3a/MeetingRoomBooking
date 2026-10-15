@@ -15,6 +15,12 @@ export interface SheetProps {
   children: ReactNode;
   footer?: ReactNode;
   className?: string;
+  /**
+   * Eigenes Fokusziel nach dem Schließen (Radix `onCloseAutoFocus`): der Handler ruft
+   * `event.preventDefault()` und fokussiert selbst. Ohne Handler, oder wenn er nichts verhindert,
+   * geht der Fokus an das Element zurück, das ihn beim Öffnen hatte.
+   */
+  onCloseAutoFocus?: (event: Event) => void;
 }
 
 /**
@@ -31,6 +37,7 @@ export function Sheet({
   children,
   footer,
   className,
+  onCloseAutoFocus,
 }: SheetProps) {
   const isDesktop = useMediaQuery('(min-width: 768px)');
   const reduceMotion = useReducedMotion() ?? false;
@@ -61,9 +68,13 @@ export function Sheet({
                   returnFocus.current = active instanceof HTMLElement ? active : null;
                 }}
                 onCloseAutoFocus={(event) => {
-                  event.preventDefault();
-                  if (returnFocus.current?.isConnected) returnFocus.current.focus();
+                  const target = returnFocus.current;
                   returnFocus.current = null;
+                  // Ein eigenes Ziel der aufrufenden Stelle (z. B. die bearbeitete Zeile) geht vor
+                  onCloseAutoFocus?.(event);
+                  if (event.defaultPrevented) return;
+                  event.preventDefault();
+                  if (target?.isConnected) target.focus();
                 }}
               >
                 <motion.div

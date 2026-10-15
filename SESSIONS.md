@@ -984,3 +984,166 @@ und Installation als PWA in einem echten Browser.
 - Julian: Code und diesen Eintrag gegenlesen, pushen, PR anlegen (nach INT-23).
 - INT-27 baut das Absenden in den `BookingSheet` ein (gilt dann auch für „Jetzt buchen“), INT-29 den Mindestvorlauf; der Status „frei“ nach Schluss gehört zu INT-30.
 - INT-27/INT-24: entscheiden, ob eine Spontanbuchung „ab jetzt“ beginnen darf; bisher beginnt sie zur nächsten Viertelstunde (um 10:46 erst um 11:00).
+---
+
+## 2026-10-14 · Julian · INT-18 (Tag-Verwaltung im Admin-Bereich)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-18-frontend-tag-verwaltung-im-admin-bereich · **Commits/PR:** Commit „Fixes INT-18“, kein PR (nicht gepusht)
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Admin-Seite „Tags“ mit Liste, Anlegen, Umbenennen und Löschen (vordefinierte nur lesbar), Rückfrage vor dem Löschen mit der Zahl der betroffenen Räume; dazu die Verwaltung als Rahmen mit Unterseiten.
+
+**Gemacht:**
+- Verwaltung mit Unterseiten: Routen in `pages/AdminPage.tsx` (`/verwaltung` = Gebäude & Räume als Platzhalter für INT-17, `/verwaltung/tags`, sonst „Seite nicht gefunden“), Rahmen `admin/AdminSection.tsx` mit neuem Baustein `components/SubNav.tsx`, Titel „Tags“ in `navigation.ts`.
+- Seite „Tags“: `admin/TagsPage.tsx`, `TagCreateForm.tsx`, `TagRow.tsx` (Zeile und Umbenennen in der Zeile), `DeleteTagDialog.tsx`, Hilfen in `admin/tags.ts` (Prüfung des Namens, Zählung, Fehlertexte, Abfrageschlüssel), API in `api/admin.ts`.
+- Raumzahl aus `GET /admin/rooms` (alle Räume inkl. deaktivierter), weil das Löschen den Tag aus genau diesen Räumen entfernt; ohne diese Liste sagt die Seite, dass die Zahl fehlt.
+- `ui/Dialog.tsx`: Prop `onCloseAutoFocus`, damit der Fokus nach dem Dialog nicht auf `body` fällt.
+- Tests: `admin/tags.test.ts`, `admin/TagsPage.test.tsx`, `pages/AdminPage.test.tsx`, Titel in `App.test.tsx`; Testbackend `test/fakeAdminApi.ts` (Speicher je Test).
+- Doku: TASKS.md (INT-18, Notizen bei INT-16, INT-17, INT-56, INT-57), `docs/design/README.md` (Zeile `SubNav`, Satz bei `Dialog`).
+
+**Entscheidungen:**
+- Vordefinierte Tags nur lesbar im Frontend, wie das Kriterium sagt; das Backend erlaubt das Umbenennen weiter (Notiz bei INT-16) – Annahme der KI aus dem Kriterium. In CLAUDE.md eingetragen: nein.
+- Anlegen über ein Feld über der Liste, Umbenennen in der Zeile statt im Sheet; Löschen mit „Behalten“ als harmloser Aktion – Annahme der KI. In CLAUDE.md eingetragen: nein.
+- Unbekannte Adressen unter `/verwaltung` zeigen „Seite nicht gefunden“ (vorher die Verwaltung); die Titel in `navigation.ts` folgen dem – Annahme der KI, offene Notiz aus INT-56. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Radix gibt den Fokus nach `Dialog` und `Sheet` nur an einen Radix-Auslöser zurück; ohne ihn landet er auf `body`. Für den Dialog gelöst, für das Filter-Sheet notiert (INT-57).
+- Im Browser fiel auf, was jsdom nicht zeigt: `setQueryData` rendert die Seite vor dem Ende des Bearbeitens, der Fokus nach dem Umbenennen ging verloren. Jetzt wartet er, bis die Schaltfläche wieder da ist.
+- Sonner hält Toasts modulweit und spielt sie einem neuen Toaster vor; in Tests nach jedem Fall `toast.dismiss()`.
+- Die Standardantwort in `test/fakeApi.ts` beantwortet auch `/admin/rooms` mit der Raumsuche (Seitenobjekt); `fetchAdminRooms` weist das zurück.
+
+**KI-Einsatz:**
+- Wofür: Umsetzung, Tests, Prüfung im Browser (Playwright, Chromium headless, lokaler API-Ersatz), TASKS/SESSIONS/Design-Doku.
+- Selbst geprüft/angepasst: noch offen – Julian liest Code und Eintrag vor dem Push gegen.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (332 grün, 53 neu), `npm run build`, `npm run check:contrast`, `prettier --check` der geänderten Dateien. Im Browser bei 1280, 768, 375 und 320 px gegen einen lokalen API-Ersatz: Liste, Anlegen, Umbenennen, Löschen mit Toasts, Fehler am Feld, Fokus nach jeder Aktion, kein seitliches Scrollen. Nicht getestet: echtes Backend (Docker), echte Handys, Safari/iOS, Firefox, Screenreader, reduzierte Bewegung über die Systemeinstellung, Windows-Kontrastmodus.
+
+**Nächste Schritte:**
+- Julian: Code gegenlesen, pushen, PR nach PR #24 anlegen; im Team klären, ob das Kernset auch über die API fest sein soll (INT-16).
+- INT-17 füllt `admin/FacilitiesPage.tsx` und weist Räumen Tags zu.
+---
+
+## 2026-10-14 · Julian · INT-18 (Nacharbeit aus der Prüfung)
+
+**Dauer:** ca. 1 h · **Branch:** aj8725/int-18-frontend-tag-verwaltung-im-admin-bereich · **Commits/PR:** Folge-Commit „Part of INT-18“ zu fcb7cb4, kein PR (nicht gepusht)
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Den Stand von INT-18 kritisch gegen die Kriterien, das Backend und den Leitsystem-Look prüfen und gefundene Fehler beheben.
+
+**Gemacht:**
+- Kriterien geprüft: Liste, Anlegen, Umbenennen, Löschen erfüllt; vordefinierte Tags lassen sich über keinen Weg der Oberfläche ändern (keine Schaltflächen, Bearbeiten nur für eigene Tags, keine Adresse je Tag); die Raumzahl kommt aus `GET /admin/rooms` und passt zum Löschen per ON DELETE CASCADE.
+- Behoben: späte Antwort aufs Umbenennen schloss ein anderes Bearbeiten und zog den Fokus weg (`endEdit` prüft den Tag); Dialog ließ sich während des Löschens schließen, obwohl der Tag trotzdem gelöscht wurde; Überschrift „Alle Tags“ ohne Fokusrahmen; Raumzahl beim Öffnen des Dialogs neu laden; Escape auch auf den Schaltflächen beim Umbenennen, kein Abbrechen während des Speicherns; 404 nimmt den Tag sofort aus der Liste; neu getippter Name beim Anlegen bleibt; Hinweis „Räume neu zählen“ am Handy untereinander; ungenutzte Felder aus `AdminRoom` entfernt.
+- 12 neue Tests in `admin/TagsPage.test.tsx`; TASKS.md (INT-18) nachgezogen.
+
+**Entscheidungen:**
+- Läuft das Löschen, bleibt der Dialog offen und „Behalten“ ist deaktiviert: ein Abbrechen würde den Tag nicht retten – Annahme der KI. In CLAUDE.md eingetragen: nein.
+- Lange Namen ohne Leerzeichen im Dialogtitel nicht behoben, weil dafür `ui/Dialog.tsx` geändert werden müsste; als Notiz in TASKS.md – Annahme der KI.
+
+**Probleme / Erkenntnisse:**
+- Rückrufe von TanStack-Mutationen laufen auch, wenn die Zeile schon geschlossen ist; wer danach Zustand oder Fokus ändert, muss prüfen, ob die Lage noch dieselbe ist.
+
+**KI-Einsatz:**
+- Wofür: Prüfung, Fehlerbehebung, Tests, Doku.
+- Selbst geprüft/angepasst: noch offen – Julian liest vor dem Push gegen. Die fünf Tests zu Umbenennen-Antwort, Dialog beim Löschen, Neuzählen und Escape schlagen mit dem alten Stand fehl (geprüft).
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (344 grün, 12 neu), `npm run build`, `npm run check:contrast`, `prettier --check` der geänderten Dateien. Nicht getestet: die Nacharbeit im Browser (nur jsdom), echtes Backend (Docker), echte Handys, Safari/iOS, Firefox, Screenreader, Windows-Kontrastmodus.
+
+**Nächste Schritte:**
+- Julian: gegenlesen, kurz im Browser prüfen (Fokusrahmen auf „Alle Tags“ nach dem Löschen per Tastatur), pushen, PR nach PR #24.
+
+---
+
+## 2026-10-14 · Julian · INT-17 (Admin-Bereich Gebäude/Stockwerke/Räume)
+
+**Dauer:** ca. 3 h · **Branch:** aj8725/int-17-frontend-admin-bereich-gebaudestockwerkeraume-mit-formularen (von INT-18) · **Commits/PR:** „Fixes INT-17“, kein PR (nicht gepusht)
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Seite „Gebäude & Räume“ in der Verwaltung: Baum Gebäude → Stockwerk → Raum, Formulare für alle drei mit Prüfung am Feld und Toast, Räume deaktivieren statt löschen, am Handy einspaltig.
+
+**Gemacht:**
+- Baum `admin/FacilityTree.tsx` (Gebäude aufklappbar per Schaltfläche mit `aria-expanded`, Stockwerke von unten nach oben, Räume als Schaltflächen), Seite `admin/FacilitiesPage.tsx` mit Sheet-Steuerung und Fokus nach dem Schließen, „Gebäude anlegen“ im Titelblock (`aside` an `AdminSection`).
+- Formulare im `Sheet`: `admin/BuildingSheet.tsx`, `admin/FloorSheet.tsx` (Löschen mit Rückfrage nur ohne Räume), `admin/RoomSheet.tsx` (alle Felder aus `RoomRequest`, Zugangsart mit Erklärsatz, Boxcode/Abholhinweis nur bei Schlüsselbox, Tags als Chips, eigene Öffnungszeiten), gemeinsamer Rahmen `admin/FormSheet.tsx`, Baustein `admin/OpeningHoursField.tsx`.
+- Logik ohne Oberfläche: `admin/facilityForms.ts` (Werte, Prüfung wie das Backend, Anfragen, Fehler des Servers am Feld), `admin/openingHours.ts`, `admin/facilities.ts` (Baum, Beschriftungen, Cache); API in `api/admin.ts`.
+- Bausteine: `ui/Sheet.tsx` mit `onCloseAutoFocus` (minimal, durchgereicht), neu `ui/TextAreaField.tsx`; `docs/design/README.md` nachgezogen.
+- Tests: `admin/facilityForms.test.ts` (25), `admin/FacilitiesPage.test.tsx` (31); Testbackend `test/fakeAdminApi.ts` um Gebäude, Stockwerke und Räume erweitert. TASKS.md: INT-17, Notizen bei INT-15, INT-18 und INT-57.
+
+**Entscheidungen:**
+- Alle Formulare im Sheet statt Raumformular neben dem Baum wie im Entwurf – so beauftragt; in TASKS.md als Abweichung notiert. In CLAUDE.md eingetragen: nein.
+- Deaktivieren nur über `DELETE` (Backend prüft dort die Buchungen); Speichern schickt immer den bisherigen `active`-Wert, „Wieder aktivieren“ speichert mit `active: true`. Die Lücke, dass PUT mit `active: false` die Prüfung umgeht, steht bei INT-15 – Annahme der KI aus dem Backend-Code. In CLAUDE.md eingetragen: nein.
+- Zugangsart ohne Vorauswahl beim Anlegen, Boxcode optional wie im Backend, neue Gebäude mit Vorschlag Mo–Fr 07:00–22:00, Sa 08:00–18:00 – Annahmen der KI. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Chrome fügt beim Namen für Screenreader zwischen Flex-Elementen eigene Leerzeichen ein („MCI I , Adresse“), jsdom schneidet dagegen Leerzeichen am Rand von Kindelementen ab. Zeilen mit mehreren Teilen haben deshalb ein `aria-label`, das mit dem sichtbaren Namen beginnt; Leerzeichen vor versteckten Teilen stehen im Elternelement.
+- Am Handy schob ein langer Straßenname die Zahl der Räume zur Seite; Adresse und Zahl stehen dort jetzt unter dem Namen.
+- Ein Raum-Eintrag bei den Öffnungszeiten überschreibt das Gebäude je Wochentag; „geschlossen“ für einen einzelnen Raum gibt das Datenmodell nicht her.
+- Docker lief nicht; geprüft wurde im Browser gegen den Vite-Entwicklungsserver mit dem Testbackend als Middleware (nur lokal, nicht im Repo).
+
+**KI-Einsatz:**
+- Wofür: Umsetzung, Tests, Prüfung im Browser (Playwright, Chromium headless), Doku; danach eigene Prüfung mit Nacharbeit (Namen für Screenreader, Handy-Layout, Hinweistexte).
+- Selbst geprüft/angepasst: noch offen – Julian liest Code und Eintrag vor dem Push gegen.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (400 grün, 56 neu), `npm run build`, `npm run check:contrast`, `prettier --check` der geänderten Dateien. Im Browser bei 1280, 768, 375 und 320 px: Baum ohne seitliches Scrollen, Formulare, Speichern und Anlegen mit Fokus auf der Zeile, 409 beim Deaktivieren, Stockwerk löschen mit Rückfrage, Escape. Nicht getestet: echtes Backend (Docker), echte Handys, Safari/iOS, Firefox, Screenreader, Wischen am Sheet, reduzierte Bewegung über die Systemeinstellung, Windows-Kontrastmodus.
+
+**Nächste Schritte:**
+- Julian: gegenlesen, im Docker-Stack gegen das echte Backend prüfen, pushen, PR nach PR #24 und INT-18.
+- Im Team (INT-15, Patrick): Buchungsprüfung auch bei PUT mit `active: false`; Text der 409 beim Stockwerk.
+
+---
+
+## 2026-10-14 · Julian · INT-17 (Nacharbeit aus der Prüfung)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-17-frontend-admin-bereich-gebaudestockwerkeraume-mit-formularen · **Commits/PR:** Folge-Commit „Part of INT-17“ zu 7f1a1b9, kein PR (nicht gepusht)
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Den Stand von INT-17 kritisch gegen die Kriterien aus Linear, die DTOs und Services im Backend, die Entwürfe `Verwaltung.dc.html`/`Phone-Verwaltung.dc.html` und die Barrierefreiheit prüfen und gefundene Fehler beheben.
+
+**Gemacht:**
+- Kriterien geprüft: Baum (aufklappbar, per Tab/Enter/Leertaste bedienbar, jede Schaltfläche mit dem Objekt im Namen), Formulare für Gebäude, Stockwerk und Raum, Fehler am Feld, Erfolgs-Toast, Deaktivieren statt Löschen mit Hinweis, einspaltig unter 768 px: erfüllt. Anfragen gegen `BuildingRequest`, `FloorRequest`, `RoomRequest` und die Services verglichen (Feldnamen, Enums, Zeiten als „HH:MM“, `null` statt leerer Texte, Boxcode nur bei KEYBOX, PUT ersetzt Tags und Öffnungszeiten): passt.
+- Behoben: Meldungen des Servers zu Feldern ohne Fehlerzeile gingen verloren (jetzt im Hinweis); Fokus nach Fehlern übersprang keine ausgeblendeten Felder; Meldung zu allen Öffnungszeiten des Gebäudes ohne Fokusziel; Fehler der Zugangsart nur an der Gruppe, jetzt auch an jeder Option; Hinweis zum Wegfall von Boxcode/Abholhinweis auch für eingetippte Werte; gelöschter Tag beim Speichern mit verständlichem Text, neu geladener Liste und Weglassen beim nächsten Speichern; lange Namen ohne Leerzeichen im Baum (`min-w-0`); liegengebliebenes Fokusziel; Text unter „Wieder aktivieren“ beim Gebäude; ungenutztes `treeIds.heading`.
+- 8 neue Tests (`admin/facilityForms.test.ts` 2, `admin/FacilitiesPage.test.tsx` 6), zwei bestehende erweitert bzw. angepasst; TASKS.md (INT-17) nachgezogen.
+
+**Entscheidungen:**
+- Eine 400 zu `tagIds` heißt im Formular immer „Tag inzwischen gelöscht“, weil es nur Tags aus der geladenen Liste schickt – Annahme der KI. In CLAUDE.md eingetragen: nein.
+- Fehler zu Anzeige und Fensterseite stehen im Hinweis statt am Feld, weil `SelectField` keine Fehlerzeile hat und der Baustein dafür nicht geändert werden sollte – Annahme der KI. In CLAUDE.md eingetragen: nein.
+- Nicht geändert, als Notiz in TASKS.md: Rückfrage bei ungespeicherten Eingaben, Fokus beim Öffnen des Sheets, Ladezustand von `Button` (Fokus fällt heraus), ein `role="alert"` je Feldfehler, doppeltes `roomCountLabel` (Datei von INT-21), Auswahlfeld statt zwei Zeilen bei den Öffnungszeiten des Raums.
+
+**Probleme / Erkenntnisse:**
+- `aria-invalid` ist an `role="radio"` nicht erlaubt (jsx-a11y meldet es zu Recht); `role="radiogroup"` an einem `fieldset` lehnt die Regel `no-noninteractive-element-to-interactive-role` ab. Der Fehler hängt deshalb über `aria-describedby` an Gruppe und Optionen.
+- `overflow-wrap: break-word` verkleinert die Mindestbreite eines Flex-Elements nicht; ohne `min-w-0` bricht ein langes Wort nicht um, sondern schiebt die Zeile über den Rand.
+
+**KI-Einsatz:**
+- Wofür: Prüfung, Fehlerbehebung, Tests, Doku.
+- Selbst geprüft/angepasst: noch offen – Julian liest vor dem Push gegen. Die neuen Tests zu den Fehlern (alle außer dem zum Wechsel des Stockwerks) schlagen mit dem alten Stand fehl (geprüft).
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (408 grün, 8 neu), `npm run build`, `npm run check:contrast`, `prettier --check` der geänderten Dateien. Nicht getestet: die Nacharbeit im Browser (nur jsdom; das Umbrechen langer Namen ist aus den Klassen abgeleitet), echtes Backend (Docker), echte Handys, Safari/iOS, Firefox, Screenreader, Windows-Kontrastmodus.
+
+**Nächste Schritte:**
+- Julian: gegenlesen, im Docker-Stack gegen das echte Backend prüfen (auch einen sehr langen Raumnamen bei 320 px), pushen, PR nach PR #24 und INT-18.
+- Im Team: ob Formulare bei ungespeicherten Eingaben nachfragen sollen und ob `ui/Button.tsx` im Ladezustand fokussierbar bleiben soll (betrifft die ganze App).
+---
+
+## 2026-10-14 · Julian · INT-18 und INT-17 (Sichtprüfung nach der Umsetzung)
+
+**Dauer:** ca. 0,5 h · **Branch:** aj8725/int-17-frontend-admin-bereich-gebaudestockwerkeraume-mit-formularen · **Commits/PR:** Folge-Commit zu INT-17, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Verwaltung (Tags, Gebäude & Räume) im Browser prüfen, bevor sie ins Review geht.
+
+**Gemacht:**
+- Tags und Gebäudebaum bei 1280 und 375 px angesehen; Raumformular durchgespielt (Zugangsart wechseln blendet Boxcode und Abholhinweis aus, leerer Name zeigt den Fehler am Feld); Tag per Tastatur angelegt und gelöscht (Fokus erst auf „Behalten“, danach sichtbar auf „Alle Tags“, Toast).
+- Fehlerfokus im Sheet: Das Feld landete am Handy am oberen Rand, die Beschriftung war abgeschnitten; `focusFirstError` scrollt es jetzt in die Mitte.
+
+**Entscheidungen:**
+- Trennpunkte „·“ in der Verwaltung bleiben, weil die Zeichenfläche „Verwaltung“ sie so zeigt (die Raumseite nutzt Kommas) – im Review klären – Julian.
+
+**Probleme / Erkenntnisse:**
+- Keine neuen; offene Backend-Lücken stehen bei INT-15 und INT-16.
+
+**KI-Einsatz:**
+- Wofür: Sichtprüfung per Playwright, eine Korrektur.
+- Selbst geprüft/angepasst: Screenshot vor und nach der Korrektur verglichen.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (408 grün), `npm run build`, `npm run check:contrast`. Nicht getestet: echtes Backend, Safari/iOS, Screenreader.
+
+**Nächste Schritte:**
+- Nach PR #23 und #24 pushen und PRs für INT-18 und INT-17 öffnen.

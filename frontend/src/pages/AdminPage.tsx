@@ -1,17 +1,19 @@
-import { Building2 } from 'lucide-react';
-import { PageTitle } from '@/components/PageTitle';
-import { EmptyState } from '@/components/ui/EmptyState';
+import { Route, Routes } from 'react-router-dom';
+import { FacilitiesPage } from '@/admin/FacilitiesPage';
+import { TagsPage } from '@/admin/TagsPage';
+import { NotFoundPage } from '@/pages/NotFoundPage';
 
-/** Verwaltung (nur Admin). Die Formulare für Gebäude, Stockwerke, Räume und Tags folgen. */
+/**
+ * Verwaltung (nur Admin, geschützt in App.tsx unter `verwaltung/*`). Die Unterseiten stehen hier
+ * als eigene Routen, ihre Titel zusätzlich in `navigation.ts` (`pages`). Eine unbekannte Adresse
+ * unter /verwaltung zeigt „Seite nicht gefunden“ statt still die Startseite.
+ */
 export function AdminPage() {
   return (
-    <section aria-labelledby="admin-heading">
-      <PageTitle id="admin-heading" title="Verwaltung" context="Gebäude, Stockwerke und Räume" />
-      <EmptyState
-        icon={<Building2 className="size-6" />}
-        title="Hier legst du bald Räume an"
-        description="Gebäude, Stockwerke, Räume und Tags kannst du dann hier anlegen und ändern."
-      />
-    </section>
+    <Routes>
+      <Route index element={<FacilitiesPage />} />
+      <Route path="tags" element={<TagsPage />} />
+      <Route path="*" element={<NotFoundPage />} />
+    </Routes>
   );
 }
