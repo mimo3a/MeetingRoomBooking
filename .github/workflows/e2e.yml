@@ -1,0 +1,77 @@
+name: E2E-Tests (Playwright, axe)
+
+# Startet den ganzen Stack mit Docker Compose (Profil dev, Demo-Daten aus dem Seed) und lässt die
+# Playwright-Tests mit axe-core dagegen laufen (INT-45). Vorerst nur von Hand: Actions → „E2E-Tests
+# (Playwright, axe)“ → „Run workflow“. Ob die Tests automatisch laufen (z. B. bei jedem Pull
+# Request) und ob in Gitea oder hier auf dem GitHub-Spiegel, entscheidet das Team mit INT-9.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Code holen
+        uses: actions/checkout@v7
+
+      - name: .env aus der Vorlage, falls keine da ist
+        run: "[ -f .env ] || cp .env.example .env"
+
+      - name: Stack bauen und starten
+        run: docker compose up -d --build
+
+      - name: Warten, bis Backend und Frontend antworten
+        run: |
+          for attempt in $(seq 1 120); do
+            if curl -fsS http://localhost:8080/actuator/health | grep -q UP \
+              && curl -fsS -o /dev/null http://localhost:5173/; then
+              echo "Stack bereit nach $((attempt * 5)) s"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Stack nicht bereit"
+          docker compose ps
+          exit 1
+
+      - name: Node einrichten
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Abhängigkeiten installieren
+        working-directory: frontend
+        run: npm ci
+
+      - name: Chromium für Playwright installieren
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E-Tests gegen den Stack
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://localhost:5173
+        run: npm run e2e
+
+      - name: HTML-Report hochladen
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+          retention-days: 14
+
+      - name: Logs des Stacks bei Fehlern
+        if: failure()
+        run: docker compose logs --no-color --tail 300
+
+      - name: Stack stoppen
+        if: always()
+        run: docker compose down -v

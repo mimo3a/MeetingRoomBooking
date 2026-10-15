@@ -1,0 +1,82 @@
+import type { Page } from '@playwright/test';
+
+/** Zone des MCI; die App rechnet Tage und Öffnungszeiten in Ortszeit (Playwright: `timezoneId`). */
+const ZONE = 'Europe/Vienna';
+
+export interface PinnedTime {
+  /** Der Zeitpunkt, den die Seite als „jetzt“ sieht. */
+  now: Date;
+  /** Sein Kalendertag in Wien als `JJJJ-MM-TT` (Datumsfeld, `date` der Timeline). */
+  isoDay: string;
+}
+
+/**
+ * Hält die Uhr im Browser auf dem nächsten Werktag (Montag bis Freitag) nach heute um 09:50 Uhr
+ * Wiener Zeit an. „Jetzt buchen“ hängt an der Öffnungszeit (Seed: Montag bis Freitag 07:00 bis
+ * 22:00); ohne feste Uhr wäre der Test abends, nachts und am Sonntag rot. Nur `Date` steht still,
+ * Timer laufen weiter (Polling, Animationen). Der Server rechnet weiter mit seiner echten Zeit: Der
+ * Status „frei“ kommt also von jetzt, Belegung und Öffnungszeiten vom angehaltenen Tag. Für den
+ * Raum aus `bookingRoom` passt beides, er hat im Seed keine kommenden Buchungen.
+ */
+export async function pinClockToNextWeekday(page: Page): Promise<PinnedTime> {
+  const today = viennaDate(new Date());
+  let day = addDays(today, 1);
+  while (isWeekend(day)) day = addDays(day, 1);
+  const now = viennaWallTime(day, 9, 50);
+  await page.clock.setFixedTime(now);
+  return { now, isoDay: isoDay(day) };
+}
+
+interface CalendarDay {
+  year: number;
+  month: number;
+  day: number;
+}
+
+function viennaParts(instant: Date): Record<string, number> {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: ZONE,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+  }).formatToParts(instant);
+  return Object.fromEntries(
+    parts.filter((part) => part.type !== 'literal').map((part) => [part.type, Number(part.value)]),
+  );
+}
+
+function viennaDate(instant: Date): CalendarDay {
+  const parts = viennaParts(instant);
+  return { year: parts.year!, month: parts.month!, day: parts.day! };
+}
+
+function addDays({ year, month, day }: CalendarDay, days: number): CalendarDay {
+  const date = new Date(Date.UTC(year, month - 1, day + days));
+  return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() };
+}
+
+function isWeekend({ year, month, day }: CalendarDay): boolean {
+  const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  return weekday === 0 || weekday === 6;
+}
+
+function isoDay({ year, month, day }: CalendarDay): string {
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+/** Abstand Wiens zu UTC in Minuten zu einem Zeitpunkt (60 im Winter, 120 im Sommer). */
+function offsetMinutes(instant: number): number {
+  const parts = viennaParts(new Date(instant));
+  const asUtc = Date.UTC(parts.year!, parts.month! - 1, parts.day!, parts.hour!, parts.minute!);
+  return Math.round((asUtc - instant) / 60_000);
+}
+
+/** Zeitpunkt, an dem die Uhren in Wien an diesem Tag `hour:minute` zeigen. */
+function viennaWallTime({ year, month, day }: CalendarDay, hour: number, minute: number): Date {
+  const naive = Date.UTC(year, month - 1, day, hour, minute);
+  const guess = naive - offsetMinutes(naive) * 60_000;
+  return new Date(naive - offsetMinutes(guess) * 60_000);
+}

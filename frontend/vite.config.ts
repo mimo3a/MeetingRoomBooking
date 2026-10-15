@@ -1,9 +1,9 @@
-/// <reference types="vitest/config" />
 import path from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { configDefaults } from 'vitest/config';
 
 // Backend-Adresse für den Entwicklungs-Proxy (in Docker Compose: http://backend:8080)
 const backendUrl = process.env.VITE_BACKEND_URL ?? 'http://localhost:8080';
@@ -59,6 +59,8 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // e2e/ gehört Playwright (npm run e2e), nicht Vitest
+    exclude: [...configDefaults.exclude, 'e2e/**'],
     css: false,
     // Zeitzone des MCI für alle Tests: Tagesgrenzen und Uhrzeiten (auch über die Zeitumstellung)
     // rechnen dann auf jedem Rechner gleich, egal wo er steht.

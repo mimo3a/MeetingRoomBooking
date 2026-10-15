@@ -1,0 +1,47 @@
+import { expect, test } from '@playwright/test';
+import { signInWithForm } from './support/auth';
+import { seedUsers, type SeedRole } from './support/seed';
+
+/** Was jede Rolle in der Hauptnavigation sieht (src/navigation.ts) und wie der Header sie nennt. */
+const expected: Record<SeedRole, { nav: string[]; roleLabel: string }> = {
+  ADMIN: { nav: ['Räume', 'Meine Buchungen', 'Verwaltung', 'Statistik'], roleLabel: 'Admin' },
+  USER: { nav: ['Räume', 'Meine Buchungen'], roleLabel: 'Mitarbeitende' },
+  STUDENT: { nav: ['Räume', 'Meine Buchungen'], roleLabel: 'Studierende' },
+};
+
+test.describe('Anmeldung über das Formular', () => {
+  for (const user of Object.values(seedUsers)) {
+    const { nav, roleLabel } = expected[user.role];
+
+    test(`${roleLabel}: Anmelden, Bereiche der Rolle, Abmelden`, async ({ page }) => {
+      await signInWithForm(page, user);
+
+      const header = page.getByRole('banner');
+      await expect(header).toContainText(roleLabel);
+      await expect(
+        page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link'),
+      ).toHaveText(nav);
+
+      // Reload bleibt angemeldet (Token im sessionStorage)
+      await page.reload();
+      await expect(page.getByRole('heading', { level: 1, name: 'Räume' })).toBeVisible();
+
+      await header.getByRole('button', { name: 'Abmelden' }).click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Anmelden' })).toBeVisible();
+      await expect(page).toHaveURL(/\/login$/);
+    });
+  }
+
+  test('falsches Passwort: Fehler am Feld, keine Anmeldung', async ({ page }) => {
+    await page.goto('/login');
+    await page.getByLabel('E-Mail').fill(seedUsers.user.email);
+    await page.getByLabel('Passwort', { exact: true }).fill(`${seedUsers.user.password}-falsch`);
+    await page.getByRole('button', { name: 'Anmelden' }).click();
+
+    const password = page.getByLabel('Passwort', { exact: true });
+    await expect(password).toBeFocused();
+    await expect(password).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByText('E-Mail oder Passwort ist falsch.')).toBeVisible();
+    await expect(page).toHaveURL(/\/login$/);
+  });
+});

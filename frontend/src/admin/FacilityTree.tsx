@@ -84,10 +84,11 @@ function BuildingItem({
             type="button"
             aria-expanded={open}
             aria-controls={contentId}
+            // Reihenfolge wie sichtbar: Name, „Deaktiviert“, Adresse, Zahl der Räume
             aria-label={spokenName(
               building.name,
-              building.address,
               !building.active && 'deaktiviert',
+              building.address,
               roomCountLabel(roomCount),
             )}
             onClick={() => onToggle(building.id)}
@@ -105,14 +106,22 @@ function BuildingItem({
             />
             {/* Am Handy stehen Adresse und Zahl der Räume unter dem Namen, ab 640 px die Zahl rechts.
                 `min-w-0` an jedem Flex-Element mit Text: sonst bricht ein langes Wort nicht um,
-                sondern schiebt die Zeile über den Rand */}
+                sondern schiebt die Zeile über den Rand. Die Leerzeichen zwischen den Teilen
+                zeichnet Flex nicht, im Text der Seite trennen sie aber die Wörter („MCI I
+                Universitätsstraße“ statt „MCI IUniversitätsstraße“); axe vergleicht diesen Text
+                mit dem `aria-label` (WCAG 2.5.3, Beschriftung im Namen) */}
             <span className="flex min-w-0 flex-1 flex-col gap-0.5 py-1.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-2.5">
               <span className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
                 <span className="schild min-w-0 text-2xl wrap-break-word text-ink">
                   {building.name}
                 </span>
-                {!building.active && <InactiveMark />}
-              </span>
+                {!building.active && (
+                  <>
+                    {' '}
+                    <InactiveMark />
+                  </>
+                )}
+              </span>{' '}
               <span className="min-w-0 text-sm wrap-break-word text-ink-2">
                 {building.address}
                 <span className="tnum sm:hidden">
@@ -120,7 +129,7 @@ function BuildingItem({
                   {roomCountLabel(roomCount)}
                 </span>
               </span>
-            </span>
+            </span>{' '}
             <span className="tnum hidden shrink-0 text-sm text-ink-2 sm:block">
               {roomCountLabel(roomCount)}
             </span>
@@ -251,11 +260,22 @@ function RoomRow({ room, onEdit }: { room: AdminRoom; onEdit: () => void }) {
           'transition-[background-color] duration-fast ease-out-strong hover:bg-surface-2 active:bg-surface-2',
         )}
       >
+        {/* Leerzeichen zwischen den Teilen wie beim Gebäude: Flex zeichnet sie nicht, im Text der
+            Seite trennen sie Code, Name und Angaben */}
         <span className="flex min-w-0 flex-[1_1_12rem] flex-wrap items-baseline gap-x-2">
-          {code && <span className="schild min-w-0 text-xl wrap-break-word text-ink">{code}</span>}
+          {code && (
+            <>
+              <span className="schild min-w-0 text-xl wrap-break-word text-ink">{code}</span>{' '}
+            </>
+          )}
           <span className="min-w-0 text-base wrap-break-word text-ink">{rest}</span>
-          {!room.active && <InactiveMark />}
-        </span>
+          {!room.active && (
+            <>
+              {' '}
+              <InactiveMark />
+            </>
+          )}
+        </span>{' '}
         <span className="tnum shrink-0 text-sm text-ink-2">
           {seatsLabel(room.seats)} · {accessTypeLabel(room.accessType)}
         </span>

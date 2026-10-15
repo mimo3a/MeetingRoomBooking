@@ -109,7 +109,7 @@ Status: ✅ Fertig · Zuständig: Maksym · Branch: maksymgulenko/int-8-vitereac
 
 ### INT-9 · CI-Pipeline (Build, Tests, Lint)
 Status: ⬜ Offen · Zuständig: – · Branch: – · Backend/Frontend/Qualität · Must · Sprint 1
-- (noch keine Notizen)
+- Achtung (Julian, 15.10.): Mit INT-45 gibt es `.github/workflows/e2e.yml` (nur von Hand, `workflow_dispatch`): Stack mit Docker Compose starten, Playwright-Tests mit axe dagegen, HTML-Report als Artefakt. Ob er automatisch läuft (z. B. bei jedem Pull Request) und ob die Pipeline in Gitea Actions oder auf dem GitHub-Spiegel liegt, entscheidet das Team mit dieser Story. Der Workflow ist noch nie gelaufen.
 
 ### INT-10 · Datenbankschema (Flyway) und JPA-Entities inkl. Exclusion Constraint
 Status: ✅ Fertig · Zuständig: Maksym · Branch: maksymgulenko/int-10-datenbankschema-flyway-und-jpa-entities-inkl-exclusion (baut auf INT-7 auf) · Backend · Must · Sprint 1
@@ -131,6 +131,7 @@ Status: ✅ Fertig · Zuständig: Maksym · Branch: maksymgulenko/int-11-seed-da
 - Achtung: Adressen MCI II–IV und Raumnamen sind Annahmen, bitte mit echten MCI-Daten abgleichen.
 - Achtung: Boxcodes (KEYBOX) werden erst mit INT-35 (Verschlüsselung) gesetzt; `key_pickup_info` ist gefüllt.
 - Achtung: Bestehende Docker-Volumes mit leerer DB bekommen die Daten beim nächsten Start; wer alte Daten hat: `docker compose down -v`.
+- Achtung (Julian, 15.10.): Die E2E-Tests (INT-45) verlassen sich auf Namen, Gebäude, Plätze, Tags und Student-Flags der Räume und auf die Testnutzer aus dem Seed (`frontend/e2e/support/seed.ts`), außerdem darauf, dass I-2.01 Konferenz keine kommenden Buchungen hat (Buchungstest). Wer `DemoDataSeeder` ändert, zieht die Datei nach.
 
 ### INT-55 · Frontend: UI-Grundlage – Design-Tokens (hell/dunkel), Typografie, Basiskomponenten, Motion
 Status: ✅ Fertig · Zuständig: Maksym · Branch: maksymgulenko/int-55-frontend-ui-grundlage-design-tokens-helldunkel-typografie · Frontend · Must · Sprint 1
@@ -251,6 +252,7 @@ Status: 🟡 In Arbeit · Zuständig: Julian · Branch: aj8725/int-17-frontend-a
 - KI: Claude Code (Opus 5.5) – Umsetzung, Tests, Prüfung im Browser, Doku; danach eigene Prüfung mit Nacharbeit (Abstände der Namen für Screenreader, Layout am Handy, Hinweistexte); zweiter Durchgang als Prüfung gegen Kriterien, DTOs, Entwurf und Barrierefreiheit mit Nacharbeit (siehe oben).
 - Achtung (Julian, 14.10.): Seit INT-18 hat die Verwaltung Unterseiten. Der Platzhalter für Gebäude und Räume ist `admin/FacilitiesPage.tsx` unter `/verwaltung` (Route `index` in `pages/AdminPage.tsx`); dort mit Inhalt füllen und den Rahmen `admin/AdminSection.tsx` (Titelblock und Unternavigation) behalten. Weitere Routen in `AdminPage.tsx` eintragen und ihre Titel in `navigation.ts` unter `pages`, sonst heißen sie „Seite nicht gefunden“. `api/admin.ts` hat schon `AdminRoom` (nur die Felder für die Tag-Zählung) und `fetchAdminRooms` mit dem Abfrageschlüssel `['admin', 'rooms']`: erweitern statt doppelt anlegen. Wer die Tags eines Raums ändert, invalidiert `['admin', 'rooms']`; daran hängt die Zahl der Räume auf der Seite „Tags“.
 - Erledigt (Julian, 14.10., Sichtprüfung): Nach einem Fehler beim Speichern landete das Feld am Handy am oberen Rand des Sheets, die Beschriftung darüber war abgeschnitten. `focusFirstError` scrollt das Feld jetzt in die Mitte. Im Browser bei 375 und 1280 px geprüft: Raumformular, Wechsel der Zugangsart (Boxcode-Felder verschwinden), Fehler am Feld mit Fokus.
+- Achtung (Julian, 15.10., aus INT-45): axe meldete an den Gebäude- und Raumzeilen des Baums `label-content-name-mismatch` (WCAG 2.5.3): Die Teile standen als Flex-Elemente ohne Leerzeichen im Text („MCI IUniversitätsstraße“), axe fand die sichtbare Beschriftung so nicht im `aria-label`. `admin/FacilityTree.tsx` setzt jetzt Leerzeichen zwischen die Teile (Flex zeichnet sie nicht), und der Name eines deaktivierten Gebäudes nennt „deaktiviert“ vor der Adresse, wie es sichtbar steht. Test in `admin/FacilitiesPage.test.tsx`. Außerdem: Das Hauptbundle ist nach dem Zusammenführen mit INT-22 (d99637d) 537 kB groß, Vite warnt ab 500 kB; die Verwaltung (`pages/AdminPage.tsx` mit allen Formularen) lädt nicht nach. Vorschlag: per `lazy` wie die Raumseite.
 
 ### INT-18 · Frontend: Tag-Verwaltung im Admin-Bereich
 Status: 🟡 In Arbeit · Zuständig: Julian · Branch: aj8725/int-18-frontend-tag-verwaltung-im-admin-bereich (baut auf INT-57 auf, PR #24) · Frontend · Must · Sprint 2
@@ -290,6 +292,7 @@ Status: 🔵 Review · Zuständig: Oleksandr · Branch: oleksandrdemianov/int-19
 - Achtung: Frontend (INT-21) muss `content` aus der Antwort lesen.
 - Achtung (Josef, 14.10.): Die Raumliste (INT-21) lädt eine Seite mit `size=100` (= `RoomSearchCriteria.MAX_SIZE`) ohne Seitennavigation; bei mehr Treffern stimmen die Zähler je Gebäude nicht. Laut Maksym (PR INT-21) reicht das vorerst, später klären (z. B. `MAX_SIZE` auf 1000 anheben).
 - KI: Claude Code – Merge, Implementierung und Tests.
+- Achtung (Julian, 15.10.): Die E2E-Tests (INT-45, `frontend/e2e/student-rooms.spec.ts`) prüfen den Student-Filter über die Oberfläche: Raumliste, Belegung eines Gebäudes, direkter Link auf einen gesperrten Raum (404, „Diesen Raum gibt es nicht“). Ändert sich das Verhalten für die Rolle STUDENT, schlagen sie an.
 
 ### INT-20 · Backend: Timeline-Endpoint pro Raum und pro Gebäude
 Status: ✅ Fertig · Zuständig: Oleksandr · Branch: gemergt (PR #15) · Backend · Must · Sprint 3
@@ -334,6 +337,7 @@ Status: 🔵 Review · Zuständig: Josef · Branch: wj5336/int-21-frontend-rauml
 - Achtung (Julian, 14.10.): INT-23 ergänzt `pages/RoomsPage.tsx` um den Umschalter „Ansicht: Räume | Belegung“ (`?ansicht=belegung`, `setFilters` behält ihn bei). In der Listenansicht ist alles wie bisher, `RoomsPage.test.tsx` ist unverändert grün; die Tests zum Zeitplan stehen in `pages/RoomsPageSchedule.test.tsx`.
 - Achtung (Julian, 14.10.): INT-22 gibt in `rooms/RoomCard.tsx` den Suchteil der Liste als Router-State mit (`state={{ roomsSearch }}`), damit „Zurück zur Raumliste“ die Filter wiederherstellt; dazu `RoomsListState` und `roomsListPath` am Ende von `rooms/roomFilters.ts`. `test/fakeApi.ts` liefert jetzt alle Raumfelder und `Building.openingHours`; `RoomsPage.test.tsx` ist unverändert grün.
 - Achtung (Julian, 14.10.): Mit der Nacharbeit zu INT-22 gibt das Filter-Sheet am Handy beim Schließen den Fokus an „Filter“ zurück (Änderung in `components/ui/Sheet.tsx`); vorher landete er auf der Seite. `RoomsPage.test.tsx` unverändert grün.
+- Achtung (Julian, 15.10., aus INT-45): Zwei Filteränderungen kurz hintereinander können sich überschreiben. `BrowserRouter` rendert Adressänderungen als Transition (Standard in react-router 7, Prop `useTransitions`), und `setFilters` in `pages/RoomsPage.tsx` baut den nächsten Stand aus dem `filters` des letzten Renders. Im E2E-Lauf mit zehn parallelen Browsern fiel so zweimal „Sitzplätze mindestens“ weg, wenn direkt danach ein Tag gewählt wurde (einmal stand dabei kurz die ungefilterte Liste da), beim zweiten Mal, obwohl die Adresse den Wert schon hatte. Für Menschen selten, beim schnellen Tippen in „Sitzplätze“ aber denkbar. Vorschlag: `<BrowserRouter useTransitions={false}>` in `main.tsx` oder Änderungen als Teilstand mit `setSearchParams((prev) => …)`. Nicht geändert (nicht Teil von INT-45); der E2E-Test wartet nach jedem Filter auf die Liste.
 
 ### INT-22 · Frontend: Raumdetailseite mit Status, Ausstattung, Gehzeit, Zugangsart
 Status: 🟡 In Arbeit · Zuständig: Julian · Branch: aj8725/int-22-frontend-raumdetailseite-mit-status-ausstattung-gehzeit (baut auf INT-23 auf) · Frontend · Must · Sprint 3
@@ -386,7 +390,7 @@ Status: 🟡 In Arbeit · Zuständig: Julian · Branch: aj8725/int-23-frontend-t
 
 ### INT-24 · Backend: Buchung anlegen mit Regelprüfung, Limits und Doppelbuchungsschutz
 Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 3
-- (noch keine Notizen)
+- Achtung (Julian, 15.10.): In `frontend/e2e/room-booking.spec.ts` steht der Test „Buchen“ als `test.fixme` bereit (zusammen mit INT-27). Wenn beides da ist, `.fixme` entfernen und gegen den Stack laufen lassen; er bucht ohne angehaltene Uhr über „Jetzt buchen“.
 
 ### INT-25 · Backend: Alternativvorschläge bei Konflikt (Zeit, Raum, Größe)
 Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 3
@@ -394,12 +398,13 @@ Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint
 
 ### INT-26 · Backend: Meine Buchungen, Stornieren, vorzeitiges Auschecken, Admin-Buchungsliste
 Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 3
-- (noch keine Notizen)
+- Achtung (Julian, 15.10.): Auschecken steht in `frontend/e2e/room-booking.spec.ts` als `test.fixme` bereit (zusammen mit INT-32); der Check-in-Test braucht dazu die Liste „Meine Buchungen“.
 
 ### INT-27 · Frontend: Buchungsdialog mit Vorschau, Alternativen und Spontanbuchung
 Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprint 4
 - Achtung (Julian, 14.10.): Mit INT-23 gibt es `booking/BookingSheet` („Raum buchen“, `BookingDraft` mit Raum, Beginn, Ende und der freien Lücke), geöffnet aus der Timeline (Raumliste im Zeitplan und `/raeume/:id`). Hier das Absenden einbauen: „Buchen“ ist bis dahin `disabled`, der Hinweis „Buchen ist noch nicht freigeschaltet …“ muss dann weg. Die Vorauswahl (eine Stunde, höchstens bis zur nächsten Buchung) steht in `timeline/slots.ts` (`DEFAULT_BOOKING_MINUTES`); Limits (240 Minuten, 30 Tage Vorlauf, Mindestvorlauf) prüft der Dialog noch nicht.
 - Achtung (Julian, 14.10.): Mit INT-22 öffnet auch „Jetzt buchen“ auf `/raeume/:id` den `BookingSheet` (`rooms/RoomBookPanel`, eigene Instanz neben der in `RoomSchedule`). Die Regel der Spontanbuchung (ab der nächsten Viertelstunde, 30 bis 60 Minuten in der freien Zeit) steht in `timeline/roomNow.ts` (`SPONTANEOUS_MIN_MINUTES`); den Mindestvorlauf (INT-29) beachtet sie noch nicht. Hier entscheiden: Um 10:46 schlägt „Jetzt buchen“ 11:00 vor, wer vor der Tür steht, wartet also bis zu 14 Minuten auf den Beginn (und damit auf den Check-in). Ob eine Spontanbuchung „ab jetzt“ beginnen darf, hängt an den Regeln der Buchungs-API (INT-24).
+- Achtung (Julian, 15.10.): Die E2E-Tests (INT-45) erwarten im Buchungsdialog „Buchen“ noch deaktiviert (`expectBookingSheet` in `frontend/e2e/room-booking.spec.ts`). Mit dem Absenden diese Zeile ändern und den Test „Buchen“ dort einschalten (`.fixme` entfernen; angenommen ist der Toast „Buchung bestätigt“).
 
 ### INT-28 · Frontend: Meine Buchungen und Admin-Buchungsübersicht
 Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprint 4
@@ -417,11 +422,11 @@ Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint
 
 ### INT-31 · Backend: Check-in-Endpoint mit Zeitfenster und Check-in-Quelle
 Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 4
-- (noch keine Notizen)
+- Achtung (Julian, 15.10.): Einchecken steht in `frontend/e2e/room-booking.spec.ts` als `test.fixme` bereit (zusammen mit INT-32); der Test braucht eine Buchung, die auf dem Server schon begonnen hat.
 
 ### INT-32 · Frontend: Check-in-Button, Countdown, Auschecken und Freigabe-Hinweis
 Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprint 4
-- (noch keine Notizen)
+- Achtung (Julian, 15.10.): Einchecken und Auschecken stehen in `frontend/e2e/room-booking.spec.ts` als `test.fixme` bereit; angenommen sind die Schaltflächen „Einchecken“ und „Auschecken“ in einem Listeneintrag mit dem Raumnamen unter „Meine Buchungen“. Wenn die Oberfläche steht, die Auswahl dort anpassen und `.fixme` entfernen.
 
 ### INT-33 · Backend: Web Push (VAPID), Subscriptions, Erinnerungs-Scheduler, In-App-Benachrichtigungen
 Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 5
@@ -492,8 +497,24 @@ Status: 🔵 Review · Zuständig: Julian · Branch: aj8725/int-56-frontend-logi
 - KI: Claude Code – Review beider PRs, Umsetzung, unabhängige Gegenprüfung und Browserprüfung. Story-Zuschnitt und Token-Ablage (sessionStorage) von Julian entschieden.
 
 ### INT-45 · Playwright-E2E-Tests mit axe-core für die Hauptflüsse
-Status: ⬜ Offen · Zuständig: – · Branch: – · Qualität/Frontend · Must · Sprint 7
-- (noch keine Notizen)
+Status: 🟡 In Arbeit · Zuständig: Julian · Branch: aj8725/int-45-playwright-e2e-tests-mit-axe-core-fur-die-hauptflusse (enthält INT-57, INT-21, INT-23, INT-22, INT-18 und INT-17, zusammengeführt in d99637d) · Qualität/Frontend · Must · Sprint 7
+- Erledigt (15.10., Einrichtung): `@playwright/test` 1.64.1 und `@axe-core/playwright` 4.14.0 als devDependencies (exakte Versionen). `frontend/playwright.config.ts`: Adresse aus `E2E_BASE_URL` (Standard http://localhost:5173 = Frontend aus Docker Compose), lokal das installierte Chrome (Kanal `chrome`), in der CI das Chromium von Playwright, umstellbar mit `E2E_BROWSER_CHANNEL`; `de-AT`, Zeitzone Europe/Vienna, 1280 × 800, Service Worker blockiert, Trace und Screenshot bei Fehlern, HTML-Report in `playwright-report/`. Skript `npm run e2e`. Typprüfung über `tsconfig.e2e.json` (Verweis in `tsconfig.json`, läuft mit `tsc -b`), ESLint prüft `e2e/` mit (Node-Globals), Vitest lässt `e2e/**` aus (`vite.config.ts`; statt `/// <reference types="vitest/config" />` jetzt `import { configDefaults } from 'vitest/config'`, das verlangt die Lint-Regel `triple-slash-reference`). Ausgabeordner von Playwright in `.prettierignore`, `.dockerignore` und den ESLint-Ignores.
+- Erledigt (Testdaten): `e2e/support/seed.ts` mit den Testnutzern und den 15 Räumen aus `DemoDataSeeder` (Name, Gebäude, Stockwerk, Plätze, Tags, Student-Flag). Zugangsdaten aus `E2E_PASSWORD`, `E2E_ADMIN_EMAIL`, `E2E_USER_EMAIL`, `E2E_STUDENT_EMAIL`, sonst die Testnutzer aus dem README. IDs holt der Test über die API, weil die Datenbank sie vergibt.
+- Erledigt (Anmeldung): Das Token liegt im sessionStorage (`mrb.token`), den `storageState` von Playwright nicht speichert. `signIn` (`e2e/support/auth.ts`) meldet über `POST /auth/login` an und legt das Token per `addInitScript` vor jedem Laden ab. Das Formular selbst prüft `login.spec.ts` für Admin, Mitarbeitende und Studierende: Bereiche der Rolle in der Navigation, Rolle im Header, Reload bleibt angemeldet, Abmelden, falsches Passwort mit Fehler und Fokus am Feld.
+- Erledigt (Abläufe): `room-booking.spec.ts`: Lena meldet sich über das Formular an und filtert (MCI I, Datum, 10:00 bis 11:00, Whiteboard, mindestens 12 Plätze) bis „1 Raum frei am …“, alle Filter stehen in der Adresse; Raumseite I-2.01 Konferenz, „Jetzt buchen“ füllt den Dialog mit 10:00 bis 11:00, Escape gibt den Fokus zurück, „Zeit wählen“ fokussiert „Woche“, in der Liste füllt „Buchen ab 10:00“ denselben Dialog. Buchen, Einchecken und Auschecken als `test.describe.serial` mit `test.fixme` und einer Anmerkung, was fehlt (INT-24/INT-27; INT-31/INT-32/INT-26/INT-28; INT-26/INT-32). `admin-room.spec.ts`: Admin legt im MCI I, Erdgeschoss, den Raum `E2E-<Zeitstempel> Testraum` an (Toast, Fokus auf der neuen Zeile), er steht in der Raumliste, danach „Raum deaktivieren“, und er ist dort weg; fällt der Test vorher aus, deaktiviert ihn `afterEach` über die API. `student-rooms.spec.ts`: Sara sieht genau die 8 freigegebenen Seed-Räume und nur Räume, die laut `GET /admin/rooms` aktiv und freigegeben sind; in der Belegung des MCI I fehlt I-1.04 Meeting; der direkte Link auf I-1.04 zeigt „Diesen Raum gibt es nicht“, I-1.10 öffnet sich. Das Backend filtert `studentBookable` für STUDENT in Suche, Raum und Timelines (`FacilityController`, `RoomService.getVisible`, `TimelineService`), deshalb kein `fixme`.
+- Erledigt (axe): `e2e/support/axe.ts` prüft mit den Tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`, hängt den Bericht als JSON an das Ergebnis und scheitert mit einer Liste „Regel [Gewichtung] Kurzbeschreibung | Ziel | Link“. `waitUntilStill` wartet, bis ein Sheet ruhig steht (sonst Kontraste halb eingeblendeter Schrift). `a11y.spec.ts`: Anmeldung (auch mit Fehlern), Räume (Liste aufgeklappt, Belegung als Zeitplan und als Liste), Raumseite mit offenem Buchungsdialog, Meine Buchungen, Seite nicht gefunden, Verwaltung (Gebäude & Räume aufgeklappt und mit offenem Raumformular, Tags), Statistik; bei 375 px mit Touch Räume mit offenem Filter-Sheet und Raumseite mit Buchungsdialog. Keine Regel ausgeschlossen.
+- Erledigt (Befund behoben): axe meldete `label-content-name-mismatch` (WCAG 2.5.3) an 9 Zeilen der Verwaltung, weil die Teile einer Zeile ohne Leerzeichen im Text standen. Behoben in `admin/FacilityTree.tsx` (Notiz bei INT-17), Test in `admin/FacilitiesPage.test.tsx`, der mit dem alten Stand fehlschlägt.
+- Erledigt (Uhr): `e2e/support/clock.ts` hält `Date` im Browser auf dem nächsten Werktag um 09:50 Wiener Zeit an (`page.clock.setFixedTime`, Timer laufen weiter), wo „jetzt“ zählt (Buchungsablauf, axe als Mitarbeiterin). Ohne das wären die Tests abends, nachts und sonntags rot (Öffnungszeiten). Der Server rechnet weiter mit der echten Zeit; für I-2.01 passt beides, der Raum hat im Seed keine kommenden Buchungen.
+- Erledigt (CI): `.github/workflows/e2e.yml`, nur `workflow_dispatch`: Checkout, `.env` aus `.env.example`, falls keine da ist, `docker compose up -d --build`, warten auf `/actuator/health` und das Frontend (bis 10 Minuten), `npm ci`, `npx playwright install --with-deps chromium`, `npm run e2e` gegen http://localhost:5173, HTML-Report als Artefakt `playwright-report` (14 Tage), bei Fehlern die Logs des Stacks, am Ende `docker compose down -v`.
+- Erledigt (Doku): README-Abschnitt „E2E-Tests (Playwright mit axe-core)“ mit Start, Report, Variablen, Dateien und Hinweisen; Zeile zu `.github/workflows/` ergänzt.
+- Getestet (15.10.): `npm run lint`, `npx tsc -b`, `npm test` (521 Tests in 31 Dateien, 1 neu in admin/FacilitiesPage.test.tsx), `npm run build`, `npm run check:contrast` grün, Prettier für die geänderten Dateien. E2E mit dem installierten Chrome 155 (headless) gegen den Vite-Entwicklungsserver (Port 5193) mit einem lokalen Ersatz für die API (Port 8193, nicht im Repo): Daten wie `DemoDataSeeder`, Regeln wie die Services (Student-Filter, berechneter Status, sichtbare Buchungen, 409 beim Deaktivieren, Problem Details). 20 Tests grün, 3 `fixme` übersprungen; mit `--repeat-each=4` und zehn parallelen Browsern 80 von 80 grün. Vor der Korrektur in `FacilityTree.tsx` schlug der axe-Test der Verwaltung mit 9 Meldungen fehl: ein Verstoß lässt den Test scheitern.
+- Nicht getestet: Lauf gegen Docker Compose mit echtem Backend und PostgreSQL (Docker läuft auf Julians Rechner bis zum Neustart nicht), damit auch nicht die Antworten des echten Backends in diesen Abläufen (Format der Öffnungszeiten, Anlegen und Deaktivieren eines Raums); der Workflow `e2e.yml` (noch nie auf GitHub gelaufen); das Chromium von Playwright (`E2E_BROWSER_CHANNEL=chromium`, wie in der CI) und ein Lauf mit `CI=true`; Firefox, WebKit, echte Handys; die `fixme`-Schritte (die Funktionen fehlen). axe findet nur einen Teil der WCAG-Probleme; Tastatur, Screenreader und Zoom bleiben bei INT-46.
+- Achtung: Ob der Workflow automatisch läuft (Pull Request, nach dem Merge) und ob in Gitea Actions oder auf dem GitHub-Spiegel, entscheidet das Team (INT-9). Bis dahin nur von Hand; der erste Lauf gegen Compose steht aus. Das Kriterium „Läuft in der CI gegen Docker Compose“ ist damit eingerichtet, aber nicht nachgewiesen.
+- Achtung: Die Tests hängen an den Namen des Seeds (`e2e/support/seed.ts`, Notiz bei INT-11). Der Admin-Test hinterlässt je Lauf einen deaktivierten Raum `E2E-… Testraum` im MCI I, sichtbar nur in der Verwaltung; `docker compose down -v` setzt zurück.
+- Achtung: Filter kurz hintereinander können sich in der Raumliste überschreiben (Notiz bei INT-21); der Buchungstest wartet deshalb nach jedem Filter, bis die Liste ihn zeigt.
+- Achtung: Hauptbundle 537 kB seit dem Zusammenführen (d99637d), Vite warnt ab 500 kB (Notiz bei INT-17); INT-45 ändert daran nichts.
+- Offen: Lauf gegen Compose (lokal nach dem Neustart, dann im Workflow); `fixme` entfernen, sobald INT-24/INT-27 (Buchen) und INT-31/INT-32/INT-26 (Einchecken, Auschecken) da sind, und dann `expectBookingSheet` anpassen („Buchen“ wird dort noch deaktiviert erwartet). Nicht gepusht, kein PR.
+- KI: Claude Code (Opus 5.5) – Einrichtung, Tests, lokaler API-Ersatz für den Lauf ohne Docker, Behebung des axe-Befunds, Doku.
 
 ### INT-46 · Manueller WCAG-Durchgang (Tastatur, Screenreader, Zoom) mit Prüfprotokoll
 Status: ⬜ Offen · Zuständig: – · Branch: – · Qualität/Doku · Must · Sprint 7

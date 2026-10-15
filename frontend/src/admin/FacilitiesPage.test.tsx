@@ -142,6 +142,25 @@ describe('FacilitiesPage', () => {
       expect(screen.queryByText('I-0.15')).not.toBeInTheDocument();
     });
 
+    it('trennt die Teile einer Zeile auch im Text, in der Reihenfolge des Namens (WCAG 2.5.3)', async () => {
+      const user = userEvent.setup();
+      renderPage(undefined, (admin) => {
+        admin.buildings.find((building) => building.name === 'MCI V')!.address = 'Am Inn 1';
+      });
+      const toggle = await expand(user, 'MCI I');
+
+      // Flex zeichnet die Leerzeichen nicht; ohne sie stünde im Text „MCI IUniversitätsstraße“,
+      // und axe fände die sichtbare Beschriftung nicht im Namen
+      expect(toggle.textContent).toMatch(/^MCI I Universitätsstraße 15, 6020 Innsbruck/);
+      expect(roomButton('I-0.15 Projektraum').textContent).toBe(
+        'I-0.15 Projektraum Deaktiviert 10 Plätze · Digital',
+      );
+      // „Deaktiviert“ steht sichtbar vor der Adresse, also auch im Namen
+      const inactive = screen.getByRole('button', { name: /^MCI V,/ });
+      expect(inactive.textContent).toMatch(/^MCI V Deaktiviert Am Inn 1/);
+      expect(inactive).toHaveAccessibleName('MCI V, deaktiviert, Am Inn 1, 0 Räume');
+    });
+
     it('nennt ein Stockwerk ohne Namen nach der Ebene und sagt, wenn es leer ist', async () => {
       const user = userEvent.setup();
       renderPage();

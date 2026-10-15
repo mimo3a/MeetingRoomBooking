@@ -1,0 +1,45 @@
+import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import type { SeedUser } from './seed';
+
+/** Unter diesem Schlüssel hält die App das Token im sessionStorage (src/auth/tokenStore.ts). */
+const TOKEN_KEY = 'mrb.token';
+
+/** Anmeldung über die API wie das Formular (`POST /api/v1/auth/login`); liefert das Token. */
+export async function apiToken(request: APIRequestContext, user: SeedUser): Promise<string> {
+  const response = await request.post('/api/v1/auth/login', {
+    data: { email: user.email, password: user.password },
+  });
+  expect(response.status(), `Anmeldung von ${user.email} über die API`).toBe(200);
+  const body = (await response.json()) as { accessToken?: unknown };
+  expect(typeof body.accessToken, 'Antwort der Anmeldung enthält ein Token').toBe('string');
+  return body.accessToken as string;
+}
+
+/**
+ * Meldet die Seite ohne Formular an. Die App liest das Token beim Start aus dem sessionStorage;
+ * den speichert Playwright im `storageState` nicht mit. Deshalb legt ein Init-Skript das Token vor
+ * jedem Laden der Seite hinein. Das Formular selbst prüft `login.spec.ts` für jede Rolle.
+ */
+export async function signIn(page: Page, user: SeedUser): Promise<void> {
+  const token = await apiToken(page.request, user);
+  await page.addInitScript(([key, value]) => window.sessionStorage.setItem(key, value), [
+    TOKEN_KEY,
+    token,
+  ] as const);
+}
+
+/** Anmeldung über das Formular, wie ein Mensch es tut; endet auf der Raumliste. */
+export async function signInWithForm(page: Page, user: SeedUser): Promise<void> {
+  await page.goto('/login');
+  await expect(page.getByRole('heading', { level: 1, name: 'Anmelden' })).toBeVisible();
+  await page.getByLabel('E-Mail').fill(user.email);
+  await page.getByLabel('Passwort', { exact: true }).fill(user.password);
+  await page.getByRole('button', { name: 'Anmelden' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Räume' })).toBeAttached();
+}
+
+/** Anfragen an die API mit dem Token einer Rolle, etwa um Erwartungen aus den Daten abzuleiten. */
+export function authHeaders(token: string): Record<string, string> {
+  return { Authorization: `Bearer ${token}` };
+}

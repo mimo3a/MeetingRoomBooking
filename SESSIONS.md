@@ -1147,3 +1147,43 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Nach PR #23 und #24 pushen und PRs für INT-18 und INT-17 öffnen.
+
+---
+
+## 2026-10-15 · Julian · INT-45 (Playwright-E2E-Tests mit axe-core)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-45-playwright-e2e-tests-mit-axe-core-fur-die-hauptflusse · **Commits/PR:** „Fixes INT-45“, kein PR (nicht gepusht)
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Playwright mit axe-core einrichten; Hauptflüsse (Anmelden, Raum suchen, buchen, einchecken, auschecken; Admin legt Raum an; Studierende sehen nur freigegebene Räume) und axe auf allen Hauptseiten, Testdaten aus dem Seed, Lauf in der CI gegen Docker Compose.
+
+**Gemacht:**
+- `@playwright/test` 1.64.1 und `@axe-core/playwright` 4.14.0 (exakt), `frontend/playwright.config.ts`, Skript `npm run e2e`, `tsconfig.e2e.json` (läuft mit `tsc -b`), ESLint für `e2e/`, Vitest lässt `e2e/**` aus.
+- Hilfen in `frontend/e2e/support/`: `seed.ts` (Testnutzer und Räume aus `DemoDataSeeder`, Zugangsdaten aus der Umgebung), `auth.ts` (Anmeldung über die API plus Token per `addInitScript`, Anmeldung über das Formular), `api.ts`, `names.ts` (Namen der Zeilen in der Verwaltung), `axe.ts` (WCAG-Tags, lesbare Fehlerliste, Bericht als Anhang, Warten auf ruhige Sheets), `clock.ts` (Uhr im Browser auf dem nächsten Werktag 09:50).
+- Tests: `login.spec.ts` (Formular je Rolle, falsches Passwort), `room-booking.spec.ts` (Filter, Raumseite, „Jetzt buchen“ und „Zeit wählen“ öffnen den Dialog vorausgefüllt; Buchen, Einchecken, Auschecken als `test.fixme` mit Story-Nummern), `admin-room.spec.ts` (Raum anlegen, in der Raumliste sehen, deaktivieren), `student-rooms.spec.ts` (Liste, Belegung, direkter Link), `a11y.spec.ts` (axe auf allen Hauptseiten, Räume und Raumseite auch bei 375 px).
+- axe-Befund behoben: `label-content-name-mismatch` an den Zeilen der Verwaltung (`admin/FacilityTree.tsx`: Leerzeichen zwischen den Flex-Teilen, Reihenfolge im Namen eines deaktivierten Gebäudes wie sichtbar), dazu ein Vitest-Test.
+- `.github/workflows/e2e.yml` (nur von Hand): Compose hoch, warten, `npm ci`, Chromium installieren, `npm run e2e`, Report als Artefakt, Compose runter.
+- README-Abschnitt „E2E-Tests (Playwright mit axe-core)“; TASKS.md: INT-45, Notizen bei INT-9, INT-11, INT-17, INT-19, INT-21, INT-24, INT-26, INT-27, INT-31, INT-32.
+
+**Entscheidungen:**
+- Anmeldung in den Tests über die API und ein Init-Skript, weil `storageState` den sessionStorage nicht speichert; das Formular prüft je Rolle ein eigener Test – Annahme der KI. In CLAUDE.md eingetragen: nein.
+- Uhr im Browser angehalten (nächster Werktag 09:50), damit „Jetzt buchen“ unabhängig von Tageszeit und Wochentag geht; der Server behält die echte Zeit – Annahme der KI. In CLAUDE.md eingetragen: nein.
+- Workflow nur mit `workflow_dispatch` auf dem GitHub-Spiegel; automatischer Start und Gitea oder GitHub bleiben Teamentscheidung (INT-9). In CLAUDE.md eingetragen: nein.
+- Der Admin-Test deaktiviert seinen Raum am Ende (löschen kann man Räume nicht); je Lauf bleibt ein deaktivierter Raum in der Datenbank. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Docker lief nicht (Neustart ausstehend). Geprüft wurde gegen den Vite-Entwicklungsserver mit einem lokalen Ersatz für die API, der Seed-Daten und die Regeln der Services nachbildet (nicht im Repo).
+- axe vergleicht den sichtbaren Text eines Elements mit seinem Namen; Flex-Elemente ohne Leerzeichen dazwischen ergeben für axe ein Wort („MCI IUniversitätsstraße“). Chrome fügt beim Namen eigene Leerzeichen ein, axe nicht.
+- Unter Last (zehn parallele Browser) gingen in der Raumliste Filter verloren, wenn zwei Änderungen kurz hintereinander kamen: `BrowserRouter` rendert Adressänderungen als Transition, die Filterform rechnet mit dem Stand des letzten Renders. Nur notiert (INT-21), der Test wartet nach jedem Filter auf die Liste.
+- Das Hauptbundle ist seit dem Zusammenführen 537 kB (Vite warnt ab 500 kB); nicht von INT-45, Notiz bei INT-17.
+
+**KI-Einsatz:**
+- Wofür: Einrichtung, Tests, lokaler API-Ersatz, Fehlersuche, Behebung des axe-Befunds, Doku.
+- Selbst geprüft/angepasst: noch offen – Julian liest Code und Eintrag vor dem Push gegen und lässt die Tests nach dem Neustart gegen Docker Compose laufen.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (521 grün, 1 neu), `npm run build`, `npm run check:contrast`, Prettier der geänderten Dateien. E2E mit Chrome 155 gegen den Vite-Server und den API-Ersatz: 20 grün, 3 `fixme` übersprungen, mit `--repeat-each=4` 80 von 80 grün. Nicht getestet: Lauf gegen Docker Compose mit echtem Backend, der GitHub-Workflow, das Chromium von Playwright (`CI=true`), Firefox, WebKit, echte Handys, die `fixme`-Schritte.
+
+**Nächste Schritte:**
+- Julian: nach dem Neustart `docker compose up -d --build` und `npm run e2e`; danach den Workflow auf dem Spiegel einmal von Hand starten; pushen und PR.
+- Im Team (INT-9): automatischer Start der E2E-Tests, Gitea Actions oder GitHub-Spiegel.
+- Später: `fixme` entfernen, wenn INT-24/INT-27 und INT-31/INT-32/INT-26 fertig sind.

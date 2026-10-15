@@ -10,7 +10,7 @@ Scope, Entscheidungen und Technik stehen in [CLAUDE.md](CLAUDE.md).
 | `backend/` | Spring Boot (Java 21, Maven), REST-API unter `/api/v1` |
 | `frontend/` | React + TypeScript + Vite, PWA |
 | `docs/` | Analyse, ADRs (`docs/adr/`), Bericht und Manual |
-| `.github/workflows/` | Spiegel Gitea → GitHub (für die Linear-Anbindung) |
+| `.github/workflows/` | Spiegel Gitea → GitHub (für die Linear-Anbindung), E2E-Tests gegen Docker Compose (von Hand starten) |
 | `.env.example` | alle Umgebungsvariablen mit Erklärung |
 | `CLAUDE.md` | Projektkontext, einzige Quelle der Wahrheit |
 | `TASKS.md` / `SESSIONS.md` | Stand pro Story / Protokoll der Arbeitssitzungen |
@@ -85,7 +85,54 @@ cd frontend && npm install && npm run dev # Frontend auf :5173, /api wird an :80
 ```
 
 Tests: `cd backend && ./mvnw verify` (Testcontainers, Docker muss laufen) und
-`cd frontend && npm run lint && npm test`.
+`cd frontend && npm run lint && npm test`. Die E2E-Tests im Browser stehen im nächsten Abschnitt.
+
+## E2E-Tests (Playwright mit axe-core)
+
+Die Tests in `frontend/e2e/` steuern einen echten Browser durch die Hauptflüsse und prüfen jede
+Hauptseite mit [axe-core](https://github.com/dequelabs/axe-core) auf WCAG 2.2 AA (Regeln für 2.0,
+2.1 und 2.2, Stufe A und AA). Jeder Verstoß lässt den Test scheitern; die Meldung nennt Regel,
+Gewichtung, betroffenes Element und den Link zur Erklärung. Die Tests laufen gegen die laufende App
+mit den Demo-Daten aus dem Seed (Profil `dev`, siehe „Testnutzer und Demo-Daten“).
+
+```bash
+docker compose up -d --build   # Stack mit Demo-Daten starten
+cd frontend
+npm run e2e                    # alle Tests gegen http://localhost:5173
+npx playwright show-report     # HTML-Report ansehen (liegt in frontend/playwright-report/)
+npx playwright test e2e/a11y.spec.ts --headed   # einzelne Datei, Browser sichtbar
+```
+
+Lokal nutzt Playwright das installierte Google Chrome; ein eigener Browser-Download ist nicht nötig.
+Wer kein Chrome hat: einmal `npx playwright install chromium`, dann mit `E2E_BROWSER_CHANNEL=chromium`.
+
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `E2E_BASE_URL` | `http://localhost:5173` | Adresse des Frontends (Compose; `npm run dev` nutzt denselben Port) |
+| `E2E_BROWSER_CHANNEL` | lokal `chrome`, in der CI `chromium` | `chrome` = installiertes Chrome, `msedge` = Edge, `chromium` = Chromium von Playwright |
+| `E2E_PASSWORD` | Passwort der Testnutzer | Zugangsdaten, falls die Umgebung andere hat |
+| `E2E_ADMIN_EMAIL`, `E2E_USER_EMAIL`, `E2E_STUDENT_EMAIL` | `admin@…`, `lena@…`, `sara@demo.mci.local` | Testnutzer je Rolle |
+
+| Datei | Was geprüft wird |
+|---|---|
+| `login.spec.ts` | Anmelden über das Formular für Admin, Mitarbeitende und Studierende, Bereiche je Rolle, Abmelden, falsches Passwort |
+| `room-booking.spec.ts` | Raum mit Filtern suchen, Raumseite, „Jetzt buchen“ und „Zeit wählen“ öffnen den Buchungsdialog vorausgefüllt. Buchen, Einchecken und Auschecken stehen als `test.fixme` bereit, bis es die Buchungs-API gibt (INT-24, INT-26, INT-27, INT-31, INT-32) |
+| `admin-room.spec.ts` | Admin legt in der Verwaltung einen Raum an, er steht in der Raumliste, danach deaktiviert er ihn |
+| `student-rooms.spec.ts` | Studierende sehen nur Räume mit Student-Flag: Liste, Belegung, direkter Link |
+| `a11y.spec.ts` | axe auf Anmeldung, Räume (Liste und Belegung), Raumseite mit Buchungsdialog, Meine Buchungen, Verwaltung (Gebäude & Räume mit offenem Raumformular, Tags), Statistik, „Seite nicht gefunden“; Räume und Raumseite zusätzlich bei 375 px |
+
+Gut zu wissen:
+
+- Die Tests verlassen sich auf die Namen aus dem Seed (`frontend/e2e/support/seed.ts`). Ändert sich
+  `DemoDataSeeder`, dort nachziehen.
+- Der Admin-Test legt je Lauf einen Raum `E2E-… Testraum` im MCI I an und deaktiviert ihn am Ende
+  (gelöscht wird nie). Deaktivierte Räume sieht nur die Verwaltung; `docker compose down -v` setzt
+  die Datenbank zurück.
+- Einige Tests halten die Uhr im Browser auf dem nächsten Werktag um 09:50 an, damit die
+  Öffnungszeiten passen und „Jetzt buchen“ zu jeder Tageszeit geht (`e2e/support/clock.ts`).
+- In der CI: auf dem GitHub-Spiegel unter Actions den Workflow „E2E-Tests (Playwright, axe)“ von
+  Hand starten. Er startet den Stack mit Docker Compose, lässt die Tests mit Chromium laufen und
+  legt den HTML-Report als Artefakt `playwright-report` ab.
 
 ## Konfiguration
 
