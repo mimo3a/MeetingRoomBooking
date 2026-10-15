@@ -108,6 +108,13 @@ const pairs = [
   ['accent', 'surface-2', 3, 'Tagesleiste: eigene Buchung und Jetzt-Linie'],
   [HATCH, 'surface-2', 3, 'Tagesleiste: Block reserviert, Streifen der Schraffur'],
   [HATCH, 'surface', 3, 'Legende: reserviert, Streifen der Schraffur'],
+  // Türanzeige (/display): Ampel als Fläche über die ganze Breite, Wort, Zeit, Hinweis und
+  // Statuszeichen in derselben Farbe darauf. Gleiche Paare wie die Blöcke, hier ausdrücklich
+  // für Text in jeder Größe.
+  ['on-accent', 'free-solid', 4.5, 'Türanzeige frei: Text und Zeichen auf grüner Fläche'],
+  ['ink', 'reserved-solid', 4.5, 'Türanzeige reserviert: Text und Zeichen auf gelber Fläche'],
+  ['on-accent', 'occupied-solid', 4.5, 'Türanzeige belegt: Text und Zeichen auf roter Fläche'],
+  ['surface', 'ink', 4.5, 'Türanzeige geschlossen: Text und Zeichen auf dunkler Fläche'],
   ['focus', 'canvas', 3, 'Fokusring auf Seitenhintergrund'],
   ['focus', 'surface', 3, 'Fokusring auf Fläche'],
   ['focus', 'surface-2', 3, 'Fokusring auf ruhiger Fläche'],
@@ -142,12 +149,7 @@ const excluded = [
     3,
     'Bewusst leise: Eine vergangene Buchung braucht niemand zum Handeln; ihre Zeit steht im Namen des Blocks.',
   ],
-  [
-    'brand',
-    'surface',
-    3,
-    'Schmuck: Markenlinie und Punkt der Marke tragen keine Information.',
-  ],
+  ['brand', 'surface', 3, 'Schmuck: Markenlinie und Punkt der Marke tragen keine Information.'],
   ['line', 'surface', 3, 'Schmuck: Haarlinien trennen nur. Bedienelemente bekommen `line-strong`.'],
 ];
 

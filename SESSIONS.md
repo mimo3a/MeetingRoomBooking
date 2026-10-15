@@ -984,3 +984,39 @@ und Installation als PWA in einem echten Browser.
 - Julian: Code und diesen Eintrag gegenlesen, pushen, PR anlegen (nach INT-23).
 - INT-27 baut das Absenden in den `BookingSheet` ein (gilt dann auch für „Jetzt buchen“), INT-29 den Mindestvorlauf; der Status „frei“ nach Schluss gehört zu INT-30.
 - INT-27/INT-24: entscheiden, ob eine Spontanbuchung „ab jetzt“ beginnen darf; bisher beginnt sie zur nächsten Viertelstunde (um 10:46 erst um 11:00).
+
+---
+
+## 2026-10-15 · Julian · INT-43 (Kiosk-Seite „Türanzeige“ pro Raum)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-43-kiosk-seite-turanzeige-pro-raum · **Commits/PR:** Commit „Fixes INT-43: Türanzeige für ein Tablet an der Tür, ohne Login“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** `/display/{roomId}` als Türschild für ein beliebiges Tablet: ohne Login, nur Raum, Status, Zeiten und nächste Buchung, Ampel als Fläche, aktualisiert sich selbst; dazu ein öffentlicher Endpunkt ohne Personendaten und ein Hinweis fürs Manual.
+
+**Gemacht:**
+- Backend: `GET /api/v1/display/rooms/{id}` (`booking/DisplayController`, `DisplayService`, `DisplayRoomResponse`), in `SecurityConfig` nur GET unter `/api/v1/display/**` ohne Login. Status und nächste Buchung aus `RoomService.getVisible` (Statusberechnung der Raumsuche), Öffnungszeiten und Buchungen aus `TimelineService.roomTimeline` (sieben Tage ab heute, ohne Nutzer), neu nur `BookingRepository.findRunningCheckinDeadlines`. Antwort ohne Nutzer, IDs, `mine`, PIN, Boxcode, Schlüsselhinweis; 404 als Problem Details für unbekannte und deaktivierte Räume.
+- Backend-Tests: `booking/DisplayServiceTest` (7, ohne Datenbank), `DisplaySecurityTest` (4, Web-Schicht mit echter Sicherheitskonfiguration), `DisplayIntegrationTest` (7, Testcontainers).
+- Frontend: Route `display/*` außerhalb von `RequireAuth` und `Layout` (lazy), `api/display.ts` ohne Token, `pages/DisplayPage.tsx` (Ampel über die ganze Breite, Raumcode und Uhr, Status groß mit Zeit und Check-in-Frist, „Heute“ mit nächster Buchung, `DayTrack`, Legende, Marke; Vollbild-Meldungen für Laden, unbekannten Raum und fehlende Verbindung), `display/displayNow.ts` (Rechnen ohne React), `display/useWakeLock.ts`. Polling 15 s plus `visibilitychange`/`online`, Hinweis „Stand 10:42, keine Verbindung“ bei gescheiterter Aktualisierung. Titel „Türanzeige“ in `navigation.ts`. Admin-Link „Türanzeige öffnen (neuer Tab)“ auf der Raumseite; `StatusGlyph` exportiert.
+- Frontend-Tests: `display/displayNow.test.ts` (16), `pages/DisplayPage.test.tsx` (20: alle Zustände, falsche Adressen, Polling, veralteter Stand, Fokus und Netz, kein Login in der App, 401 meldet niemanden ab, Titel, Wake Lock), `pages/RoomDetailPage.test.tsx` (+3, Link nur für Admins). `test/fakeApi.ts` kennt die Türanzeige (`displayRoom`).
+- Doku: `docs/manual/tuerranzeige.md` (was sie zeigt, Datenschutz, Adresse, Tablet im Kiosk-Modus für Android und iPad, Bildschirm wach, Netz), README-Abschnitt, `docs/design/README.md` (Farbregel „Ausnahme Türanzeige“, Zeile `DisplayPage`), vier Kontrastpaare in `scripts/contrast.mjs` und `docs/design/tokens.md`. TASKS.md: INT-43 und Notizen bei INT-12, INT-15, INT-22, INT-30, INT-42, INT-53, INT-57.
+
+**Entscheidungen:**
+- Annahmen der KI, im Review bestätigen: öffentlicher Endpunkt unter `/api/v1/display/**` (nur GET) statt eines Tokens pro Tablet; Antwort mit `currentStart`/`currentEnd`, `checkinDeadline`, `openToday`, `nextOpening` und `todayBookings` (`status` statt eines eigenen `kind`, damit das Frontend die Blöcke der Timeline wiederverwendet); „Geschlossen“ auf dunkler Fläche (`ink`), Gelb mit Schraffur-Band; der Status steht in der Mitte der farbigen Fläche; keine Zeile „reserviert ab …“, weil der Server „reserviert“ erst ab Beginn meldet; Link auf der Raumseite nur für Admins, in einem neuen Tab. In CLAUDE.md eingetragen: nein (der öffentliche Endpunkt ist eine API-Entscheidung und wartet aufs Backend-Review, siehe TASKS.md bei INT-43, INT-15, INT-30).
+
+**Probleme / Erkenntnisse:**
+- Alle Raum-Endpunkte verlangen ein Token; ohne eigenen öffentlichen Endpunkt ginge die Türanzeige nicht. Ein ungültiges Token lehnt der Resource Server auch auf dem öffentlichen Pfad ab, deshalb fragt das Frontend ausdrücklich ohne Token.
+- „Geschlossen“ in Schildgröße passte am Tablet hoch und am Handy nicht in die Breite; das Statuswort ist jetzt zusätzlich auf 14 vw begrenzt. In der ersten Fassung scrollte „Reserviert“ mit Check-in-Satz bei 1024 × 768 um 28 px; Legende und Marke teilen sich seitdem eine Zeile.
+- Im Ersatz-Backend endet der Pfad der Türanzeige wie `/rooms/{id}`; die Route muss davor stehen.
+- TanStack Query pausiert Abfragen ohne Netz still; mit `networkMode: 'always'` scheitern sie und der Hinweis erscheint. Ein `online`-Ereignis löst nur nach einem `offline` einen Abruf aus.
+
+**KI-Einsatz:**
+- Wofür: Umsetzung Backend und Frontend, Tests, Sichtprüfung mit Playwright (installiertes Chrome, lokaler Ersatz für den Endpunkt, feste Uhr) bei sieben Bildschirmgrößen, Doku und Manual-Entwurf.
+- Selbst geprüft/angepasst: Gegenproben, dass die Tests etwas prüfen (ohne `permitAll` scheitern 2 von 4 Sicherheitstests, ohne `auth: false` 2 Seitentests); nach der Sichtprüfung Größen und Abstände für 1024 × 768 und 768 × 1024 nachgezogen, Status mittig gesetzt, Meldung für „Server antwortet nicht“ von „keine Verbindung“ getrennt.
+
+**Getestet:** Frontend `npm run lint`, `npx tsc -b`, `npm test` (430 grün in 28 Dateien), `npm run build`, `npm run check:contrast`; im Browser (Chrome, Playwright, gegen einen lokalen Ersatz) bei 1024 × 768, 768 × 1024, 1366 × 1024, 1280 × 800, 1024 × 600, 375 × 667 und 320 × 568 alle Zustände ohne Scrollen, veralteter Stand, Anfragen ohne Token, Kontrastmodus und reduzierte Bewegung per Emulation. Backend mit JDK 21: Kompilieren von Code und Tests, `DisplayServiceTest` und `DisplaySecurityTest` grün. Nicht getestet: `DisplayIntegrationTest` und das übrige `./mvnw verify` (Testcontainers, Docker auf dem Rechner nicht verfügbar), echtes Backend und Docker-Stack, Swagger, echte Tablets (Bildschirmfixierung, Kiosk-Browser, Geführter Zugriff, Wake Lock über HTTPS), Safari/iOS, Firefox, Screenreader, Geräte außerhalb von Europe/Vienna, Lesbarkeit aus drei Metern an einem echten Gerät.
+
+**Nächste Schritte:**
+- Julian: Code und diesen Eintrag gegenlesen; `./mvnw verify` mit Docker laufen lassen (`DisplayIntegrationTest`); die Seite an einem echten Tablet einrichten und die Anleitung im Manual danach anpassen; pushen und PR anlegen (nach INT-22).
+- Backend-Review (Patrick, Oleksandr): öffentlichen Endpunkt bestätigen oder ändern, danach in CLAUDE.md unter „Getroffene Entscheidungen“ eintragen.
+- INT-53 übernimmt `docs/manual/tuerranzeige.md` mit Screenshots.

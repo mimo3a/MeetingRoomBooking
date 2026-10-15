@@ -16,6 +16,11 @@ const RoomDetailPage = lazy(() =>
   import('@/pages/RoomDetailPage').then((module) => ({ default: module.RoomDetailPage })),
 );
 
+// Türanzeige für ein Tablet an der Tür: eigener Vollbild-Rahmen, ohne Anmeldung, lädt nach.
+const DisplayPage = lazy(() =>
+  import('@/pages/DisplayPage').then((module) => ({ default: module.DisplayPage })),
+);
+
 // Komponenten-Schaufenster nur im Entwicklungsbuild; im Produktionsbuild landet es nicht im Bundle.
 const UiShowcasePage = import.meta.env.DEV ? lazy(() => import('@/pages/UiShowcasePage')) : null;
 
@@ -25,6 +30,16 @@ export function App() {
       <RouteAnnouncer />
       <Routes>
         <Route path="login" element={<LoginPage />} />
+        {/* Außerhalb von RequireAuth und Layout: kein Login, kein Header, keine Weiterleitung. Alles
+            unter /display gehört der Türanzeige, auch eine falsche Adresse (sie sagt das selbst). */}
+        <Route
+          path="display/*"
+          element={
+            <Suspense fallback={null}>
+              <DisplayPage />
+            </Suspense>
+          }
+        />
         {UiShowcasePage && (
           <Route
             path="ui"

@@ -1,0 +1,157 @@
+import type { DisplayRoom } from '@/api/display';
+import type { DayTrackBlock, DayTrackBlockKind } from '@/components/ui/DayTrack';
+import { timeFormat } from '@/lib/time';
+import { openingText } from '@/rooms/openingHours';
+import { blockLabel, timeRange } from '@/timeline/labels';
+import {
+  addDays,
+  blocksFor,
+  isSameDay,
+  minutesInDay,
+  openingMinutes,
+  startOfDay,
+  type TimelineRowInput,
+} from '@/timeline/slots';
+
+/*
+ * Was die Türanzeige zeigt, ohne React: aus der Antwort des Servers und der Uhr des Geräts. Den
+ * Status liefert der Server (wie in der Raumsuche); hier kommt nur „geschlossen“ dazu, wenn er
+ * „frei“ sagt, jetzt aber außerhalb der Öffnungszeit liegt (wie `isClosedNow` auf der Raumseite).
+ * Die Tagesleiste rechnet mit denselben Blöcken wie die Timeline (`blocksFor` in slots.ts).
+ */
+
+/** Farbe und Wort der Anzeige: die Ampel, dazu „geschlossen“ außerhalb der Öffnungszeit. */
+export type DisplayTone = 'free' | 'reserved' | 'occupied' | 'closed';
+
+export const toneWord: Record<DisplayTone, string> = {
+  free: 'Frei',
+  reserved: 'Reserviert',
+  occupied: 'Belegt',
+  closed: 'Geschlossen',
+};
+
+export interface DisplayDay {
+  blocks: DayTrackBlock[];
+  /** Beginn und Ende der Leiste in Minuten seit Mitternacht: die Öffnungszeit, auf Stunden gerundet. */
+  dayStart: number;
+  dayEnd: number;
+  /** Jetzt in Minuten seit Mitternacht. */
+  now: number;
+  /** Arten, die heute vorkommen, für die Legende (in fester Reihenfolge). */
+  kinds: DayTrackBlockKind[];
+}
+
+export interface DisplayNow {
+  tone: DisplayTone;
+  /** Zeit zum Status: „bis 13:00“ oder „öffnet morgen um 07:00“; `null`, wenn sie nicht bekannt ist. */
+  detail: string | null;
+  /** Satz unter dem Status, nur bei einer laufenden Reservierung: bis wann man einchecken muss. */
+  hint: string | null;
+  /** Nächste Buchung: Tag (fehlt bei heute) und Zeitspanne; `null`, wenn keine ansteht. */
+  next: { day: string | null; range: string } | null;
+  /** Belegung von heute als Tagesleiste; `null`, wenn heute geschlossen ist. */
+  day: DisplayDay | null;
+}
+
+const weekdayName = new Intl.DateTimeFormat('de-AT', { weekday: 'long' });
+const dayMonth = new Intl.DateTimeFormat('de-AT', { day: '2-digit', month: '2-digit' });
+
+/** Tag einer späteren Buchung von `now` aus: `null` für heute, sonst „morgen“, „am Montag“, „am 23.10.“. */
+export function laterDay(date: Date, now: Date): string | null {
+  if (isSameDay(date, now)) return null;
+  const today = startOfDay(now);
+  if (isSameDay(date, addDays(today, 1))) return 'morgen';
+  // Ab einer Woche wäre der Wochentag mehrdeutig, dann steht das Datum da
+  return date.getTime() < addDays(today, 7).getTime()
+    ? `am ${weekdayName.format(date)}`
+    : `am ${dayMonth.format(date)}`;
+}
+
+const KIND_ORDER: DayTrackBlockKind[] = ['occupied', 'reserved', 'mine', 'past'];
+
+function todayRow(room: DisplayRoom, now: Date): TimelineRowInput {
+  return {
+    id: 'heute',
+    name: 'Heute',
+    day: startOfDay(now),
+    opening: room.openToday
+      ? { open: new Date(room.openToday.open), close: new Date(room.openToday.close) }
+      : null,
+    // Die Türanzeige kennt keine eigenen Buchungen: niemand ist angemeldet
+    bookings: room.todayBookings.map((booking) => ({
+      start: new Date(booking.start),
+      end: new Date(booking.end),
+      status: booking.status,
+      mine: false,
+    })),
+  };
+}
+
+function dayOf(row: TimelineRowInput, now: Date): DisplayDay | null {
+  const open = openingMinutes(row);
+  if (!open) return null;
+  const blocks = blocksFor(row, now).map((block) => ({
+    from: block.from,
+    to: block.to,
+    kind: block.kind,
+    label: blockLabel(block),
+  }));
+  return {
+    blocks,
+    dayStart: Math.floor(open.from / 60) * 60,
+    dayEnd: Math.ceil(open.to / 60) * 60,
+    now: minutesInDay(now, row.day),
+    kinds: KIND_ORDER.filter((kind) => blocks.some((block) => block.kind === kind)),
+  };
+}
+
+/** Die Anzeige jetzt: Ampel, Zeit zum Status, Check-in-Hinweis, nächste Buchung und der Tag. */
+export function displayNow(room: DisplayRoom, now: Date): DisplayNow {
+  const time = now.getTime();
+  const row = todayRow(room, now);
+  const opening = row.opening;
+  const open = opening !== null && opening.open.getTime() <= time && time < opening.close.getTime();
+  const next =
+    room.nextStart && room.nextEnd
+      ? { start: new Date(room.nextStart), end: new Date(room.nextEnd) }
+      : null;
+  const nextText = next
+    ? { day: laterDay(next.start, now), range: timeRange(next.start, next.end) }
+    : null;
+  const day = dayOf(row, now);
+  const at = (value: string) => timeFormat.format(new Date(value));
+
+  if (room.status === 'OCCUPIED' || room.status === 'RESERVED') {
+    const reserved = room.status === 'RESERVED';
+    return {
+      tone: reserved ? 'reserved' : 'occupied',
+      detail: room.currentEnd ? `bis ${at(room.currentEnd)}` : null,
+      hint:
+        reserved && room.checkinDeadline
+          ? `Check-in bis ${at(room.checkinDeadline)}, sonst wird der Raum frei.`
+          : null,
+      next: nextText,
+      day,
+    };
+  }
+
+  if (!open || !opening) {
+    return {
+      tone: 'closed',
+      detail: room.nextOpening ? `öffnet ${openingText(new Date(room.nextOpening), now)}` : null,
+      hint: null,
+      next: nextText,
+      day,
+    };
+  }
+
+  // Frei bis zur nächsten Buchung, wenn sie vor dem Schluss beginnt; sonst bis zum Schluss
+  const until = next && next.start.getTime() < opening.close.getTime() ? next.start : opening.close;
+  return {
+    tone: 'free',
+    detail: `bis ${timeFormat.format(until)}`,
+    hint: null,
+    next: nextText,
+    day,
+  };
+}

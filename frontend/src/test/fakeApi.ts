@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import type { DisplayBooking, DisplayRoom } from '@/api/display';
 import type { Building, OpeningHours, RoomDetails, Tag, Weekday } from '@/api/rooms';
 import type { BookingStatus, RoomTimeline } from '@/api/timeline';
 import type { Role, User } from '@/auth/types';
@@ -206,7 +207,10 @@ export function roomTimeline(room: RoomDetails, date: string, days: number): Roo
   };
 }
 
-/** `GET /rooms/{id}/timeline`, `GET /buildings/{id}/timeline` und `GET /rooms/{id}`; sonst `undefined`. */
+/**
+ * `GET /rooms/{id}/timeline`, `GET /buildings/{id}/timeline`, `GET /display/rooms/{id}` und
+ * `GET /rooms/{id}`; sonst `undefined`.
+ */
 function facilityRoute(url: URL): Response | undefined {
   const date = url.searchParams.get('date') ?? '';
   const roomTimelineMatch = /\/rooms\/(\d+)\/timeline$/.exec(url.pathname);
@@ -234,12 +238,80 @@ function facilityRoute(url: URL): Response | undefined {
       rooms: buildingRooms.map((room) => roomTimeline(room, date, 1)),
     });
   }
+  // Vor `/rooms/{id}`: der Pfad der Türanzeige endet genauso
+  const displayMatch = /\/display\/rooms\/(\d+)$/.exec(url.pathname);
+  if (displayMatch) {
+    const room = rooms.find((candidate) => candidate.id === Number(displayMatch[1]));
+    return room ? json(200, displayRoom(room)) : json(404, problem404);
+  }
   const roomMatch = /\/rooms\/(\d+)$/.exec(url.pathname);
   if (roomMatch) {
     const room = rooms.find((candidate) => candidate.id === Number(roomMatch[1]));
     return room ? json(200, room) : json(404, {});
   }
   return undefined;
+}
+
+/** Check-in-Frist im Ersatz-Backend, wie `booking.checkin-window-minutes` im Demo-Betrieb. */
+export const CHECKIN_WINDOW_MINUTES = 5;
+
+const problem404 = { title: 'Not Found', status: 404, detail: 'Raum existiert nicht.' };
+
+/**
+ * Türanzeige wie im Backend (`DisplayService`): Status aus der Belegung jetzt (belegt = eingecheckt
+ * und läuft, reserviert = begonnen und Check-in-Frist läuft, sonst frei), Reservierungen mit
+ * abgelaufener Frist fallen weg, Öffnungszeiten und Buchungen aus der Timeline der sieben Tage ab
+ * heute. Ohne IDs und ohne `mine`.
+ */
+export function displayRoom(room: RoomDetails, now: Date = new Date()): DisplayRoom {
+  const today = localIso(now);
+  const ahead = roomTimeline(room, today, 7);
+  const time = now.getTime();
+  const deadline = (start: string) => new Date(start).getTime() + CHECKIN_WINDOW_MINUTES * 60_000;
+  const visible = ahead.bookings
+    .filter((booking) => booking.status !== 'RESERVED' || deadline(booking.start) > time)
+    .sort((a, b) => a.start.localeCompare(b.start));
+  const active = (booking: (typeof visible)[number]) =>
+    booking.status === 'RESERVED' || booking.status === 'CHECKED_IN';
+  const running = visible.find(
+    (booking) =>
+      active(booking) &&
+      new Date(booking.start).getTime() <= time &&
+      new Date(booking.end).getTime() > time,
+  );
+  const next = visible.find(
+    (booking) => active(booking) && new Date(booking.start).getTime() > time,
+  );
+  const dayStart = localDay(today).getTime();
+  const dayEnd = localDay(today, 1).getTime();
+  return {
+    roomId: room.id,
+    roomName: room.name,
+    buildingName: room.buildingName,
+    floorName: room.floorName,
+    status: running?.status === 'CHECKED_IN' ? 'OCCUPIED' : running ? 'RESERVED' : 'FREE',
+    currentStart: running?.start ?? null,
+    currentEnd: running?.end ?? null,
+    checkinDeadline:
+      running?.status === 'RESERVED' ? new Date(deadline(running.start)).toISOString() : null,
+    nextStart: next?.start ?? null,
+    nextEnd: next?.end ?? null,
+    openToday: ahead.openingHours.find((window) => window.date === today) ?? null,
+    nextOpening:
+      ahead.openingHours.map((window) => window.open).find((open) => Date.parse(open) > time) ??
+      null,
+    todayBookings: visible
+      .filter(
+        (booking) =>
+          new Date(booking.start).getTime() < dayEnd && new Date(booking.end).getTime() > dayStart,
+      )
+      .map(({ start, end, status }) => ({
+        start,
+        end,
+        status: status as DisplayBooking['status'],
+      })),
+    generatedAt: now.toISOString(),
+  };
 }
 
 export function json(status: number, body: unknown) {
@@ -261,7 +333,10 @@ type FakeHandler = (request: { url: URL; init?: RequestInit; headers: Headers })
 export interface FakeApiOverrides {
   login?: FakeHandler;
   me?: FakeHandler;
-  /** Alle übrigen Pfade (Standard: Gebäude, Tags, Raumsuche, ein Raum und die Timelines, sonst 404). */
+  /**
+   * Alle übrigen Pfade (Standard: Gebäude, Tags, Raumsuche, ein Raum, die Timelines und die
+   * Türanzeige, sonst 404).
+   */
   other?: FakeHandler;
 }
 
@@ -283,7 +358,8 @@ function searchRooms(query: URLSearchParams) {
 /**
  * Ersetzt fetch durch ein kleines Backend: Login mit Passwort „demo1234“ für die drei Testnutzer,
  * `/me` mit gültigem Token „token-<id>“ (sonst 401), dazu Gebäude, Tags, die Raumsuche, ein
- * einzelner Raum und die Timelines pro Raum und Gebäude (`roomTimeline`). Mit
+ * einzelner Raum, die Timelines pro Raum und Gebäude (`roomTimeline`) und die Türanzeige
+ * (`displayRoom`, ohne Anmeldung wie im Backend). Mit
  * `overrides` lassen sich einzelne Routen für Fehlerfälle ersetzen (5xx, keine Verbindung,
  * verzögerte Antwort).
  */

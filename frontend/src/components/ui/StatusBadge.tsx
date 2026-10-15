@@ -2,7 +2,7 @@ import { cn } from '@/lib/cn';
 
 export type RoomStatus = 'FREE' | 'RESERVED' | 'OCCUPIED';
 
-type Glyph = 'ring' | 'half' | 'full';
+export type Glyph = 'ring' | 'half' | 'full';
 
 const statusConfig: Record<RoomStatus, { label: string; glyph: Glyph; tone: string }> = {
   FREE: { label: 'Frei', glyph: 'ring', tone: 'text-free' },
@@ -15,11 +15,20 @@ const glyphSizes = { sm: 12, md: 14, lg: 20 };
 /**
  * Statuszeichen: frei ist ein Ring, reserviert zur Hälfte gefüllt, belegt ganz gefüllt. Als SVG in
  * der Textfarbe, damit die drei Formen auch im Kontrastmodus (forced-colors) unterscheidbar bleiben.
+ * Einzeln nur für große Anzeigen (Türanzeige); dort setzt `className` die Größe, etwa in `em`.
  */
-function StatusGlyph({ glyph, size }: { glyph: Glyph; size: number }) {
+export function StatusGlyph({
+  glyph,
+  size,
+  className,
+}: {
+  glyph: Glyph;
+  size: number;
+  className?: string;
+}) {
   return (
     <svg
-      className="shrink-0"
+      className={cn('shrink-0', className)}
       width={size}
       height={size}
       viewBox="0 0 14 14"

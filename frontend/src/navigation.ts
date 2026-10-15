@@ -91,6 +91,8 @@ const NOT_FOUND: PageName = { label: 'Seite nicht gefunden', shortLabel: 'Nicht 
  */
 function pageFor(pathname: string, role?: Role, serverDown = false): PageName {
   if (matchPath('/login', pathname)) return { label: 'Anmelden' };
+  // Die Türanzeige läuft ohne Anmeldung und nennt den Raum selbst, sobald er geladen ist
+  if (matchPath('/display/*', pathname)) return { label: 'Türanzeige' };
   if (import.meta.env.DEV && matchPath('/ui', pathname)) return { label: 'UI-Grundlage' };
   if (serverDown) return { label: 'Server nicht erreichbar' };
 
