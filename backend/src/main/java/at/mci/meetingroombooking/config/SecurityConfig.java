@@ -16,7 +16,7 @@ import org.springframework.security.web.SecurityFilterChain;
 
 /**
  * Zustandslose API mit Bearer-Token (JWT). Öffentlich: Login, Health, API-Doku und lesend die Türanzeige
- * ({@code GET /api/v1/display/**}, Kiosk-Tablet an der Tür, ohne Personendaten).
+ * eines Raums ({@code GET /api/v1/display/rooms/{id}}, Kiosk-Tablet an der Tür, ohne Personendaten).
  * {@code /api/v1/admin/**} nur für Admins; alles andere für angemeldete Nutzer.
  */
 @Configuration
@@ -37,8 +37,9 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
                         .requestMatchers("/swagger-ui", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/error").permitAll()
-                        // Türanzeige: nur lesen; schreibende Methoden fallen unten auf „angemeldet“
-                        .requestMatchers(HttpMethod.GET, "/api/v1/display/**").permitAll()
+                        // Türanzeige: nur lesen und nur die Anzeige eines Raums. Schreibende Methoden und alles,
+                        // was später unter /display dazukommt, fallen unten auf „angemeldet“
+                        .requestMatchers(HttpMethod.GET, "/api/v1/display/rooms/*").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(o -> o.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)))

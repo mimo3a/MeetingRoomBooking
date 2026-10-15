@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { CloudOff, DoorClosed, Lock } from 'lucide-react';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, type CSSProperties, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { fetchDisplayRoom } from '@/api/display';
@@ -10,7 +10,14 @@ import type { DayTrackBlockKind } from '@/components/ui/DayTrack';
 import { DayTrack } from '@/components/ui/DayTrack';
 import { Spinner } from '@/components/ui/Spinner';
 import { StatusGlyph, type Glyph } from '@/components/ui/StatusBadge';
-import { displayNow, toneWord, type DisplayDay, type DisplayTone } from '@/display/displayNow';
+import {
+  displayNow,
+  screenShift,
+  toneWord,
+  withoutConnection,
+  type DisplayDay,
+  type DisplayTone,
+} from '@/display/displayNow';
 import { useWakeLock } from '@/display/useWakeLock';
 import { cn } from '@/lib/cn';
 import { timeFormat } from '@/lib/time';
@@ -22,7 +29,8 @@ import { kindWord, splitRoomName } from '@/timeline/labels';
 const DISPLAY_POLL_MS = 15_000;
 /**
  * Ist der letzte gelungene Abruf älter, gilt die Anzeige als veraltet, auch ohne Fehler (etwa wenn
- * das Gerät die Abrufe im Standby ausgesetzt hat). Vier verpasste Abrufe.
+ * das Gerät die Abrufe im Standby ausgesetzt hat). Vier verpasste Abrufe. Wie lange ein veralteter
+ * Stand noch stehen darf, regelt `withoutConnection` (displayNow.ts).
  */
 const STALE_AFTER_MS = 4 * DISPLAY_POLL_MS;
 
@@ -49,17 +57,19 @@ const gutter = 'px-[max(1rem,5vmin)]';
 
 /**
  * Die Ampel als Fläche über die ganze Breite. Weißer Text nur auf Grün, Rot und Tinte, auf Gelb
- * steht Tinte (Kontrast in scripts/contrast.mjs, „Türanzeige“). Im Kontrastmodus ersetzt das System
- * die Fläche; Zeichen und Wort bleiben, eine Linie trennt die Fläche vom Tag darunter.
+ * steht Tinte (Kontrast in scripts/contrast.mjs, „Türanzeige“). „Unbekannt“ ist keine Ampel: Tinte
+ * auf der ruhigen Fläche. Im Kontrastmodus ersetzt das System die Fläche; Zeichen und Wort bleiben,
+ * eine Linie trennt die Fläche vom Tag darunter.
  */
 const toneClasses: Record<DisplayTone, string> = {
   free: 'bg-free-solid text-on-accent',
   reserved: 'bg-reserved-solid text-ink',
   occupied: 'bg-occupied-solid text-on-accent',
   closed: 'bg-ink text-surface',
+  unknown: 'bg-surface-2 text-ink',
 };
 
-const toneGlyph: Record<Exclude<DisplayTone, 'closed'>, Glyph> = {
+const toneGlyph: Record<Exclude<DisplayTone, 'closed' | 'unknown'>, Glyph> = {
   free: 'ring',
   reserved: 'half',
   occupied: 'full',
@@ -72,10 +82,16 @@ const legendSwatch: Record<DayTrackBlockKind, string> = {
   past: 'bg-past',
 };
 
-/** Zeichen zum Status in der Größe des Worts: Ring, halb, voll; ein Schloss für geschlossen. */
+/**
+ * Zeichen zum Status in der Größe des Worts: Ring, halb, voll; ein Schloss für geschlossen, die
+ * durchgestrichene Wolke für unbekannt.
+ */
 function ToneGlyph({ tone }: { tone: DisplayTone }) {
   if (tone === 'closed') {
     return <Lock className="size-[0.62em] shrink-0" strokeWidth={2.5} aria-hidden />;
+  }
+  if (tone === 'unknown') {
+    return <CloudOff className="size-[0.62em] shrink-0" strokeWidth={2.5} aria-hidden />;
   }
   return <StatusGlyph glyph={toneGlyph[tone]} size={14} className="size-[0.62em]" />;
 }
@@ -222,8 +238,9 @@ function roomIdFrom(path: string | undefined): number | null {
  * Türanzeige (`/display/{roomId}`): ein Tablet an der Tür zeigt den Raum, seinen Status als Ampel
  * über die ganze Breite, bis wann er gilt, die nächste Buchung und den Tag. Ohne Anmeldung und
  * ohne Personendaten (eigener Endpunkt), außerhalb des Rahmens der App. Fragt alle 15 Sekunden
- * nach, dazu beim Zurückkommen und wenn das Netz wieder da ist; scheitert eine Aktualisierung,
- * bleibt der letzte Stand mit Hinweis stehen.
+ * nach, dazu beim Zurückkommen und wenn das Netz wieder da ist, im Hintergrund nicht. Scheitert
+ * eine Aktualisierung, bleibt der letzte Stand mit Hinweis stehen, solange er stimmen kann; danach
+ * heißt es „Unbekannt“.
  */
 export function DisplayPage() {
   const params = useParams();
@@ -245,9 +262,12 @@ export function DisplayPage() {
   });
 
   const roomName = room.data?.roomName;
+  const updatedAt = room.dataUpdatedAt;
+  // Nach jedem Abruf neu setzen: Der Rahmen der App (RouteAnnouncer) schreibt den Titel ohne Raum,
+  // wenn sich die Anmeldung auf dem Gerät ändert, auch nachdem der Raum schon geladen war
   useEffect(() => {
     document.title = withAppName(roomName ? `Türanzeige ${roomName}` : 'Türanzeige');
-  }, [roomName]);
+  }, [roomName, updatedAt]);
 
   const missing = id === null || (room.error instanceof ApiError && room.error.status === 404);
   if (missing) {
@@ -277,19 +297,29 @@ export function DisplayPage() {
   }
 
   const data = room.data;
-  const view = displayNow(data, now);
-  const stale = room.isRefetchError || now.getTime() - room.dataUpdatedAt > STALE_AFTER_MS;
+  const stale = room.isRefetchError || now.getTime() - updatedAt > STALE_AFTER_MS;
+  const view = stale
+    ? withoutConnection(displayNow(data, now), new Date(updatedAt), now)
+    : displayNow(data, now);
+  const unknown = view.tone === 'unknown';
+  const shift = screenShift(now);
 
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-ink">
       <BrandLine />
-      <main id="main" tabIndex={-1} className="flex flex-1 flex-col outline-none">
+      <main
+        id="main"
+        tabIndex={-1}
+        className="flex flex-1 flex-col outline-none"
+        // Die Flächen bleiben stehen, nur ihr Inhalt rückt (screenShift): kein Rand wird sichtbar
+        style={{ '--display-shift': `${shift.x}px ${shift.y}px` } as CSSProperties}
+      >
         <section
           aria-labelledby="display-room"
           data-tone={view.tone}
           className={cn(
             'flex flex-1 flex-col gap-[5vmin] pt-[max(1rem,4vmin)] pb-[max(1.25rem,5vmin)]',
-            'forced-colors:border-b-4',
+            'forced-colors:border-b-4 [&>*]:[translate:var(--display-shift)]',
             gutter,
             toneClasses[view.tone],
           )}
@@ -322,10 +352,10 @@ export function DisplayPage() {
             </p>
             {view.detail && <p className={cn('schild', scale.detail)}>{view.detail}</p>}
             {view.hint && <p className={cn('max-w-[40ch] font-medium', scale.lead)}>{view.hint}</p>}
-            {stale && (
+            {stale && !unknown && (
               <p className={cn('flex items-center gap-[0.4em] font-semibold', scale.lead)}>
                 <CloudOff className="size-[1em] shrink-0" aria-hidden />
-                Stand {timeFormat.format(room.dataUpdatedAt)}, keine Verbindung
+                Stand {timeFormat.format(updatedAt)}, keine Verbindung
               </p>
             )}
           </div>
@@ -339,6 +369,7 @@ export function DisplayPage() {
           aria-labelledby="display-today"
           className={cn(
             'flex flex-col gap-[2vmin] pt-[max(1rem,3vmin)] pb-[max(1rem,3vmin,var(--safe-bottom))]',
+            '[&>*]:[translate:var(--display-shift)]',
             gutter,
           )}
         >
@@ -346,21 +377,26 @@ export function DisplayPage() {
             <h2 id="display-today" className={cn('schild', scale.heading)}>
               Heute
             </h2>
-            <p className={scale.lead}>
-              {view.next ? (
-                <>
-                  Nächste Buchung {view.next.day && `${view.next.day} `}
-                  <span className="schild">{view.next.range}</span>
-                </>
-              ) : (
-                'Keine weiteren Buchungen'
-              )}
-            </p>
+            {/* Ohne Verbindung ist auch die nächste Buchung nicht sicher: dann steht hier nichts */}
+            {!unknown && (
+              <p className={scale.lead}>
+                {view.next ? (
+                  <>
+                    Nächste Buchung {view.next.day && `${view.next.day} `}
+                    <span className="schild">{view.next.range}</span>
+                  </>
+                ) : (
+                  'Keine weiteren Buchungen'
+                )}
+              </p>
+            )}
           </div>
           {view.day ? (
             <DisplayDayTrack day={view.day} />
           ) : (
-            <p className={cn('text-ink-2', scale.lead)}>Heute geschlossen.</p>
+            <p className={cn('text-ink-2', scale.lead)}>
+              {unknown ? 'Die Belegung ist gerade nicht bekannt.' : 'Heute geschlossen.'}
+            </p>
           )}
           {/* Legende und Marke teilen sich eine Zeile: am Tablet quer zählt jede Zeile */}
           <div className="flex flex-wrap items-center justify-between gap-x-[4vmin] gap-y-3">

@@ -61,7 +61,9 @@ function statusBlock(): Promise<HTMLElement> {
   return waitFor(() => {
     const block = screen
       .queryAllByRole('status')
-      .find((element) => /^(Frei|Reserviert|Belegt|Geschlossen)/.test(element.textContent ?? ''));
+      .find((element) =>
+        /^(Frei|Reserviert|Belegt|Geschlossen|Unbekannt)/.test(element.textContent ?? ''),
+      );
     if (!block) throw new Error('Die Anzeige zeigt noch keinen Status.');
     return block;
   });
@@ -269,6 +271,61 @@ describe('DisplayPage', () => {
     await waitFor(() => expect(status).not.toHaveTextContent('keine Verbindung'));
   });
 
+  it('sagt nach fünf Minuten ohne Verbindung „Unbekannt“ statt eines alten Status', async () => {
+    let online = false;
+    fetchMock = installFakeApi(
+      afterFirst(() => (online ? json(200, displayRoom(rooms[0]!)) : networkError())),
+    ) as FetchMock;
+    renderDisplay('/display/11');
+    expect(await statusBlock()).toHaveTextContent('Frei');
+
+    await act(() => vi.advanceTimersByTimeAsync(5 * 60_000));
+
+    const status = await statusBlock();
+    expect(status).toHaveTextContent('Unbekanntseit 10:42');
+    expect(status).toHaveTextContent('Ob der Raum frei ist, zeigt die App.');
+    expect(status).not.toHaveTextContent('Frei');
+    expect(status.closest('section')).toHaveAttribute('data-tone', 'unknown');
+    // Auch die nächste Buchung und der Tag sind ohne Verbindung nicht sicher
+    expect(screen.queryByText(/^Nächste Buchung/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Belegung heute' })).not.toBeInTheDocument();
+    expect(screen.getByText('Die Belegung ist gerade nicht bekannt.')).toBeInTheDocument();
+
+    online = true;
+    await act(() => vi.advanceTimersByTimeAsync(15_000));
+    await waitFor(() => expect(status.closest('section')).toHaveAttribute('data-tone', 'free'));
+  });
+
+  it('fragt mit Zeitlimit, damit eine hängende Verbindung die Abrufe nicht aufhält', async () => {
+    renderDisplay('/display/11');
+    await statusBlock();
+
+    expect(displayCalls(fetchMock)[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('fragt im Hintergrund nicht nach und beim Zurückkommen sofort', async () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get');
+    renderDisplay('/display/11');
+    await statusBlock();
+    expect(displayCalls(fetchMock)).toHaveLength(1);
+
+    visibility.mockReturnValue('hidden');
+    act(() => {
+      window.dispatchEvent(new Event('visibilitychange'));
+    });
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(displayCalls(fetchMock)).toHaveLength(1);
+
+    visibility.mockReturnValue('visible');
+    act(() => {
+      window.dispatchEvent(new Event('visibilitychange'));
+    });
+    await waitFor(() => expect(displayCalls(fetchMock)).toHaveLength(2));
+    await act(() => vi.advanceTimersByTimeAsync(15_000));
+    expect(displayCalls(fetchMock)).toHaveLength(3);
+    visibility.mockRestore();
+  });
+
   it('fragt beim Zurückkommen und wenn das Netz wieder da ist sofort nach', async () => {
     renderDisplay('/display/11');
     await statusBlock();
@@ -311,6 +368,27 @@ describe('DisplayPage', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/display/11');
     expect(tokenStore.get()).toBe(token);
     expect(new Headers(displayCalls(fetchMock)[0]?.[1]?.headers).has('Authorization')).toBe(false);
+  });
+
+  it('nennt den Raum im Titel wieder, wenn die Anmeldung ihn nach dem Laden überschreibt', async () => {
+    // Auf dem Gerät ist jemand angemeldet; /me antwortet erst, als die Anzeige schon steht
+    tokenStore.set(`token-${users.USER.id}`);
+    installFakeApi({
+      me: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 2_000));
+        return undefined;
+      },
+    });
+    renderApp('/display/11');
+    await statusBlock();
+    expect(document.title).toBe('Türanzeige I-1.04 Meeting – MCI Raumbuchung');
+
+    // Mit der Rolle setzt der Rahmen der App den Titel ohne Raum ...
+    await act(() => vi.advanceTimersByTimeAsync(2_500));
+    expect(document.title).toBe('Türanzeige – MCI Raumbuchung');
+    // ... die Anzeige setzt ihn beim nächsten Abruf wieder
+    await act(() => vi.advanceTimersByTimeAsync(15_000));
+    expect(document.title).toBe('Türanzeige I-1.04 Meeting – MCI Raumbuchung');
   });
 
   it('heißt in der Titeltabelle „Türanzeige“, auch wenn der Server beim Start nicht antwortet', () => {

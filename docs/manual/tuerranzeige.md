@@ -20,10 +20,14 @@ Abschnitt gehört ins Benutzer-Manual (INT-53), Teil für Admins.
 - Die Anzeige hat keine Schaltflächen. Gebucht und eingecheckt wird in der App am eigenen Gerät.
 
 Die Anzeige fragt alle 15 Sekunden beim Server nach, dazu sofort, wenn das Tablet aufwacht oder das
-WLAN zurück ist. Klappt eine Abfrage nicht, bleibt der letzte Stand stehen und darunter erscheint
-„Stand 10:42, keine Verbindung“. Gibt es den Raum nicht (falsche Nummer, Raum deaktiviert), steht
-„Diesen Raum gibt es nicht“ auf dem ganzen Bildschirm; ohne Server „Keine Verbindung zum Server“.
-Beide Meldungen verschwinden von selbst, sobald es wieder klappt.
+WLAN zurück ist; eine Abfrage, die nach 10 Sekunden keine Antwort hat, gibt sie auf. Klappt eine
+Abfrage nicht, bleibt der letzte Stand stehen und darunter erscheint „Stand 10:42, keine
+Verbindung“. Nach etwa fünf Minuten ohne Verbindung, oder sobald die angezeigte Zeit vorbei ist
+(„Frei bis 13:00“ um 13:00), zeigt die Anzeige keinen Status mehr, sondern grau „Unbekannt seit
+10:42“: Eine Tür, die stundenlang „Frei“ sagt, obwohl längst jemand eingecheckt hat, wäre schlimmer
+als keine Auskunft. Gibt es den Raum nicht (falsche Nummer, Raum deaktiviert), steht „Diesen Raum
+gibt es nicht“ auf dem ganzen Bildschirm; ohne Server beim ersten Laden „Keine Verbindung zum
+Server“. Alle diese Meldungen verschwinden von selbst, sobald es wieder klappt.
 
 ## Datenschutz
 
@@ -70,7 +74,10 @@ oder hoch fest an der Wand neben der Tür, auf Augenhöhe, mit Netzteil.
 5. Helligkeit fest einstellen (nicht automatisch), damit die Ampel auch im hellen Gang gut zu
    sehen ist, und Benachrichtigungen ausschalten („Nicht stören“), damit nichts über der Anzeige
    erscheint.
-6. Zum Schluss aus etwa drei Metern prüfen: Raumnummer, Status und Uhrzeit lesbar, der Status
+6. Gegen Einbrennen: Die Anzeige verschiebt ihren Inhalt jede Minute um 2 Pixel und ist außerhalb
+   der Öffnungszeit dunkel. Bei einem Tablet mit OLED-Bildschirm zusätzlich den Bildschirm nachts
+   ausschalten (Zeitplan im Kiosk-Browser bzw. in den Einstellungen des Geräts).
+7. Zum Schluss aus etwa drei Metern prüfen: Raumnummer, Status und Uhrzeit lesbar, der Status
    stimmt mit der App überein.
 
 ## Netz
@@ -80,9 +87,10 @@ oder hoch fest an der Wand neben der Tür, auf Augenhöhe, mit Netzteil.
   fest montierten Gerät.
 - Die Anzeige überträgt alle 15 Sekunden eine kleine Antwort (wenige Kilobyte), auch über ein
   schwaches WLAN.
-- Fällt das Netz aus, bleibt der letzte Stand mit dem Hinweis „keine Verbindung“ stehen. Nach
-  einem Neustart des Tablets öffnet ein Kiosk-Browser die Seite von selbst, wenn er so eingestellt
-  ist; im Geführten Zugriff bzw. mit Bildschirmfixierung muss jemand die Seite neu öffnen.
+- Fällt das Netz aus, bleibt der letzte Stand mit dem Hinweis „keine Verbindung“ stehen, nach
+  etwa fünf Minuten steht „Unbekannt“ da (siehe oben). Nach einem Neustart des Tablets öffnet ein
+  Kiosk-Browser die Seite von selbst, wenn er so eingestellt ist; im Geführten Zugriff bzw. mit
+  Bildschirmfixierung muss jemand die Seite neu öffnen.
 
 ## Bekannte Grenzen
 

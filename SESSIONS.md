@@ -1020,3 +1020,40 @@ und Installation als PWA in einem echten Browser.
 - Julian: Code und diesen Eintrag gegenlesen; `./mvnw verify` mit Docker laufen lassen (`DisplayIntegrationTest`); die Seite an einem echten Tablet einrichten und die Anleitung im Manual danach anpassen; pushen und PR anlegen (nach INT-22).
 - Backend-Review (Patrick, Oleksandr): öffentlichen Endpunkt bestätigen oder ändern, danach in CLAUDE.md unter „Getroffene Entscheidungen“ eintragen.
 - INT-53 übernimmt `docs/manual/tuerranzeige.md` mit Screenshots.
+
+---
+
+## 2026-10-15 · Julian · INT-43 (Prüfung der Türanzeige und Nacharbeit)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-43-kiosk-seite-turanzeige-pro-raum · **Commits/PR:** Commit „Part of INT-43: Nacharbeit aus der Prüfung“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die frisch umgesetzte Türanzeige kritisch prüfen (Kriterien aus Linear, API gegen Backend, Polling, Barrierefreiheit, Gestaltung, Datenschutz, Tests) und alles Wesentliche gleich beheben.
+
+**Gemacht:**
+- Prüfung von `git diff aj8725/int-22-…..HEAD` (Backend, Frontend, Doku) und Sichtprüfung im Browser gegen einen lokalen Ersatz mit dem Endpunkt (Chrome per Playwright, feste Uhr Montag 10:42, Europe/Vienna, sieben Bildschirmgrößen, Kontrastmodus, Token im Tab, Hintergrund, hängende Antwort, 503 über Minuten).
+- Behoben: Ohne Verbindung stand der letzte Stand beliebig lange da („Frei bis 13:00“ auch um 15:00). Neu `validUntil` je Anzeige und `withoutConnection` in `display/displayNow.ts`: Ist die angezeigte Zeit vorbei oder der Stand älter als fünf Minuten, steht „Unbekannt seit 10:42“ (durchgestrichene Wolke, `ink` auf `surface-2`), ohne nächste Buchung und ohne Tagesleiste.
+- Behoben: Ein hängender Abruf hielt alle weiteren auf (im Browser 2 Abrufe in 96 s); `api/display.ts` bricht nach 10 s ab (`AbortSignal.timeout`), danach 7 Abrufe in derselben Zeit.
+- Behoben: `SecurityConfig` erlaubt ohne Login nur noch `GET /api/v1/display/rooms/*` statt `/api/v1/display/**`; neuer Test in `DisplaySecurityTest`.
+- Behoben: Gegen Einbrennen rückt der Inhalt der beiden Flächen jede Minute um 2 px (`screenShift`, CSS-Variable `--display-shift`); die Flächen selbst stehen still, kein seitliches Scrollen.
+- Behoben: Der Titel mit dem Raum wird nach jedem Abruf neu gesetzt (vorher überschrieb `RouteAnnouncer` ihn, wenn `/me` erst nach den Daten antwortete). `laterDay` nutzt vorhandene Helfer statt eigener `Intl`-Formate.
+- Tests: `displayNow.test.ts` +11, `DisplayPage.test.tsx` +4 (Unbekannt, Zeitlimit, Pause im Hintergrund, Titel), `DisplaySecurityTest` +1. Manual (`docs/manual/tuerranzeige.md`: „Unbekannt“, Zeitlimit, Einbrennen/OLED), `docs/design/README.md`, TASKS.md (INT-43, Notiz bei INT-12) nachgezogen.
+
+**Entscheidungen:**
+- Annahmen der KI, im Review bestätigen: „Unbekannt“ nach fünf Minuten ohne Verbindung oder sobald die angezeigte Zeit abgelaufen ist; Zeitlimit 10 s pro Abruf; Pixelverschiebung 2 px pro Minute. In CLAUDE.md eingetragen: nein (keine Architektur- oder API-Entscheidung; der Matcher ist nur enger).
+- Nicht geändert, sondern als „Achtung“ in TASKS.md: Das Kriterium nennt „nur Raumname, Status, nächste Buchung“, die Seite zeigt zusätzlich Gebäude, Stockwerk und die Tagesleiste (ohne Personen). Bei der Abnahme bestätigen oder Tagesleiste und `todayBookings` entfernen.
+
+**Probleme / Erkenntnisse:**
+- TanStack Query startet keinen neuen Abruf, solange einer läuft; ohne Zeitlimit blockiert eine tote Verbindung die Anzeige, bis der Browser selbst aufgibt.
+- „Unbekannt“ kommt erst mit dem nächsten Minutentakt der Uhr, also nach fünf bis sechs Minuten.
+- Die Node-Prozesse dieses Rechners laufen in America/Los_Angeles; der Ersatz für den Endpunkt setzt `process.env.TZ` deshalb selbst auf Europe/Vienna (die Umgebungsvariable von außen greift unter Windows hier nicht).
+
+**KI-Einsatz:**
+- Wofür: Prüfung von Code und Doku, Ersatz-Endpunkt und Playwright-Skripte (außerhalb des Repos), Nacharbeit in Backend und Frontend, Tests, Doku.
+- Selbst geprüft/angepasst: Jede neue Prüfung mit einer Gegenprobe (Fehler absichtlich wieder eingebaut, Test scheitert): Titel, „Unbekannt“, Zeitlimit, Pause im Hintergrund, Matcher (404 statt 401). Den Hänger und die Pause im Hintergrund vor und nach der Änderung im Browser gezählt.
+
+**Getestet:** Frontend `npm run lint`, `npx tsc -b`, `npm test` (445 grün in 28 Dateien), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Dateien. Backend mit JDK 21: `DisplaySecurityTest` (5) und `DisplayServiceTest` (7) grün. Browser (Chrome, Playwright, lokaler Ersatz): alle Zustände bei 768×1024, 1280×800, 1024×768, 1024×600, 800×1280, 375×667, 320×568 ohne seitliches Scrollen (auch in allen Ecken der Pixelverschiebung), Kontrast aller Texte auf den Flächen ≥ 5,02:1, Statuswort 108 px hoch bzw. 128 px quer, keine Anfrage mit `Authorization`, keine Weiterleitung zum Login, keine Abrufe im Hintergrund, „Unbekannt“ auch im Kontrastmodus. Nicht getestet: `DisplayIntegrationTest` und das übrige `./mvnw verify` (Testcontainers, Docker hier nicht verfügbar), echtes Backend, echte Tablets (Kiosk-Modus, Wake Lock, OLED-Einbrennen), Safari/iOS und Firefox, Browser ohne `AbortSignal.timeout`, Screenreader (Ansage von „Unbekannt“ in der Live-Region).
+
+**Nächste Schritte:**
+- Julian: Änderungen gegenlesen; mit Docker `./mvnw verify` laufen lassen (`DisplayIntegrationTest`); an einem echten Tablet einrichten.
+- Bei der Abnahme klären, ob die Tagesleiste über das Kriterium „nur Raumname, Status, nächste Buchung“ hinaus bleiben darf; Backend-Review zum öffentlichen Endpunkt (Ratenbegrenzung, fortlaufende IDs).

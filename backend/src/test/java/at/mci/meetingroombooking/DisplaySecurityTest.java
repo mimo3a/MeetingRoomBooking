@@ -78,6 +78,14 @@ class DisplaySecurityTest {
         mvc.perform(get("/api/v1/display-admin")).andExpect(status().isUnauthorized());
     }
 
+    /** Öffentlich ist nur die Anzeige eines Raums, nicht alles, was später unter /display dazukommt. */
+    @Test
+    void otherPathsUnderDisplayStillNeedLogin() throws Exception {
+        mvc.perform(get("/api/v1/display/rooms")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/display/rooms/11/bookings")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/display/buildings/1")).andExpect(status().isUnauthorized());
+    }
+
     /** Ein mitgeschicktes, ungültiges Token lehnt der Resource Server auch hier ab; das Frontend schickt keins. */
     @Test
     void invalidTokenIsRejectedEvenOnThePublicDisplay() throws Exception {

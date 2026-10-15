@@ -1,8 +1,8 @@
 import type { DisplayRoom } from '@/api/display';
 import type { DayTrackBlock, DayTrackBlockKind } from '@/components/ui/DayTrack';
 import { timeFormat } from '@/lib/time';
-import { openingText } from '@/rooms/openingHours';
-import { blockLabel, timeRange } from '@/timeline/labels';
+import { dayName, openingText, weekIndex } from '@/rooms/openingHours';
+import { blockLabel, dayParts, timeRange } from '@/timeline/labels';
 import {
   addDays,
   blocksFor,
@@ -20,15 +20,25 @@ import {
  * Die Tagesleiste rechnet mit denselben Blöcken wie die Timeline (`blocksFor` in slots.ts).
  */
 
-/** Farbe und Wort der Anzeige: die Ampel, dazu „geschlossen“ außerhalb der Öffnungszeit. */
-export type DisplayTone = 'free' | 'reserved' | 'occupied' | 'closed';
+/**
+ * Farbe und Wort der Anzeige: die Ampel, dazu „geschlossen“ außerhalb der Öffnungszeit und
+ * „unbekannt“, wenn der letzte Stand ohne Verbindung nicht mehr gelten kann (`withoutConnection`).
+ */
+export type DisplayTone = 'free' | 'reserved' | 'occupied' | 'closed' | 'unknown';
 
 export const toneWord: Record<DisplayTone, string> = {
   free: 'Frei',
   reserved: 'Reserviert',
   occupied: 'Belegt',
   closed: 'Geschlossen',
+  unknown: 'Unbekannt',
 };
+
+/**
+ * So lange darf ein Stand ohne Verbindung stehen bleiben (mit Hinweis), danach heißt es
+ * „Unbekannt“: In fünf Minuten kann jemand gebucht oder eingecheckt haben.
+ */
+export const UNKNOWN_AFTER_MS = 5 * 60_000;
 
 export interface DisplayDay {
   blocks: DayTrackBlock[];
@@ -51,10 +61,12 @@ export interface DisplayNow {
   next: { day: string | null; range: string } | null;
   /** Belegung von heute als Tagesleiste; `null`, wenn heute geschlossen ist. */
   day: DisplayDay | null;
+  /**
+   * Bis wann die Anzeige auch ohne neuen Abruf stimmt: Ende der Buchung, Check-in-Frist, Beginn
+   * der nächsten Buchung, Schluss oder nächste Öffnung. `null`, wenn nichts bekannt ist.
+   */
+  validUntil: Date | null;
 }
-
-const weekdayName = new Intl.DateTimeFormat('de-AT', { weekday: 'long' });
-const dayMonth = new Intl.DateTimeFormat('de-AT', { day: '2-digit', month: '2-digit' });
 
 /** Tag einer späteren Buchung von `now` aus: `null` für heute, sonst „morgen“, „am Montag“, „am 23.10.“. */
 export function laterDay(date: Date, now: Date): string | null {
@@ -63,8 +75,8 @@ export function laterDay(date: Date, now: Date): string | null {
   if (isSameDay(date, addDays(today, 1))) return 'morgen';
   // Ab einer Woche wäre der Wochentag mehrdeutig, dann steht das Datum da
   return date.getTime() < addDays(today, 7).getTime()
-    ? `am ${weekdayName.format(date)}`
-    : `am ${dayMonth.format(date)}`;
+    ? `am ${dayName(weekIndex(date))}`
+    : `am ${dayParts(date).date}`;
 }
 
 const KIND_ORDER: DayTrackBlockKind[] = ['occupied', 'reserved', 'mine', 'past'];
@@ -123,15 +135,19 @@ export function displayNow(room: DisplayRoom, now: Date): DisplayNow {
 
   if (room.status === 'OCCUPIED' || room.status === 'RESERVED') {
     const reserved = room.status === 'RESERVED';
+    const deadline = reserved && room.checkinDeadline ? room.checkinDeadline : null;
+    // Nach der Frist kann eine Reservierung frei werden, nach dem Ende jede Buchung
+    const ends = [deadline, room.currentEnd]
+      .filter((value): value is string => value !== null)
+      .map((value) => new Date(value))
+      .sort((a, b) => a.getTime() - b.getTime());
     return {
       tone: reserved ? 'reserved' : 'occupied',
       detail: room.currentEnd ? `bis ${at(room.currentEnd)}` : null,
-      hint:
-        reserved && room.checkinDeadline
-          ? `Check-in bis ${at(room.checkinDeadline)}, sonst wird der Raum frei.`
-          : null,
+      hint: deadline ? `Check-in bis ${at(deadline)}, sonst wird der Raum frei.` : null,
       next: nextText,
       day,
+      validUntil: ends[0] ?? null,
     };
   }
 
@@ -142,6 +158,7 @@ export function displayNow(room: DisplayRoom, now: Date): DisplayNow {
       hint: null,
       next: nextText,
       day,
+      validUntil: room.nextOpening ? new Date(room.nextOpening) : null,
     };
   }
 
@@ -153,5 +170,37 @@ export function displayNow(room: DisplayRoom, now: Date): DisplayNow {
     hint: null,
     next: nextText,
     day,
+    validUntil: until,
   };
+}
+
+/**
+ * Die Anzeige, wenn die letzte Aktualisierung gescheitert ist (`updatedAt`: letzter gelungener
+ * Abruf). Der letzte Stand bleibt stehen, solange er stimmen kann; die Seite sagt dazu, von wann er
+ * ist. Ist die Zeit abgelaufen, bis zu der er galt („Frei bis 13:00“ um 13:05), oder ist er älter
+ * als fünf Minuten, behauptet die Tür keinen Status mehr: „Unbekannt“, ohne nächste Buchung und
+ * ohne Tagesleiste.
+ */
+export function withoutConnection(view: DisplayNow, updatedAt: Date, now: Date): DisplayNow {
+  const time = now.getTime();
+  const expired = view.validUntil !== null && time >= view.validUntil.getTime();
+  if (!expired && time - updatedAt.getTime() < UNKNOWN_AFTER_MS) return view;
+  return {
+    tone: 'unknown',
+    detail: `seit ${timeFormat.format(updatedAt)}`,
+    hint: 'Keine Verbindung zum Server. Ob der Raum frei ist, zeigt die App.',
+    next: null,
+    day: null,
+    validUntil: null,
+  };
+}
+
+/**
+ * Gegen Einbrennen (OLED) und Nachbilder: Die Anzeige steht stundenlang still. Jede Minute rückt
+ * der Inhalt deshalb um 2 px auf einen anderen Platz in einem Raster von 3 × 3; das fällt aus der
+ * Nähe nicht auf und ist ein Sprung, keine Bewegung.
+ */
+export function screenShift(now: Date): { x: number; y: number } {
+  const step = Math.floor(now.getTime() / 60_000) % 9;
+  return { x: ((step % 3) - 1) * 2, y: (Math.floor(step / 3) - 1) * 2 };
 }

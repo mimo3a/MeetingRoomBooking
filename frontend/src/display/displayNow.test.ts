@@ -1,5 +1,5 @@
 import type { DisplayBooking, DisplayRoom } from '@/api/display';
-import { displayNow, laterDay } from '@/display/displayNow';
+import { displayNow, laterDay, screenShift, withoutConnection } from '@/display/displayNow';
 
 /** Mittwoch, 14. Oktober 2026 (Tests laufen in Europe/Vienna) */
 function at(hours: number, minutes = 0, day = 14): Date {
@@ -162,6 +162,92 @@ describe('displayNow', () => {
       { from: 780, to: 840, kind: 'reserved', label: 'Reserviert 13:00 bis 14:00' },
     ]);
     expect(view.day?.kinds).toEqual(['occupied', 'reserved', 'past']);
+  });
+
+  it.each<[string, Partial<DisplayRoom>, Date, Date | null]>([
+    ['frei bis zur nächsten Buchung', { nextStart: iso(13), nextEnd: iso(14) }, at(10, 42), at(13)],
+    ['frei bis zum Schluss', {}, at(10, 42), at(22)],
+    [
+      'reserviert bis zur Check-in-Frist, nicht bis zum Ende',
+      {
+        status: 'RESERVED',
+        currentStart: iso(10, 30),
+        currentEnd: iso(11, 30),
+        checkinDeadline: iso(10, 35),
+      },
+      at(10, 32),
+      at(10, 35),
+    ],
+    [
+      'belegt bis zum Ende',
+      { status: 'OCCUPIED', currentStart: iso(9), currentEnd: iso(12) },
+      at(10, 42),
+      at(12),
+    ],
+    ['geschlossen bis zur nächsten Öffnung', {}, at(22, 30), at(7, 0, 15)],
+    ['geschlossen ohne bekannte Öffnung', { openToday: null, nextOpening: null }, at(12), null],
+  ])('weiß, bis wann die Anzeige stimmt (%s)', (_, changes, now, until) => {
+    expect(displayNow(room(changes), now).validUntil).toEqual(until);
+  });
+});
+
+describe('withoutConnection', () => {
+  const free = room({ nextStart: iso(13), nextEnd: iso(14) });
+
+  it('lässt den letzten Stand stehen, solange er stimmen kann', () => {
+    const view = displayNow(free, at(10, 46));
+
+    expect(withoutConnection(view, at(10, 42), at(10, 46))).toBe(view);
+  });
+
+  it('sagt nach fünf Minuten ohne Verbindung „Unbekannt“ statt „Frei“', () => {
+    const view = withoutConnection(displayNow(free, at(10, 47)), at(10, 42), at(10, 47));
+
+    expect(view.tone).toBe('unknown');
+    expect(view.detail).toBe('seit 10:42');
+    expect(view.hint).toBe('Keine Verbindung zum Server. Ob der Raum frei ist, zeigt die App.');
+    // Weder die nächste Buchung noch der Tag sind ohne Verbindung sicher
+    expect(view.next).toBeNull();
+    expect(view.day).toBeNull();
+  });
+
+  it('sagt „Unbekannt“, sobald die Zeit abgelaufen ist, bis zu der der Stand galt', () => {
+    // „Frei bis 13:00“, zuletzt um 12:58 abgerufen: um 13:00 kann schon jemand drin sein
+    const view = withoutConnection(displayNow(free, at(13)), at(12, 58), at(13));
+
+    expect(view.tone).toBe('unknown');
+    expect(view.detail).toBe('seit 12:58');
+  });
+
+  it('nimmt eine Reservierung nach der Check-in-Frist nicht mehr als sicher', () => {
+    const reserved = room({
+      status: 'RESERVED',
+      currentStart: iso(10, 30),
+      currentEnd: iso(11, 30),
+      checkinDeadline: iso(10, 35),
+    });
+
+    expect(withoutConnection(displayNow(reserved, at(10, 34)), at(10, 32), at(10, 34)).tone).toBe(
+      'reserved',
+    );
+    expect(withoutConnection(displayNow(reserved, at(10, 35)), at(10, 32), at(10, 35)).tone).toBe(
+      'unknown',
+    );
+  });
+});
+
+describe('screenShift', () => {
+  it('rückt den Inhalt jede Minute um 2 px auf einen von neun Plätzen', () => {
+    const places = Array.from({ length: 9 }, (_, minute) => screenShift(at(10, minute)));
+
+    expect(new Set(places.map(({ x, y }) => `${x},${y}`)).size).toBe(9);
+    for (const { x, y } of places) {
+      expect([-2, 0, 2]).toContain(x);
+      expect([-2, 0, 2]).toContain(y);
+    }
+    // Innerhalb einer Minute bleibt er stehen, nach neun Minuten ist er wieder am selben Platz
+    expect(screenShift(new Date(at(10, 3).getTime() + 59_000))).toEqual(places[3]);
+    expect(screenShift(at(10, 9))).toEqual(places[0]);
   });
 });
 

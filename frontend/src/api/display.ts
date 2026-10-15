@@ -41,9 +41,20 @@ export interface DisplayRoom {
 }
 
 /**
+ * So lange darf ein Abruf dauern. Eine hängende Verbindung (WLAN weg, Captive Portal) hielte sonst
+ * alle weiteren Abrufe auf: TanStack Query startet keinen neuen, solange einer läuft.
+ */
+export const DISPLAY_TIMEOUT_MS = 10_000;
+
+/**
  * Türanzeige eines Raums. Geht ohne Token hinaus: Die Seite läuft auf einem Tablet ohne Anmeldung,
- * und ein 401 darf dort niemanden abmelden oder zum Login schicken.
+ * und ein 401 darf dort niemanden abmelden oder zum Login schicken. Nach `DISPLAY_TIMEOUT_MS`
+ * scheitert der Abruf wie ohne Netz; Browser ohne `AbortSignal.timeout` warten wie bisher.
  */
 export function fetchDisplayRoom(roomId: number): Promise<DisplayRoom> {
-  return apiFetch<DisplayRoom>(`/display/rooms/${roomId}`, {}, { auth: false });
+  return apiFetch<DisplayRoom>(
+    `/display/rooms/${roomId}`,
+    { signal: AbortSignal.timeout?.(DISPLAY_TIMEOUT_MS) },
+    { auth: false },
+  );
 }
