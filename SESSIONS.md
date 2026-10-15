@@ -1152,7 +1152,7 @@ und Installation als PWA in einem echten Browser.
 
 ## 2026-10-15 · Julian · INT-45 (Playwright-E2E-Tests mit axe-core)
 
-**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-45-playwright-e2e-tests-mit-axe-core-fur-die-hauptflusse · **Commits/PR:** „Fixes INT-45“, kein PR (nicht gepusht)
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-45-playwright-e2e-tests-mit-axe-core-fur-die-hauptflusse · **Commits/PR:** „Part of INT-45“ (vor dem Push von „Fixes“ umbenannt), kein PR
 **KI:** Claude Code (Opus 5.5)
 
 **Ziel:** Playwright mit axe-core einrichten; Hauptflüsse (Anmelden, Raum suchen, buchen, einchecken, auschecken; Admin legt Raum an; Studierende sehen nur freigegebene Räume) und axe auf allen Hauptseiten, Testdaten aus dem Seed, Lauf in der CI gegen Docker Compose.
@@ -1187,3 +1187,38 @@ und Installation als PWA in einem echten Browser.
 - Julian: nach dem Neustart `docker compose up -d --build` und `npm run e2e`; danach den Workflow auf dem Spiegel einmal von Hand starten; pushen und PR.
 - Im Team (INT-9): automatischer Start der E2E-Tests, Gitea Actions oder GitHub-Spiegel.
 - Später: `fixme` entfernen, wenn INT-24/INT-27 und INT-31/INT-32/INT-26 fertig sind.
+
+---
+
+## 2026-10-15 · Julian · INT-45 (Prüfung und Nacharbeit)
+
+**Dauer:** ca. 1 h · **Branch:** aj8725/int-45-playwright-e2e-tests-mit-axe-core-fur-die-hauptflusse · **Commits/PR:** „Part of INT-45: Nacharbeit aus der Prüfung“, kein PR (nicht gepusht)
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** INT-45 kritisch gegen die Akzeptanzkriterien, das Backend (Seed, Endpunkte, Rechte) und die Teamregeln prüfen und Befunde beheben.
+
+**Gemacht:**
+- Kriterien geprüft: Playwright mit axe eingerichtet (erfüllt); Abläufe teilweise (Suchen und Buchungsdialog laufen, Buchen/Einchecken/Auschecken nur als `fixme`, Backend fehlt); axe ohne Verstöße, scheitert bei Verstoß (erfüllt, mit einer Probe nachgewiesen); CI gegen Compose eingerichtet, nie gelaufen; Testdaten aus dem Seed (erfüllt).
+- Abgeglichen mit dem Backend: Antworten von Login, Raumsuche (`size` ≤ 100), `GET /admin/rooms` (Liste), `DELETE /admin/rooms/{id}` (204), 404 für gesperrte Räume, eindeutiger Raumname je Stockwerk auch für deaktivierte Räume, kein Login-Limit, Seed-Buchungen relativ zu „heute“ in Wien. Versionen `actions/checkout@v7`, `setup-node@v7`, `upload-artifact@v7` gibt es; `e2e.yml` ist gültiges YAML.
+- Behoben: Ablauf Buchen/Einchecken/Auschecken in eigenem Raum (II-1.09 Teamraum) statt I-2.01, sonst hätte er nach dem Einschalten die parallelen Tests gestört; toter Parameter `pinClock` entfernt; Rolle im Header genau geprüft (für den Admin war die Prüfung durch den Namen „Admin Demo“ immer wahr); neuer Raum im Admin-Test ausdrücklich nicht für Studierende; Studierende: Verwaltung in Oberfläche und API gesperrt (403); axe zusätzlich auf „Kein Zugriff“, Räume bei 768 px, Anmeldung, Meine Buchungen und Verwaltung bei 375 px; Kommentar zu den Öffnungszeiten des Seeds korrigiert. `e2e.yml` startet vorerst auch bei Push auf Branches mit `int-45` im Namen: `workflow_dispatch` bietet GitHub erst an, wenn die Datei auf `main` liegt, sonst ginge der erste Lauf, den die bisherige Doku vor dem Merge vorsah, gar nicht.
+- README-Tabelle, TASKS.md (INT-45, Notizen bei INT-5 und INT-11) nachgezogen.
+
+**Entscheidungen:**
+- Raum für den späteren Buchungsablauf: II-1.09 Teamraum (offen, im Seed ohne Buchungen) – Annahme der KI. In CLAUDE.md eingetragen: nein.
+- Zusätzlicher `push`-Auslöser in `e2e.yml`, eng auf Branches von INT-45 begrenzt, bis INT-9 entscheidet – Annahme der KI. In CLAUDE.md eingetragen: nein.
+- Commit 677cb4a („Fixes INT-45“) vor dem Push in „Part of INT-45“ umbenannt (Julian, 15.10.).
+
+**Probleme / Erkenntnisse:**
+- „Fixes INT-45“ widerspricht CLAUDE.md, solange zwei Kriterien offen sind; Linear würde die Story beim Merge schließen.
+- Der Spiegel braucht für Workflow-Dateien ein Token mit Scope `workflow`; ob `GH_PUSH_TOKEN` ihn hat, ist unbekannt (Notiz bei INT-5).
+- Lena hat im Seed schon zwei künftige Buchungen bei einem Limit von zwei; der Buchungsablauf braucht beim Einschalten eventuell ein anderes Konto (je nachdem, wie INT-24 „parallel“ zählt).
+- Ein erster Versuch mit `vite preview` auf Port 5194 traf einen fremden, schon laufenden Server einer anderen Arbeitskopie (andere App-Version, 10 Fehler); verworfen und auf Port 5197 wiederholt. Die Tests haben dort nichts angelegt (der Admin-Test scheiterte vor dem Anlegen).
+
+**KI-Einsatz:**
+- Wofür: Prüfung von Code, Workflow und Doku gegen Backend und Kriterien, Nacharbeit, Testläufe.
+- Selbst geprüft/angepasst: noch offen – Julian liest die Änderungen vor dem Push gegen.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (521 grün), `npm run build`, `npm run check:contrast`, Prettier der geänderten Dateien. E2E mit Chrome gegen den API-Ersatz (Port 8193): Vite-Server 26 grün, 3 `fixme`; `--repeat-each=3` 78 von 78; `CI=true` (ein Worker) 26 grün; Produktionsbuild über `vite preview` 26 grün. Nicht getestet: Docker Compose mit echtem Backend und PostgreSQL, der GitHub-Workflow, das Chromium von Playwright, Firefox, WebKit, echte Handys, die `fixme`-Schritte.
+
+**Nächste Schritte:**
+- Julian: Commit-Schlüsselwort von 677cb4a klären, Token-Scope des Spiegels prüfen lassen (Maksym), nach dem Neustart gegen Docker Compose laufen lassen, dann pushen und PR.

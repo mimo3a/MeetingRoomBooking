@@ -17,7 +17,8 @@ test.describe('Anmeldung über das Formular', () => {
       await signInWithForm(page, user);
 
       const header = page.getByRole('banner');
-      await expect(header).toContainText(roleLabel);
+      // Genau das Wort der Rolle: „Admin“ stünde sonst auch im Namen „Admin Demo“
+      await expect(header.getByText(roleLabel, { exact: true })).toBeVisible();
       await expect(
         page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link'),
       ).toHaveText(nav);

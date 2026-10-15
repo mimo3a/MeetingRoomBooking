@@ -1,11 +1,17 @@
 name: E2E-Tests (Playwright, axe)
 
 # Startet den ganzen Stack mit Docker Compose (Profil dev, Demo-Daten aus dem Seed) und lässt die
-# Playwright-Tests mit axe-core dagegen laufen (INT-45). Vorerst nur von Hand: Actions → „E2E-Tests
-# (Playwright, axe)“ → „Run workflow“. Ob die Tests automatisch laufen (z. B. bei jedem Pull
-# Request) und ob in Gitea oder hier auf dem GitHub-Spiegel, entscheidet das Team mit INT-9.
+# Playwright-Tests mit axe-core dagegen laufen (INT-45). Von Hand: Actions → „E2E-Tests
+# (Playwright, axe)“ → „Run workflow“; das bietet GitHub erst an, wenn diese Datei auf main liegt.
+# Damit der erste Lauf schon vor dem Merge möglich ist, startet er vorerst auch bei jedem Push auf
+# einen Branch von INT-45 (der Spiegel holt Gitea alle 15 Minuten). Ob die Tests automatisch laufen
+# (z. B. bei jedem Pull Request) und ob in Gitea oder hier auf dem GitHub-Spiegel, entscheidet das
+# Team mit INT-9; dann den `push`-Auslöser ersetzen.
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - "**int-45**"
 
 concurrency:
   group: e2e-${{ github.ref }}

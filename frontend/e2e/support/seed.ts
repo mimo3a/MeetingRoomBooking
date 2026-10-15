@@ -85,6 +85,13 @@ export const seedRooms: SeedRoom[] = [
  */
 export const bookingRoom = seedRoom('I-2.01 Konferenz');
 
+/**
+ * Raum für „buchen → einchecken → auschecken“: offen (Check-in per Schaltfläche), im Seed ohne
+ * Buchungen. Bewusst nicht `bookingRoom`: Die anderen Tests brauchen dort „Jetzt buchen“ und laufen
+ * parallel; eine laufende Buchung aus diesem Ablauf machte den Raum für sie „reserviert“.
+ */
+export const flowRoom = seedRoom('II-1.09 Teamraum');
+
 /** Seed-Raum, den Studierende nicht sehen dürfen (`studentBookable = false`). */
 export const staffOnlyRoom = seedRoom('I-1.04 Meeting');
 

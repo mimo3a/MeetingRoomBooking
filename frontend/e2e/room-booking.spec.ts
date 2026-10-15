@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { roomIdFor } from './support/api';
 import { signIn, signInWithForm } from './support/auth';
 import { pinClockToNextWeekday } from './support/clock';
-import { bookingRoom, seedRoom, seedUsers } from './support/seed';
+import { bookingRoom, flowRoom, seedRoom, seedUsers } from './support/seed';
 
 /**
  * Hauptfluss „Login → Raum suchen → buchen → einchecken → auschecken“ als Mitarbeiterin (Lena).
@@ -97,8 +97,13 @@ test.describe('Raum suchen und buchen', () => {
 
 /**
  * Buchen, Einchecken und Auschecken bauen aufeinander auf (dieselbe Buchung) und laufen deshalb
- * nacheinander. Sie warten auf das Backend; `.fixme` entfernen, sobald die genannten Stories da
- * sind. Die Uhr bleibt hier echt: Einchecken geht nur, wenn die Buchung auf dem Server begonnen hat.
+ * nacheinander, in einem eigenen Raum (`flowRoom`): Die anderen Tests (auch a11y.spec.ts) laufen
+ * parallel und brauchen „Jetzt buchen“ in `bookingRoom`. Die drei warten auf das Backend;
+ * `.fixme` entfernen, sobald die genannten Stories da sind. Beim Einschalten klären:
+ * - Die Uhr bleibt hier echt: Einchecken geht nur, wenn die Buchung auf dem Server begonnen hat,
+ *   und „Jetzt buchen“ nur in der Öffnungszeit (abends, nachts, sonntags wäre der Ablauf rot).
+ * - Lena hat im Seed schon zwei künftige Buchungen, `booking.max-parallel-per-user` ist 2. Zählt
+ *   INT-24 alle künftigen Buchungen statt nur überlappender, braucht der Ablauf ein anderes Konto.
  */
 test.describe.serial('Buchen, Einchecken, Auschecken', () => {
   test.fixme(
@@ -111,13 +116,14 @@ test.describe.serial('Buchen, Einchecken, Auschecken', () => {
       },
     },
     async ({ page }) => {
-      await openBookingRoom(page, { pinClock: false });
+      await signIn(page, seedUsers.user);
+      await openFlowRoom(page);
       await page.getByRole('button', { name: 'Jetzt buchen' }).click();
       const sheet = page.getByRole('dialog', { name: 'Raum buchen' });
       await sheet.getByRole('button', { name: 'Buchen', exact: true }).click();
       await expect(page.getByText('Buchung bestätigt')).toBeVisible();
       await page.getByRole('link', { name: 'Meine Buchungen' }).click();
-      await expect(page.getByRole('main')).toContainText(bookingRoom.name);
+      await expect(page.getByRole('main')).toContainText(flowRoom.name);
     },
   );
 
@@ -134,7 +140,7 @@ test.describe.serial('Buchen, Einchecken, Auschecken', () => {
       await signIn(page, seedUsers.user);
       await page.goto('/buchungen');
       const booking = page.getByRole('main').getByRole('listitem').filter({
-        hasText: bookingRoom.name,
+        hasText: flowRoom.name,
       });
       await booking.getByRole('button', { name: 'Einchecken' }).click();
       await expect(booking).toContainText('Belegt');
@@ -154,22 +160,20 @@ test.describe.serial('Buchen, Einchecken, Auschecken', () => {
       await signIn(page, seedUsers.user);
       await page.goto('/buchungen');
       const booking = page.getByRole('main').getByRole('listitem').filter({
-        hasText: bookingRoom.name,
+        hasText: flowRoom.name,
       });
       await booking.getByRole('button', { name: 'Auschecken' }).click();
-      await openBookingRoom(page, { pinClock: false });
+      await openFlowRoom(page);
       await expect(page.getByRole('main')).toContainText('Frei');
     },
   );
 });
 
-/** Raumseite des Buchungsraums als Mitarbeiterin, ohne Formular; auf Wunsch mit angehaltener Uhr. */
-async function openBookingRoom(page: Page, { pinClock }: { pinClock: boolean }): Promise<void> {
-  if (pinClock) await pinClockToNextWeekday(page);
-  await signIn(page, seedUsers.user);
-  const id = await roomIdFor(page.request, seedUsers.user, bookingRoom.name);
+/** Raumseite des Raums für den Buchungsablauf; die Seite ist schon angemeldet (`signIn`). */
+async function openFlowRoom(page: Page): Promise<void> {
+  const id = await roomIdFor(page.request, seedUsers.user, flowRoom.name);
   await page.goto(`/raeume/${id}`);
-  await expect(page.getByRole('heading', { level: 1, name: bookingRoom.name })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: flowRoom.name })).toBeVisible();
 }
 
 async function expectBookingSheet(page: Page, from: string, to: string): Promise<void> {

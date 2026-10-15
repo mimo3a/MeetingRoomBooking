@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { adminRooms, roomIdFor } from './support/api';
-import { signIn } from './support/auth';
+import { apiToken, authHeaders, signIn } from './support/auth';
 import { seedRooms, seedUsers, staffOnlyRoom, studentRoom } from './support/seed';
 
 /**
@@ -67,5 +67,15 @@ test.describe('Studierende sehen nur freigegebene Räume', () => {
     const allowed = await roomIdFor(request, seedUsers.student, studentRoom.name);
     await page.goto(`/raeume/${allowed}`);
     await expect(page.getByRole('heading', { level: 1, name: studentRoom.name })).toBeVisible();
+  });
+
+  test('Verwaltung: in der Oberfläche und in der API gesperrt', async ({ page, request }) => {
+    await page.goto('/verwaltung');
+    await expect(page.getByRole('heading', { level: 1, name: 'Kein Zugriff' })).toBeVisible();
+
+    // Die Raumliste der Verwaltung enthielte alle Räume, auch die gesperrten
+    const token = await apiToken(request, seedUsers.student);
+    const response = await request.get('/api/v1/admin/rooms', { headers: authHeaders(token) });
+    expect(response.status(), 'GET /admin/rooms als Studentin').toBe(403);
   });
 });

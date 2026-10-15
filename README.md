@@ -10,7 +10,7 @@ Scope, Entscheidungen und Technik stehen in [CLAUDE.md](CLAUDE.md).
 | `backend/` | Spring Boot (Java 21, Maven), REST-API unter `/api/v1` |
 | `frontend/` | React + TypeScript + Vite, PWA |
 | `docs/` | Analyse, ADRs (`docs/adr/`), Bericht und Manual |
-| `.github/workflows/` | Spiegel Gitea → GitHub (für die Linear-Anbindung), E2E-Tests gegen Docker Compose (von Hand starten) |
+| `.github/workflows/` | Spiegel Gitea → GitHub (für die Linear-Anbindung), E2E-Tests gegen Docker Compose (von Hand, vorerst auch bei Push auf Branches von INT-45) |
 | `.env.example` | alle Umgebungsvariablen mit Erklärung |
 | `CLAUDE.md` | Projektkontext, einzige Quelle der Wahrheit |
 | `TASKS.md` / `SESSIONS.md` | Stand pro Story / Protokoll der Arbeitssitzungen |
@@ -116,10 +116,10 @@ Wer kein Chrome hat: einmal `npx playwright install chromium`, dann mit `E2E_BRO
 | Datei | Was geprüft wird |
 |---|---|
 | `login.spec.ts` | Anmelden über das Formular für Admin, Mitarbeitende und Studierende, Bereiche je Rolle, Abmelden, falsches Passwort |
-| `room-booking.spec.ts` | Raum mit Filtern suchen, Raumseite, „Jetzt buchen“ und „Zeit wählen“ öffnen den Buchungsdialog vorausgefüllt. Buchen, Einchecken und Auschecken stehen als `test.fixme` bereit, bis es die Buchungs-API gibt (INT-24, INT-26, INT-27, INT-31, INT-32) |
+| `room-booking.spec.ts` | Raum mit Filtern suchen, Raumseite, „Jetzt buchen“ und „Zeit wählen“ öffnen den Buchungsdialog vorausgefüllt. Buchen, Einchecken und Auschecken stehen als `test.fixme` bereit (in einem eigenen Raum), bis es die Buchungs-API gibt (INT-24, INT-26, INT-27, INT-31, INT-32) |
 | `admin-room.spec.ts` | Admin legt in der Verwaltung einen Raum an, er steht in der Raumliste, danach deaktiviert er ihn |
-| `student-rooms.spec.ts` | Studierende sehen nur Räume mit Student-Flag: Liste, Belegung, direkter Link |
-| `a11y.spec.ts` | axe auf Anmeldung, Räume (Liste und Belegung), Raumseite mit Buchungsdialog, Meine Buchungen, Verwaltung (Gebäude & Räume mit offenem Raumformular, Tags), Statistik, „Seite nicht gefunden“; Räume und Raumseite zusätzlich bei 375 px |
+| `student-rooms.spec.ts` | Studierende sehen nur Räume mit Student-Flag: Liste, Belegung, direkter Link; die Verwaltung ist für sie gesperrt (Oberfläche und API) |
+| `a11y.spec.ts` | axe auf Anmeldung, Räume (Liste und Belegung), Raumseite mit Buchungsdialog, Meine Buchungen, Verwaltung (Gebäude & Räume mit offenem Raumformular, Tags), Statistik, „Seite nicht gefunden“, „Kein Zugriff“ (Studierende in der Verwaltung); Räume zusätzlich bei 768 px, Anmeldung, Räume, Raumseite, Meine Buchungen und Verwaltung zusätzlich bei 375 px |
 
 Gut zu wissen:
 
@@ -131,8 +131,9 @@ Gut zu wissen:
 - Einige Tests halten die Uhr im Browser auf dem nächsten Werktag um 09:50 an, damit die
   Öffnungszeiten passen und „Jetzt buchen“ zu jeder Tageszeit geht (`e2e/support/clock.ts`).
 - In der CI: auf dem GitHub-Spiegel unter Actions den Workflow „E2E-Tests (Playwright, axe)“ von
-  Hand starten. Er startet den Stack mit Docker Compose, lässt die Tests mit Chromium laufen und
-  legt den HTML-Report als Artefakt `playwright-report` ab.
+  Hand starten (GitHub bietet das erst an, wenn `e2e.yml` auf `main` liegt; bis dahin startet er bei
+  jedem Push auf einen Branch mit `int-45` im Namen). Er startet den Stack mit Docker Compose, lässt
+  die Tests mit Chromium laufen und legt den HTML-Report als Artefakt `playwright-report` ab.
 
 ## Konfiguration
 

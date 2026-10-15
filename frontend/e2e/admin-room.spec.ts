@@ -39,6 +39,12 @@ test.describe('Verwaltung', () => {
     await expect(sheet.getByLabel('Stockwerk', { exact: true })).toHaveValue(/\d+/);
     await sheet.getByLabel('Plätze', { exact: true }).fill('4');
     await sheet.getByRole('radio', { name: 'Offen' }).check();
+    // Nicht für Studierende: student-rooms.spec.ts läuft parallel und gleicht die Liste der
+    // Studentin mit der Verwaltung ab; ein freigegebener Raum, der dazwischen deaktiviert wird,
+    // ließe den Abgleich scheitern
+    await expect(
+      sheet.getByRole('checkbox', { name: 'Für Studierende buchbar' }),
+    ).not.toBeChecked();
     await sheet.getByRole('button', { name: 'Speichern' }).click();
 
     await expect(sheet).toBeHidden();

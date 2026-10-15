@@ -13,10 +13,11 @@ export interface PinnedTime {
 /**
  * Hält die Uhr im Browser auf dem nächsten Werktag (Montag bis Freitag) nach heute um 09:50 Uhr
  * Wiener Zeit an. „Jetzt buchen“ hängt an der Öffnungszeit (Seed: Montag bis Freitag 07:00 bis
- * 22:00); ohne feste Uhr wäre der Test abends, nachts und am Sonntag rot. Nur `Date` steht still,
- * Timer laufen weiter (Polling, Animationen). Der Server rechnet weiter mit seiner echten Zeit: Der
- * Status „frei“ kommt also von jetzt, Belegung und Öffnungszeiten vom angehaltenen Tag. Für den
- * Raum aus `bookingRoom` passt beides, er hat im Seed keine kommenden Buchungen.
+ * 22:00, Samstag 08:00 bis 18:00, Sonntag zu); ohne feste Uhr wäre der Test abends, nachts und am
+ * Sonntag rot. Nur `Date` steht still, Timer laufen weiter (Polling, Animationen). Der Server
+ * rechnet weiter mit seiner echten Zeit: Der Status „frei“ kommt also von jetzt, Belegung und
+ * Öffnungszeiten vom angehaltenen Tag. Für den Raum aus `bookingRoom` passt beides, er hat im Seed
+ * keine kommenden Buchungen.
  */
 export async function pinClockToNextWeekday(page: Page): Promise<PinnedTime> {
   const today = viennaDate(new Date());
