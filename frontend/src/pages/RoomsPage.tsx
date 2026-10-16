@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { ToggleButton } from '@/components/ui/ToggleButton';
 import { cn } from '@/lib/cn';
 import { useMediaQuery } from '@/lib/useMediaQuery';
+import { isoDate } from '@/lib/zone';
 import { RoomCardSkeleton } from '@/rooms/RoomCard';
 import { RoomFilterForm } from '@/rooms/RoomFilterForm';
 import { RoomGroups } from '@/rooms/RoomGroups';
@@ -22,7 +23,6 @@ import {
   parseFilters,
   timeWindow,
   toApiQuery,
-  todayIso,
   toSearchParams,
   type RoomFilters,
 } from '@/rooms/roomFilters';
@@ -268,7 +268,7 @@ export function RoomsPage() {
                 <Suspense fallback={scheduleSkeleton}>
                   <BuildingSchedule
                     building={scheduleBuilding}
-                    date={filters.date || todayIso()}
+                    date={filters.date || isoDate(new Date())}
                     roomIds={scheduleRoomIds}
                     waiting={scheduleWaiting}
                   />

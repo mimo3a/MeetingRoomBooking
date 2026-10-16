@@ -4,18 +4,13 @@ import type {
   RoomTimeline,
   TimelineBooking,
 } from '@/api/timeline';
+import { addDays, isoDate, parseIsoDate } from '@/lib/zone';
 import { longDay } from '@/timeline/labels';
-import {
-  addDays,
-  isoDate,
-  parseIsoDate,
-  type TimelineBookingInput,
-  type TimelineRowInput,
-} from '@/timeline/slots';
+import type { TimelineBookingInput, TimelineRowInput } from '@/timeline/slots';
 
 /*
  * Antworten der Timeline-API als Zeilen für die Komponente. Die API liefert Zeitpunkte in UTC; hier
- * werden sie zu Date-Objekten, gerechnet wird danach in Ortszeit (slots.ts).
+ * werden sie zu Date-Objekten, gerechnet wird danach in Wiener Zeit (slots.ts, lib/zone.ts).
  */
 
 function toBookings(bookings: TimelineBooking[]): TimelineBookingInput[] {

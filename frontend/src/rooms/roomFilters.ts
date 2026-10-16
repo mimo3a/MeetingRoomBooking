@@ -1,11 +1,14 @@
+import { atClockTime, parseIsoDate } from '@/lib/zone';
+
 /**
  * Filter der Raumliste. Sie stehen vollständig in der URL (`?gebaeude=1&plaetze=8&tags=1,3`), damit
  * eine Suche als Link teilbar ist und Zurück/Vor im Browser funktioniert. Datum und Uhrzeiten sind
- * Ortszeit des Geräts; erst für die API werden daraus UTC-Zeitpunkte.
+ * Wiener Zeit (wie die Öffnungszeiten), auch auf Geräten in einer anderen Zone; erst für die API
+ * werden daraus UTC-Zeitpunkte.
  */
 export interface RoomFilters {
   buildingId: number | null;
-  /** `JJJJ-MM-TT`; leer = heute. */
+  /** `JJJJ-MM-TT` (Kalendertag in Wien); leer = heute. */
   date: string;
   /** `HH:MM`; leer = kein Zeitfenster. */
   from: string;
@@ -76,13 +79,6 @@ export type TimeWindow =
   | { kind: 'invalid' }
   | { kind: 'valid'; from: Date; to: Date };
 
-/** Heutiges Datum in Ortszeit als `JJJJ-MM-TT`. */
-export function todayIso(now = new Date()): string {
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${now.getFullYear()}-${month}-${day}`;
-}
-
 /**
  * Zeitfenster aus Datum, Von und Bis. Die API verlangt Beginn und Ende gemeinsam und Ende nach
  * Beginn; alles andere wird gar nicht erst gesendet.
@@ -90,10 +86,10 @@ export function todayIso(now = new Date()): string {
 export function timeWindow(filters: RoomFilters, now = new Date()): TimeWindow {
   if (!filters.from && !filters.to) return { kind: 'none' };
   if (!filters.from || !filters.to) return { kind: 'incomplete' };
-  const date = filters.date || todayIso(now);
-  const from = new Date(`${date}T${filters.from}:00`);
-  const to = new Date(`${date}T${filters.to}:00`);
-  if (to <= from) return { kind: 'invalid' };
+  const day = filters.date ? parseIsoDate(filters.date) : now;
+  const from = atClockTime(day, filters.from);
+  const to = atClockTime(day, filters.to);
+  if (!from || !to || to <= from) return { kind: 'invalid' };
   return { kind: 'valid', from, to };
 }
 

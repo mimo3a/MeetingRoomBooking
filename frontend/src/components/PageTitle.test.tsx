@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { PageTitle, Today } from '@/components/PageTitle';
+import { viennaTime } from '@/lib/zone';
 
 describe('PageTitle', () => {
   it('setzt genau eine Hauptüberschrift mit dem Titel', () => {
@@ -107,7 +108,7 @@ describe('Today', () => {
 
   it('schreibt das heutige Datum aus: Wochentag, Tag, Monat', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(2026, 9, 13, 10, 42));
+    vi.setSystemTime(viennaTime(2026, 10, 13, 10, 42));
 
     const { container } = render(<Today />);
 
@@ -117,7 +118,7 @@ describe('Today', () => {
   // Eine installierte App bleibt über Nacht offen: das Datum darf nicht bei gestern stehen bleiben
   it('wechselt um Mitternacht und beim Zurückkommen auf das aktuelle Datum', () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 9, 13, 23, 59, 30));
+    vi.setSystemTime(viennaTime(2026, 10, 13, 23, 59, 30));
     const { container } = render(<Today />);
     expect(container).toHaveTextContent(/^Dienstag, 13\. Oktober$/);
 
@@ -127,7 +128,7 @@ describe('Today', () => {
     expect(container).toHaveTextContent(/^Mittwoch, 14\. Oktober$/);
 
     // Im Standby laufen Timer nicht weiter: beim Zurückkommen stimmt das Datum sofort
-    vi.setSystemTime(new Date(2026, 9, 16, 8, 15));
+    vi.setSystemTime(viennaTime(2026, 10, 16, 8, 15));
     act(() => {
       document.dispatchEvent(new Event('visibilitychange'));
     });

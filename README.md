@@ -62,8 +62,8 @@ Die Filter stehen in der Adresse, eine Suche lässt sich also als Link weitergeb
 | Parameter | Bedeutung |
 |---|---|
 | `gebaeude` | ID des Gebäudes |
-| `datum` | Tag für das Zeitfenster (`JJJJ-MM-TT`); ohne Angabe heute |
-| `von`, `bis` | Zeitfenster in Ortszeit (`HH:MM`), nur gemeinsam; es bleiben Räume, die in dieser Zeit frei sind |
+| `datum` | Tag für das Zeitfenster (`JJJJ-MM-TT`, Kalendertag in Wien); ohne Angabe heute |
+| `von`, `bis` | Zeitfenster in Wiener Zeit (`HH:MM`), nur gemeinsam; es bleiben Räume, die in dieser Zeit frei sind |
 | `plaetze` | Mindestzahl an Sitzplätzen |
 | `tags` | IDs der Ausstattungs-Tags, durch Komma getrennt; der Raum muss alle haben |
 | `barrierefrei` | `1` = nur barrierefreie Räume |
@@ -96,6 +96,9 @@ cd frontend && npm install && npm run dev # Frontend auf :5173, /api wird an :80
 
 Tests: `cd backend && ./mvnw verify` (Testcontainers, Docker muss laufen) und
 `cd frontend && npm run lint && npm test`. Die E2E-Tests im Browser stehen im nächsten Abschnitt.
+`npm test` lässt jede Testdatei zweimal laufen, als Gerät in Los Angeles und als Gerät in Tokio:
+Die App rechnet Tage und Uhrzeiten fest in Wiener Zeit (`frontend/src/lib/zone.ts`), wie das
+Backend, egal in welcher Zeitzone das Gerät läuft.
 
 ## E2E-Tests (Playwright mit axe-core)
 
@@ -140,6 +143,9 @@ Gut zu wissen:
   die Datenbank zurück.
 - Einige Tests halten die Uhr im Browser auf dem nächsten Werktag um 09:50 an, damit die
   Öffnungszeiten passen und „Jetzt buchen“ zu jeder Tageszeit geht (`e2e/support/clock.ts`).
+- Alle Tests laufen im Projekt `wien` (Browser in Europe/Vienna wie am MCI), der Suchablauf aus
+  `room-booking.spec.ts` zusätzlich im Projekt `los-angeles`: Rechnet die App in der Zeitzone des
+  Geräts statt in Wiener Zeit, schlägt er dort fehl.
 - In der CI: Die Vorlage `docs/ci/e2e.yml` startet den Stack mit Docker Compose, lässt die Tests
   mit Chromium laufen und legt den HTML-Report als Artefakt `playwright-report` ab. Sie ist noch nicht
   aktiv: Wo und wann sie läuft, entscheidet das Team mit INT-9 (siehe Kopf der Datei).

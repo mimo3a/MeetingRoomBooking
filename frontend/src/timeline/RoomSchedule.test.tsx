@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { installFakeApi } from '@/test/fakeApi';
 import { RoomSchedule } from '@/timeline/RoomSchedule';
+import { viennaTime } from '@/lib/zone';
 
 function renderSchedule(roomId = 11) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -25,7 +26,7 @@ describe('RoomSchedule', () => {
 
   beforeEach(() => {
     // Mittwoch, 14. Oktober 2026, 10:42
-    vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date(2026, 9, 14, 10, 42) });
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: viennaTime(2026, 10, 14, 10, 42) });
     fetchMock = installFakeApi();
   });
 

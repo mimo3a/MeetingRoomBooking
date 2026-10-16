@@ -1,27 +1,16 @@
 import type { Room } from '@/api/rooms';
+import { timeFormat, zonedFormat } from '@/lib/time';
+import { isSameDay } from '@/lib/zone';
 
-const time = new Intl.DateTimeFormat('de-AT', { hour: '2-digit', minute: '2-digit' });
-const day = new Intl.DateTimeFormat('de-AT', {
-  weekday: 'short',
-  day: 'numeric',
-  month: 'numeric',
-});
+const day = zonedFormat({ weekday: 'short', day: 'numeric', month: 'numeric' });
 
 export function formatTime(date: Date): string {
-  return time.format(date);
+  return timeFormat.format(date);
 }
 
 /** „Mi., 14.10.“ */
 export function formatDay(date: Date): string {
   return day.format(date);
-}
-
-function isSameDay(a: Date, b: Date): boolean {
-  return (
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate()
-  );
 }
 
 /** Uhrzeit, an anderen Tagen mit Datum davor: „14:00“ oder „Do., 15.10., 09:00“. */

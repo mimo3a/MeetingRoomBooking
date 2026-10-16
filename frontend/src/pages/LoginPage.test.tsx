@@ -17,6 +17,7 @@ import { tokenStore } from '@/auth/tokenStore';
 import type { Role } from '@/auth/types';
 import { LoginPage } from '@/pages/LoginPage';
 import { installFakeApi, json, networkError, users } from '@/test/fakeApi';
+import { viennaTime } from '@/lib/zone';
 
 const EXPIRED = 'Deine Sitzung ist abgelaufen. Melde dich erneut an.';
 const SERVER_ERROR = 'Die Anmeldung hat gerade nicht geklappt. Versuche es gleich noch einmal.';
@@ -431,7 +432,7 @@ describe('LoginPage', () => {
   describe('Blauer Block mit Marke und Uhrzeit', () => {
     it('gehört zum Hauptbereich, nennt das Datum als Text und zeigt die Uhrzeit nur fürs Auge', () => {
       vi.useFakeTimers({ toFake: ['Date'] });
-      vi.setSystemTime(new Date(2026, 9, 13, 10, 42));
+      vi.setSystemTime(viennaTime(2026, 10, 13, 10, 42));
       renderAt('/login');
 
       const main = screen.getByRole('main');
@@ -444,7 +445,7 @@ describe('LoginPage', () => {
 
     it('zeigt die Tageslinie als Schmuck, mit dem Strich „Jetzt“ nur zwischen 07 und 22 Uhr', () => {
       vi.useFakeTimers({ toFake: ['Date'] });
-      vi.setSystemTime(new Date(2026, 9, 13, 14, 30));
+      vi.setSystemTime(viennaTime(2026, 10, 13, 14, 30));
       const first = renderAt('/login');
 
       // 14:30 liegt genau in der Mitte der Skala von 07 bis 22 Uhr
@@ -453,7 +454,7 @@ describe('LoginPage', () => {
       expect(now?.parentElement).toHaveAttribute('aria-hidden', 'true');
 
       first.unmount();
-      vi.setSystemTime(new Date(2026, 9, 13, 23, 15));
+      vi.setSystemTime(viennaTime(2026, 10, 13, 23, 15));
       const late = renderAt('/login');
 
       expect(late.container.querySelector('[data-now]')).not.toBeInTheDocument();
@@ -479,7 +480,7 @@ describe('LoginPage', () => {
 
     it('stellt die Uhrzeit weiter, ohne dass die Seite neu geladen wird', () => {
       vi.useFakeTimers();
-      vi.setSystemTime(new Date(2026, 9, 13, 10, 42, 50));
+      vi.setSystemTime(viennaTime(2026, 10, 13, 10, 42, 50));
       renderAt('/login');
       expect(screen.getByText('10:42')).toBeInTheDocument();
 

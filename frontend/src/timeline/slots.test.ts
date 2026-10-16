@@ -1,30 +1,35 @@
 import type { BookingStatus, BuildingTimeline, RoomTimeline } from '@/api/timeline';
 import { buildingRows, roomDayRows } from '@/timeline/fromApi';
-import { slotLabel, splitRoomName } from '@/timeline/labels';
 import {
   addDays,
   atMinutes,
+  isoDate,
+  minutesInDay,
+  parseIsoDate,
+  startOfWeek,
+  viennaTime,
+  wallClock,
+} from '@/lib/zone';
+import { slotLabel, splitRoomName } from '@/timeline/labels';
+import {
   buildRow,
   buildTimeline,
   fractionOf,
   gridBounds,
   hourColumns,
-  isoDate,
   listEntries,
-  minutesInDay,
-  parseIsoDate,
   selectionAt,
   selectionForGap,
-  startOfWeek,
   type TimelineBookingInput,
   type TimelineRowInput,
 } from '@/timeline/slots';
 
-// Die Tests laufen in Europe/Vienna (vite.config.ts). Beispieltag Mittwoch, 14. Oktober 2026, 10:42.
-const DAY = new Date(2026, 9, 14);
+// Gerechnet wird in Wiener Zeit, egal in welcher Zone die Tests laufen (vite.config.ts: mehrere).
+// Beispieltag Mittwoch, 14. Oktober 2026, 10:42.
+const DAY = viennaTime(2026, 10, 14);
 
 function at(hours: number, minutes = 0, day = DAY): Date {
-  return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hours, minutes);
+  return atMinutes(day, hours * 60 + minutes);
 }
 
 const NOW = at(10, 42);
@@ -65,14 +70,14 @@ function slotAt(rowModel: ReturnType<typeof model>, hours: number, minutes = 0) 
 describe('Tage und Uhrzeiten', () => {
   it('rechnet Minuten nach der Wanduhr, auch am Tag der Zeitumstellung', () => {
     // 25.10.2026: um 03:00 wird auf 02:00 zurückgestellt, der Tag hat 25 Stunden
-    const autumn = new Date(2026, 9, 25);
+    const autumn = viennaTime(2026, 10, 25);
     expect(minutesInDay(at(7, 0, autumn), autumn)).toBe(420);
     expect(minutesInDay(addDays(autumn, 1), autumn)).toBe(1440);
     expect(atMinutes(autumn, 420).toISOString()).toBe('2026-10-25T06:00:00.000Z');
     expect(atMinutes(addDays(autumn, -1), 420).toISOString()).toBe('2026-10-24T05:00:00.000Z');
 
     // 29.03.2026: um 02:00 wird auf 03:00 vorgestellt, der Tag hat 23 Stunden
-    const spring = new Date(2026, 2, 29);
+    const spring = viennaTime(2026, 3, 29);
     expect(atMinutes(spring, 420).toISOString()).toBe('2026-03-29T05:00:00.000Z');
     expect(minutesInDay(at(22, 0, spring), spring)).toBe(1320);
   });
@@ -83,21 +88,21 @@ describe('Tage und Uhrzeiten', () => {
   });
 
   it('beginnt die Woche am Montag und zählt Tage über die Umstellung hinweg', () => {
-    const sunday = new Date(2026, 9, 25, 15, 30);
+    const sunday = viennaTime(2026, 10, 25, 15, 30);
     const monday = startOfWeek(sunday);
     expect(isoDate(monday)).toBe('2026-10-19');
-    expect(monday.getHours()).toBe(0);
+    expect(wallClock(monday).hour).toBe(0);
     expect(isoDate(startOfWeek(monday))).toBe('2026-10-19');
 
     const nextMonday = addDays(sunday, 1);
     expect(isoDate(nextMonday)).toBe('2026-10-26');
-    expect(nextMonday.getHours()).toBe(0);
+    expect(wallClock(nextMonday).hour).toBe(0);
   });
 
-  it('liest Kalendertage als Mitternacht in Ortszeit', () => {
+  it('liest Kalendertage als Mitternacht in Wien', () => {
     const day = parseIsoDate('2026-10-14');
-    expect(day.getDate()).toBe(14);
-    expect(day.getHours()).toBe(0);
+    expect(day.toISOString()).toBe('2026-10-13T22:00:00.000Z');
+    expect(wallClock(day)).toMatchObject({ day: 14, hour: 0, minute: 0 });
     expect(isoDate(day)).toBe('2026-10-14');
   });
 });
@@ -157,7 +162,7 @@ describe('Raster', () => {
   });
 
   it('rechnet am Tag der Zeitumstellung mit 60 Viertelstunden von 07:00 bis 22:00', () => {
-    const autumn = new Date(2026, 9, 25);
+    const autumn = viennaTime(2026, 10, 25);
     const timeline = buildTimeline(
       [
         row({
@@ -363,7 +368,7 @@ describe('Viertelstunden und freie Lücken', () => {
 
 describe('Jetzt-Linie', () => {
   it('steht nur in der Zeile von heute, an der Stelle der aktuellen Zeit', () => {
-    const monday = new Date(2026, 9, 12);
+    const monday = viennaTime(2026, 10, 12);
     const rows = Array.from({ length: 7 }, (_, offset) => {
       const day = addDays(monday, offset);
       return row({ id: isoDate(day), day });
@@ -531,13 +536,13 @@ describe('Antworten der API', () => {
     expect(rows[0]!.bookings).toHaveLength(1);
     expect(rows[1]!.bookings).toHaveLength(0);
     expect(rows[1]!.opening).toBeNull();
-    // Samstag 08:00 bis 18:00 Ortszeit
-    const saturday = new Date(2026, 9, 24);
+    // Samstag 08:00 bis 18:00 Wiener Zeit
+    const saturday = viennaTime(2026, 10, 24);
     expect(rows[5]!.opening).toEqual({
       open: at(8, 0, saturday),
       close: at(18, 0, saturday),
     });
-    expect(rows[6]!.day).toEqual(new Date(2026, 9, 25));
+    expect(rows[6]!.day).toEqual(viennaTime(2026, 10, 25));
   });
 });
 

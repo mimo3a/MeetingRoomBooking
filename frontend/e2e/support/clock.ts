@@ -1,6 +1,9 @@
 import type { Page } from '@playwright/test';
 
-/** Zone des MCI; die App rechnet Tage und Öffnungszeiten in Ortszeit (Playwright: `timezoneId`). */
+/**
+ * Zone des MCI. Die App rechnet Tage und Öffnungszeiten fest in Wiener Zeit, unabhängig von der
+ * Zone des Browsers (Playwright: `timezoneId` je Projekt); die Uhr wird deshalb in Wien gestellt.
+ */
 const ZONE = 'Europe/Vienna';
 
 export interface PinnedTime {

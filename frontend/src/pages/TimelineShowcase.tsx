@@ -1,21 +1,12 @@
 import { useMemo, useState } from 'react';
 import type { BookingStatus } from '@/api/timeline';
 import { BookingSheet, type BookingDraft } from '@/booking/BookingSheet';
-import {
-  addDays,
-  startOfDay,
-  startOfWeek,
-  type SlotSelection,
-  type TimelineRowInput,
-} from '@/timeline/slots';
+import { addDays, atMinutes as at, startOfDay, startOfWeek } from '@/lib/zone';
 import { longDay } from '@/timeline/labels';
+import type { SlotSelection, TimelineRowInput } from '@/timeline/slots';
 import { Timeline } from '@/timeline/Timeline';
 
 type Booking = [from: number, to: number, status: BookingStatus, mine?: boolean];
-
-function at(day: Date, minutes: number): Date {
-  return new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, minutes);
-}
 
 function row(
   id: string,

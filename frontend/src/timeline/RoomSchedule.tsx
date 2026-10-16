@@ -10,9 +10,8 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ToggleButton } from '@/components/ui/ToggleButton';
 import { cn } from '@/lib/cn';
+import { zonedFormat } from '@/lib/time';
 import { useMinuteClock } from '@/lib/useMinuteClock';
-import { roomDayRows } from '@/timeline/fromApi';
-import { longDay } from '@/timeline/labels';
 import {
   addDays,
   isoDate,
@@ -20,8 +19,11 @@ import {
   parseIsoDate,
   startOfDay,
   startOfWeek,
-  type SlotSelection,
-} from '@/timeline/slots';
+  wallClock,
+} from '@/lib/zone';
+import { roomDayRows } from '@/timeline/fromApi';
+import { longDay } from '@/timeline/labels';
+import type { SlotSelection } from '@/timeline/slots';
 import { Timeline, type TimelineView } from '@/timeline/Timeline';
 
 /** Seltener als die Raumliste: eine Woche ändert sich langsamer als der Status jetzt. */
@@ -29,13 +31,13 @@ const POLL_INTERVAL_MS = 30_000;
 
 export type ScheduleSpan = 'day' | 'week';
 
-const dayMonth = new Intl.DateTimeFormat('de-AT', { day: 'numeric', month: 'long' });
-const dayOnly = new Intl.DateTimeFormat('de-AT', { day: 'numeric' });
+const dayMonth = zonedFormat({ day: 'numeric', month: 'long' });
+const dayOnly = zonedFormat({ day: 'numeric' });
 
 /** „19. bis 25. Oktober“, über den Monatswechsel „26. Oktober bis 1. November“. */
 function weekText(monday: Date): string {
   const sunday = addDays(monday, 6);
-  if (monday.getMonth() === sunday.getMonth()) {
+  if (wallClock(monday).month === wallClock(sunday).month) {
     return `${dayOnly.format(monday)}. bis ${dayMonth.format(sunday)}`;
   }
   return `${dayMonth.format(monday)} bis ${dayMonth.format(sunday)}`;

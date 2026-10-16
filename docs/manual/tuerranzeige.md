@@ -96,7 +96,7 @@ oder hoch fest an der Wand neben der Tür, auf Augenhöhe, mit Netzteil.
 
 - Der Status kommt vom Server und ist bis zu 15 Sekunden alt. Wer vor der Tür eincheckt, sieht
   die Änderung also nicht sofort.
-- Die Zeiten rechnet das Tablet in seiner eigenen Zeitzone. Es muss auf Europe/Vienna stehen (Standard
-  bei Geräten in Österreich) und die Uhrzeit automatisch beziehen.
+- Die Zeiten zeigt die Seite immer in Wiener Zeit, auch wenn das Tablet auf eine andere Zeitzone
+  eingestellt ist. Die Uhrzeit des Tablets muss aber stimmen: Es soll sie automatisch beziehen.
 - An echten Tablets ist die Einrichtung noch nicht ausprobiert (Stand 15.10.2026); geprüft ist die
   Anzeige im Browser bei Tablet- und Handygrößen.

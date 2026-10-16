@@ -1,10 +1,11 @@
 import type { OpeningHours, Weekday } from '@/api/rooms';
-import { timeFormat } from '@/lib/time';
-import { addDays, isSameDay, startOfDay } from '@/timeline/slots';
+import { timeFormat, zonedFormat } from '@/lib/time';
+import { addDays, isSameDay, startOfDay, viennaTime, weekIndex } from '@/lib/zone';
 
 /*
  * Öffnungszeiten als Woche für die Raumseite. Die API liefert Wochentage mit Uhrzeiten in Ortszeit
- * des MCI; gerechnet wird wie in der Timeline nach der Wanduhr (Minuten seit Mitternacht).
+ * des MCI (Wien); gerechnet wird wie in der Timeline nach der Wiener Wanduhr (Minuten seit
+ * Mitternacht).
  */
 
 /** Wochentage, Montag zuerst; der Index ist überall der Tag der Woche (Montag = 0). */
@@ -85,11 +86,11 @@ export function groupWeek(week: (DayHours | null)[]): HoursGroup[] {
   return groups;
 }
 
-const weekdayName = new Intl.DateTimeFormat('de-AT', { weekday: 'long' });
+const weekdayName = zonedFormat({ weekday: 'long' });
 
-/** Name des Wochentags; der 1. Jänner 2024 war ein Montag. */
+/** Name des Wochentags; der 1. Jänner 2024 war ein Montag (genommen wird Mittag in Wien). */
 export function dayName(index: number): string {
-  return weekdayName.format(new Date(2024, 0, 1 + index));
+  return weekdayName.format(viennaTime(2024, 1, 1 + index, 12));
 }
 
 /** „Montag“, „Samstag und Sonntag“, „Montag bis Freitag“. */
@@ -102,11 +103,6 @@ export function daysLabel(group: Pick<HoursGroup, 'first' | 'last'>): string {
 /** „07:00 bis 22:00“ oder „geschlossen“. */
 export function hoursLabel(hours: DayHours | null): string {
   return hours ? `${clockText(hours.open)} bis ${clockText(hours.close)}` : 'geschlossen';
-}
-
-/** Tag der Woche eines Datums, Montag = 0. */
-export function weekIndex(date: Date): number {
-  return (date.getDay() + 6) % 7;
 }
 
 /** „heute“, „morgen“ oder der Wochentag: ein Tag der kommenden Woche, von `now` aus gesehen. */

@@ -1,15 +1,17 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { BookingStatus } from '@/api/timeline';
-import { addDays, type TimelineRowInput } from '@/timeline/slots';
+import { addDays, atMinutes, viennaTime } from '@/lib/zone';
+import { longDay } from '@/timeline/labels';
+import type { TimelineRowInput } from '@/timeline/slots';
 import { Timeline } from '@/timeline/Timeline';
 
-// Mittwoch, 14. Oktober 2026, 10:42 (Tests laufen in Europe/Vienna)
-const DAY = new Date(2026, 9, 14);
-const NOW = new Date(2026, 9, 14, 10, 42);
+// Mittwoch, 14. Oktober 2026, 10:42 in Wien (gerechnet wird in Wiener Zeit, egal wo die Tests laufen)
+const DAY = viennaTime(2026, 10, 14);
+const NOW = viennaTime(2026, 10, 14, 10, 42);
 
 function at(hours: number, minutes = 0, day = DAY): Date {
-  return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hours, minutes);
+  return atMinutes(day, hours * 60 + minutes);
 }
 
 function booking(from: number, to: number, status: BookingStatus, mine = false, day = DAY) {
@@ -321,16 +323,12 @@ describe('Timeline als Liste', () => {
 
   it('zeigt in der Wochenansicht Tage als Zeilen, geschlossene Tage als geschlossen', async () => {
     const user = userEvent.setup();
-    const monday = new Date(2026, 9, 12);
+    const monday = viennaTime(2026, 10, 12);
     const week: TimelineRowInput[] = Array.from({ length: 7 }, (_, offset) => {
       const day = addDays(monday, offset);
       return {
         id: String(offset),
-        name: new Intl.DateTimeFormat('de-AT', {
-          weekday: 'long',
-          day: 'numeric',
-          month: 'long',
-        }).format(day),
+        name: longDay(day),
         day,
         opening: offset === 6 ? null : { open: at(7, 0, day), close: at(22, 0, day) },
         bookings: [],

@@ -1,9 +1,10 @@
 import type { BookingStatus } from '@/api/timeline';
+import { atMinutes, isSameDay, minutesInDay } from '@/lib/zone';
 
 /*
- * Rechnen für die Timeline, ohne React. Alles in Ortszeit des Geräts (wie die Raumliste); die API
- * liefert UTC-Zeitpunkte, und ein „Tag“ ist dort ein Kalendertag in Europe/Vienna. Beides passt
- * zusammen, solange das Gerät in dieser Zone läuft (siehe TASKS.md, INT-23).
+ * Rechnen für die Timeline, ohne React. Alles in Wiener Zeit (`lib/zone.ts`), egal in welcher Zone
+ * das Gerät läuft: Die API liefert UTC-Zeitpunkte, und ein „Tag“ ist dort ein Kalendertag in
+ * Europe/Vienna.
  *
  * Das Raster rechnet mit Minuten seit Mitternacht nach der Wanduhr, nicht mit Millisekunden seit
  * Mitternacht: Am Tag der Zeitumstellung hat der Tag 23 oder 25 Stunden, 07:00 bleibt aber 420.
@@ -15,7 +16,6 @@ export const SLOT_MINUTES = 15;
 export const DEFAULT_BOOKING_MINUTES = 60;
 
 const MINUTES_PER_DAY = 24 * 60;
-const MS_PER_DAY = 86_400_000;
 
 /** Art eines Blocks: belegt (eingecheckt), reserviert, eigene Buchung, vorbei. */
 export type BlockKind = 'occupied' | 'reserved' | 'mine' | 'past';
@@ -39,7 +39,7 @@ export interface TimelineRowInput {
   id: string;
   /** Name der Zeile für Screenreader und Liste: Raumname oder ausgeschriebener Tag. */
   name: string;
-  /** Kalendertag der Zeile, Mitternacht in Ortszeit. */
+  /** Kalendertag der Zeile, Mitternacht in Wien. */
   day: Date;
   /** Öffnungszeit an diesem Tag; `null` = geschlossen. */
   opening: { open: Date; close: Date } | null;
@@ -105,67 +105,6 @@ export interface SlotSelection {
   /** Die freie Lücke, in der die Wahl liegt. */
   freeFrom: Date;
   freeUntil: Date;
-}
-
-// ----- Tage und Uhrzeiten -----
-
-/** Mitternacht des Kalendertags in Ortszeit. */
-export function startOfDay(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
-/** Mitternacht des Kalendertags `days` Tage später; über die Zeitumstellung hinweg richtig. */
-export function addDays(date: Date, days: number): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
-}
-
-/** Montag der Woche, Mitternacht. */
-export function startOfWeek(date: Date): Date {
-  return addDays(date, -((date.getDay() + 6) % 7));
-}
-
-export function isSameDay(a: Date, b: Date): boolean {
-  return (
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate()
-  );
-}
-
-/** Kalendertag als `JJJJ-MM-TT` (Ortszeit), wie ihn die API als `date` erwartet. */
-export function isoDate(date: Date): string {
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${date.getFullYear()}-${month}-${day}`;
-}
-
-/** `JJJJ-MM-TT` als Mitternacht in Ortszeit. `new Date('2026-10-14')` wäre Mitternacht in UTC. */
-export function parseIsoDate(value: string): Date {
-  const [year = 1970, month = 1, day = 1] = value.split('-').map(Number);
-  return new Date(year, month - 1, day);
-}
-
-// Nummer des Kalendertags, unabhängig von der Länge des Tages (23/25 Stunden bei der Umstellung)
-function dayNumber(date: Date): number {
-  return Math.round(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / MS_PER_DAY);
-}
-
-/**
- * Minuten seit Mitternacht von `day` nach der Wanduhr: 07:00 ist immer 420, auch am Tag der
- * Zeitumstellung. Zeitpunkte am Vortag sind negativ, am Folgetag ab 1440.
- */
-export function minutesInDay(date: Date, day: Date): number {
-  return (
-    (dayNumber(date) - dayNumber(day)) * MINUTES_PER_DAY +
-    date.getHours() * 60 +
-    date.getMinutes() +
-    date.getSeconds() / 60
-  );
-}
-
-/** Zeitpunkt `minutes` Minuten nach Mitternacht von `day`, nach der Wanduhr. */
-export function atMinutes(day: Date, minutes: number): Date {
-  return new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, minutes);
 }
 
 // ----- Öffnungszeit, Blöcke, Raster -----

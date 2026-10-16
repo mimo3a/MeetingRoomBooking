@@ -4,14 +4,8 @@ import type { AccessType, RoomDetails } from '@/api/rooms';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { cn } from '@/lib/cn';
-import {
-  daysLabel,
-  groupWeek,
-  hoursLabel,
-  weekIndex,
-  WEEK,
-  type DayHours,
-} from '@/rooms/openingHours';
+import { weekIndex } from '@/lib/zone';
+import { daysLabel, groupWeek, hoursLabel, WEEK, type DayHours } from '@/rooms/openingHours';
 import {
   accessInfo,
   bookableByLabel,

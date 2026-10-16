@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useMinuteClock } from '@/lib/useMinuteClock';
+import { isoDate } from '@/lib/zone';
 import { withAppName } from '@/navigation';
 import { weekHours } from '@/rooms/openingHours';
 import { RoomBookPanel } from '@/rooms/RoomBookPanel';
@@ -22,7 +23,6 @@ import { roomDayRows } from '@/timeline/fromApi';
 import { splitRoomName } from '@/timeline/labels';
 import { RoomSchedule } from '@/timeline/RoomSchedule';
 import { roomNow } from '@/timeline/roomNow';
-import { isoDate } from '@/timeline/slots';
 
 /** Status und Belegung ab heute so oft wie die Raumliste (CLAUDE.md: Polling 10–30 s). */
 const POLL_INTERVAL_MS = 15_000;

@@ -1295,3 +1295,38 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Julian: Änderungen gegenlesen; mit Docker `./mvnw verify` laufen lassen (`DisplayIntegrationTest`); an einem echten Tablet einrichten.
 - Bei der Abnahme klären, ob die Tagesleiste über das Kriterium „nur Raumname, Status, nächste Buchung“ hinaus bleiben darf; Backend-Review zum öffentlichen Endpunkt (Ratenbegrenzung, fortlaufende IDs).
+
+---
+
+## 2026-10-16 · Julian · INT-46 (Bug INT-58: Zeiten fest in Wiener Zeit)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit · **Commits/PR:** Commit „Fixes INT-58: Zeiten fest in Europe/Vienna“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Erster Mangel aus dem WCAG-Durchgang: Die App rechnete Tage und Uhrzeiten in der Zeitzone des Geräts, das Backend in Europe/Vienna. Auf diesem Rechner (America/Los_Angeles) zeigte sie deshalb US-Zeit und fragte falsche Tage ab. Als eigenes Bug-Issue (INT-58) anlegen und beheben, so dass Tests beweisen, dass die Zone des Geräts keine Rolle spielt.
+
+**Gemacht:**
+- Lokaler Ersatz für die API ohne Docker (Port 8195, außerhalb des Repos): Daten wie `DemoDataSeeder` aus dem Ersatz von INT-45, dazu die öffentliche Türanzeige wie `DisplayService`. Vorher-Lauf der E2E-Tests dagegen: 26 grün, 3 `fixme`.
+- Linear: Bug INT-58 „Bug: App rechnet in Gerätezeit statt in Wiener Zeit“ (Bug, Frontend, Qualität; Projekt 09; verknüpft mit INT-46, INT-21, INT-22, INT-23, INT-43). Vorher geprüft: noch kein Issue mit „Bug:“ im Team.
+- Neu `frontend/src/lib/zone.ts`: Zeitpunkt ↔ Wiener Wanduhr über `Intl.DateTimeFormat` mit `timeZone: 'Europe/Vienna'` (Abstand je UTC-Stunde zwischengespeichert), `viennaTime`, `wallClock`, Kalendertage (`startOfDay`, `addDays`, `startOfWeek`, `isSameDay`, `isoDate`, `parseIsoDate`, `weekIndex`), Minuten nach der Wanduhr (`minutesInDay`, `atMinutes`) und Zeitfelder (`atClockTime`). `lib/time.ts` bekommt `zonedFormat`; jedes Format läuft darüber.
+- Umgestellt: Raumliste und Filter (`roomTime.ts`, `roomFilters.ts`, `RoomFilterForm`, `RoomsPage`), Timeline (`slots.ts`, `fromApi.ts`, `labels.ts`, `RoomSchedule`, `BuildingSchedule`, Schaufenster), Raumseite (`openingHours.ts`, `RoomInfo`, `RoomDetailPage`), Buchungsdialog (Zeitfelder), Türanzeige (`displayNow.ts`), Anmeldung (Tageslinie), `test/fakeApi.ts`. Doppelte Helfer zusammengelegt (`slots.isoDate` und `roomFilters.todayIso`, `isSameDay`, eigene Formate).
+- ESLint sperrt in `src/` Getter, Setter und Konstruktoren in Ortszeit und `new Intl.DateTimeFormat` außerhalb von `lib/`. Vitest läuft jede Testdatei als Gerät in America/Los_Angeles und in Asia/Tokyo (Projekte in `vite.config.ts`, vorher fest Europe/Vienna); Tests auf `viennaTime` umgestellt. Neu `lib/zone.test.ts` (12) sowie je 2 Tests in `roomFilters.test.ts` und `displayNow.test.ts`. Playwright: Projekt `los-angeles` für den Suchablauf neben `wien`.
+- Doku: README (Filter-Parameter in Wiener Zeit, Tests in zwei Zonen, E2E-Projekte), `docs/design/README.md` (Zeile `Clock`), Manual der Türanzeige (das Tablet muss nicht mehr auf Wien stehen). TASKS.md: INT-46 mit Bug INT-58, Notizen bei INT-21, INT-22, INT-23, INT-43, INT-45, INT-57.
+
+**Entscheidungen:**
+- Annahmen der KI, im Review bestätigen: Die App zeigt und rechnet immer Wiener Zeit, auch für Nutzende im Ausland (wie das Backend; keine Anzeige der Gerätezeit). Doppelte Uhrzeiten bei der Umstellung gelten als die frühere, fehlende rücken vor (wie `new Date`). Die ESLint-Sperre gilt für das ganze Team. In CLAUDE.md eingetragen: nein (CLAUDE.md sagt schon „Umrechnung in lokale Zeit erst im Frontend“; gemeint ist die Zeit des MCI, die Entscheidung des Backends für Europe/Vienna steht bei INT-20).
+
+**Probleme / Erkenntnisse:**
+- Die Tests liefen fest in Europe/Vienna und konnten den Fehler deshalb nie zeigen; erst eine fremde Zone im Test macht ihn sichtbar.
+- `import.meta.env.TZ` liefert in Vitest die Zone des Projekts; `process` ist im App-Tsconfig nicht typisiert.
+- Wien stellt die Uhr zur vollen UTC-Stunde um; der Abstand lässt sich deshalb je UTC-Stunde zwischenspeichern, sonst bräuchte eine Woche im Raster Tausende `formatToParts`.
+
+**KI-Einsatz:**
+- Wofür: Ersatz-API, Umsetzung, Umstellung der Tests, Gegenproben, Sichtprüfung per Playwright in zwei Zonen, Doku, Bug-Issue in Linear.
+- Selbst geprüft/angepasst: Gegenproben, dass die Tests den Fehler finden: Rechnet `lib/zone.ts` in Gerätezeit, scheitern 144 Vitest-Tests und der E2E-Ablauf im Projekt `los-angeles`; ohne `timeZone` in den Formaten scheitern 119 Tests.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (1182 grün in 68 Dateien, 591 je Zone), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Frontend-Dateien. E2E gegen den Ersatz (Port 8195) und Vite (Port 5195) mit dem installierten Chrome: 27 grün, 3 `fixme` übersprungen. Im Browser (Chrome per Playwright) mit Zone Los Angeles und Tokio: Raumseite und Türanzeige zeigen Wiener Zeit, Anfragen mit dem Wiener Tag. Nicht getestet: echtes Backend und Docker-Stack, echte Geräte mit anderer Zone, Safari/iOS und Firefox, die Zeitumstellung live (nur gerechnet), die Vitest-Projekte außerhalb von Windows, die CI-Vorlage `docs/ci/e2e.yml` mit zwei Playwright-Projekten.
+
+**Nächste Schritte:**
+- Julian: Änderungen gegenlesen, besonders die ESLint-Sperre (gilt für alle im Team) und die Vitest-Laufzeit (rund 65 s statt 40 s).
+- INT-46 weiter: Tastatur, Screenreader, 200 % Zoom, Kontrastmodus; Prüfprotokoll `docs/wcag-pruefung.md`.

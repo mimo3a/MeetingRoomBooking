@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { RoomsPage } from '@/pages/RoomsPage';
 import { installFakeApi } from '@/test/fakeApi';
+import { viennaTime } from '@/lib/zone';
 
 /** Zeigt die aktuelle Query der URL an, damit Tests prüfen können, was im Link steht. */
 function LocationProbe() {
@@ -122,8 +123,8 @@ describe('RoomsPage', () => {
     expect(query.get('minSeats')).toBe('10');
     expect(query.get('tags')).toBe('1,2');
     expect(query.get('accessible')).toBe('true');
-    expect(query.get('from')).toBe(new Date('2026-10-14T09:00:00').toISOString());
-    expect(query.get('to')).toBe(new Date('2026-10-14T10:00:00').toISOString());
+    expect(query.get('from')).toBe(viennaTime(2026, 10, 14, 9, 0).toISOString());
+    expect(query.get('to')).toBe(viennaTime(2026, 10, 14, 10, 0).toISOString());
   });
 
   it('schreibt geänderte Filter in die URL und lädt die Liste neu', async () => {

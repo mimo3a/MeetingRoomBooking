@@ -31,13 +31,24 @@ export default defineConfig({
   use: {
     baseURL,
     channel,
-    // Wie am MCI: Texte, Datum und Uhrzeit rechnet die App in der Ortszeit des Geräts
     locale: 'de-AT',
-    timezoneId: 'Europe/Vienna',
     viewport: { width: 1280, height: 800 },
     // Der Service Worker der PWA (im Compose-Frontend aktiv) soll keine Antworten aus dem Cache liefern
     serviceWorkers: 'block',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
+  // Die App rechnet fest in Wiener Zeit (src/lib/zone.ts), egal wo das Gerät steht. Alle Tests
+  // laufen mit einem Gerät in Wien wie am MCI; der Suchablauf (Datum, Uhrzeit, Öffnungszeiten,
+  // „Jetzt buchen“) zusätzlich mit einem Gerät in Los Angeles. Die Uhr hält e2e/support/clock.ts
+  // in beiden Fällen auf 09:50 Wiener Zeit an.
+  projects: [
+    { name: 'wien', use: { timezoneId: 'Europe/Vienna' } },
+    {
+      name: 'los-angeles',
+      use: { timezoneId: 'America/Los_Angeles' },
+      testMatch: 'room-booking.spec.ts',
+      grep: /Raum suchen und buchen/,
+    },
+  ],
 });

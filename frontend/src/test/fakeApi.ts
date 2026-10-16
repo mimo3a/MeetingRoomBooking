@@ -3,6 +3,7 @@ import type { DisplayBooking, DisplayRoom } from '@/api/display';
 import type { Building, OpeningHours, RoomDetails, Tag, Weekday } from '@/api/rooms';
 import type { BookingStatus, RoomTimeline } from '@/api/timeline';
 import type { Role, User } from '@/auth/types';
+import { addDays, atMinutes, isoDate, parseIsoDate, weekIndex } from '@/lib/zone';
 
 export const users: Record<Role, User> = {
   ADMIN: { id: 1, name: 'Admin Demo', email: 'admin@demo.mci.local', role: 'ADMIN' },
@@ -108,7 +109,7 @@ export const rooms: RoomDetails[] = [
 ];
 
 /**
- * Buchungen der Timeline, an jedem Werktag (Montag bis Freitag) gleich, in Ortszeit. Ob sie
+ * Buchungen der Timeline, an jedem Werktag (Montag bis Freitag) gleich, in Wiener Zeit. Ob sie
  * vorbei sind, entscheidet die Uhr des Tests: mit `vi.setSystemTime` auf 10:42 ist die erste
  * Buchung von I-1.04 vorbei und I-2.01 gerade belegt.
  */
@@ -133,35 +134,29 @@ export const timelineBookings: Record<
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Kalendertag `JJJJ-MM-TT` plus Tage, als Mitternacht in Ortszeit. */
-function localDay(date: string, plusDays = 0): Date {
-  const [year = 1970, month = 1, day = 1] = date.split('-').map(Number);
-  return new Date(year, month - 1, day + plusDays);
-}
-
-function localIso(day: Date): string {
-  const month = String(day.getMonth() + 1).padStart(2, '0');
-  return `${day.getFullYear()}-${month}-${String(day.getDate()).padStart(2, '0')}`;
+/** Kalendertag `JJJJ-MM-TT` plus Tage, als Mitternacht in Wien (wie `TimelineService`). */
+function viennaDay(date: string, plusDays = 0): Date {
+  return addDays(parseIsoDate(date), plusDays);
 }
 
 function at(day: Date, time: string): string {
   const [hours = 0, minutes = 0] = time.split(':').map(Number);
-  return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hours, minutes).toISOString();
+  return atMinutes(day, hours * 60 + minutes).toISOString();
 }
 
 const WEEKDAYS: Weekday[] = [
-  'SUNDAY',
   'MONDAY',
   'TUESDAY',
   'WEDNESDAY',
   'THURSDAY',
   'FRIDAY',
   'SATURDAY',
+  'SUNDAY',
 ];
 
 /** Öffnungszeit an einem Tag wie im Backend: ein Eintrag des Raums überschreibt das Gebäude. */
 function hoursOn(room: RoomDetails, day: Date): OpeningHours | undefined {
-  const weekday = WEEKDAYS[day.getDay()];
+  const weekday = WEEKDAYS[weekIndex(day)];
   const building = buildings.find((candidate) => candidate.id === room.buildingId);
   return (
     room.openingHours.find((entry) => entry.weekday === weekday) ??
@@ -178,15 +173,16 @@ export function roomTimeline(room: RoomDetails, date: string, days: number): Roo
   const openingHours: RoomTimeline['openingHours'] = [];
   const bookings: RoomTimeline['bookings'] = [];
   for (let offset = 0; offset < days; offset += 1) {
-    const day = localDay(date, offset);
+    const day = viennaDay(date, offset);
     const hours = hoursOn(room, day);
     if (!hours) continue;
     openingHours.push({
-      date: localIso(day),
+      date: isoDate(day),
       open: at(day, hours.open),
       close: at(day, hours.close),
     });
-    if (day.getDay() === 6) continue;
+    // Samstag ohne Buchungen
+    if (weekIndex(day) === 5) continue;
     for (const booking of timelineBookings[room.id] ?? []) {
       bookings.push({
         id: booking.mine ? (booking.id ?? null) : null,
@@ -200,8 +196,8 @@ export function roomTimeline(room: RoomDetails, date: string, days: number): Roo
   return {
     roomId: room.id,
     roomName: room.name,
-    from: localDay(date).toISOString(),
-    to: localDay(date, days).toISOString(),
+    from: viennaDay(date).toISOString(),
+    to: viennaDay(date, days).toISOString(),
     openingHours,
     bookings,
   };
@@ -233,8 +229,8 @@ function facilityRoute(url: URL): Response | undefined {
     return json(200, {
       buildingId: building.id,
       buildingName: building.name,
-      from: localDay(date).toISOString(),
-      to: localDay(date, 1).toISOString(),
+      from: viennaDay(date).toISOString(),
+      to: viennaDay(date, 1).toISOString(),
       rooms: buildingRooms.map((room) => roomTimeline(room, date, 1)),
     });
   }
@@ -264,7 +260,7 @@ const problem404 = { title: 'Not Found', status: 404, detail: 'Raum existiert ni
  * heute. Ohne IDs und ohne `mine`.
  */
 export function displayRoom(room: RoomDetails, now: Date = new Date()): DisplayRoom {
-  const today = localIso(now);
+  const today = isoDate(now);
   const ahead = roomTimeline(room, today, 7);
   const time = now.getTime();
   const deadline = (start: string) => new Date(start).getTime() + CHECKIN_WINDOW_MINUTES * 60_000;
@@ -282,8 +278,8 @@ export function displayRoom(room: RoomDetails, now: Date = new Date()): DisplayR
   const next = visible.find(
     (booking) => active(booking) && new Date(booking.start).getTime() > time,
   );
-  const dayStart = localDay(today).getTime();
-  const dayEnd = localDay(today, 1).getTime();
+  const dayStart = viennaDay(today).getTime();
+  const dayEnd = viennaDay(today, 1).getTime();
   return {
     roomId: room.id,
     roomName: room.name,

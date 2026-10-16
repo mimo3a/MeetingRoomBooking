@@ -25,6 +25,61 @@ export default tseslint.config(
     },
   },
   {
+    // Die App rechnet fest in Wiener Zeit (lib/zone.ts), nie in der Zone des Geräts: keine Getter,
+    // Setter oder Konstruktoren in Ortszeit, Formate nur über zonedFormat (lib/time.ts)
+    files: ['src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        ...[
+          'getHours',
+          'getMinutes',
+          'getSeconds',
+          'getDate',
+          'getDay',
+          'getMonth',
+          'getFullYear',
+          'getYear',
+          'getTimezoneOffset',
+          'setHours',
+          'setMinutes',
+          'setSeconds',
+          'setDate',
+          'setMonth',
+          'setFullYear',
+          'toLocaleDateString',
+          'toLocaleTimeString',
+        ].map((property) => ({
+          property,
+          message: 'Ortszeit des Geräts: wallClock() aus lib/zone.ts nutzen (Wiener Zeit).',
+        })),
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "NewExpression[callee.name='Date'][arguments.length>1]",
+          message: 'Ortszeit des Geräts: viennaTime() aus lib/zone.ts nutzen (Wiener Zeit).',
+        },
+        {
+          selector:
+            "NewExpression[callee.name='Date'] > Literal[value=/^\\d{4}-\\d{2}-\\d{2}(T[\\d:.]*)?$/]",
+          message:
+            'Ohne Zone heißt das UTC (nur Datum) oder Ortszeit des Geräts: parseIsoDate() bzw. viennaTime() aus lib/zone.ts nutzen.',
+        },
+        {
+          selector:
+            "NewExpression[callee.object.name='Intl'][callee.property.name='DateTimeFormat']",
+          message: 'Formate in Wiener Zeit nur über zonedFormat() aus lib/time.ts.',
+        },
+      ],
+    },
+  },
+  {
+    // Hier wohnt die Umrechnung selbst
+    files: ['src/lib/zone.ts', 'src/lib/time.ts'],
+    rules: { 'no-restricted-syntax': 'off' },
+  },
+  {
     // Playwright-Tests und ihre Konfiguration laufen in Node, nicht im Browser
     files: ['e2e/**/*.ts', 'playwright.config.ts'],
     languageOptions: { globals: globals.node },

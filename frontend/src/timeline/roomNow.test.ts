@@ -1,12 +1,14 @@
 import type { BookingStatus } from '@/api/timeline';
 import { isClosedNow, roomNow } from '@/timeline/roomNow';
 import type { TimelineBookingInput, TimelineRowInput } from '@/timeline/slots';
+import { viennaTime } from '@/lib/zone';
 
-// Die Tests laufen in Europe/Vienna (vite.config.ts). Beispieltag Mittwoch, 14. Oktober 2026.
-const DAY = new Date(2026, 9, 14);
+// Wiener Zeit; das Gerät der Tests läuft in Los Angeles bzw. Tokio (vite.config.ts).
+// Beispieltag Mittwoch, 14. Oktober 2026.
+const DAY = viennaTime(2026, 10, 14);
 
 function at(hours: number, minutes = 0, seconds = 0, ms = 0): Date {
-  return new Date(2026, 9, 14, hours, minutes, seconds, ms);
+  return viennaTime(2026, 10, 14, hours, minutes, seconds, ms);
 }
 
 /** Ein Folgetag (`plus` Tage nach dem Beispieltag), geöffnet wie angegeben, mit Buchungen in Stunden. */
@@ -15,11 +17,11 @@ function laterDay(
   opening: [number, number] | null = [7, 22],
   booked: [number, number][] = [],
 ): TimelineRowInput {
-  const on = (hour: number) => new Date(2026, 9, 14 + plus, hour);
+  const on = (hour: number) => viennaTime(2026, 10, 14 + plus, hour);
   return {
     id: `+${plus}`,
     name: `Tag +${plus}`,
-    day: new Date(2026, 9, 14 + plus),
+    day: viennaTime(2026, 10, 14 + plus),
     opening: opening ? { open: on(opening[0]), close: on(opening[1]) } : null,
     bookings: booked.map(([from, to]) => ({
       start: on(from),
@@ -155,7 +157,7 @@ describe('roomNow', () => {
     ]);
 
     expect(state.current).toMatchObject({ kind: 'occupied', end: at(22, 0) });
-    expect(state.nextFree?.start).toEqual(new Date(2026, 9, 15, 9, 0));
+    expect(state.nextFree?.start).toEqual(viennaTime(2026, 10, 15, 9, 0));
     // Ohne Folgetage weiß die Seite nur, dass heute nichts mehr frei ist
     expect(
       roomNow(today([booking([10, 0], [22, 0], 'CHECKED_IN')]), at(10, 42)).nextFree,
@@ -166,11 +168,11 @@ describe('roomNow', () => {
     expect(roomNow(today(), at(6, 30)).opensAt).toEqual(at(7, 0));
     // Mittwochabend, Donnerstag zu, Freitag ab 08:00
     const late = roomNow(today(), at(22, 15), [laterDay(1, null), laterDay(2, [8, 18])]);
-    expect(late.opensAt).toEqual(new Date(2026, 9, 16, 8, 0));
-    expect(late.nextFree?.start).toEqual(new Date(2026, 9, 16, 8, 0));
+    expect(late.opensAt).toEqual(viennaTime(2026, 10, 16, 8, 0));
+    expect(late.nextFree?.start).toEqual(viennaTime(2026, 10, 16, 8, 0));
     // Heute ganz zu: die Folgetage zählen
     expect(roomNow(today([], null), at(10, 42), [laterDay(1)]).opensAt).toEqual(
-      new Date(2026, 9, 15, 7, 0),
+      viennaTime(2026, 10, 15, 7, 0),
     );
     // Offen: keine Öffnung zu nennen
     expect(roomNow(today(), at(10, 42), [laterDay(1)]).opensAt).toBeNull();

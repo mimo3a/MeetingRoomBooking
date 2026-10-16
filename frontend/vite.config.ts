@@ -62,8 +62,14 @@ export default defineConfig({
     // e2e/ gehört Playwright (npm run e2e), nicht Vitest
     exclude: [...configDefaults.exclude, 'e2e/**'],
     css: false,
-    // Zeitzone des MCI für alle Tests: Tagesgrenzen und Uhrzeiten (auch über die Zeitumstellung)
-    // rechnen dann auf jedem Rechner gleich, egal wo er steht.
-    env: { TZ: 'Europe/Vienna' },
+    // Die App rechnet fest in Wiener Zeit (src/lib/zone.ts), egal in welcher Zone das Gerät läuft.
+    // Damit die Tests das beweisen, läuft jede Testdatei zweimal mit einem Gerät außerhalb Wiens:
+    // hinter Wien mit anderen Umstellungstagen (Los Angeles) und vor Wien ohne Sommerzeit (Tokio).
+    // In Wien selbst fiele Rechnen in Ortszeit des Geräts nicht auf. zone.test.ts prüft, dass die
+    // Zone im Test wirklich gilt.
+    projects: [
+      { name: 'Gerät in Los Angeles', zone: 'America/Los_Angeles' },
+      { name: 'Gerät in Tokio', zone: 'Asia/Tokyo' },
+    ].map(({ name, zone }) => ({ extends: true, test: { name, env: { TZ: zone } } })),
   },
 });

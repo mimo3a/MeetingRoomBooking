@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { RoomsPage } from '@/pages/RoomsPage';
 import { installFakeApi, json } from '@/test/fakeApi';
+import { viennaTime } from '@/lib/zone';
 
 // Belegung der Raumliste (INT-23). Die Tests der Liste selbst stehen in RoomsPage.test.tsx.
 
@@ -50,7 +51,7 @@ describe('RoomsPage, Belegung', () => {
 
   beforeEach(() => {
     // Mittwoch, 14. Oktober 2026, 10:42
-    vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date(2026, 9, 14, 10, 42) });
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: viennaTime(2026, 10, 14, 10, 42) });
     fetchMock = installFakeApi();
     setViewport(true);
   });

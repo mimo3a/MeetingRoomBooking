@@ -10,6 +10,7 @@ import { Notice } from '@/components/ui/Notice';
 import { TextField } from '@/components/ui/TextField';
 import { dateFormat, timeFormat } from '@/lib/time';
 import { useMinuteClock } from '@/lib/useMinuteClock';
+import { wallClock } from '@/lib/zone';
 import { areaFor, canSee } from '@/navigation';
 
 // Tageslinie von 07 bis 22 Uhr, dieselbe Skala wie die Zeitleiste der Räume. Die drei Abschnitte
@@ -23,9 +24,10 @@ const daySegments: ReadonlyArray<readonly [from: number, to: number]> = [
 ];
 const dayShare = (minutes: number) => `${((minutes / (DAY_END - DAY_START)) * 100).toFixed(3)}%`;
 
-/** Die einzige Grafik der Seite, rein dekorativ. Der Strich „Jetzt“ wandert mit der Uhrzeit. */
+/** Die einzige Grafik der Seite, rein dekorativ. Der Strich „Jetzt“ wandert mit der Wiener Uhrzeit. */
 function DayLine({ now }: { now: Date }) {
-  const minutes = now.getHours() * 60 + now.getMinutes();
+  const { hour, minute } = wallClock(now);
+  const minutes = hour * 60 + minute;
   return (
     <div aria-hidden="true" className="relative h-1.5 bg-on-accent/20">
       {daySegments.map(([from, to]) => (

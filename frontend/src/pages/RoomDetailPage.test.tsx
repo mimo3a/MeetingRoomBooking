@@ -21,6 +21,7 @@ import {
   users,
   type FakeApiOverrides,
 } from '@/test/fakeApi';
+import { viennaTime } from '@/lib/zone';
 
 /** Wo der Router gerade steht, und „Zurück“ wie im Browser. */
 function RouterProbe() {
@@ -72,7 +73,7 @@ function user() {
 describe('RoomDetailPage', () => {
   beforeEach(() => {
     // Mittwoch, 14. Oktober 2026, 10:42
-    vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date(2026, 9, 14, 10, 42) });
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: viennaTime(2026, 10, 14, 10, 42) });
     installFakeApi();
     // jsdom scrollt nicht
     Element.prototype.scrollIntoView = vi.fn();
@@ -232,7 +233,7 @@ describe('RoomDetailPage', () => {
 
   it('nennt die nächste freie Zeit auch an einem der nächsten Tage', async () => {
     // 14:30: reserviert bis Schluss; morgen ist 07:00 bis 09:00 frei
-    vi.setSystemTime(new Date(2026, 9, 14, 14, 30));
+    vi.setSystemTime(viennaTime(2026, 10, 14, 14, 30));
     const room = rooms.find((candidate) => candidate.id === 12)!;
     installFakeApi({
       other: ({ url }) => {
@@ -242,8 +243,8 @@ describe('RoomDetailPage', () => {
         const timeline = roomTimeline(room, url.searchParams.get('date') ?? '', days);
         timeline.bookings.push({
           id: null,
-          start: new Date(2026, 9, 14, 15, 0).toISOString(),
-          end: new Date(2026, 9, 14, 22, 0).toISOString(),
+          start: viennaTime(2026, 10, 14, 15, 0).toISOString(),
+          end: viennaTime(2026, 10, 14, 22, 0).toISOString(),
           status: 'RESERVED',
           mine: false,
         });
@@ -269,7 +270,7 @@ describe('RoomDetailPage', () => {
   });
 
   it('sagt nach Schluss, dass der Raum geschlossen ist und wann er öffnet', async () => {
-    vi.setSystemTime(new Date(2026, 9, 14, 22, 30));
+    vi.setSystemTime(viennaTime(2026, 10, 14, 22, 30));
     renderAt('/raeume/11');
 
     const status = (await screen.findByText('öffnet morgen um 07:00')).closest<HTMLElement>(
@@ -286,7 +287,7 @@ describe('RoomDetailPage', () => {
 
   it('bietet „Jetzt buchen“ nicht an, wenn weniger als 30 Minuten frei bleiben', async () => {
     // 12:40: die eigene Buchung beginnt um 13:00, frei wäre nur 12:45 bis 13:00
-    vi.setSystemTime(new Date(2026, 9, 14, 12, 40));
+    vi.setSystemTime(viennaTime(2026, 10, 14, 12, 40));
     renderAt('/raeume/11');
 
     const bookNow = await screen.findByRole('button', { name: 'Jetzt buchen' });
@@ -299,7 +300,7 @@ describe('RoomDetailPage', () => {
   });
 
   it('nennt kurz vor Schluss den Schluss als Grund', async () => {
-    vi.setSystemTime(new Date(2026, 9, 14, 21, 40));
+    vi.setSystemTime(viennaTime(2026, 10, 14, 21, 40));
     renderAt('/raeume/11');
 
     const bookNow = await screen.findByRole('button', { name: 'Jetzt buchen' });

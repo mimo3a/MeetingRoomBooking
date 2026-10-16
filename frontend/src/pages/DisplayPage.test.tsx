@@ -16,6 +16,7 @@ import {
   users,
   type FakeApiOverrides,
 } from '@/test/fakeApi';
+import { viennaTime } from '@/lib/zone';
 
 type FetchMock = Mock<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>;
 
@@ -86,7 +87,7 @@ describe('DisplayPage', () => {
 
   beforeEach(() => {
     // Mittwoch, 14. Oktober 2026, 10:42
-    vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date(2026, 9, 14, 10, 42) });
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: viennaTime(2026, 10, 14, 10, 42) });
     fetchMock = installFakeApi() as FetchMock;
     tokenStore.clear();
     vi.stubGlobal('scrollTo', vi.fn());
@@ -155,7 +156,7 @@ describe('DisplayPage', () => {
   });
 
   it('zeigt eine laufende Reservierung mit der Frist für den Check-in', async () => {
-    vi.setSystemTime(new Date(2026, 9, 14, 10, 32));
+    vi.setSystemTime(viennaTime(2026, 10, 14, 10, 32));
     renderDisplay('/display/41');
 
     const status = await statusBlock();
@@ -166,7 +167,7 @@ describe('DisplayPage', () => {
   });
 
   it('sagt nach Schluss „Geschlossen“ und wann der Raum wieder öffnet', async () => {
-    vi.setSystemTime(new Date(2026, 9, 14, 22, 30));
+    vi.setSystemTime(viennaTime(2026, 10, 14, 22, 30));
     renderDisplay('/display/11');
 
     const status = await statusBlock();
@@ -177,7 +178,7 @@ describe('DisplayPage', () => {
 
   it('sagt an einem geschlossenen Tag, dass heute zu ist', async () => {
     // Sonntag, 18. Oktober: keine Öffnungszeit, Montag wieder offen
-    vi.setSystemTime(new Date(2026, 9, 18, 12, 0));
+    vi.setSystemTime(viennaTime(2026, 10, 18, 12, 0));
     renderDisplay('/display/11');
 
     const status = await statusBlock();
@@ -230,8 +231,8 @@ describe('DisplayPage', () => {
         json(200, {
           ...displayRoom(room),
           status: 'OCCUPIED',
-          currentStart: new Date(2026, 9, 14, 10, 40).toISOString(),
-          currentEnd: new Date(2026, 9, 14, 12, 0).toISOString(),
+          currentStart: viennaTime(2026, 10, 14, 10, 40).toISOString(),
+          currentEnd: viennaTime(2026, 10, 14, 12, 0).toISOString(),
         }),
       ),
     ) as FetchMock;

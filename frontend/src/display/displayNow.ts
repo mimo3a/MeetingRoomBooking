@@ -1,20 +1,14 @@
 import type { DisplayRoom } from '@/api/display';
 import type { DayTrackBlock, DayTrackBlockKind } from '@/components/ui/DayTrack';
 import { timeFormat } from '@/lib/time';
-import { dayName, openingText, weekIndex } from '@/rooms/openingHours';
+import { addDays, isSameDay, minutesInDay, startOfDay, weekIndex } from '@/lib/zone';
+import { dayName, openingText } from '@/rooms/openingHours';
 import { blockLabel, dayParts, timeRange } from '@/timeline/labels';
-import {
-  addDays,
-  blocksFor,
-  isSameDay,
-  minutesInDay,
-  openingMinutes,
-  startOfDay,
-  type TimelineRowInput,
-} from '@/timeline/slots';
+import { blocksFor, openingMinutes, type TimelineRowInput } from '@/timeline/slots';
 
 /*
- * Was die Türanzeige zeigt, ohne React: aus der Antwort des Servers und der Uhr des Geräts. Den
+ * Was die Türanzeige zeigt, ohne React: aus der Antwort des Servers und der Uhr des Geräts, in
+ * Wiener Zeit auch auf einem Tablet mit falsch eingestellter Zone (`lib/zone.ts`). Den
  * Status liefert der Server (wie in der Raumsuche); hier kommt nur „geschlossen“ dazu, wenn er
  * „frei“ sagt, jetzt aber außerhalb der Öffnungszeit liegt (wie `isClosedNow` auf der Raumseite).
  * Die Tagesleiste rechnet mit denselben Blöcken wie die Timeline (`blocksFor` in slots.ts).

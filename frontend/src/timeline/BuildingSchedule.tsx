@@ -7,9 +7,10 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useMinuteClock } from '@/lib/useMinuteClock';
+import { isSameDay, parseIsoDate } from '@/lib/zone';
 import { buildingRows } from '@/timeline/fromApi';
 import { longDay } from '@/timeline/labels';
-import { isSameDay, parseIsoDate, type SlotSelection } from '@/timeline/slots';
+import type { SlotSelection } from '@/timeline/slots';
 import { Timeline, type TimelineView } from '@/timeline/Timeline';
 
 /** Wie die Raumliste: alle 15 s neu laden (CLAUDE.md: Polling 10–30 s), zusätzlich bei Fokus. */

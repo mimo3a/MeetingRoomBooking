@@ -1,4 +1,4 @@
-import { dateFormat, timeFormat } from '@/lib/time';
+import { dateFormat, timeFormat, zonedFormat } from '@/lib/time';
 import type { BlockKind, TimelineBlock, TimelineSlot } from '@/timeline/slots';
 
 /** Wort zu jeder Art, wie in Legende, Liste und Blöcken. */
@@ -10,8 +10,8 @@ export const kindWord: Record<BlockKind | 'free', string> = {
   past: 'Vorbei',
 };
 
-const weekdayShort = new Intl.DateTimeFormat('de-AT', { weekday: 'short' });
-const dayMonth = new Intl.DateTimeFormat('de-AT', { day: '2-digit', month: '2-digit' });
+const weekdayShort = zonedFormat({ weekday: 'short' });
+const dayMonth = zonedFormat({ day: '2-digit', month: '2-digit' });
 
 export function formatTime(date: Date): string {
   return timeFormat.format(date);

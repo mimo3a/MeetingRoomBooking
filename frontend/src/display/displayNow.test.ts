@@ -1,9 +1,10 @@
 import type { DisplayBooking, DisplayRoom } from '@/api/display';
 import { displayNow, laterDay, screenShift, withoutConnection } from '@/display/displayNow';
+import { viennaTime } from '@/lib/zone';
 
-/** Mittwoch, 14. Oktober 2026 (Tests laufen in Europe/Vienna) */
+/** Mittwoch, 14. Oktober 2026, Wiener Zeit (das Gerät der Tests läuft in Los Angeles bzw. Tokio) */
 function at(hours: number, minutes = 0, day = 14): Date {
-  return new Date(2026, 9, day, hours, minutes);
+  return viennaTime(2026, 10, day, hours, minutes);
 }
 
 function iso(hours: number, minutes = 0, day = 14): string {
@@ -261,5 +262,22 @@ describe('laterDay', () => {
     [at(9, 0, 21), 'am 21.10.'],
   ])('nennt den Tag von %s', (date, expected) => {
     expect(laterDay(date, at(10, 42))).toBe(expected);
+  });
+
+  it('rechnet mit dem Wiener Tag, auch wenn das Tablet in einer anderen Zone läuft', () => {
+    // 23:30 in Wien ist in Tokio schon morgen, 00:30 in Wien in Los Angeles noch gestern
+    expect(laterDay(at(8, 0, 15), at(23, 30))).toBe('morgen');
+    expect(laterDay(at(23, 45), at(0, 30))).toBeNull();
+  });
+});
+
+describe('displayNow in einer anderen Zone', () => {
+  it('zeigt Zeiten und „geschlossen“ nach der Wiener Uhr', () => {
+    // 22:30 in Wien: geschlossen seit 22:00, öffnet morgen um 07:00; in Tokio ist es 05:30 morgen
+    const view = displayNow(room(), at(22, 30));
+
+    expect(view.tone).toBe('closed');
+    expect(view.detail).toBe('öffnet morgen um 07:00');
+    expect(view.day?.now).toBe(22 * 60 + 30);
   });
 });

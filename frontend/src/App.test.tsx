@@ -16,6 +16,7 @@ import {
   pageTitleFor,
 } from '@/navigation';
 import { installFakeApi, json, users } from '@/test/fakeApi';
+import { viennaTime } from '@/lib/zone';
 
 const FORBIDDEN = 'Dieser Bereich ist für Admins';
 
@@ -352,7 +353,7 @@ describe('App', () => {
     it('zeigt die Uhrzeit minutengenau, stellt sie zum Minutenwechsel und beim Zurückkommen neu', async () => {
       // Nur Datum und Timeouts sind gefälscht, und die Zeit läuft mit: so wartet findBy weiter
       vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
-      vi.setSystemTime(new Date(2026, 9, 13, 10, 42, 30));
+      vi.setSystemTime(viennaTime(2026, 10, 13, 10, 42, 30));
       renderAt('/', tokenFor('USER'));
       const header = await screen.findByRole('banner');
       // Die Uhr stellt ihren Timer in einem Effekt. Erst wenn er steht, kann die Zeit vorrücken;
@@ -372,7 +373,7 @@ describe('App', () => {
       expect(clock).toHaveTextContent('10:43');
 
       // Nach dem Standby stimmt die Uhr sofort wieder, nicht erst zur nächsten vollen Minute
-      vi.setSystemTime(new Date(2026, 9, 13, 11, 5, 20));
+      vi.setSystemTime(viennaTime(2026, 10, 13, 11, 5, 20));
       act(() => {
         document.dispatchEvent(new Event('visibilitychange'));
       });
@@ -381,7 +382,7 @@ describe('App', () => {
 
     it('zeigt auf „Räume“ Datum und Uhrzeit im Titelblock und stellt beide über Mitternacht weiter', async () => {
       vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
-      vi.setSystemTime(new Date(2026, 9, 13, 23, 59, 30));
+      vi.setSystemTime(viennaTime(2026, 10, 13, 23, 59, 30));
       renderAt('/', tokenFor('USER'));
       const main = await screen.findByRole('main');
       await waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(0));

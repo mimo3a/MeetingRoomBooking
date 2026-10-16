@@ -4,6 +4,7 @@ import { Notice } from '@/components/ui/Notice';
 import { Sheet } from '@/components/ui/Sheet';
 import { TextField } from '@/components/ui/TextField';
 import { dateFormat, timeFormat } from '@/lib/time';
+import { atClockTime, wallClock } from '@/lib/zone';
 
 /** Was der Buchungsdialog vorausfüllt: Raum, Tag und Zeit aus der Timeline. */
 export interface BookingDraft {
@@ -20,22 +21,13 @@ export interface BookingDraft {
 
 const QUARTER = 15;
 
-/** `HH:MM` für ein Zeitfeld; `timeFormat` liefert Ortszeit, aber nicht garantiert dieses Format. */
+/**
+ * `HH:MM` in Wiener Zeit für ein Zeitfeld; `timeFormat` liefert Wiener Zeit, aber nicht garantiert
+ * dieses Format. Die Felder meinen immer Wiener Zeit, auch auf einem Gerät in einer anderen Zone.
+ */
 function fieldValue(date: Date): string {
-  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
-}
-
-/** Uhrzeit aus einem Zeitfeld am Tag von `day`; `null`, wenn das Feld leer oder ungültig ist. */
-function timeOn(day: Date, value: string): Date | null {
-  const match = /^(\d{2}):(\d{2})$/.exec(value);
-  if (!match) return null;
-  return new Date(
-    day.getFullYear(),
-    day.getMonth(),
-    day.getDate(),
-    Number(match[1]),
-    Number(match[2]),
-  );
+  const { hour, minute } = wallClock(date);
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 }
 
 function check(
@@ -43,18 +35,19 @@ function check(
   from: string,
   to: string,
 ): { start?: string; end?: string; range?: [Date, Date] } {
-  const start = timeOn(draft.start, from);
-  const end = timeOn(draft.start, to);
+  const start = atClockTime(draft.start, from);
+  const end = atClockTime(draft.start, to);
   const errors: { start?: string; end?: string } = {};
   if (!start) errors.start = 'Wähle eine Uhrzeit.';
-  else if (start.getMinutes() % QUARTER !== 0) errors.start = 'Wähle eine volle Viertelstunde.';
+  else if (wallClock(start).minute % QUARTER !== 0)
+    errors.start = 'Wähle eine volle Viertelstunde.';
   else if (start < draft.freeFrom)
     errors.start = `Frei ist der Raum ab ${timeFormat.format(draft.freeFrom)}.`;
   // Ein Beginn hinter der freien Lücke fiele sonst erst beim Ende auf, und dort mit falschem Grund
   else if (start >= draft.freeUntil)
     errors.start = `Frei ist der Raum nur bis ${timeFormat.format(draft.freeUntil)}.`;
   if (!end) errors.end = 'Wähle eine Uhrzeit.';
-  else if (end.getMinutes() % QUARTER !== 0) errors.end = 'Wähle eine volle Viertelstunde.';
+  else if (wallClock(end).minute % QUARTER !== 0) errors.end = 'Wähle eine volle Viertelstunde.';
   else if (start && end <= start) errors.end = 'Das Ende muss nach dem Beginn liegen.';
   else if (end > draft.freeUntil)
     errors.end = `Frei ist der Raum bis ${timeFormat.format(draft.freeUntil)}.`;

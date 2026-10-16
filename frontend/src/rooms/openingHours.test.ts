@@ -8,6 +8,7 @@ import {
   parseTime,
   weekHours,
 } from '@/rooms/openingHours';
+import { viennaTime } from '@/lib/zone';
 
 // Wie im Demo-Seed: Montag bis Freitag 07:00 bis 22:00, Samstag 08:00 bis 18:00, Sonntag zu
 const building: OpeningHours[] = [
@@ -58,10 +59,10 @@ describe('openingHours', () => {
   });
 
   it('nennt eine kommende Zeit mit heute, morgen oder dem Wochentag', () => {
-    const wednesday = new Date(2026, 9, 14, 22, 15);
-    const sameDay = new Date(2026, 9, 14, 23, 0);
-    const thursday = new Date(2026, 9, 15, 7, 0);
-    const monday = new Date(2026, 9, 19, 7, 0);
+    const wednesday = viennaTime(2026, 10, 14, 22, 15);
+    const sameDay = viennaTime(2026, 10, 14, 23, 0);
+    const thursday = viennaTime(2026, 10, 15, 7, 0);
+    const monday = viennaTime(2026, 10, 19, 7, 0);
 
     // „öffnet …“
     expect(openingText(sameDay, wednesday)).toBe('heute um 23:00');

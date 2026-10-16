@@ -2,7 +2,8 @@ import type { Building, Tag } from '@/api/rooms';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { SelectField } from '@/components/ui/SelectField';
 import { TextField } from '@/components/ui/TextField';
-import { oneHourLater, timeWindow, todayIso, type RoomFilters } from '@/rooms/roomFilters';
+import { isoDate } from '@/lib/zone';
+import { oneHourLater, timeWindow, type RoomFilters } from '@/rooms/roomFilters';
 
 /**
  * Filterfelder der Raumliste. Jede Änderung gilt sofort (kein „Anwenden“): die Seite schreibt sie
@@ -55,7 +56,7 @@ export function RoomFilterForm({
           label="Datum"
           type="date"
           value={filters.date}
-          min={todayIso()}
+          min={isoDate(new Date())}
           onChange={(event) => onChange({ ...filters, date: event.target.value })}
           hint={filters.date ? undefined : 'Ohne Datum gilt heute.'}
         />

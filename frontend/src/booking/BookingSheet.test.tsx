@@ -1,9 +1,10 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BookingSheet, type BookingDraft } from '@/booking/BookingSheet';
+import { viennaTime } from '@/lib/zone';
 
 function at(hours: number, minutes = 0): Date {
-  return new Date(2026, 9, 14, hours, minutes);
+  return viennaTime(2026, 10, 14, hours, minutes);
 }
 
 const draft: BookingDraft = {
