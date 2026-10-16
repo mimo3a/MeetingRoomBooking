@@ -1454,3 +1454,40 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Julian: die fünf Commits gegenlesen, besonders `useFocusReturn` (INT-75) und das Umbrechen von Von/Bis (INT-74); die Screenreader-Checkliste abarbeiten (neue Prüfpunkte zu INT-62 und INT-75); ein paar Zeilen des Prüfprotokolls stichprobenartig selbst ansehen.
 - Team: INT-72 entscheiden; 2.2.2 (Polling) im Review bestätigen.
+
+---
+
+## 2026-10-16 · Julian · INT-54 (Architecture Decision Records)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-54-architecture-decision-records-adr-001-bis-adr-010-laufend · **Commits/PR:** ein Commit „Fixes INT-54: …“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die zehn ADRs aus der Story anlegen, mit Quellen statt aus dem Gedächtnis; die Entscheidungen dieser Woche aus der Frontend-Arbeit als eigene ADRs festhalten; Index in `docs/adr/`, vom README verlinkt.
+
+**Gemacht:**
+- Quellen gelesen: CLAUDE.md samt Git-Verlauf (erste Fassung vom 14.09., Team-Entscheidungen mit Commit 1dcbc04 / PR #1 am 04.10.), `docs/Projekt_Idee_2026.pdf` (5 Seiten), `docs/MCI_Raumbuchung_Analyse_und_Vorschlag.pdf` (15 Seiten), README, TASKS.md, SESSIONS.md, Linear (INT-54 und die betroffenen Stories, u. a. INT-7, INT-9, INT-10, INT-12, INT-13, INT-24, INT-29 bis INT-31, INT-33 bis INT-37, INT-42 bis INT-45, INT-55, INT-57, INT-58, INT-72) und den Code (Packages, Migrationen, `application.yml`, `BookingProperties`, `SecurityConfig`, Polling-Intervalle, `vite.config.ts`, `timeline/`, `auth/tokenStore.ts`, `lib/zone.ts`, `docs/ci/e2e.yml`).
+- `docs/adr/README.md` (Index, Status, Ablauf „laufend pflegen“, nächste ADRs), `docs/adr/vorlage.md`, ADR-001 bis ADR-015 je eine Seite. README: Link in „Projektstruktur“ und Abschnitt „Architekturentscheidungen (ADRs)“.
+- TASKS.md: INT-54; Notizen bei INT-37 (Port/Adapter-ADR als nächste Nummer) und INT-45 (veraltete README-Zeile zu `.github/workflows/`).
+
+**Entscheidungen:**
+- Status „Angenommen“ nur mit Beleg (Teamabsprache in SESSIONS.md, CLAUDE.md per PR, ausdrückliche Zustimmung im Review); ein gemergter PR allein reicht nicht. Daraus: ADR-001 bis ADR-010 „Angenommen“, ADR-011 bis ADR-015 „Vorgeschlagen“, auch ADR-012 (Token im sessionStorage), obwohl es auf main ist. Regel steht in `docs/adr/README.md` – Annahme der KI, im Review bestätigen. In CLAUDE.md eingetragen: nein.
+- Datum eines ADR = Tag der Entscheidung laut Quelle (03.10. Teamabsprache, 04.10. CLAUDE.md), sonst Tag des Eintrags. Dateinamen `adr-NNN-kurzname.md`, Nummern werden nie neu vergeben.
+- Kostenrechnung in ADR-004 nur mit Zahlen aus den Quellen; was fehlt (Lizenz je Tür, Zahl der Räume, Schlüsselboxen, Tablets, Personal), steht als „Annahme, mit Team klären“ in der Formel.
+
+**Probleme / Erkenntnisse:**
+- Das Analyse-PDF (03.10.) und CLAUDE.md (04.10.) weichen dreimal voneinander ab: Keycloak → eigene Benutzertabelle, SSE Must → Should, Check-in-Standard 10 → 5 Minuten. Für die ersten beiden steht nirgends ein Grund; in ADR-007 und ADR-008 vermerkt.
+- Die Türkosten in CLAUDE.md stammen laut SESSIONS.md aus einer KI-gestützten Abschätzung, nicht aus einem Angebot.
+- Kleine Widersprüche: Kiosk-Seite in CLAUDE.md einmal Could, einmal Should; Kriterium von INT-13 „Memory“ gegen sessionStorage; `docs/design/README.md` stellt den Leitsystem-Vorschlag als entschieden dar. In TASKS.md notiert, nicht geändert.
+- `frontend/.prettierrc` lässt sich für Dateien unter `../docs` nicht als Konfiguration laden („YAML Error“); dieselben Optionen auf der Kommandozeile gehen.
+- Im Arbeitsverzeichnis fehlen `frontend/node_modules`; Prettier lief aus einem anderen Worktree (nur gelesen, dort nichts geändert).
+
+**KI-Einsatz:**
+- Wofür: Quellen auswerten, ADRs, Index und Vorlage schreiben, Kostenrechnung aufstellen, kritische Gegenlesung (Behauptungen ohne Quelle als „Einschätzung“ gekennzeichnet oder entfernt, z. B. ein frei erfundenes Zitat in ADR-006 und eine unsichere Aussage zu Hibernate in ADR-003).
+- Selbst geprüft/angepasst: noch nicht; Julian liest die ADRs vor dem PR gegen, besonders die Status von ADR-001, ADR-003, ADR-007, ADR-008 und die Kostenrechnung in ADR-004.
+
+**Getestet:** Prettier auf `docs/adr/*.md`; relative Links in `docs/adr/` und README per Skript geprüft (alle vorhanden); genannte Code-Pfade im Arbeitsverzeichnis nachgesehen. Kein Code geändert, daher kein Lint und keine Tests. Nicht getestet: Darstellung in Gitea.
+
+**Nächste Schritte:**
+- Julian: ADRs gegenlesen, pushen, PR öffnen.
+- Team: Status von ADR-001 bis ADR-010 bestätigen, ADR-011 bis ADR-015 entscheiden (PR #24, Token, Wiener Zeit, öffentliche Türanzeige, CI mit INT-9); Gründe für ADR-007 und ADR-008 nachtragen; Vorschlag zu CLAUDE.md („Entscheidungen auch als ADR festhalten“) entscheiden.
+- INT-37 schreibt das nächste ADR (Geräte hinter Port/Adapter).

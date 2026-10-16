@@ -9,7 +9,7 @@ Scope, Entscheidungen und Technik stehen in [CLAUDE.md](CLAUDE.md).
 |---|---|
 | `backend/` | Spring Boot (Java 21, Maven), REST-API unter `/api/v1` |
 | `frontend/` | React + TypeScript + Vite, PWA |
-| `docs/` | Analyse, ADRs (`docs/adr/`), Bericht und Manual; WCAG-Prüfprotokoll (`docs/wcag-pruefung.md`), Checkliste für Screenreader und Demo „Bedienung ohne Maus“ |
+| `docs/` | Analyse, Architekturentscheidungen ([`docs/adr/`](docs/adr/README.md)), Bericht und Manual; WCAG-Prüfprotokoll (`docs/wcag-pruefung.md`), Checkliste für Screenreader und Demo „Bedienung ohne Maus“ |
 | `.github/workflows/` | Spiegel Gitea → GitHub (für die Linear-Anbindung), E2E-Tests gegen Docker Compose (von Hand, vorerst auch bei Push auf Branches von INT-45) |
 | `.env.example` | alle Umgebungsvariablen mit Erklärung |
 | `CLAUDE.md` | Projektkontext, einzige Quelle der Wahrheit |
@@ -163,6 +163,13 @@ cp .env.example .env
 ```
 
 Danach die Werte in `.env` anpassen (Passwörter, Schlüssel). `.env` wird nie eingecheckt.
+
+## Architekturentscheidungen (ADRs)
+
+Warum das System so gebaut ist, steht in [docs/adr/](docs/adr/README.md): ein Architecture Decision
+Record pro Entscheidung, je eine Seite mit Kontext, Entscheidung, Alternativen, Konsequenzen und
+Quellen, im Index mit Status (Vorgeschlagen, Angenommen, Ersetzt). Neue Entscheidung → neues ADR
+im selben Pull Request; Vorlage: [docs/adr/vorlage.md](docs/adr/vorlage.md).
 
 ## Arbeitsweise
 
