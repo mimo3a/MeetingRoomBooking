@@ -10,7 +10,9 @@ import '@/index.css';
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      // Raumstatus regelmäßig und beim Zurückkehren in die App neu laden (CLAUDE.md: Polling 10–30 s)
+      // Standard: beim Zurückkehren in die App neu laden. Das Polling (CLAUDE.md: 10–30 s) setzt
+      // jede Abfrage mit Live-Daten selbst über `refetchInterval` (Raumliste, Raumseite, Belegung,
+      // Türanzeige: 15 s)
       refetchOnWindowFocus: true,
       staleTime: 10_000,
       retry: 1,

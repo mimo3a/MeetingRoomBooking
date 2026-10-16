@@ -22,6 +22,10 @@ export default tseslint.config(
     rules: {
       ...reactHooks.configs.recommended.rules,
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
+      // Keine Variablen, die das Fenster und seine Objekte verdecken: wer darunter
+      // `window.matchMedia` schreibt, bekäme sonst einen verwirrenden Typfehler oder Unsinn.
+      // `location` aus `useLocation()` bleibt erlaubt (übliche Schreibweise im Router)
+      'id-denylist': ['error', 'window', 'document'],
     },
   },
   {

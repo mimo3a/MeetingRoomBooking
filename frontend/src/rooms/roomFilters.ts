@@ -104,10 +104,10 @@ export function oneHourLater(time: string): string {
 export function toApiQuery(filters: RoomFilters, now = new Date()): string {
   const params = new URLSearchParams();
   if (filters.buildingId !== null) params.set('building', String(filters.buildingId));
-  const window = timeWindow(filters, now);
-  if (window.kind === 'valid') {
-    params.set('from', window.from.toISOString());
-    params.set('to', window.to.toISOString());
+  const span = timeWindow(filters, now);
+  if (span.kind === 'valid') {
+    params.set('from', span.from.toISOString());
+    params.set('to', span.to.toISOString());
   }
   if (filters.minSeats !== null) params.set('minSeats', String(filters.minSeats));
   if (filters.tagIds.length > 0) params.set('tags', filters.tagIds.join(','));

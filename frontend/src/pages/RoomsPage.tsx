@@ -153,7 +153,7 @@ export function RoomsPage() {
     focusAfterReset.current = false;
     (firstFilterField.current ?? filterButton.current)?.focus();
   });
-  const window = timeWindow(filters);
+  const span = timeWindow(filters);
   const page = useMemo(
     () => openInWindow(rooms.data, buildings.data, timeWindow(filters)),
     [rooms.data, buildings.data, filters],
@@ -221,10 +221,10 @@ export function RoomsPage() {
   let summary: { count?: number; text: string } = { text: 'Räume werden geladen' };
   if (page) {
     if (total === 0) summary = { text: 'Keine Räume gefunden' };
-    else if (window.kind === 'valid') {
+    else if (span.kind === 'valid') {
       summary = {
         count: total,
-        text: `${total === 1 ? 'Raum' : 'Räume'} frei am ${formatDay(window.from)} von ${formatTime(window.from)} bis ${formatTime(window.to)}`,
+        text: `${total === 1 ? 'Raum' : 'Räume'} frei am ${formatDay(span.from)} von ${formatTime(span.from)} bis ${formatTime(span.to)}`,
       };
     } else {
       summary = {

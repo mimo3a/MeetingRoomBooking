@@ -41,9 +41,8 @@ export function RoomFilterForm({
    */
   shownBuildingId?: number;
 }) {
-  const window = timeWindow(filters);
-  const windowError =
-    window.kind === 'invalid' ? 'Das Ende muss nach dem Beginn liegen.' : undefined;
+  const span = timeWindow(filters);
+  const windowError = span.kind === 'invalid' ? 'Das Ende muss nach dem Beginn liegen.' : undefined;
 
   function toggleTag(id: number, checked: boolean) {
     onChange((current) => ({
@@ -135,7 +134,7 @@ export function RoomFilterForm({
         <p aria-live="polite" className="sr-only">
           {windowError && `Bis: ${windowError} Die Zeit filtert deshalb nicht.`}
         </p>
-        {window.kind === 'incomplete' && (
+        {span.kind === 'incomplete' && (
           <p className="text-sm text-ink-2">
             Wähle Beginn und Ende, dann zeigt die Liste nur Räume, die in dieser Zeit frei sind.
           </p>

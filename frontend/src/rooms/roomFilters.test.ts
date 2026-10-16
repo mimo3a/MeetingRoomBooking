@@ -60,9 +60,9 @@ describe('roomFilters', () => {
   it('nimmt ohne Datum den heutigen Tag', () => {
     const now = viennaTime(2026, 10, 13, 8, 0);
 
-    const window = timeWindow({ ...emptyFilters, from: '14:00', to: '15:00' }, now);
+    const span = timeWindow({ ...emptyFilters, from: '14:00', to: '15:00' }, now);
 
-    expect(window).toEqual({
+    expect(span).toEqual({
       kind: 'valid',
       from: viennaTime(2026, 10, 13, 14, 0),
       to: viennaTime(2026, 10, 13, 15, 0),
@@ -93,12 +93,12 @@ describe('roomFilters', () => {
 
   it('nimmt ohne Datum den heutigen Tag in Wien, nicht den des Geräts', () => {
     // 00:30 in Wien: in Los Angeles ist noch der Vortag; 23:30 in Wien: in Tokio schon der Folgetag
-    const window = (now: Date) => timeWindow({ ...emptyFilters, from: '09:00', to: '10:00' }, now);
+    const span = (now: Date) => timeWindow({ ...emptyFilters, from: '09:00', to: '10:00' }, now);
 
-    expect(window(viennaTime(2026, 10, 14, 0, 30))).toMatchObject({
+    expect(span(viennaTime(2026, 10, 14, 0, 30))).toMatchObject({
       from: new Date('2026-10-14T07:00:00Z'),
     });
-    expect(window(viennaTime(2026, 10, 14, 23, 30))).toMatchObject({
+    expect(span(viennaTime(2026, 10, 14, 23, 30))).toMatchObject({
       from: new Date('2026-10-14T07:00:00Z'),
     });
   });

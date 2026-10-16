@@ -5,12 +5,12 @@ import {
   floorTitle,
   levelText,
   seatsLabel,
-  splitRoomName,
   treeIds,
   type BuildingNode,
   type FloorNode,
 } from '@/admin/facilities';
 import { roomCountLabel } from '@/rooms/roomFacts';
+import { splitRoomName } from '@/timeline/labels';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
 
@@ -243,7 +243,8 @@ function FloorGroup({
  * Zeile ist die Schaltfläche, die das Formular öffnet; ihr Name beginnt mit dem Raumnamen.
  */
 function RoomRow({ room, onEdit }: { room: AdminRoom; onEdit: () => void }) {
-  const { code, rest } = splitRoomName(room.name);
+  // Dieselbe Zerlegung wie Raumseite, Raumliste und Zeitplan: „I-1.04“ allein ist ein Code
+  const { code, label } = splitRoomName(room.name);
   return (
     <li className="border-t border-line">
       <button
@@ -272,7 +273,9 @@ function RoomRow({ room, onEdit }: { room: AdminRoom; onEdit: () => void }) {
               </span>{' '}
             </>
           )}
-          <span className="min-w-0 text-base wrap-anywhere hyphens-auto text-ink">{rest}</span>
+          {label && (
+            <span className="min-w-0 text-base wrap-anywhere hyphens-auto text-ink">{label}</span>
+          )}
           {!room.active && (
             <>
               {' '}

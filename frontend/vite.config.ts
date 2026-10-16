@@ -40,7 +40,9 @@ export default defineConfig({
         // Neben dem Standard (js, css, html) die lateinische Schriftdatei: ohne sie fiele die
         // installierte App offline auf die Systemschrift zurück, und die kennt keine schmale Breite
         globPatterns: ['**/*.{js,css,html}', 'assets/noto-sans-latin-wdth-normal-*.woff2'],
-        // API-Antworten nie aus dem Cache: Raumstatus muss aktuell sein
+        // Navigationen nach /api nicht mit index.html beantworten. API-Antworten cached der
+        // Service Worker nicht, weil es kein runtimeCaching gibt; das muss so bleiben (der
+        // Raumstatus muss aktuell sein)
         navigateFallbackDenylist: [/^\/api\//],
       },
     }),

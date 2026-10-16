@@ -1,5 +1,6 @@
 import { ApiError } from '@/api/client';
-import { buildFacilityTree, floorOptions, floorTitle, splitRoomName } from '@/admin/facilities';
+import { buildFacilityTree, floorOptions, floorTitle } from '@/admin/facilities';
+import { splitRoomName } from '@/timeline/labels';
 import {
   buildingValues,
   CONFLICT_FALLBACK,
@@ -139,9 +140,11 @@ describe('Baum und Beschriftungen', () => {
     expect(floorTitle({ level: 1, name: '1. OG' })).toBe('1. OG');
   });
 
-  it('trennt den Raumcode vom Namen, wenn das erste Wort eine Ziffer hat', () => {
-    expect(splitRoomName('I-0.12 Besprechung')).toEqual({ code: 'I-0.12', rest: 'Besprechung' });
-    expect(splitRoomName('Aula Nord')).toEqual({ rest: 'Aula Nord' });
+  it('trennt den Raumcode vom Namen wie überall in der App, auch bei einem Code allein', () => {
+    expect(splitRoomName('I-0.12 Besprechung')).toEqual({ code: 'I-0.12', label: 'Besprechung' });
+    expect(splitRoomName('Aula Nord')).toEqual({ code: '', label: 'Aula Nord' });
+    // Vorher zerlegte die Verwaltung das anders: „I-1.04“ stand dort in der Lesestimme
+    expect(splitRoomName('I-1.04')).toEqual({ code: 'I-1.04', label: '' });
   });
 
   it('gruppiert die Stockwerke im Raumformular nach Gebäude, das Stockwerk vorn, deaktivierte gekennzeichnet', () => {

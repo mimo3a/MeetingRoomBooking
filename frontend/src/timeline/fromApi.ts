@@ -23,8 +23,8 @@ function toBookings(bookings: TimelineBooking[]): TimelineBookingInput[] {
 }
 
 function openingOn(hours: OpeningWindow[], date: string): TimelineRowInput['opening'] {
-  const window = hours.find((candidate) => candidate.date === date);
-  return window ? { open: new Date(window.open), close: new Date(window.close) } : null;
+  const opening = hours.find((candidate) => candidate.date === date);
+  return opening ? { open: new Date(opening.open), close: new Date(opening.close) } : null;
 }
 
 /** Gebäudeansicht: eine Zeile je Raum, alle am Tag `date` (`JJJJ-MM-TT`), Reihenfolge der API. */

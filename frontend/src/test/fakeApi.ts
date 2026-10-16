@@ -293,9 +293,9 @@ export function displayRoom(room: RoomDetails, now: Date = new Date()): DisplayR
       running?.status === 'RESERVED' ? new Date(deadline(running.start)).toISOString() : null,
     nextStart: next?.start ?? null,
     nextEnd: next?.end ?? null,
-    openToday: ahead.openingHours.find((window) => window.date === today) ?? null,
+    openToday: ahead.openingHours.find((opening) => opening.date === today) ?? null,
     nextOpening:
-      ahead.openingHours.map((window) => window.open).find((open) => Date.parse(open) > time) ??
+      ahead.openingHours.map((opening) => opening.open).find((open) => Date.parse(open) > time) ??
       null,
     todayBookings: visible
       .filter(

@@ -17,11 +17,21 @@ export const buildingsKey = ['buildings'] as const;
 export { adminRoomsKey, tagsKey };
 
 /**
- * Nach einer Änderung an Gebäuden, Stockwerken oder Räumen neu laden: die Verwaltung und die
- * Raumsuche samt Gebäudefilter. Inaktive Abfragen werden nur als veraltet markiert.
+ * Nach einer Änderung an Gebäuden, Stockwerken oder Räumen neu laden: die Verwaltung, die
+ * Raumsuche samt Gebäudefilter, Raumseiten, Zeitpläne und die Türanzeige (ein umbenannter oder
+ * deaktivierter Raum stünde dort sonst bis zum nächsten Abruf noch alt da). Inaktive Abfragen werden
+ * nur als veraltet markiert.
  */
 export function refreshFacilityData(client: QueryClient) {
-  for (const queryKey of [adminBuildingsKey, adminRoomsKey, roomsKey, buildingsKey]) {
+  for (const queryKey of [
+    adminBuildingsKey,
+    adminRoomsKey,
+    roomsKey,
+    buildingsKey,
+    ['room'],
+    ['timeline'],
+    ['display'],
+  ] as const) {
     void client.invalidateQueries({ queryKey });
   }
 }
@@ -83,15 +93,6 @@ export function floorTitle(floor: Pick<AdminFloor, 'level' | 'name'>): string {
 /** „Ebene 2“, für Screenreader und Angaben; „Ebene -1“ für das erste Untergeschoss. */
 export function levelText(level: number): string {
   return `Ebene ${level}`;
-}
-
-/**
- * Teilt „I-0.12 Besprechung“ in Raumcode und Namen, damit der Code in der Schildstimme stehen
- * kann. Ein Code ist das erste Wort, wenn es eine Ziffer enthält; sonst gibt es keinen.
- */
-export function splitRoomName(name: string): { code?: string; rest: string } {
-  const [, code, rest] = /^(\S*\d\S*)\s+(.+)$/.exec(name.trim()) ?? [];
-  return code && rest ? { code, rest } : { rest: name.trim() };
 }
 
 /** Zugangsarten mit dem Satz, der sie im Formular erklärt (wie in CLAUDE.md und im Entwurf). */
