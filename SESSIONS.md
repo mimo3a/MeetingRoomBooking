@@ -1459,7 +1459,7 @@ und Installation als PWA in einem echten Browser.
 
 ## 2026-10-16 · Julian · INT-53 (Benutzer-Manual als Markdown mit Bildgenerator und PDF)
 
-**Dauer:** ca. 2,5 h · **Branch:** aj8725/int-53-benutzer-manual-fur-nutzer-student-und-admin-mit-screenshots · **Commits/PR:** ein Commit „Part of INT-53: …“, noch kein PR
+**Dauer:** ca. 3 h · **Branch:** aj8725/int-53-benutzer-manual-fur-nutzer-student-und-admin-mit-screenshots · **Commits/PR:** 6a005e3 und eine Nacharbeit aus der eigenen Prüfung (beide „Part of INT-53: …“), noch kein PR
 **KI:** Claude Code (Opus 5.5)
 
 **Ziel:** Das Benutzer-Manual jetzt schon mit fester Gliederung schreiben (für alle, Studierende, Admins, Technik), alles Vorhandene genau nach der echten Oberfläche, Fehlendes als Platzhalter mit dem geplanten Ablauf aus Linear; Bilder per Skript erzeugen, damit sie nach dem Feature-Freeze (ab 23.11.) mit einem Befehl neu entstehen; PDF ohne neue Abhängigkeiten.
@@ -1470,6 +1470,7 @@ und Installation als PWA in einem echten Browser.
 - Bildgenerator `frontend/e2e/manual/screenshots.spec.ts` (+ `support.ts`, `playwright.manual.config.ts`, `npm run manual:screenshots`), aus dem normalen E2E-Lauf ausgenommen (`testIgnore` in `playwright.config.ts`). 16 Bilder in `docs/manual/bilder/` (rund 1,0 MB).
 - PDF-Skript `frontend/scripts/manual-pdf.mjs` (`npm run manual:pdf`): 19 Seiten A4, Abbruch über 20 Seiten; PDF nicht im Repository (`.gitignore`).
 - README (Abschnitt „Benutzer-Manual“), TASKS.md bei INT-53 sowie Notizen bei INT-45 und INT-43.
+- Danach die eigene Arbeit gegengeprüft: Ein Lauf des Generators nach den E2E-Tests (ohne frische Daten) erzeugte drei Admin-Bilder mit dem deaktivierten Testraum. Neu: Abbruch zu Beginn, wenn `E2E…`-Räume oder -Tags da sind (Gegenprobe nach `admin-room.spec.ts`: scheitert mit dem Namen des Testraums), und Warten auf die Antwort der Raumsuche nach einer Filteränderung (vorher hätte das Bild die alte Zahl zeigen können, wenn die Antwort langsamer ist als der Screenshot).
 
 **Entscheidungen:**
 - Annahmen der KI, im Review bestätigen: ein Kapitel „für alle“ statt eines nur für die Rolle USER; die Türanzeige gehört zum Admin-Teil; Markdown ist die Quelle, das PDF wird nur erzeugt und nicht eingecheckt; der Bildgenerator gleicht Status und nächste Buchung an die angehaltene Uhr an (siehe unten). In CLAUDE.md eingetragen: nein.
@@ -1486,7 +1487,7 @@ und Installation als PWA in einem echten Browser.
 - Wofür: Texte nach dem Code und den Linear-Stories, Bildgenerator, PDF-Umsetzer, Prüfung der Bilder und PDF-Seiten, Satzlängen gezählt, TASKS/SESSIONS.
 - Selbst geprüft/angepasst: Jedes Bild und jede PDF-Seite angesehen; dabei gefunden und behoben: englische Datumsfelder, „Frei bis“ mit falschem Tag, ausgegrautes „Jetzt buchen“ im Bild der Raumseite, verschachtelte Anführungszeichen, zwei zu lange Sätze, die Aussage „Bis springt eine Stunde weiter“ (stimmt nur, wenn Bis leer ist).
 
-**Getestet:** Bildgenerator gegen den lokalen Ersatz der API (Port 8198) und Vite (Port 5198) mit Chrome: 12 grün, 5 `fixme`, zwei Läufe mit byteweise gleichen Bildern. PDF erzeugt (19 Seiten) und im PDF-Viewer von Chrome Seite für Seite angesehen. Produktionsbuild mit `vite preview` (Port 4198): Service Worker aktiv, Manifest ohne Fehler, Installierbarkeit laut Chrome nur durch das Inkognito-Profil des Testbrowsers verhindert. Prettier auf den Code-Dateien, `npm run lint`, `npx tsc -b`, `npm test` (1276 grün in 80 Dateien), `npm run build`, `npm run check:contrast`, E2E gegen den Ersatz (38 grün, 3 `fixme`). Nicht getestet: echtes Backend und Docker Compose (Generator und PDF), Installation an echten Geräten, Darstellung der Markdown-Dateien in Gitea, PDF mit Edge oder Chromium, Druck auf Papier, Verständlichkeit mit Menschen aus der Zielgruppe.
+**Getestet:** Bildgenerator gegen den lokalen Ersatz der API (Port 8198) und Vite (Port 5198) mit Chrome: 12 grün, 5 `fixme`; mehrere Läufe auf frischen Daten, 15 Bilder byteweise gleich, beim Wochenplan in späteren Läufen 87 Pixel einer Strichellinie um einen Farbwert verschieden (Kantenglättung). PDF erzeugt (19 Seiten) und im PDF-Viewer von Chrome Seite für Seite angesehen. Produktionsbuild mit `vite preview` (Port 4198): Service Worker aktiv, Manifest ohne Fehler, Installierbarkeit laut Chrome nur durch das Inkognito-Profil des Testbrowsers verhindert. Prettier auf den Code-Dateien, `npm run lint`, `npx tsc -b`, `npm test` (1276 grün in 80 Dateien), `npm run build`, `npm run check:contrast`, E2E gegen den Ersatz (38 grün, 3 `fixme`). Nicht getestet: echtes Backend und Docker Compose (Generator und PDF), Installation an echten Geräten, Darstellung der Markdown-Dateien in Gitea, PDF mit Edge oder Chromium, Druck auf Papier, Verständlichkeit mit Menschen aus der Zielgruppe.
 
 **Nächste Schritte:**
 - Julian: Texte gegenlesen (besonders die Platzhalter gegen die Linear-Stories und die Annahmen oben), Markdown einmal in Gitea ansehen.

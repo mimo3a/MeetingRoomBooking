@@ -21,11 +21,26 @@ export const PHONE = {
 } as const;
 
 /**
+ * Wartet auf die Antwort der Raumsuche (`GET /rooms`), deren Parameter `expected` erfüllen. Vor der
+ * Änderung eines Filters aufrufen, danach abwarten: Bis die neue Liste da ist, zeigt die Seite die
+ * alte mit der alten Zahl (und `aria-busy`, worauf `shoot` zusätzlich wartet).
+ */
+export function roomSearch(
+  page: Page,
+  expected: (params: URLSearchParams) => boolean,
+): Promise<unknown> {
+  return page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/v1/rooms' && response.ok() && expected(url.searchParams);
+  });
+}
+
+/**
  * Wartet, bis die Seite ruhig ist: Schriften geladen, nichts lädt mehr (`aria-busy`, Platzhalter),
  * keine Animation läuft. Danach Maus aus dem Bild und Fokus weg, sonst stünden Hover-Farben und
  * Fokusrahmen im Bild, die beim Lesen niemand sieht.
  */
-async function settle(page: Page, { keepFocus = false } = {}): Promise<void> {
+async function settle(page: Page): Promise<void> {
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
   await expect(page.locator('.animate-pulse-soft')).toHaveCount(0);
@@ -35,12 +50,10 @@ async function settle(page: Page, { keepFocus = false } = {}): Promise<void> {
   if (!(await page.evaluate(() => matchMedia('(pointer: coarse)').matches))) {
     await page.mouse.move(0, 0);
   }
-  if (!keepFocus) {
-    await page.evaluate(() => {
-      const active = document.activeElement;
-      if (active instanceof HTMLElement && active !== document.body) active.blur();
-    });
-  }
+  await page.evaluate(() => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active !== document.body) active.blur();
+  });
   // Zwei Frames: Hover und Fokus sind dann sicher neu gezeichnet
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
@@ -131,6 +144,17 @@ export async function busiestBuilding(
   }
   if (!best) throw new Error('Keine Gebäude in der API');
   return best;
+}
+
+/**
+ * Räume und Tags, die die E2E-Tests anlegen (`E2E-… Testraum`, deaktiviert; Tags `E2E…`, die bei
+ * einem Abbruch übrig bleiben). In der Verwaltung sind sie sichtbar und gehören nicht ins Manual.
+ */
+export async function e2eLeftovers(request: APIRequestContext, admin: SeedUser): Promise<string[]> {
+  const token = await apiToken(request, admin);
+  const rooms = await getJson<{ name: string }[]>(request, token, '/api/v1/admin/rooms');
+  const tags = await getJson<{ name: string }[]>(request, token, '/api/v1/tags');
+  return [...rooms, ...tags].map((entry) => entry.name).filter((name) => name.startsWith('E2E'));
 }
 
 /** ID eines Gebäudes nach Namen (`GET /buildings`). */

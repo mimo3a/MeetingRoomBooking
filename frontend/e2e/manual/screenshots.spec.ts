@@ -11,7 +11,9 @@ import {
   busiestBuilding,
   busiestRoomOfWeek,
   displayAt,
+  e2eLeftovers,
   roomDay,
+  roomSearch,
   shoot,
 } from './support';
 
@@ -26,12 +28,20 @@ import {
  * Deshalb wählen die Tests für Belegung, Wochenplan und Türanzeige das Gebäude bzw. den Raum mit
  * den meisten Buchungen am angehaltenen Tag. Vorher die Demo-Daten frisch anlegen
  * (`docker compose down -v`, dann `docker compose up`), sonst stehen Räume und Tags aus den
- * E2E-Tests mit im Bild.
+ * E2E-Tests mit im Bild; der Lauf bricht dann gleich zu Beginn ab.
  *
  * Schritte, die es vor dem Feature-Freeze noch nicht gibt, stehen als `test.fixme` mit der Story
  * und dem geplanten Bild. Die Beschriftungen darin kommen aus den Linear-Stories; beim Einschalten
  * an die echte Oberfläche anpassen und die Platzhalter im Manual durch das Bild ersetzen.
  */
+
+test.beforeAll(async ({ request }) => {
+  const leftovers = await e2eLeftovers(request, seedUsers.admin);
+  expect(
+    leftovers,
+    'Testdaten der E2E-Tests in der Verwaltung: Demo-Daten frisch anlegen (docker compose down -v)',
+  ).toEqual([]);
+});
 
 /**
  * Meldet an, hält die Uhr an, gleicht Status und nächste Buchung der Räume an die angehaltene Uhr
@@ -67,7 +77,9 @@ test.describe('Manual: für alle', () => {
     const filters = page.getByRole('complementary', { name: 'Filter' });
     await filters.getByLabel('Gebäude', { exact: true }).selectOption({ label: 'MCI I' });
     await filters.getByLabel('Datum', { exact: true }).fill(isoDay);
+    const filtered = roomSearch(page, (params) => params.has('building') && params.has('from'));
     await filters.getByLabel('Von', { exact: true }).fill('10:00');
+    await filtered;
     await expect(page.getByRole('main').getByRole('status')).toHaveText(/ von 10:00 bis 11:00$/);
     await shoot(page, 'nutzer-raeume-filter');
   });
@@ -106,7 +118,9 @@ test.describe('Manual: für alle', () => {
       await shoot(page, 'nutzer-raeume-handy');
       await page.getByRole('button', { name: 'Filter' }).click();
       const sheet = page.getByRole('dialog', { name: 'Filter' });
+      const filtered = roomSearch(page, (params) => params.has('building'));
       await sheet.getByLabel('Gebäude', { exact: true }).selectOption({ label: 'MCI I' });
+      await filtered;
       await expect(sheet.getByRole('button', { name: /^\d+ Räume? anzeigen$/ })).toBeVisible();
       await shoot(page, 'nutzer-filter-handy');
     });
