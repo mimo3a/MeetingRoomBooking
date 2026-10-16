@@ -48,7 +48,14 @@ describe('BookingSheet', () => {
     expect(dialog.queryByText('Deine Auswahl')).not.toBeInTheDocument();
 
     fireEvent.change(to, { target: { value: '10:30' } });
-    expect(dialog.getByRole('alert')).toHaveTextContent('Das Ende muss nach dem Beginn liegen.');
+    expect(to).toHaveAccessibleDescription('Frei bis 13:00 Das Ende muss nach dem Beginn liegen.');
+    // Keine Warnung je Feld, sondern eine höfliche Meldung, was gerade nicht geht
+    expect(dialog.queryByRole('alert')).not.toBeInTheDocument();
+    expect(
+      dialog
+        .getByText('Bis: Das Ende muss nach dem Beginn liegen.')
+        .closest('[aria-live="polite"]'),
+    ).not.toBeNull();
 
     fireEvent.change(to, { target: { value: '12:00' } });
     fireEvent.change(from, { target: { value: '10:50' } });

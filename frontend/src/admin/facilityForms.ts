@@ -49,8 +49,9 @@ export const dayKey = (weekday: Weekday) => `day:${weekday}`;
 /**
  * Setzt den Fokus auf das erste Feld mit Fehler, in der Reihenfolge des Formulars
  * (`order`: Fehlerschlüssel → ID des Felds). Felder, die gerade nicht im Dokument stehen, werden
- * übersprungen. Ohne Feldfehler bleibt der Fokus, wo er ist; ein Hinweis ohne Feld wird über
- * `role="alert"` vorgelesen.
+ * übersprungen. Der Screenreader liest dort Feld und Fehler vor (aria-describedby); weitere Fehler
+ * zählt `ErrorSummary` (siehe `fieldErrorCount`). Ohne Feldfehler bleibt der Fokus, wo er ist; ein
+ * Hinweis ohne Feld wird über `role="alert"` vorgelesen.
  */
 export function focusFirstError(errors: FormErrors, order: [key: string, id: string][]) {
   for (const [key, id] of order) {
@@ -63,6 +64,11 @@ export function focusFirstError(errors: FormErrors, order: [key: string, id: str
       return;
     }
   }
+}
+
+/** Wie viele Fehler an Feldern stehen (der Hinweis ohne Feld zählt nicht mit). */
+export function fieldErrorCount(errors: FormErrors): number {
+  return Object.keys(errors).filter((key) => key !== 'notice').length;
 }
 
 /**

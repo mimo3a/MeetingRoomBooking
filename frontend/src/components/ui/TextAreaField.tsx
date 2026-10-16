@@ -11,7 +11,7 @@ export interface TextAreaFieldProps extends Omit<
   optional?: boolean;
   /** Erläuterung unter dem Feld, per aria-describedby verknüpft. */
   hint?: ReactNode;
-  /** Fehlertext; setzt aria-invalid und wird per aria-describedby vorgelesen. */
+  /** Fehlertext; setzt aria-invalid und wird per aria-describedby vorgelesen (wie `TextField`). */
   error?: ReactNode;
   id?: string;
 }
@@ -60,7 +60,7 @@ export const TextAreaField = forwardRef<HTMLTextAreaElement, TextAreaFieldProps>
           </p>
         )}
         {error && (
-          <p id={errorId} role="alert" className="text-sm font-medium text-danger">
+          <p id={errorId} className="text-sm font-medium text-danger">
             {error}
           </p>
         )}

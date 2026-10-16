@@ -82,8 +82,7 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: 'Anmelden' }));
 
     const password = screen.getByLabelText(/^Passwort/, { selector: 'input' });
-    expect(await screen.findByRole('alert')).toHaveTextContent('E-Mail oder Passwort ist falsch');
-    expect(password).toHaveAttribute('aria-invalid', 'true');
+    await waitFor(() => expect(password).toHaveAttribute('aria-invalid', 'true'));
     expect(password).toHaveAccessibleDescription(/E-Mail oder Passwort ist falsch/);
     expect(password).toHaveFocus();
   });

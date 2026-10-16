@@ -21,9 +21,20 @@ describe('TextField', () => {
     expect(input).toHaveAccessibleDescription(
       'Deine MCI-Adresse Bitte eine gültige E-Mail-Adresse eingeben.',
     );
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Bitte eine gültige E-Mail-Adresse eingeben.',
+    expect(screen.getByText('Bitte eine gültige E-Mail-Adresse eingeben.')).toBeInTheDocument();
+  });
+
+  it('meldet den Fehler ruhig über das Feld, nicht als eigene Warnung', () => {
+    render(
+      <>
+        <TextField label="E-Mail" error="Gib deine E-Mail-Adresse ein." />
+        <TextField label="Passwort" error="Gib dein Passwort ein." />
+      </>,
     );
+
+    // Zwei Fehler wären sonst zwei Warnungen, die sich beim Vorlesen gegenseitig unterbrechen
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Passwort')).toHaveAccessibleDescription('Gib dein Passwort ein.');
   });
 
   it('ist ohne Fehler nicht als ungültig markiert', () => {

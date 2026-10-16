@@ -268,11 +268,11 @@ describe('FacilitiesPage', () => {
       await user.type(mondayClose, '06:00');
       await user.click(within(sheet).getByRole('button', { name: 'Speichern' }));
 
-      expect(within(sheet).getByRole('alert')).toHaveTextContent(
-        'Das Ende muss nach dem Beginn liegen.',
-      );
       expect(mondayClose).toHaveAttribute('aria-invalid', 'true');
+      expect(mondayClose).toHaveAccessibleDescription('Das Ende muss nach dem Beginn liegen.');
       expect(within(sheet).getByLabelText('Montag von')).toHaveFocus();
+      // Am Feld still, vorgelesen mit dem Fokus; bei einem Fehler auch keine Zahl
+      expect(within(sheet).queryByRole('alert')).not.toBeInTheDocument();
       expect(bodies(fetchMock, 'PUT', '/api/v1/admin/buildings/1')).toHaveLength(0);
     });
 
@@ -447,7 +447,11 @@ describe('FacilitiesPage', () => {
       const sheet = await screen.findByRole('dialog', { name: 'Stockwerk bearbeiten' });
 
       expect(within(sheet).queryByRole('button', { name: 'Stockwerk löschen' })).toBeNull();
-      expect(within(sheet).getByRole('status')).toHaveTextContent(
+      // Die zweite Statusmeldung im Sheet ist die (leere) Zahl der Fehler
+      const notice = within(sheet)
+        .getAllByRole('status')
+        .find((status) => status.textContent !== '');
+      expect(notice).toHaveTextContent(
         'Löschen geht nur ohne Räume, auch deaktivierte zählen. Hier liegt 1 Raum; verschiebe ihn zuerst auf ein anderes Stockwerk.',
       );
     });
@@ -579,6 +583,13 @@ describe('FacilitiesPage', () => {
       expect(within(sheet).getByRole('radio', { name: 'Digital' })).toHaveAccessibleDescription(
         'PIN am Türsystem. Nur die buchende Person bekommt ihn. Wähle eine Zugangsart.',
       );
+      // Drei Fehler: keiner als Warnung (sie unterbrächen sich), aber höflich die Zahl
+      expect(within(sheet).queryByRole('alert')).not.toBeInTheDocument();
+      expect(
+        within(sheet)
+          .getAllByRole('status')
+          .map((status) => status.textContent),
+      ).toContain('3 Fehler im Formular, der Fokus steht auf dem ersten.');
 
       await user.type(within(sheet).getByLabelText('Name'), 'I-0.20 Lernraum');
       await user.type(within(sheet).getByLabelText('Plätze'), '6');

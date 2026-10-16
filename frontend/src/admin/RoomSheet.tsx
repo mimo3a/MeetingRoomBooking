@@ -28,6 +28,7 @@ import {
 } from '@/admin/facilities';
 import {
   dayFocusOrder,
+  fieldErrorCount,
   focusFirstError,
   goneText,
   isGone,
@@ -46,6 +47,7 @@ import { dayText, summarizeHours, toDayRows } from '@/admin/openingHours';
 import { sortTags } from '@/admin/tags';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
+import { ErrorSummary } from '@/components/ui/ErrorSummary';
 import { Notice } from '@/components/ui/Notice';
 import { SelectField } from '@/components/ui/SelectField';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -72,6 +74,7 @@ const ids = {
   tagsError: 'room-tags-error',
   hoursMode: 'room-hours-mode',
   hoursHint: 'room-hours-hint',
+  hoursError: 'room-hours-error',
   hours: 'room-hours',
   remove: 'room-deactivate',
   removeHint: 'room-deactivate-hint',
@@ -126,6 +129,7 @@ export function RoomSheet({
   // gespeicherte wie für gerade eingetippte Werte, auch für einen Abholhinweis, den ein Raum mit
   // anderer Zugangsart über die API bekommen hat (das Backend nimmt ihn dort an).
   const dropsKeyInfo = !keybox && Boolean(values.keyboxPin.trim() || values.keyPickupInfo.trim());
+  const hoursErrorHere = !values.ownHours && Boolean(errors.openingHours);
 
   const focusOrder: [string, string][] = [
     ['name', ids.name],
@@ -313,7 +317,7 @@ export function RoomSheet({
               ))}
             </SelectField>
             {errors.floorId && (
-              <p id={ids.floorError} role="alert" className="text-sm font-medium text-danger">
+              <p id={ids.floorError} className="text-sm font-medium text-danger">
                 {errors.floorId}
               </p>
             )}
@@ -421,7 +425,7 @@ export function RoomSheet({
             })}
           </div>
           {errors.accessType && (
-            <p id={ids.accessError} role="alert" className="mt-2 text-sm font-medium text-danger">
+            <p id={ids.accessError} className="mt-2 text-sm font-medium text-danger">
               {errors.accessType}
             </p>
           )}
@@ -529,7 +533,7 @@ export function RoomSheet({
           )}
           <p className="mt-2 text-meta text-ink-2">Neue Tags legst du unter „Tags“ an.</p>
           {errors.tagIds && (
-            <p id={ids.tagsError} role="alert" className="mt-2 text-sm font-medium text-danger">
+            <p id={ids.tagsError} className="mt-2 text-sm font-medium text-danger">
               {errors.tagIds}
             </p>
           )}
@@ -541,7 +545,11 @@ export function RoomSheet({
               id={ids.hoursMode}
               label="Öffnungszeiten"
               value={values.ownHours ? 'own' : 'building'}
-              aria-describedby={ids.hoursHint}
+              // Meldung des Servers zu den Öffnungszeiten, während „Wie das Gebäude“ gewählt ist
+              aria-invalid={hoursErrorHere ? true : undefined}
+              aria-describedby={
+                hoursErrorHere ? `${ids.hoursHint} ${ids.hoursError}` : ids.hoursHint
+              }
               onChange={(event) => change({ ownHours: event.target.value === 'own' })}
             >
               <option value="building">Wie das Gebäude</option>
@@ -565,8 +573,8 @@ export function RoomSheet({
               errors={errors}
             />
           )}
-          {!values.ownHours && errors.openingHours && (
-            <p role="alert" className="text-sm font-medium text-danger">
+          {hoursErrorHere && (
+            <p id={ids.hoursError} className="text-sm font-medium text-danger">
               {errors.openingHours}
             </p>
           )}
@@ -577,6 +585,7 @@ export function RoomSheet({
             {errors.notice}
           </Notice>
         )}
+        <ErrorSummary count={fieldErrorCount(errors)} />
 
         {room && (
           <div className="flex flex-col items-start gap-2 border-t border-line pt-5">

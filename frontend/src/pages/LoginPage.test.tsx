@@ -102,10 +102,33 @@ describe('LoginPage', () => {
 
       await signIn(user, 'lena@demo.mci.local', 'falsch');
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('E-Mail oder Passwort ist falsch');
-      expect(passwordField()).toHaveAttribute('aria-invalid', 'true');
+      await waitFor(() => expect(passwordField()).toHaveAttribute('aria-invalid', 'true'));
       expect(passwordField()).toHaveAccessibleDescription(/E-Mail oder Passwort ist falsch/);
       expect(passwordField()).toHaveFocus();
+      // Der Fehler hängt still am Feld; vorgelesen wird er mit dem Fokus, nicht als Warnung
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('springt bei zwei leeren Feldern aufs erste und nennt die Zahl der Fehler höflich', async () => {
+      const user = userEvent.setup();
+      const fetchMock = installFakeApi();
+      renderAt('/login');
+
+      await user.click(submitButton());
+
+      expect(emailField()).toHaveFocus();
+      expect(emailField()).toHaveAccessibleDescription('Gib deine E-Mail-Adresse ein.');
+      expect(passwordField()).toHaveAccessibleDescription('Gib dein Passwort ein.');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(
+        screen
+          .getAllByRole('status')
+          .some(
+            (status) =>
+              status.textContent === '2 Fehler im Formular, der Fokus steht auf dem ersten.',
+          ),
+      ).toBe(true);
+      expect(fetchMock).not.toHaveBeenCalled();
     });
 
     it('zeigt einen Serverfehler als eine Meldung über den Feldern, nicht am Passwortfeld', async () => {
@@ -174,12 +197,11 @@ describe('LoginPage', () => {
       serverDown = false;
       await user.click(submitButton());
 
-      // Genau eine Meldung: getByRole scheitert, solange die alte daneben stehen bleibt
-      await waitFor(() =>
-        expect(screen.getByRole('alert')).toHaveTextContent('E-Mail oder Passwort ist falsch'),
-      );
+      // Die alte Meldung verschwindet, der neue Fehler steht am Passwortfeld
+      await waitFor(() => expect(passwordField()).toHaveAttribute('aria-invalid', 'true'));
+      expect(passwordField()).toHaveAccessibleDescription(/E-Mail oder Passwort ist falsch/);
       expect(screen.queryByText(SERVER_ERROR)).not.toBeInTheDocument();
-      expect(passwordField()).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
     it('behandelt ein Passwort nur aus Leerzeichen als leer', async () => {
@@ -201,7 +223,7 @@ describe('LoginPage', () => {
 
       await signIn(user, ' lena@demo.mci.local ', ' demo 1234 ');
 
-      await screen.findByRole('alert');
+      await waitFor(() => expect(passwordField()).toHaveAttribute('aria-invalid', 'true'));
       expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
         email: 'lena@demo.mci.local',
         password: ' demo 1234 ',

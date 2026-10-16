@@ -9,7 +9,11 @@ export type ButtonSize = 'sm' | 'md' | 'lg';
 interface ButtonBaseProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
-  /** Zeigt einen Spinner, blockiert Klicks und hält Breite und Aussehen der Variante stabil. */
+  /**
+   * Zeigt einen Spinner, blockiert Klicks und hält Breite und Aussehen der Variante stabil. Die
+   * Schaltfläche bleibt dabei fokussierbar (`aria-disabled` statt `disabled`): sonst fiele der
+   * Fokus beim Absenden auf die Seite, und Tastatur und Screenreader stünden wieder ganz oben.
+   */
   loading?: boolean;
   /** Text, der während des Ladens für Screenreader gilt, z. B. „Anmeldung läuft“. */
   loadingLabel?: string;
@@ -71,7 +75,7 @@ const iconOnlySizeClasses: Record<ButtonSize, string> = {
  * Im Ladezustand bleiben Breite und Aussehen der Variante stabil: Inhalt und Spinner liegen im
  * selben Grid-Feld, der Inhalt wird unsichtbar und behält seinen Platz, damit der Spinner frei
  * steht statt über lesbarem Text. Grau wird die Schaltfläche nur, wenn sie deaktiviert ist und
- * nicht lädt.
+ * nicht lädt. Beim Laden bleibt sie fokussierbar und meldet `aria-disabled` und `aria-busy`.
  */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   {
@@ -87,17 +91,18 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     children,
     disabled,
     type,
+    onClick,
+    'aria-disabled': ariaDisabled,
     ...rest
   },
   ref,
 ) {
   const isDisabled = disabled || loading;
   const classes = cn(
-    'pressable relative inline-grid shrink-0 cursor-pointer select-none place-items-center rounded-control border whitespace-nowrap',
+    'pressable relative inline-grid shrink-0 select-none place-items-center rounded-control border whitespace-nowrap',
     loading
-      ? 'disabled:cursor-progress'
-      : 'disabled:cursor-not-allowed disabled:border-transparent disabled:bg-surface-2 disabled:text-ink-3',
-    'aria-disabled:cursor-not-allowed',
+      ? 'cursor-progress'
+      : 'cursor-pointer disabled:cursor-not-allowed disabled:border-transparent disabled:bg-surface-2 disabled:text-ink-3 aria-disabled:cursor-not-allowed',
     variantClasses[variant],
     iconOnly ? iconOnlySizeClasses[size] : sizeClasses[size],
     fullWidth && 'w-full',
@@ -107,7 +112,13 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   // Als Kind (z. B. Link): nur Aussehen übernehmen, kein Ladezustand.
   if (asChild) {
     return (
-      <Slot ref={ref} className={classes} aria-disabled={isDisabled || undefined} {...rest}>
+      <Slot
+        ref={ref}
+        className={classes}
+        aria-disabled={isDisabled || ariaDisabled || undefined}
+        onClick={onClick}
+        {...rest}
+      >
         {children}
       </Slot>
     );
@@ -118,9 +129,19 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       type={type ?? 'button'}
       aria-busy={loading || undefined}
-      disabled={isDisabled}
+      // Laden: gesperrt nur für Klicks, nicht für den Fokus (siehe `loading`)
+      disabled={disabled && !loading}
+      aria-disabled={loading || ariaDisabled || undefined}
       data-loading={loading || undefined}
       className={classes}
+      onClick={(event) => {
+        // Auch das Absenden eines Formulars (`type="submit"`, Enter im Feld) bleibt aus
+        if (loading) {
+          event.preventDefault();
+          return;
+        }
+        onClick?.(event);
+      }}
       {...rest}
     >
       <span

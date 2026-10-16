@@ -19,6 +19,7 @@ import {
 } from '@/admin/facilities';
 import {
   floorValues,
+  fieldErrorCount,
   focusFirstError,
   goneText,
   isGone,
@@ -32,6 +33,7 @@ import {
 import { FormSheet, type SheetControl } from '@/admin/FormSheet';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
+import { ErrorSummary } from '@/components/ui/ErrorSummary';
 import { Notice } from '@/components/ui/Notice';
 import { TextField } from '@/components/ui/TextField';
 
@@ -183,6 +185,7 @@ export function FloorSheet({
             {errors.notice}
           </Notice>
         )}
+        <ErrorSummary count={fieldErrorCount(errors)} />
 
         {floor && (
           <div className="flex flex-col items-start gap-2 border-t border-line pt-5">

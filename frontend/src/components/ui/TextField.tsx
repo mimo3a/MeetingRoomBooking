@@ -8,7 +8,11 @@ export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElemen
   optional?: boolean;
   /** Erläuterung unter dem Feld, wird per aria-describedby verknüpft. */
   hint?: ReactNode;
-  /** Fehlertext; setzt aria-invalid und wird per aria-describedby vorgelesen. */
+  /**
+   * Fehlertext; setzt aria-invalid und wird per aria-describedby mit dem Feld vorgelesen. Bewusst
+   * ohne role="alert": nach dem Absenden springt der Fokus aufs erste Feld mit Fehler (das liest
+   * ihn vor), mehrere Fehler fasst `ErrorSummary` höflich zusammen.
+   */
   error?: ReactNode;
   /** Element rechts im Feld, z. B. Schalter „Passwort anzeigen“. */
   trailing?: ReactNode;
@@ -18,7 +22,7 @@ export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElemen
 /**
  * Eingabefeld mit Beschriftung, Hinweis und Fehler. Am Handy 48 px hoch, ab 768 px 44 px.
  * Schriftgröße mindestens 16 px, damit iOS beim Fokus nicht zoomt. Fehler stehen im Dokument nach
- * dem Feld, Screenreader bekommen sie über aria-describedby und role="alert" sofort mit. Der Fokus
+ * dem Feld und hängen per aria-describedby daran; Screenreader lesen sie mit dem Feld vor. Der Fokus
  * ist der globale Fokusrahmen aus index.css; das Feld schaltet ihn nicht ab. Gekennzeichnet werden
  * nur optionale Felder. Felder stehen auf Weiß, nicht auf der ruhigen Fläche (`surface-2`): dort
  * erreicht der Rahmen keine 3:1.
@@ -75,7 +79,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
         </p>
       )}
       {error && (
-        <p id={errorId} role="alert" className="text-sm font-medium text-danger">
+        <p id={errorId} className="text-sm font-medium text-danger">
           {error}
         </p>
       )}

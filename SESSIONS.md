@@ -1343,9 +1343,11 @@ und Installation als PWA in einem echten Browser.
 **Gemacht:**
 - Vorher: E2E gegen den lokalen Ersatz der API (Port 8195) und Vite (Port 5195) mit dem installierten Chrome: 27 grün, 3 `fixme`. Linear: außer INT-58 kein Issue mit „Bug:“ im Team.
 - Bug INT-59 (schnelle Filteränderungen überschreiben sich): neu `lib/useLatestSearchParams.ts`, `RoomsPage` und `RoomFilterForm` melden Änderungen als Funktion des aktuellen Stands; 2 neue Tests in `RoomsPage.test.tsx`.
+- Bug INT-60 (Formulare verlieren Fokus und melden Fehler unruhig): `Button` beim Laden mit `aria-disabled` statt `disabled`; Feldfehler ohne `role="alert"`; neuer Baustein `ErrorSummary` in Anmeldung, Gebäude-, Stockwerk- und Raumformular; höfliche Live-Regionen für Fehler beim Tippen (Raumfilter, Buchungsdialog); Notbehelf in der Anmeldung entfernt.
 
 **Entscheidungen:**
 - Annahmen der KI, im Review bestätigen: Statt `<BrowserRouter useTransitions={false}>` (gilt für die ganze App, ändert das Laden der nachgeladenen Seiten) ein eigener Hook nur für die Raumliste. In CLAUDE.md eingetragen: nein.
+- Annahme der KI (INT-60): Feldfehler werden nicht mehr als Warnung vorgelesen, sondern mit dem Fokus; mehrere Fehler fasst ein höflicher, unsichtbarer Satz zusammen. Ein sichtbarer Fehlerkasten über dem Formular (wie bei GOV.UK) wäre die Alternative; bewusst nicht, weil Sheets am Handy wenig Platz haben.
 
 **Probleme / Erkenntnisse:**
 - `setSearchParams((prev) => …)` ist in react-router 7.18 keine echte Funktionsform wie bei `useState`: `prev` ist der Stand des letzten Renders. Darum hilft sie gegen den Fehler nicht.

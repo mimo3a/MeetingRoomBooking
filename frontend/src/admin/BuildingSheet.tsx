@@ -17,6 +17,7 @@ import {
 import {
   buildingValues,
   dayFocusOrder,
+  fieldErrorCount,
   focusFirstError,
   goneText,
   isGone,
@@ -30,6 +31,7 @@ import {
 import { FormSheet, type SheetControl } from '@/admin/FormSheet';
 import { OpeningHoursField } from '@/admin/OpeningHoursField';
 import { Button } from '@/components/ui/Button';
+import { ErrorSummary } from '@/components/ui/ErrorSummary';
 import { Notice } from '@/components/ui/Notice';
 import { TextField } from '@/components/ui/TextField';
 
@@ -193,6 +195,7 @@ export function BuildingSheet({
             {errors.notice}
           </Notice>
         )}
+        <ErrorSummary count={fieldErrorCount(errors)} />
 
         {building && (
           <div className="flex flex-col items-start gap-2 border-t border-line pt-5">

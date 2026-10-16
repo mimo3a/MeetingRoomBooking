@@ -127,11 +127,7 @@ export function OpeningHoursField({
                 </div>
               )}
               {dayError && (
-                <p
-                  id={dayErrorId}
-                  role="alert"
-                  className="col-span-full text-sm font-medium text-danger"
-                >
+                <p id={dayErrorId} className="col-span-full text-sm font-medium text-danger">
                   {dayError}
                 </p>
               )}
@@ -140,7 +136,7 @@ export function OpeningHoursField({
         })}
       </ul>
       {groupError && (
-        <p id={errorId} role="alert" className="mt-2 text-sm font-medium text-danger">
+        <p id={errorId} className="mt-2 text-sm font-medium text-danger">
           {groupError}
         </p>
       )}

@@ -23,6 +23,8 @@ export function RoomFilterForm({
   tags: Tag[];
 }) {
   const window = timeWindow(filters);
+  const windowError =
+    window.kind === 'invalid' ? 'Das Ende muss nach dem Beginn liegen.' : undefined;
 
   function toggleTag(id: number, checked: boolean) {
     onChange((current) => ({
@@ -88,9 +90,14 @@ export function RoomFilterForm({
               const to = event.target.value;
               onChange((current) => ({ ...current, to }));
             }}
-            error={window.kind === 'invalid' ? 'Das Ende muss nach dem Beginn liegen.' : undefined}
+            error={windowError}
           />
         </div>
+        {/* Der Fehler am Feld ist keine Warnung; höflich vorgelesen wird er hier, sobald er
+            entsteht (jede Änderung gilt sofort, es gibt kein Absenden mit Fokus aufs Feld) */}
+        <p aria-live="polite" className="sr-only">
+          {windowError && `Bis: ${windowError} Die Zeit filtert deshalb nicht.`}
+        </p>
         {window.kind === 'incomplete' && (
           <p className="text-sm text-ink-2">
             Wähle Beginn und Ende, dann zeigt die Liste nur Räume, die in dieser Zeit frei sind.

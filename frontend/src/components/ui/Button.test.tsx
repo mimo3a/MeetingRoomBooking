@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState, type FormEvent } from 'react';
 import { Link, MemoryRouter } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 
@@ -26,11 +27,49 @@ describe('Button', () => {
     );
 
     const button = screen.getByRole('button', { name: 'Wird angemeldet' });
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
     expect(button).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByRole('status', { name: 'Wird angemeldet' })).toBeInTheDocument();
     await userEvent.click(button);
     expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('behält im Ladezustand den Fokus, statt ihn an die Seite zu verlieren', async () => {
+    function Save() {
+      const [loading, setLoading] = useState(false);
+      return (
+        <Button loading={loading} loadingLabel="Wird gespeichert" onClick={() => setLoading(true)}>
+          Speichern
+        </Button>
+      );
+    }
+    render(<Save />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    const button = screen.getByRole('button', { name: 'Wird gespeichert' });
+    expect(button).not.toBeDisabled();
+    expect(button).toHaveFocus();
+    // Auch später (Fehler, Tab zurück) lässt sie sich fokussieren
+    button.blur();
+    button.focus();
+    expect(button).toHaveFocus();
+  });
+
+  it('sendet im Ladezustand kein Formular ab, auch nicht mit Enter im Feld', async () => {
+    const onSubmit = vi.fn((event: FormEvent) => event.preventDefault());
+    render(
+      <form onSubmit={onSubmit}>
+        <input aria-label="Name" />
+        <Button type="submit" loading loadingLabel="Wird gespeichert">
+          Speichern
+        </Button>
+      </form>,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Wird gespeichert' }));
+    await userEvent.type(screen.getByLabelText('Name'), 'Raum{Enter}');
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -48,9 +87,10 @@ describe('Button', () => {
       );
 
       const button = screen.getByRole('button', { name: 'Wird gebucht' });
-      expect(button).toBeDisabled();
+      expect(button).toHaveAttribute('aria-disabled', 'true');
       expect(button).toHaveAttribute('aria-busy', 'true');
-      expect(button).toHaveClass(background, text, 'disabled:cursor-progress');
+      expect(button).toHaveClass(background, text, 'cursor-progress');
+      expect(button).not.toHaveClass('cursor-pointer');
       expect(button).not.toHaveClass('disabled:bg-surface-2');
       expect(button).not.toHaveClass('disabled:text-ink-3');
       expect(button).not.toHaveClass('disabled:border-transparent');

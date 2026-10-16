@@ -206,6 +206,13 @@ describe('RoomsPage', () => {
     expect(screen.getByLabelText('Bis')).toHaveAccessibleDescription(
       'Das Ende muss nach dem Beginn liegen.',
     );
+    // Statt einer Warnung am Feld eine höfliche Meldung, die auch sagt, was das für die Liste heißt
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(
+      screen
+        .getByText('Bis: Das Ende muss nach dem Beginn liegen. Die Zeit filtert deshalb nicht.')
+        .closest('[aria-live="polite"]'),
+    ).not.toBeNull();
     expect(roomRequests(fetchMock).at(-1)).not.toContain('from=');
   });
 

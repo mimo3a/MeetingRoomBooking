@@ -1,11 +1,12 @@
 import { Clock, Eye, EyeOff } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Navigate, useLocation, type Location } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import type { Role } from '@/auth/types';
 import { useAuth } from '@/auth/useAuth';
 import { Brand, BrandLine } from '@/components/Brand';
 import { Button } from '@/components/ui/Button';
+import { ErrorSummary } from '@/components/ui/ErrorSummary';
 import { Notice } from '@/components/ui/Notice';
 import { TextField } from '@/components/ui/TextField';
 import { dateFormat, timeFormat } from '@/lib/time';
@@ -94,15 +95,6 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
-  const submitRef = useRef<HTMLButtonElement>(null);
-
-  // Die Meldung liest der Screenreader über role="alert" einmal vor, der Fokus bleibt, wo er war.
-  // Ging er mit der gesperrten Schaltfläche verloren, kommt er dorthin zurück.
-  useEffect(() => {
-    if (formError && document.activeElement === document.body) {
-      submitRef.current?.focus({ preventScroll: true });
-    }
-  }, [formError]);
 
   if (status === 'authenticated' && user) {
     return <Navigate to={targetAfterLogin(location.state, user.role)} replace />;
@@ -191,6 +183,9 @@ export function LoginPage() {
 
               <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-8">
                 <div className="flex flex-col gap-6">
+                  {/* Eine Meldung ohne Feld liest der Screenreader über role="alert" einmal vor;
+                      der Fokus bleibt auf „Anmelden“ (die Schaltfläche bleibt beim Laden
+                      fokussierbar). Fehler an Feldern hängen still am Feld, der Fokus springt hin. */}
                   {formError && (
                     <Notice role="alert" variant="danger">
                       {formError}
@@ -241,7 +236,6 @@ export function LoginPage() {
                   />
                 </div>
                 <Button
-                  ref={submitRef}
                   type="submit"
                   size="lg"
                   fullWidth
@@ -253,6 +247,7 @@ export function LoginPage() {
                 <p role="status" className="sr-only">
                   {submitting ? 'Anmeldung läuft' : ''}
                 </p>
+                <ErrorSummary count={Object.keys(errors).length} />
               </form>
             </div>
           </div>

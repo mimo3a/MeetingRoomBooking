@@ -94,8 +94,18 @@ function BookingForm({ draft }: { draft: BookingDraft }) {
         />
       </div>
 
-      {/* Wie auf den Zeichenflächen: die Auswahl gestrichelt in MCI-Blau, die Zeit als Schild */}
+      {/* Wie auf den Zeichenflächen: die Auswahl gestrichelt in MCI-Blau, die Zeit als Schild.
+          Höflich vorgelesen wird, was gerade gilt: die Auswahl oder, solange sie nicht geht, der
+          Grund. Die Fehler am Feld selbst sind keine Warnungen (Tippen in „Von“ meldete sonst
+          bei jeder Ziffer etwas Neues dazwischen). */}
       <p aria-live="polite" className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1">
+        {!result.range && (
+          <span className="sr-only">
+            {[result.start && `Von: ${result.start}`, result.end && `Bis: ${result.end}`]
+              .filter(Boolean)
+              .join(' ')}
+          </span>
+        )}
         {result.range && (
           <>
             <span
