@@ -1459,7 +1459,7 @@ und Installation als PWA in einem echten Browser.
 
 ## 2026-10-16 · Julian · INT-76 (Feinschliff nach der Gesamtprüfung)
 
-**Dauer:** ca. 4 h · **Branch:** aj8725/int-76-frontend-feinschliff-nach-gesamtprufung-gestaltung · **Commits/PR:** a9d2b8d (INT-77), 566a35f (INT-78), e412df2 (INT-79), a10855d (INT-80), 55059f1 (INT-81), cb4d265 (INT-82), d965160 (INT-83), 9332f01 (INT-84), 8261d15, 1c2f210 (INT-85), dbfc68e (INT-86), 8a43644 (INT-87), e0f4731, 71eb08d, b677cea, a2d786e (INT-88), 036e9f5, d42eac5, Abschluss „Part of INT-76: …“ mit Doku; noch kein PR
+**Dauer:** ca. 4 h · **Branch:** aj8725/int-76-frontend-feinschliff-nach-gesamtprufung-gestaltung · **Commits/PR:** a9d2b8d (INT-77), 566a35f (INT-78), e412df2 (INT-79), a10855d (INT-80), 55059f1 (INT-81), cb4d265 (INT-82), d965160 (INT-83), 9332f01 (INT-84), 8261d15, 1c2f210 (INT-85), dbfc68e (INT-86), 8a43644 (INT-87), e0f4731, 71eb08d, b677cea, a2d786e (INT-88), 036e9f5, d42eac5, 7eb5e7d (Doku), 4a200d0 (Nachprüfung: „Heute“ nach Mitternacht); noch kein PR
 **KI:** Claude Code (Opus 5.5)
 
 **Ziel:** Die Funde dreier unabhängiger Prüfungen (Gestaltung gegen die Zeichenflächen, Grenzfälle mit Extremdaten, Code-Durchsicht) nachprüfen und entscheiden: echte Fehler als Bug-Issues mit eigenem Commit beheben, Feinschliff und Aufräumen unter INT-76, den Rest begründet ablehnen oder als Folgearbeit notieren.
@@ -1470,6 +1470,7 @@ und Installation als PWA in einem echten Browser.
 - Raumliste wie die Zeichenfläche: Zeilen mit Tagesleiste, alles offen, Kennzahl, Legende, Stundenkopf, Filterspalte erst ab 1024 px. Raumseite mit Plan neben „Buchen“ und Woche ab heute.
 - Feinschliff: Ghost deaktiviert ohne Fläche, Chip gewählt in `ink`, Sheet-Titel in der Schildstimme, Toasts unter dem Header, Titel springt nicht, 404 ohne Doppelung, Verwaltung mit einer Form für „Bearbeiten“, `optgroup` im Raumformular, kyrillische Schrift.
 - Code: eine `splitRoomName`, Neuladen nach Änderungen in der Verwaltung, kein `window` als Name (ESLint), Kommentare berichtigt, Test der ESLint-Sperre gegen Ortszeit.
+- Eigene Änderungen danach wie ein Kritiker nachgeprüft: Über Mitternacht blieb „Heute“ im Zeitplan aus (die Woche ab heute begann dann gestern, dieselbe Bedingung sperrte Zurückblättern und „Heute“); getrennt, mit Test.
 - Doku: `docs/design/README.md`, README, Demo-Skript, Screenreader-Checkliste, Nachtrag im Prüfprotokoll; TASKS.md bei INT-76 und Notizen bei INT-13, INT-17, INT-18, INT-21, INT-22, INT-23, INT-43, INT-57.
 - Linear: vorher geprüft, dass es keine passenden „Bug:“-Issues gab; INT-77 bis INT-88 (Bug, Frontend, Qualität; Projekt 09; verknüpft mit INT-76 und der Story).
 
@@ -1487,7 +1488,7 @@ und Installation als PWA in einem echten Browser.
 - Wofür: Nachprüfung der Funde, Umsetzung, Tests mit Gegenprobe, Sichtprüfung per Playwright mit Auswertung der Bilder, Doku, Bug-Issues in Linear.
 - Selbst geprüft/angepasst: Jeder Bug-Test gegen den alten Stand (scheitert) und den neuen (grün); zwei Tests nachgeschärft (Türanzeige am geschlossenen Tag lief zuerst auch gegen den alten Stand durch; die Kennzahl im Filter-Sheet brauchte eine verzögerte Antwort). Bilder vor und nach jeder sichtbaren Änderung angesehen.
 
-**Getestet:** Vor jedem Commit Prettier, `npm run lint`, `npx tsc -b`, `npm test` (zuletzt 1358 grün in 88 Dateien), `npm run build`, `npm run check:contrast` und E2E gegen den Ersatz der API (8196) und Vite (5196) mit Chrome (zuletzt 41 grün, 3 `fixme`). Abschließend alle 11 Routen bei 320, 375, 768, 1024 und 1280 px mit Seed und Grenzfalldaten: kein seitliches Scrollen, keine Fehler in der Konsole (ein Fund dabei: `div` in `p` beim Laden der Kennzahl, behoben). Nicht getestet: echtes Backend und Docker-Stack (auch nicht die zusätzliche Last durch die Gebäude-Timelines der Liste), Screenreader, echte Geräte, Safari/iOS und Firefox, Silbentrennung, die Fehlergrenze nach einem echten Deployment.
+**Getestet:** Vor jedem Commit Prettier, `npm run lint`, `npx tsc -b`, `npm test` (zuletzt 1360 grün in 88 Dateien), `npm run build`, `npm run check:contrast` und E2E gegen den Ersatz der API (8196) und Vite (5196) mit Chrome (zuletzt 41 grün, 3 `fixme`). Abschließend alle 11 Routen bei 320, 375, 768, 1024 und 1280 px mit Seed und Grenzfalldaten: kein seitliches Scrollen, keine Fehler in der Konsole (ein Fund dabei: `div` in `p` beim Laden der Kennzahl, behoben). Nicht getestet: echtes Backend und Docker-Stack (auch nicht die zusätzliche Last durch die Gebäude-Timelines der Liste), Screenreader, echte Geräte, Safari/iOS und Firefox, Silbentrennung, die Fehlergrenze nach einem echten Deployment.
 
 **Nächste Schritte:**
 - Julian: die Commits gegenlesen, besonders die Annahmen oben; Raumliste und Raumseite am echten Handy ansehen; Screenreader-Checkliste mit den neuen Zeilen abarbeiten.
