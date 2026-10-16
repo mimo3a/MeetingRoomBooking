@@ -1,5 +1,11 @@
 import type { DisplayBooking, DisplayRoom } from '@/api/display';
-import { displayNow, laterDay, screenShift, withoutConnection } from '@/display/displayNow';
+import {
+  chainEnd,
+  displayNow,
+  laterDay,
+  screenShift,
+  withoutConnection,
+} from '@/display/displayNow';
 import { viennaTime } from '@/lib/zone';
 
 /** Mittwoch, 14. Oktober 2026, Wiener Zeit (das Gerät der Tests läuft in Los Angeles bzw. Tokio) */
@@ -65,6 +71,51 @@ describe('displayNow', () => {
 
     expect(view.detail).toBe('bis 22:00');
     expect(view.next).toEqual({ day: 'morgen', range: '09:00 bis 10:00' });
+  });
+
+  it('nennt bei direkt folgenden Buchungen das Ende der Kette, nicht das der laufenden', () => {
+    const view = displayNow(
+      room({
+        status: 'OCCUPIED',
+        currentStart: iso(12),
+        currentEnd: iso(12, 30),
+        nextStart: iso(12, 30),
+        nextEnd: iso(13),
+        todayBookings: [
+          booking([12, 0], [12, 30], 'CHECKED_IN'),
+          booking([12, 30], [13, 0], 'RESERVED'),
+          booking([13, 0], [13, 45], 'RESERVED'),
+          // Nach einer Lücke endet die Kette
+          booking([14, 0], [15, 0], 'RESERVED'),
+        ],
+      }),
+      at(12, 10),
+    );
+
+    expect(view.tone).toBe('occupied');
+    expect(view.detail).toBe('bis 13:45');
+    expect(view.next).toEqual({ day: null, range: '12:30 bis 13:00' });
+    // Um 12:30 kann der Status wechseln (die nächste ist nur reserviert): bis dahin gilt die Anzeige
+    expect(view.validUntil).toEqual(at(12, 30));
+  });
+
+  it('verlängert nicht über eine Lücke oder eine vergangene Buchung hinaus', () => {
+    const view = displayNow(
+      room({
+        status: 'RESERVED',
+        currentStart: iso(12),
+        currentEnd: iso(12, 30),
+        checkinDeadline: iso(12, 5),
+        todayBookings: [
+          booking([12, 0], [12, 30], 'RESERVED'),
+          booking([12, 45], [13, 30], 'RESERVED'),
+        ],
+      }),
+      at(12, 2),
+    );
+
+    expect(view.detail).toBe('bis 12:30');
+    expect(chainEnd(at(9), [booking([8, 0], [10, 0], 'COMPLETED')])).toEqual(at(9));
   });
 
   it('zeigt bei einer laufenden Reservierung, bis wann man einchecken muss', () => {

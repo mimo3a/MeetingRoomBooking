@@ -7,9 +7,11 @@ import at.mci.meetingroombooking.facility.NextBooking;
 import at.mci.meetingroombooking.facility.RoomResponse;
 import at.mci.meetingroombooking.facility.RoomService;
 import at.mci.meetingroombooking.roomstate.RoomState;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,21 +32,31 @@ public class DisplayService {
     private final RoomService rooms;
     private final TimelineService timeline;
     private final BookingRepository bookings;
+    private final Clock clock;
 
+    @Autowired
     public DisplayService(RoomService rooms, TimelineService timeline, BookingRepository bookings) {
+        this(rooms, timeline, bookings, Clock.systemUTC());
+    }
+
+    /** Mit eigener Uhr, für Tests. */
+    DisplayService(RoomService rooms, TimelineService timeline, BookingRepository bookings, Clock clock) {
         this.rooms = rooms;
         this.timeline = timeline;
         this.bookings = bookings;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
     public DisplayRoomResponse forRoom(Long roomId) {
+        // Ein Zeitpunkt für alles: Status, Timeline und Frist. Mit je eigenem Instant.now() konnte an einer
+        // Buchungsgrenze der Status „belegt“ sagen, während die Timeline die Buchung schon als vorbei zählte
+        Instant now = clock.instant();
         // Für alle sichtbar, nicht nur Räume für Studierende; nicht sichtbare Räume ergeben 404
-        RoomResponse room = rooms.getVisible(roomId, false);
-        Instant now = Instant.now();
+        RoomResponse room = rooms.getVisible(roomId, false, now);
         LocalDate today = LocalDate.ofInstant(now, TimelineService.MCI_ZONE);
         // Ohne Nutzer: keine Buchung gilt als eigene, keine trägt eine ID
-        RoomTimelineResponse ahead = timeline.roomTimeline(roomId, today, AHEAD_DAYS, null, false)
+        RoomTimelineResponse ahead = timeline.roomTimeline(roomId, today, AHEAD_DAYS, null, false, now)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Raum " + roomId + " existiert nicht."));
         Instant checkinDeadline = room.status() == RoomState.RESERVED

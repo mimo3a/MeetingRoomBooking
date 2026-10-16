@@ -1347,9 +1347,11 @@ und Installation als PWA in einem echten Browser.
 - Bug INT-61 (lange Namen sprengen Dialog und Zeilen): Playwright-Skript außerhalb des Repos legt einen Tag (50 Zeichen), ein Gebäude (100) und einen Raum mit langen Namen an und misst bei 320, 375 und 768 px, was hinausragt; `wrap-anywhere` an allen gefundenen Stellen, `ToggleButton` mit `wrap`, Umbenennen mit dem Namen über dem Feld; neu `e2e/long-names.spec.ts`.
 - Bug INT-62 (Überschriften und Landmarken): `EmptyState` mit `headingLevel`; Stockwerke der Verwaltung sowie Gebäude und Stockwerke der Raumliste als Gruppe statt Landmarke; Landmarke der Toasts deutsch. Landmarken und Überschriften je Seite per Playwright aus dem Barrierefreiheitsbaum gezählt (Skript außerhalb des Repos). Vitest-Zeitlimit 15 s.
 - Bug INT-63 (Timeline am Handy, Fehlertext der Belegung): Blöcke mit `overflow-clip` und klebender Beschriftung; 404 der Gebäude-Timeline mit eigenem Text und neu geladenen Gebäuden; neu `e2e/timeline-phone.spec.ts`.
+- Bug INT-64 (Türanzeige mit zu frühem Ende): `chainEnd` in `displayNow.ts`; im Backend ein Zeitpunkt für Status, Timeline und Frist (`Clock` in `DisplayService`, Überladungen mit `Instant now`), Mockito-Test ohne Docker.
 
 **Entscheidungen:**
 - Annahmen der KI, im Review bestätigen: Statt `<BrowserRouter useTransitions={false}>` (gilt für die ganze App, ändert das Laden der nachgeladenen Seiten) ein eigener Hook nur für die Raumliste. In CLAUDE.md eingetragen: nein.
+- Annahme der KI (INT-64): Die Kette rechnet das Frontend aus `todayBookings`, statt `currentEnd` im Backend umzudeuten (keine API-Änderung ohne Team). Eine Kette über Mitternacht sieht die Anzeige deshalb nicht; bei den Öffnungszeiten am MCI kommt das nicht vor. In CLAUDE.md eingetragen: nein.
 - Annahme der KI (INT-60): Feldfehler werden nicht mehr als Warnung vorgelesen, sondern mit dem Fokus; mehrere Fehler fasst ein höflicher, unsichtbarer Satz zusammen. Ein sichtbarer Fehlerkasten über dem Formular (wie bei GOV.UK) wäre die Alternative; bewusst nicht, weil Sheets am Handy wenig Platz haben.
 
 **Probleme / Erkenntnisse:**

@@ -12,7 +12,9 @@ Abschnitt gehört ins Benutzer-Manual (INT-53), Teil für Admins.
   - **Frei** (grün, Ring): „bis 13:00“, also bis zur nächsten Buchung oder bis zum Schluss.
   - **Reserviert** (gelb, halber Kreis): Die Buchung hat begonnen, aber noch niemand hat
     eingecheckt. Darunter steht, bis wann: „Check-in bis 10:05, sonst wird der Raum frei.“
-  - **Belegt** (rot, voller Kreis): „bis 11:30“.
+  - **Belegt** (rot, voller Kreis): „bis 11:30“. Schließt direkt eine weitere Buchung an (11:30 bis
+    12:00), steht das Ende der ganzen Kette da („bis 12:00“), weil der Raum erst dann frei wird; das gilt
+    ebenso bei „Reserviert“.
   - **Geschlossen** (dunkel, Schloss): außerhalb der Öffnungszeit, mit „öffnet morgen um 07:00“.
 - Darunter „Heute“: die nächste Buchung („Nächste Buchung 13:00 bis 14:00“, an einem anderen Tag
   mit „morgen“ oder dem Wochentag) und der Tag als Leiste von der Öffnung bis zum Schluss. Belegt

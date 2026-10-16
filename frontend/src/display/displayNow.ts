@@ -1,4 +1,4 @@
-import type { DisplayRoom } from '@/api/display';
+import type { DisplayBooking, DisplayRoom } from '@/api/display';
 import type { DayTrackBlock, DayTrackBlockKind } from '@/components/ui/DayTrack';
 import { timeFormat } from '@/lib/time';
 import { addDays, isSameDay, minutesInDay, startOfDay, weekIndex } from '@/lib/zone';
@@ -75,6 +75,26 @@ export function laterDay(date: Date, now: Date): string | null {
 
 const KIND_ORDER: DayTrackBlockKind[] = ['occupied', 'reserved', 'mine', 'past'];
 
+/**
+ * Ende einer Kette direkt aufeinanderfolgender Buchungen ab `end`: Endet die laufende um 12:30 und
+ * beginnt um 12:30 die nächste (bis 13:00), ist der Raum erst um 13:00 wieder frei. „Belegt bis
+ * 12:30“ verspräche sonst eine Lücke, die es nicht gibt. Vergangene Buchungen (`COMPLETED`) zählen
+ * nicht; eine Lücke, auch eine kurze, beendet die Kette.
+ */
+export function chainEnd(end: Date, bookings: readonly DisplayBooking[]): Date {
+  let until = end.getTime();
+  for (;;) {
+    const following = bookings.find(
+      (booking) =>
+        booking.status !== 'COMPLETED' &&
+        new Date(booking.start).getTime() <= until &&
+        new Date(booking.end).getTime() > until,
+    );
+    if (!following) return new Date(until);
+    until = new Date(following.end).getTime();
+  }
+}
+
 function todayRow(room: DisplayRoom, now: Date): TimelineRowInput {
   return {
     id: 'heute',
@@ -135,9 +155,12 @@ export function displayNow(room: DisplayRoom, now: Date): DisplayNow {
       .filter((value): value is string => value !== null)
       .map((value) => new Date(value))
       .sort((a, b) => a.getTime() - b.getTime());
+    // „bis“ nennt das Ende der Kette direkt anschließender Buchungen; `validUntil` bleibt das Ende
+    // der laufenden, denn danach kann der Status wechseln (die nächste ist vielleicht nur reserviert)
+    const until = room.currentEnd ? chainEnd(new Date(room.currentEnd), room.todayBookings) : null;
     return {
       tone: reserved ? 'reserved' : 'occupied',
-      detail: room.currentEnd ? `bis ${at(room.currentEnd)}` : null,
+      detail: until ? `bis ${timeFormat.format(until)}` : null,
       hint: deadline ? `Check-in bis ${at(deadline)}, sonst wird der Raum frei.` : null,
       next: nextText,
       day,

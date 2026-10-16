@@ -1,6 +1,14 @@
 package at.mci.meetingroombooking.booking;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import at.mci.meetingroombooking.booking.DisplayRoomResponse.DisplayBooking;
 import at.mci.meetingroombooking.booking.RoomTimelineResponse.OpeningWindow;
@@ -9,13 +17,16 @@ import at.mci.meetingroombooking.facility.AccessType;
 import at.mci.meetingroombooking.facility.DisplayType;
 import at.mci.meetingroombooking.facility.NextBooking;
 import at.mci.meetingroombooking.facility.RoomResponse;
+import at.mci.meetingroombooking.facility.RoomService;
 import at.mci.meetingroombooking.roomstate.RoomState;
 import java.lang.reflect.RecordComponent;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -166,6 +177,33 @@ class DisplayServiceTest {
                 "openToday", "nextOpening", "todayBookings", "generatedAt");
         assertThat(componentNames(DisplayBooking.class)).containsExactly("start", "end", "status");
         assertThat(componentNames(OpeningWindow.class)).containsExactly("date", "open", "close");
+    }
+
+    @Test
+    void forRoomComputesStatusTimelineAndDeadlineAtOneInstant() {
+        // Bug INT-64: Status, Timeline und Frist kamen aus drei eigenen Instant.now()
+        Instant now = at(MONDAY, 10, 32);
+        RoomService roomService = mock(RoomService.class);
+        TimelineService timelineService = mock(TimelineService.class);
+        BookingRepository bookingRepository = mock(BookingRepository.class);
+        when(roomService.getVisible(11L, false, now))
+                .thenReturn(room(RoomState.RESERVED, new NextBooking(at(MONDAY, 10, 30), at(MONDAY, 11, 30))));
+        when(timelineService.roomTimeline(eq(11L), eq(MONDAY), eq(DisplayService.AHEAD_DAYS), isNull(),
+                eq(false), eq(now)))
+                .thenReturn(Optional.of(ahead(List.of(open(MONDAY, 7, 22)),
+                        booking(MONDAY, 10, 30, 11, 30, BookingStatus.RESERVED))));
+        when(bookingRepository.findRunningCheckinDeadlines(11L, BookingStatus.RESERVED, now))
+                .thenReturn(List.of(at(MONDAY, 10, 35)));
+
+        DisplayRoomResponse body = new DisplayService(roomService, timelineService, bookingRepository,
+                Clock.fixed(now, VIENNA)).forRoom(11L);
+
+        verify(roomService).getVisible(11L, false, now);
+        verify(timelineService).roomTimeline(any(), any(), anyInt(), isNull(), anyBoolean(), eq(now));
+        verify(bookingRepository).findRunningCheckinDeadlines(11L, BookingStatus.RESERVED, now);
+        assertThat(body.generatedAt()).isEqualTo(now);
+        assertThat(body.currentEnd()).isEqualTo(at(MONDAY, 11, 30));
+        assertThat(body.checkinDeadline()).isEqualTo(at(MONDAY, 10, 35));
     }
 
     private static List<String> componentNames(Class<? extends Record> type) {
