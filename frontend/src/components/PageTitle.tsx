@@ -122,7 +122,10 @@ export function PageTitle({
             )}
           </h1>
         </div>
-        {aside && <div className="flex flex-wrap items-end gap-x-8 gap-y-3">{aside}</div>}
+        {/* Am Handy links: die Überschrift steht dort im Header, die Randspalte wäre sonst allein rechts */}
+        {aside && (
+          <div className="flex flex-wrap items-end gap-x-8 gap-y-3 max-md:w-full">{aside}</div>
+        )}
       </div>
     </>
   );

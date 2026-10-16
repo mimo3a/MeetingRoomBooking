@@ -1,18 +1,25 @@
 import { render, screen } from '@testing-library/react';
 import { lazy, Suspense } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ErrorBoundary, isChunkLoadError } from '@/components/ErrorBoundary';
+import { isChunkLoadError } from '@/components/chunkError';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 
 function Broken(): never {
   throw new Error('Kaputt beim Rendern');
 }
 
 describe('ErrorBoundary', () => {
+  // React meldet abgefangene Fehler selbst noch einmal (Konsole und Fehlerereignis am Fenster, das
+  // jsdom ausgibt); beides gehört nicht in den Testlauf
+  const silence = (event: ErrorEvent) => event.preventDefault();
   beforeEach(() => {
-    // React meldet abgefangene Fehler selbst noch einmal; die Ausgabe gehört nicht in den Testlauf
     vi.spyOn(console, 'error').mockImplementation(() => {});
+    window.addEventListener('error', silence);
   });
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    window.removeEventListener('error', silence);
+    vi.restoreAllMocks();
+  });
 
   it('zeigt nach einem Update „Neue Version verfügbar“ statt einer weißen Seite, wenn ein Teil nicht nachlädt', async () => {
     const Missing = lazy(() =>

@@ -1,7 +1,8 @@
 import type { HTMLAttributes } from 'react';
+import { dayTrackKindClass, type DayTrackBlockKind } from '@/components/ui/dayTrackKinds';
 import { cn } from '@/lib/cn';
 
-export type DayTrackBlockKind = 'occupied' | 'reserved' | 'mine' | 'past';
+export type { DayTrackBlockKind };
 
 export interface DayTrackBlock {
   /** Beginn und Ende in Minuten seit Mitternacht. */
@@ -22,16 +23,6 @@ export interface DayTrackProps extends HTMLAttributes<HTMLDivElement> {
   /** `md`: 32 px hoch (Tablet, Desktop). `sm`: 24 px (Handy). */
   size?: 'md' | 'sm';
 }
-
-// Rot gefüllt ist belegt, gelb schraffiert reserviert, blau die eigene Buchung, grau ist vorbei.
-// Belegt, eigene Buchung und vorbei unterscheiden sich im Bild nur durch die Farbe; siehe den
-// Hinweis an der Komponente.
-const kindClasses: Record<DayTrackBlockKind, string> = {
-  occupied: 'bg-occupied-solid',
-  reserved: 'hatch',
-  mine: 'bg-accent',
-  past: 'bg-past',
-};
 
 /** Prozentwert mit höchstens drei Nachkommastellen, ohne angehängte Nullen. */
 function percent(value: number): string {
@@ -94,7 +85,7 @@ export function DayTrack({
             className={cn(
               'absolute rounded-block',
               size === 'md' ? 'inset-y-[5px]' : 'inset-y-1',
-              kindClasses[block.kind],
+              dayTrackKindClass[block.kind],
             )}
             style={{ left: percent((from - dayStart) / span), width: percent((to - from) / span) }}
           />

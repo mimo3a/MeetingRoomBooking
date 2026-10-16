@@ -9,6 +9,7 @@ import { Clock } from '@/components/Clock';
 import { useOwnDocumentTitle } from '@/components/documentTitle';
 import type { DayTrackBlockKind } from '@/components/ui/DayTrack';
 import { DayTrack } from '@/components/ui/DayTrack';
+import { dayTrackKindClass } from '@/components/ui/dayTrackKinds';
 import { Spinner } from '@/components/ui/Spinner';
 import { StatusGlyph, type Glyph } from '@/components/ui/StatusBadge';
 import {
@@ -75,13 +76,6 @@ const toneGlyph: Record<Exclude<DisplayTone, 'closed' | 'unknown'>, Glyph> = {
   free: 'ring',
   reserved: 'half',
   occupied: 'full',
-};
-
-const legendSwatch: Record<DayTrackBlockKind, string> = {
-  occupied: 'bg-occupied-solid',
-  reserved: 'hatch',
-  mine: 'bg-accent',
-  past: 'bg-past',
 };
 
 /**
@@ -188,7 +182,7 @@ function DisplayLegend({ kinds }: { kinds: DayTrackBlockKind[] }) {
             aria-hidden="true"
             className={cn(
               'inline-block h-[0.9em] w-[1.6em] rounded-block forced-color-adjust-none',
-              legendSwatch[kind],
+              dayTrackKindClass[kind],
             )}
           />
           {kindWord[kind]}

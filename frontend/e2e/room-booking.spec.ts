@@ -30,7 +30,7 @@ test.describe('Raum suchen und buchen', () => {
     await filters
       .getByLabel('Gebäude', { exact: true })
       .selectOption({ label: bookingRoom.building });
-    // Mit Filter ist die Liste aufgeklappt: Räume des Gebäudes stehen da, andere nicht
+    // Räume des Gebäudes stehen da, andere nicht
     await expect(listed(noWhiteboard)).toBeVisible();
     await expect(listed(otherBuilding)).toHaveCount(0);
 
@@ -49,7 +49,7 @@ test.describe('Raum suchen und buchen', () => {
 
     await filters.getByLabel('Sitzplätze mindestens', { exact: true }).fill('12');
     await expect(main.getByRole('status')).toHaveText(/^1 Raum frei am .+ von 10:00 bis 11:00$/);
-    await expect(main.getByRole('heading', { level: 4 })).toHaveText([bookingRoom.name]);
+    await expect(main.getByRole('heading', { level: 3 })).toHaveText([bookingRoom.name]);
 
     // Alle Filter stehen in der Adresse: die Suche lässt sich als Link teilen
     const params = new URL(page.url()).searchParams;

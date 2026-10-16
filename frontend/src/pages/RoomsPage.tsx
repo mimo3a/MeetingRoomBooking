@@ -14,8 +14,8 @@ import { cn } from '@/lib/cn';
 import { useLatestSearchParams } from '@/lib/useLatestSearchParams';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { useMinuteClock } from '@/lib/useMinuteClock';
-import { isoDate, isSameDay, parseIsoDate } from '@/lib/zone';
-import { RoomCardSkeleton } from '@/rooms/RoomCard';
+import { isoDate } from '@/lib/zone';
+import { RoomRowSkeleton } from '@/rooms/RoomRow';
 import { roomCountLabel } from '@/rooms/roomFacts';
 import { RoomFilterForm } from '@/rooms/RoomFilterForm';
 import { RoomGroups } from '@/rooms/RoomGroups';
@@ -30,10 +30,9 @@ import {
   type RoomFilters,
   type TimeWindow,
 } from '@/rooms/roomFilters';
+import { listDay } from '@/rooms/roomDay';
 import { listStatus, openDuring, roomWeek, type ListStatus } from '@/rooms/roomStatus';
 import { formatDay, formatTime } from '@/rooms/roomTime';
-import { buildingRows } from '@/timeline/fromApi';
-import type { TimelineRowInput } from '@/timeline/slots';
 
 /** Raumstatus alle 15 s neu laden (CLAUDE.md: Polling 10–30 s), zusätzlich bei Fenster-Fokus. */
 const POLL_INTERVAL_MS = 15_000;
@@ -92,7 +91,8 @@ export function RoomsPage() {
   const [searchParams, updateSearchParams] = useLatestSearchParams();
   const filters = useMemo(() => parseFilters(searchParams), [searchParams]);
   const view = viewOf(searchParams);
-  const isDesktop = useMediaQuery('(min-width: 768px)');
+  // Filterspalte erst ab 1024 px; am Tablet wie am Handy „Filter“ mit Sheet (eine Spalte)
+  const isDesktop = useMediaQuery('(min-width: 1024px)');
   const [sheetOpen, setSheetOpen] = useState(false);
 
   const now = useMinuteClock();
@@ -176,26 +176,21 @@ export function RoomsPage() {
     // Bleibt dasselbe Feld, solange sich keine Antwort ändert
     combine: (results) => results.map((result) => result.data),
   });
-  const showsToday = isSameDay(parseIsoDate(listDate), now);
+  // Tag der Liste: Zeilen und Blöcke je Raum für Tagesleiste und Zeit zum Status
+  const day = useMemo(
+    () => (timelines.some(Boolean) ? listDay(timelines, listDate, now) : undefined),
+    [timelines, listDate, now],
+  );
   const statuses = useMemo(() => {
-    const todayRows = new Map<number, TimelineRowInput>();
-    if (showsToday) {
-      for (const timeline of timelines) {
-        if (!timeline) continue;
-        for (const row of buildingRows(timeline, listDate)) {
-          todayRows.set(Number(row.id), row);
-        }
-      }
-    }
     const result = new Map<number, ListStatus>();
     for (const room of page?.content ?? []) {
-      result.set(
-        room.id,
-        listStatus(room, roomWeek(room, buildings.data), todayRows.get(room.id), now),
-      );
+      // Die Zeile gilt für den Status nur heute; an einem anderen Tag zeigt sie nur die Leiste
+      const today = day?.today ? day.rows.get(room.id) : undefined;
+      result.set(room.id, listStatus(room, roomWeek(room, buildings.data), today, now));
     }
     return result;
-  }, [page, buildings.data, now, showsToday, listDate, timelines]);
+  }, [page, buildings.data, now, day]);
+  const freeNow = [...statuses.values()].filter((status) => status.kind === 'FREE').length;
 
   // Belegung: ein Gebäude auf einmal, das aus dem Filter oder sonst das erste nach Namen
   const sortedBuildings = useMemo(
@@ -218,17 +213,44 @@ export function RoomsPage() {
     filtersBeyondBuilding && ((!page && !rooms.isError) || rooms.isPlaceholderData);
   const scheduleUnfiltered = filtersBeyondBuilding && !page && rooms.isError;
 
-  let summary = 'Räume werden geladen';
+  // Kennzahl in der Randspalte des Titels (wie auf der Zeichenfläche): wie viele Räume jetzt frei
+  // sind bzw. mit Zeitfenster, wie viele in dem Fenster frei sind. Zugleich Live-Region: Screenreader
+  // hören, wenn sich die Zahl durch einen Filter ändert.
+  let summary: { count?: number; text: string } = { text: 'Räume werden geladen' };
   if (page) {
-    summary =
-      total === 0
-        ? 'Keine Räume gefunden'
-        : window.kind === 'valid'
-          ? `${roomCountLabel(total)} frei am ${formatDay(window.from)} von ${formatTime(window.from)} bis ${formatTime(window.to)}`
-          : roomCountLabel(total);
+    if (total === 0) summary = { text: 'Keine Räume gefunden' };
+    else if (window.kind === 'valid') {
+      summary = {
+        count: total,
+        text: `${total === 1 ? 'Raum' : 'Räume'} frei am ${formatDay(window.from)} von ${formatTime(window.from)} bis ${formatTime(window.to)}`,
+      };
+    } else {
+      summary = {
+        count: freeNow,
+        text: `von ${total === 1 ? '1 Raum' : `${total} Räumen`} ${freeNow === 1 ? 'ist' : 'sind'} jetzt frei`,
+      };
+    }
   } else if (rooms.isError) {
-    summary = 'Räume konnten nicht geladen werden';
+    summary = { text: 'Räume konnten nicht geladen werden' };
   }
+  const summaryLine = (
+    <p role="status" className="flex min-h-8 flex-wrap items-baseline gap-x-2">
+      {summary.count !== undefined ? (
+        <>
+          <span className="schild text-2xl text-free">{summary.count}</span>{' '}
+          <span className="tnum text-label text-ink-2">{summary.text}</span>
+        </>
+      ) : (
+        <>
+          <span className="sr-only">{summary.text}</span>
+          {/* Platz halten, solange geladen wird: die Werkzeugleiste darunter springt nicht */}
+          {!page && !rooms.isError && (
+            <Skeleton aria-hidden="true" className="h-6 w-56 self-center" />
+          )}
+        </>
+      )}
+    </p>
+  );
 
   const scheduleSkeleton = (
     <div aria-hidden="true" className="flex flex-col gap-3">
@@ -253,44 +275,47 @@ export function RoomsPage() {
     </Button>
   );
 
+  const filterButton_ = !isDesktop && (
+    <Button
+      ref={filterButton}
+      variant="secondary"
+      size="sm"
+      onClick={() => setSheetOpen(true)}
+      aria-label={activeCount > 0 ? `Filter, ${activeCount} aktiv` : undefined}
+      leadingIcon={<SlidersHorizontal className="size-[18px]" aria-hidden />}
+    >
+      Filter
+      {activeCount > 0 && (
+        <span className="tnum grid h-5 min-w-5 place-items-center rounded-control bg-accent px-1 text-xs text-on-accent">
+          {activeCount}
+        </span>
+      )}
+    </Button>
+  );
+
   return (
     <section aria-labelledby="rooms-heading">
       <PageTitle
         id="rooms-heading"
         title="Räume"
-        context={<Today />}
+        // Am Handy steht die Uhr im Header; das Datum dort wäre eine Zeile Bedienleiste mehr
+        context={
+          <span className="max-md:hidden">
+            <Today />
+          </span>
+        }
         aside={
           <>
-            {/* Ab 768 px die Uhrzeit, am Handy steht sie im Header; dort öffnet „Filter“ das Sheet */}
+            {summaryLine}
+            {/* Ab 768 px die Uhrzeit, am Handy steht sie im Header */}
             <Clock className="hidden md:block md:text-5xl lg:text-display" />
-            {!isDesktop && (
-              <Button
-                ref={filterButton}
-                variant="secondary"
-                onClick={() => setSheetOpen(true)}
-                aria-label={activeCount > 0 ? `Filter, ${activeCount} aktiv` : undefined}
-                leadingIcon={<SlidersHorizontal className="size-5" aria-hidden />}
-              >
-                Filter
-                {activeCount > 0 && (
-                  <span className="tnum grid h-6 min-w-6 place-items-center rounded-control bg-accent px-1.5 text-sm text-on-accent">
-                    {activeCount}
-                  </span>
-                )}
-              </Button>
-            )}
           </>
         }
       />
-      {/* Live-Region: Screenreader hören, wenn sich die Trefferzahl durch einen Filter ändert */}
-      <p
-        role="status"
-        className={cn('tnum text-label text-ink-2', (!page || total === 0) && 'sr-only')}
-      >
-        {summary}
-      </p>
 
-      <div className="mt-4 md:grid md:grid-cols-[16rem_minmax(0,1fr)] md:items-start md:gap-8">
+      {/* Ab 1024 px Filter als Spalte links; darunter eine Spalte, „Filter“ öffnet ein Sheet (am
+          Tablet bekämen Liste und Zeitplan neben der Spalte sonst nur gut 400 px) */}
+      <div className="mt-2 lg:grid lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start lg:gap-8">
         {isDesktop && (
           // Die Filter kleben beim Scrollen der Liste. Ist die Spalte höher als das Fenster
           // (vergrößerte Schrift, Zoom ab etwa 150 %, niedrige Fenster), scrollt sie in sich:
@@ -301,7 +326,7 @@ export function RoomsPage() {
             className="sticky top-20 -mx-2 -mt-2 max-h-[calc(100dvh-6rem)] scroll-py-2 overflow-y-auto px-2 pt-2 pb-2"
           >
             <div className="mb-3 flex min-h-9 items-center justify-between gap-2">
-              <h2 id="filter-heading" className="text-lg font-semibold text-ink">
+              <h2 id="filter-heading" className="schild text-2xl text-ink">
                 Filter
               </h2>
               {resetButton}
@@ -311,9 +336,10 @@ export function RoomsPage() {
         )}
 
         <div>
-          <div className="mb-5 flex flex-wrap items-center gap-x-6 gap-y-3">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
             <div className="flex items-center gap-3">
-              <span aria-hidden="true" className="text-sm font-medium text-ink">
+              {/* Am Handy ohne sichtbare Beschriftung: sonst passt „Filter“ nicht mehr in die Zeile */}
+              <span aria-hidden="true" className="hidden text-sm font-medium text-ink md:inline">
                 Ansicht
               </span>
               <div role="group" aria-label="Ansicht" className="flex gap-2">
@@ -325,23 +351,26 @@ export function RoomsPage() {
                 </ToggleButton>
               </div>
             </div>
-            {view === 'schedule' && sortedBuildings.length > 1 && (
-              <div role="group" aria-label="Gebäude der Belegung" className="flex flex-wrap gap-2">
-                {sortedBuildings.map((building) => (
-                  <ToggleButton
-                    key={building.id}
-                    wrap
-                    pressed={building.id === scheduleBuilding?.id}
-                    onClick={() =>
-                      setFilters((current) => ({ ...current, buildingId: building.id }))
-                    }
-                  >
-                    {building.name}
-                  </ToggleButton>
-                ))}
-              </div>
-            )}
+            {filterButton_}
           </div>
+          {view === 'schedule' && sortedBuildings.length > 1 && (
+            <div
+              role="group"
+              aria-label="Gebäude der Belegung"
+              className="mb-5 flex flex-wrap gap-2"
+            >
+              {sortedBuildings.map((building) => (
+                <ToggleButton
+                  key={building.id}
+                  wrap
+                  pressed={building.id === scheduleBuilding?.id}
+                  onClick={() => setFilters((current) => ({ ...current, buildingId: building.id }))}
+                >
+                  {building.name}
+                </ToggleButton>
+              ))}
+            </div>
+          )}
 
           {view === 'schedule' && (
             <>
@@ -383,14 +412,21 @@ export function RoomsPage() {
             </>
           )}
 
+          {/* Platzhalter in der Form der ersten Ansicht: Gebäude mit Zeilen, alles offen */}
           {view === 'list' && rooms.isPending && (
-            <ul className="grid gap-3 lg:grid-cols-2" aria-hidden="true">
-              {Array.from({ length: 6 }, (_, index) => (
-                <li key={index}>
-                  <RoomCardSkeleton />
-                </li>
+            <div aria-hidden="true" className="flex flex-col">
+              <div className="flex min-h-9 justify-end">
+                <Skeleton className="h-6 w-32 self-center" />
+              </div>
+              {[3, 2].map((count, group) => (
+                <div key={group} className="pt-5 first:pt-1">
+                  <Skeleton className="my-2 h-7 w-28" />
+                  {Array.from({ length: count }, (_, index) => (
+                    <RoomRowSkeleton key={index} />
+                  ))}
+                </div>
               ))}
-            </ul>
+            </div>
           )}
 
           {view === 'list' && rooms.isError && !page && (
@@ -432,23 +468,16 @@ export function RoomsPage() {
           )}
 
           {view === 'list' && page && total > 0 && (
-            <>
-              <div
-                aria-busy={rooms.isPlaceholderData}
-                className={cn(
-                  'transition-opacity duration-fast ease-out-strong',
-                  rooms.isPlaceholderData && 'opacity-60',
-                )}
-              >
-                <RoomGroups
-                  // Neuer Filter = neue Liste: mit Filter alles aufgeklappt, ohne Filter alles zu
-                  key={apiQuery}
-                  rooms={page.content}
-                  statuses={statuses}
-                  defaultExpanded={isFiltering(filters)}
-                />
-              </div>
-            </>
+            <div
+              aria-busy={rooms.isPlaceholderData}
+              className={cn(
+                'transition-opacity duration-fast ease-out-strong',
+                rooms.isPlaceholderData && 'opacity-60',
+              )}
+            >
+              {/* Neuer Filter = neue Liste: zugeklappte Gebäude gehen wieder auf */}
+              <RoomGroups key={apiQuery} rooms={page.content} statuses={statuses} day={day} />
+            </div>
           )}
         </div>
       </div>

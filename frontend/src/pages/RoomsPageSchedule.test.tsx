@@ -68,7 +68,7 @@ describe('RoomsPage, Belegung', () => {
 
     const views = within(screen.getByRole('group', { name: 'Ansicht' }));
     expect(views.getByRole('button', { name: 'Räume' })).toHaveAttribute('aria-pressed', 'true');
-    expect(await screen.findByRole('button', { name: 'Alle aufklappen' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Alle zuklappen' })).toBeInTheDocument();
     // Die Liste lädt nur die Tagesbelegung je Gebäude (Zeit zum Status), den Zeitplan nicht
     expect(timelineRequests(fetchMock).every((url) => url.includes('/buildings/'))).toBe(true);
 
@@ -85,7 +85,7 @@ describe('RoomsPage, Belegung', () => {
         url.includes('/buildings/1/timeline?date=2026-10-14'),
       ),
     ).toBe(true);
-    expect(screen.queryByRole('button', { name: 'Alle aufklappen' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Alle zuklappen' })).not.toBeInTheDocument();
     expect(
       screen.getAllByRole('rowheader').map((header) => header.getAttribute('aria-label')),
     ).toEqual(['I-1.04 Meeting', 'I-2.01 Konferenz']);

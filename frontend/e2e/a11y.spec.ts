@@ -33,9 +33,10 @@ test.describe('Barrierefreiheit (axe, WCAG 2.2 AA)', () => {
 
     test('Räume: Liste', async ({ page }) => {
       await page.goto('/');
-      await page.getByRole('button', { name: 'Alle aufklappen' }).click();
+      // Zu Beginn sind alle Gebäude offen, mit Tagesleisten
       await expect(page.getByRole('link', { name: bookingRoom.name, exact: true })).toBeVisible();
-      await expectNoAxeViolations(page, 'Räume, Liste aufgeklappt');
+      await expect(page.getByRole('group', { name: 'Belegung' }).first()).toBeVisible();
+      await expectNoAxeViolations(page, 'Räume, Liste');
     });
 
     test('Räume: Belegung als Zeitplan und als Liste', async ({ page }) => {
@@ -114,12 +115,13 @@ test.describe('Barrierefreiheit (axe, WCAG 2.2 AA)', () => {
   test.describe('am Tablet (768 px)', () => {
     test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true });
 
-    test('Räume mit Filtern in der Seitenspalte', async ({ page }) => {
+    test('Räume in einer Spalte, Filter im Sheet', async ({ page }) => {
       await pinClockToNextWeekday(page);
       await signIn(page, seedUsers.user);
       await page.goto('/');
-      await expect(page.getByRole('complementary', { name: 'Filter' })).toBeVisible();
-      await page.getByRole('button', { name: 'Alle aufklappen' }).click();
+      // Am Tablet eine Spalte: Liste und Zeitplan bekommen die volle Breite
+      await expect(page.getByRole('button', { name: 'Filter', exact: true })).toBeVisible();
+      await expect(page.getByRole('complementary', { name: 'Filter' })).toHaveCount(0);
       await expect(page.getByRole('link', { name: bookingRoom.name, exact: true })).toBeVisible();
       await expectNoAxeViolations(page, 'Räume am Tablet');
     });
@@ -142,7 +144,6 @@ test.describe('Barrierefreiheit (axe, WCAG 2.2 AA)', () => {
 
       test('Räume mit Filter-Sheet', async ({ page }) => {
         await page.goto('/');
-        await page.getByRole('button', { name: 'Alle aufklappen' }).click();
         await expect(page.getByRole('link', { name: bookingRoom.name, exact: true })).toBeVisible();
         await expectNoAxeViolations(page, 'Räume am Handy');
 

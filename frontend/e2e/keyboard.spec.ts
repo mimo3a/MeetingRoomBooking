@@ -27,7 +27,7 @@ const isFocused = (locator: Locator) => () =>
   locator.evaluate((element) => element === document.activeElement);
 
 test.describe('Bedienung ohne Maus', () => {
-  test('Raum finden: Skip-Link, Filter, Zurücksetzen, Raumkarte, Jetzt buchen, Zeit wählen, Escape', async ({
+  test('Raum finden: Skip-Link, Filter, Zurücksetzen, Raumzeile, Jetzt buchen, Zeit wählen, Escape', async ({
     page,
   }) => {
     await pinClockToNextWeekday(page);
@@ -64,9 +64,11 @@ test.describe('Bedienung ohne Maus', () => {
     await tabUntil(page, isFocused(whiteboard));
     await page.keyboard.press('Space');
     await expect(whiteboard).toBeChecked();
-    await expect(page.getByRole('main').getByRole('status')).toHaveText('1 Raum');
+    await expect(page.getByRole('main').getByRole('status')).toHaveText(
+      /von 1 Raum ist jetzt frei$/,
+    );
 
-    // Raumkarte: Tab bis zum Link, Enter öffnet die Raumseite
+    // Raumzeile: Tab bis zum Link, Enter öffnet die Raumseite
     const card = page.getByRole('link', { name: bookingRoom.name, exact: true });
     await tabUntil(page, isFocused(card));
     await expectFocusVisible(page);
@@ -238,9 +240,10 @@ test.describe('Tags ohne Maus', () => {
   });
 });
 
-test.describe('Bedienung ohne Maus bei 200 % Zoom', () => {
-  // 200 % in einem Full-HD-Fenster: rund 960 × 475 CSS-Pixel, Layout mit Filterspalte
-  test.use({ viewport: { width: 960, height: 475 }, deviceScaleFactor: 2 });
+test.describe('Bedienung ohne Maus bei 150 % Zoom', () => {
+  // 150 % in einem Full-HD-Fenster mit Leisten des Browsers: rund 1280 × 560 CSS-Pixel, Layout mit
+  // Filterspalte (ab 1024 px). Bei 200 % (960 px) gilt das Layout des Tablets mit Filter-Sheet.
+  test.use({ viewport: { width: 1280, height: 560 }, deviceScaleFactor: 1.5 });
 
   test('Filterspalte: die unteren Filter bleiben mit Fokus sichtbar', async ({ page }) => {
     // Die lange Liste (alle Räume aufgeklappt) lässt die Spalte kleben; vorher lagen die unteren
@@ -251,7 +254,7 @@ test.describe('Bedienung ohne Maus bei 200 % Zoom', () => {
     const lastRoom = page.getByRole('link', { name: 'IV-1.06 Projektraum', exact: true });
     await expect(lastRoom).toBeVisible();
 
-    // Von der letzten Raumkarte rückwärts in die Filter
+    // Von der letzten Raumzeile rückwärts in die Filter
     await lastRoom.focus();
     const accessible = filters.getByRole('checkbox', { name: 'Nur barrierefreie Räume' });
     await tabUntil(page, isFocused(accessible), { key: 'Shift+Tab' });

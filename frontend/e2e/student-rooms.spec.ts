@@ -16,10 +16,9 @@ test.describe('Studierende sehen nur freigegebene Räume', () => {
 
   test('Raumliste: nur Räume mit Student-Flag', async ({ page, request }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: 'Alle aufklappen' }).click();
     const main = page.getByRole('main');
     await expect(main.getByRole('link', { name: studentRoom.name, exact: true })).toBeVisible();
-    const shown = await main.getByRole('heading', { level: 4 }).allTextContents();
+    const shown = await main.getByRole('heading', { level: 3 }).allTextContents();
 
     // Erwartung aus dem Seed: jeder freigegebene Raum steht da, kein gesperrter
     for (const room of seedRooms) {

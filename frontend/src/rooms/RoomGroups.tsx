@@ -1,64 +1,21 @@
 import { ChevronDown, ChevronsDownUp, ChevronsUpDown } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
 import type { Room } from '@/api/rooms';
 import { Button } from '@/components/ui/Button';
+import { dayTrackKindClass } from '@/components/ui/dayTrackKinds';
 import { cn } from '@/lib/cn';
-import { RoomCard } from '@/rooms/RoomCard';
-import { floorLabel, roomCountLabel } from '@/rooms/roomFacts';
+import { roomCountLabel } from '@/rooms/roomFacts';
+import type { ListDay } from '@/rooms/roomDay';
+import { roomRowGrid, RoomRow } from '@/rooms/RoomRow';
 import type { ListStatus } from '@/rooms/roomStatus';
-
-interface FloorGroup {
-  id: number;
-  name: string;
-  level: number;
-  rooms: Room[];
-}
+import { kindWord } from '@/timeline/labels';
 
 interface BuildingGroup {
   id: number;
   name: string;
-  floors: FloorGroup[];
-  roomCount: number;
+  rooms: Room[];
   freeCount: number;
-}
-
-/**
- * Ordnet die Treffer nach Gebäude (alphabetisch) und Stockwerk (von unten nach oben). Innerhalb
- * eines Stockwerks bleibt die Reihenfolge der API (Gehzeit).
- */
-function groupRooms(rooms: Room[], statuses: ReadonlyMap<number, ListStatus>): BuildingGroup[] {
-  const buildings = new Map<number, BuildingGroup>();
-  for (const room of rooms) {
-    let building = buildings.get(room.buildingId);
-    if (!building) {
-      building = {
-        id: room.buildingId,
-        name: room.buildingName,
-        floors: [],
-        roomCount: 0,
-        freeCount: 0,
-      };
-      buildings.set(room.buildingId, building);
-    }
-    let floor = building.floors.find((candidate) => candidate.id === room.floorId);
-    if (!floor) {
-      floor = {
-        id: room.floorId,
-        name: floorLabel(room.floorLevel, room.floorName),
-        level: room.floorLevel,
-        rooms: [],
-      };
-      building.floors.push(floor);
-    }
-    floor.rooms.push(room);
-    building.roomCount += 1;
-    if (statusOf(room, statuses).kind === 'FREE') building.freeCount += 1;
-  }
-  const groups = [...buildings.values()].sort((a, b) => a.name.localeCompare(b.name, 'de'));
-  for (const building of groups) {
-    building.floors.sort((a, b) => a.level - b.level);
-  }
-  return groups;
 }
 
 /** Status aus der Liste der Seite; fehlt er, der des Servers ohne Zeit. */
@@ -66,16 +23,36 @@ function statusOf(room: Room, statuses: ReadonlyMap<number, ListStatus>): ListSt
   return statuses.get(room.id) ?? { kind: room.status, detail: null };
 }
 
-const buildingKey = (id: number) => `building-${id}`;
-const floorKey = (id: number) => `floor-${id}`;
+/**
+ * Ordnet die Treffer nach Gebäude (alphabetisch), darin nach Stockwerk (von unten nach oben). Im
+ * selben Stockwerk bleibt die Reihenfolge der API (Gehzeit). Das Stockwerk steht in jeder Zeile.
+ */
+function groupRooms(rooms: Room[], statuses: ReadonlyMap<number, ListStatus>): BuildingGroup[] {
+  const buildings = new Map<number, BuildingGroup>();
+  for (const room of rooms) {
+    let building = buildings.get(room.buildingId);
+    if (!building) {
+      building = { id: room.buildingId, name: room.buildingName, rooms: [], freeCount: 0 };
+      buildings.set(room.buildingId, building);
+    }
+    building.rooms.push(room);
+    if (statusOf(room, statuses).kind === 'FREE') building.freeCount += 1;
+  }
+  const groups = [...buildings.values()].sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  for (const building of groups) {
+    // Stabil: gleiche Ebene behält die Reihenfolge der API
+    building.rooms.sort((a, b) => a.floorLevel - b.floorLevel);
+  }
+  return groups;
+}
 
 /**
- * Aufklappbarer Bereich: Überschrift mit Schaltfläche (`aria-expanded`), darunter der Inhalt.
- * Zugeklappt wird der Inhalt nicht gerendert, Tab springt also direkt zum nächsten Bereich.
+ * Ein Gebäude als aufklappbare Gruppe: Überschrift mit Schaltfläche (`aria-expanded`), darunter die
+ * Zeilen. Zugeklappt wird der Inhalt nicht gerendert, Tab springt also direkt zum nächsten Gebäude.
+ * Eine Gruppe, keine Landmarke: eine Region je Gebäude füllte die Liste der Landmarken.
  */
-function Panel({
+function BuildingPanel({
   id,
-  level,
   title,
   meta,
   open,
@@ -83,28 +60,21 @@ function Panel({
   children,
 }: {
   id: string;
-  level: 'building' | 'floor';
   title: string;
   meta: string;
   open: boolean;
   onToggle: () => void;
   children: ReactNode;
 }) {
-  const Heading = level === 'building' ? 'h2' : 'h3';
   return (
-    // Eine Gruppe, keine Landmarke: eine Region je Gebäude und Stockwerk füllte die Liste der
-    // Landmarken der Screenreader. Die Überschrift bleibt das Sprungziel.
-    <div role="group" aria-labelledby={`${id}-title`}>
-      <Heading>
+    <div role="group" aria-labelledby={`${id}-title`} className="pt-5 first:pt-1">
+      <h2>
         <button
           type="button"
           aria-expanded={open}
           aria-controls={`${id}-content`}
           onClick={onToggle}
-          className={cn(
-            '-mx-2 flex min-h-11 w-[calc(100%+1rem)] cursor-pointer items-center gap-2 rounded-control px-2 text-left',
-            'transition-[background-color] duration-fast ease-out-strong hover:bg-surface-2',
-          )}
+          className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-control text-left"
         >
           <ChevronDown
             className={cn(
@@ -115,51 +85,121 @@ function Panel({
           />
           <span
             id={`${id}-title`}
-            className={cn(
-              'min-w-0 flex-1 text-ink wrap-anywhere',
-              level === 'building' ? 'schild text-2xl' : 'text-base font-semibold',
-            )}
+            className="schild min-w-0 flex-1 text-2xl text-ink wrap-anywhere"
           >
             {title}
           </span>{' '}
           <span className="tnum shrink-0 text-sm font-normal text-ink-2">{meta}</span>
         </button>
-      </Heading>
-      {open && <div id={`${id}-content`}>{children}</div>}
+      </h2>
+      {open && (
+        <ul id={`${id}-content`} aria-labelledby={`${id}-title`} className="mt-1">
+          {children}
+        </ul>
+      )}
     </div>
   );
 }
 
+/** Legende der Tagesleisten: nur die Arten, die vorkommen, und die Jetzt-Linie (wenn heute). */
+function TrackLegend({ day }: { day: ListDay }) {
+  if (day.kinds.length === 0 && !day.today) return <span />;
+  return (
+    <ul
+      aria-label="Legende der Tagesleisten"
+      className="flex flex-wrap gap-x-5 gap-y-1.5 text-meta text-ink-2"
+    >
+      {day.kinds.map((kind) => (
+        <li key={kind} className="flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className={cn(
+              'inline-block h-3 w-6 rounded-block forced-color-adjust-none',
+              dayTrackKindClass[kind],
+            )}
+          />
+          {kindWord[kind]}
+        </li>
+      ))}
+      {day.today && (
+        <li className="flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="inline-block h-3.5 w-0.5 bg-accent forced-color-adjust-none"
+          />
+          Jetzt
+        </li>
+      )}
+    </ul>
+  );
+}
+
+/** Kopfzeile ab 1280 px: Spaltennamen und die Stunden über den Leisten (nur zum Ansehen). */
+function HourScale({ day }: { day: ListDay }) {
+  const span = day.dayEnd - day.dayStart;
+  const hours: number[] = [];
+  for (let minutes = day.dayStart; minutes <= day.dayEnd; minutes += 60) hours.push(minutes / 60);
+  return (
+    <div
+      aria-hidden="true"
+      className={cn(
+        'mt-4 hidden border-b border-line-strong pb-1.5 text-xs text-ink-2 xl:grid',
+        roomRowGrid,
+      )}
+    >
+      <span className="font-medium">Raum</span>
+      <span className="font-medium">Jetzt</span>
+      <span className="tnum relative h-4">
+        {hours.map((hour, index) => (
+          <span
+            key={hour}
+            className={cn(
+              'absolute top-0',
+              index > 0 && (index === hours.length - 1 ? '-translate-x-full' : '-translate-x-1/2'),
+              // Bis 1536 px ist die Spalte schmal: nur jede zweite Stunde, sonst stoßen sie aneinander
+              index % 2 === 1 && 'max-2xl:hidden',
+            )}
+            style={{ left: `${((hour * 60 - day.dayStart) / span) * 100}%` }}
+          >
+            {String(hour).padStart(2, '0')}
+          </span>
+        ))}
+      </span>
+      <span />
+    </div>
+  );
+}
+
+const buildingKey = (id: number) => `building-${id}`;
+
 /**
- * Raumliste als aufklappbare Bereiche: Gebäude, darin Stockwerke, darin die Raumkarten. Ohne
- * Filter ist zu Beginn alles zugeklappt (Überblick über die Gebäude), mit Filter alles aufgeklappt
- * (`defaultExpanded`), damit die Treffer sofort sichtbar sind. „Alle aufklappen“ und „Alle
- * zuklappen“ schalten sämtliche Bereiche auf einmal. Beim Polling bleibt der Zustand erhalten;
- * bei einem Filterwechsel setzt die Seite ihn über `key` zurück.
+ * Raumliste als Zeilen je Gebäude, wie auf der Zeichenfläche „Räume“: zu Beginn alles offen, damit
+ * „Wo kann ich jetzt hin?“ ohne Klick beantwortet ist. Ein Gebäude lässt sich zuklappen; eine
+ * Schaltfläche klappt alle auf einmal zu oder auf (sie wechselt nur ihren Text, der Fokus bleibt).
+ * Beim Polling bleibt der Zustand erhalten; bei einem Filterwechsel setzt die Seite ihn über `key`
+ * zurück.
  */
 export function RoomGroups({
   rooms,
   statuses,
-  defaultExpanded = false,
+  day,
 }: {
   rooms: Room[];
   /** Status je Raum wie auf Raumseite und Türanzeige (`listStatus`), mit Zeit und „geschlossen“. */
   statuses: ReadonlyMap<number, ListStatus>;
-  defaultExpanded?: boolean;
+  /** Tag der Liste mit den Blöcken je Raum; fehlt, solange keine Timeline geladen ist. */
+  day?: ListDay;
 }) {
-  // Grundzustand für alle Bereiche plus Ausnahmen, die jemand einzeln umgeschaltet hat. So sind
-  // auch Gebäude und Stockwerke, die erst mit einer späteren Antwort dazukommen, richtig auf/zu.
+  // Grundzustand für alle Gebäude plus Ausnahmen, die jemand einzeln umgeschaltet hat. So sind auch
+  // Gebäude, die erst mit einer späteren Antwort dazukommen, richtig auf oder zu.
   const [state, setState] = useState<{ allOpen: boolean; toggled: ReadonlySet<string> }>({
-    allOpen: defaultExpanded,
+    allOpen: true,
     toggled: new Set(),
   });
   const isOpen = (key: string) => state.allOpen !== state.toggled.has(key);
   const groups = groupRooms(rooms, statuses);
-  const allKeys = groups.flatMap((building) => [
-    buildingKey(building.id),
-    ...building.floors.map((floor) => floorKey(floor.id)),
-  ]);
-  const openCount = allKeys.filter(isOpen).length;
+  const anyOpen = groups.some((building) => isOpen(buildingKey(building.id)));
+  const listSearch = useLocation().search;
 
   function toggle(key: string) {
     setState((current) => {
@@ -169,89 +209,64 @@ export function RoomGroups({
     });
   }
 
-  // „Alle aufklappen“ ist danach deaktiviert (ebenso „Alle zuklappen“): Ein Fokus darauf fiele auf
-  // `body`, und Tab begänne wieder oben auf der Seite (Bug INT-69). Wer eine der beiden gedrückt
-  // hat, steht danach auf der anderen, die dann geht.
-  const expandAllButton = useRef<HTMLButtonElement>(null);
-  const collapseAllButton = useRef<HTMLButtonElement>(null);
-  const focusAfterRender = useRef<HTMLButtonElement | null>(null);
-  useEffect(() => {
-    if (!focusAfterRender.current) return;
-    focusAfterRender.current.focus();
-    focusAfterRender.current = null;
-  });
-
-  function setAll(allOpen: boolean) {
-    const pressed = allOpen ? expandAllButton.current : collapseAllButton.current;
-    if (pressed && document.activeElement === pressed) {
-      focusAfterRender.current = allOpen ? collapseAllButton.current : expandAllButton.current;
-    }
-    setState({ allOpen, toggled: new Set() });
-  }
-
   return (
     <div>
-      <div className="mb-2 flex flex-wrap justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        {day ? <TrackLegend day={day} /> : <span />}
+        {/* Eine Schaltfläche, die ihren Text wechselt: Der Fokus bleibt auf ihr, und nichts wird
+            deaktiviert (Bug INT-69: ein Fokus auf einer deaktivierten fiel auf die Seite) */}
+        {/* Am Handy nicht: dort kostete sie eine eigene Zeile; Gebäude klappen einzeln zu */}
         <Button
-          ref={expandAllButton}
           variant="ghost"
           size="sm"
-          disabled={openCount === allKeys.length}
-          onClick={() => setAll(true)}
-          leadingIcon={<ChevronsUpDown className="size-4" aria-hidden />}
+          className="-mr-3.5 max-md:hidden"
+          onClick={() => setState({ allOpen: !anyOpen, toggled: new Set() })}
+          leadingIcon={
+            anyOpen ? (
+              <ChevronsDownUp className="size-[18px]" aria-hidden />
+            ) : (
+              <ChevronsUpDown className="size-[18px]" aria-hidden />
+            )
+          }
         >
-          Alle aufklappen
-        </Button>
-        <Button
-          ref={collapseAllButton}
-          variant="ghost"
-          size="sm"
-          disabled={openCount === 0}
-          onClick={() => setAll(false)}
-          leadingIcon={<ChevronsDownUp className="size-4" aria-hidden />}
-        >
-          Alle zuklappen
+          {anyOpen ? 'Alle zuklappen' : 'Alle aufklappen'}
         </Button>
       </div>
 
-      <div className="flex flex-col divide-y divide-line border-t border-line">
-        {groups.map((building) => (
-          <div key={building.id} className="py-2">
-            <Panel
-              id={buildingKey(building.id)}
-              level="building"
+      {day && <HourScale day={day} />}
+
+      <div className="flex flex-col">
+        {groups.map((building) => {
+          const key = buildingKey(building.id);
+          return (
+            <BuildingPanel
+              key={building.id}
+              id={key}
               title={building.name}
-              meta={`${roomCountLabel(building.roomCount)}, ${building.freeCount} frei`}
-              open={isOpen(buildingKey(building.id))}
-              onToggle={() => toggle(buildingKey(building.id))}
+              meta={`${roomCountLabel(building.rooms.length)}, ${building.freeCount} frei`}
+              open={isOpen(key)}
+              onToggle={() => toggle(key)}
             >
-              <div className="flex flex-col gap-1 pb-3">
-                {building.floors.map((floor) => (
-                  <Panel
-                    key={floor.id}
-                    id={floorKey(floor.id)}
-                    level="floor"
-                    title={floor.name}
-                    meta={roomCountLabel(floor.rooms.length)}
-                    open={isOpen(floorKey(floor.id))}
-                    onToggle={() => toggle(floorKey(floor.id))}
-                  >
-                    <ul
-                      aria-labelledby={`${floorKey(floor.id)}-title`}
-                      className="grid gap-3 pt-1 pb-3 lg:grid-cols-2"
-                    >
-                      {floor.rooms.map((room) => (
-                        <li key={room.id}>
-                          <RoomCard room={room} status={statusOf(room, statuses)} />
-                        </li>
-                      ))}
-                    </ul>
-                  </Panel>
-                ))}
-              </div>
-            </Panel>
-          </div>
-        ))}
+              {building.rooms.map((room) => {
+                const blocks = day?.blocks.get(room.id);
+                return (
+                  <li key={room.id}>
+                    <RoomRow
+                      room={room}
+                      status={statusOf(room, statuses)}
+                      listSearch={listSearch}
+                      day={
+                        day && blocks
+                          ? { blocks, dayStart: day.dayStart, dayEnd: day.dayEnd, now: day.now }
+                          : undefined
+                      }
+                    />
+                  </li>
+                );
+              })}
+            </BuildingPanel>
+          );
+        })}
       </div>
     </div>
   );

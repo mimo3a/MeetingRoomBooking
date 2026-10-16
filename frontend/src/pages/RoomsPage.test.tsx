@@ -36,9 +36,9 @@ function setViewport(desktop: boolean) {
   );
 }
 
-/** Wartet auf die Liste und klappt alle Gebäude und Stockwerke auf (zu Beginn ist alles zu). */
-async function expandAll() {
-  fireEvent.click(await screen.findByRole('button', { name: 'Alle aufklappen' }));
+/** Wartet, bis die Liste steht; zu Beginn sind alle Gebäude offen. */
+async function waitForList() {
+  await screen.findByRole('button', { name: 'Alle zuklappen' });
 }
 
 function roomRequests(fetchMock: ReturnType<typeof installFakeApi>) {
@@ -64,26 +64,24 @@ describe('RoomsPage', () => {
   it('nennt ein Stockwerk ohne Namen nach seiner Ebene, ohne leere Überschrift und hängendes Komma', async () => {
     renderAt('/');
 
-    await expandAll();
+    await waitForList();
     // IV-0.01 liegt in einem Stockwerk ohne Namen (`floorName: null`, wie das Backend es liefert)
-    const card = await screen.findByRole('article', { name: 'IV-0.01 Altbau Salon' });
-    expect(within(card).getByText('MCI IV, Erdgeschoss')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Erdgeschoss 1 Raum' })).toBeInTheDocument();
+    const row = await screen.findByRole('article', { name: 'IV-0.01 Altbau Salon' });
+    expect(row).toHaveTextContent('Erdgeschoss · 10 Plätze');
   });
 
-  it('zeigt Raumkarten mit Lage, Sitzplätzen, Gehzeit, Tags und Status als Text', async () => {
+  it('zeigt je Raum eine Zeile mit Stockwerk, Plätzen, Ausstattung, Gehzeit und Status als Text', async () => {
     renderAt('/');
 
-    await expandAll();
-    const card = await screen.findByRole('article', { name: 'I-1.04 Meeting' });
-    expect(within(card).getByText('MCI I, 1. Obergeschoss')).toBeInTheDocument();
-    expect(within(card).getByText('8 Sitzplätze')).toBeInTheDocument();
-    expect(within(card).getByText('4 Min Gehzeit')).toBeInTheDocument();
-    expect(within(card).getByText('Barrierefrei')).toBeInTheDocument();
-    expect(within(card).getByText('Frei')).toBeInTheDocument();
-    const equipment = within(card).getByRole('list', { name: 'Ausstattung' });
-    expect(within(equipment).getByText('Beamer')).toBeInTheDocument();
-    expect(within(equipment).getByText('Videokonferenz')).toBeInTheDocument();
+    await waitForList();
+    const row = await screen.findByRole('article', { name: 'I-1.04 Meeting' });
+    // Angaben als Text in einer Zeile (wie auf der Zeichenfläche), keine Chips
+    expect(row).toHaveTextContent(
+      '1. Obergeschoss · 8 Plätze · Beamer, Videokonferenz · 4 Min Gehzeit · barrierefrei',
+    );
+    expect(within(row).getByText('Frei')).toBeInTheDocument();
+    // Code in der Schildstimme, der Name daneben; vorgelesen als ein Link
+    expect(within(row).getByRole('link', { name: 'I-1.04 Meeting' })).toBeInTheDocument();
 
     expect(
       within(screen.getByRole('article', { name: 'I-2.01 Konferenz' })).getByText('Belegt'),
@@ -91,12 +89,27 @@ describe('RoomsPage', () => {
     expect(
       within(screen.getByRole('article', { name: 'IV-0.01 Altbau Salon' })).getByText('Reserviert'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('3 Räume');
+    // Kennzahl in der Randspalte des Titels: frei ist nur I-1.04
+    expect(screen.getByRole('status')).toHaveTextContent('1 von 3 Räumen ist jetzt frei');
+  });
+
+  it('zeigt den Tag jedes Raums als Leiste mit seinen Buchungen und eine Legende dazu', async () => {
+    renderAt('/');
+
+    const row = await screen.findByRole('article', { name: 'I-2.01 Konferenz' });
+    const track = await within(row).findByRole('group', { name: 'Belegung' });
+    expect(within(track).getByRole('img', { name: 'Belegt 09:00 bis 12:00' })).toBeInTheDocument();
+    expect(
+      within(track).getByRole('img', { name: 'Reserviert 13:00 bis 15:00' }),
+    ).toBeInTheDocument();
+    const legend = screen.getByRole('list', { name: 'Legende der Tagesleisten' });
+    expect(within(legend).getByText('Belegt')).toBeInTheDocument();
+    expect(within(legend).getByText('Jetzt')).toBeInTheDocument();
   });
 
   it('nennt wie Raumseite und Türanzeige, bis wann ein Raum belegt, reserviert oder frei ist', async () => {
     renderAt('/');
-    await expandAll();
+    await waitForList();
 
     // Die Zeit kommt aus der Belegung von heute (Timeline des Gebäudes), nicht aus der nächsten
     // Buchung: „Nächste Buchung ab 13:00“ sagte bei einem belegten Raum nicht, bis wann
@@ -114,7 +127,7 @@ describe('RoomsPage', () => {
     // Sonntag: die Gebäude haben keine Öffnungszeit, der Server sagt trotzdem „frei“
     vi.setSystemTime(viennaTime(2026, 10, 18, 11, 0));
     renderAt('/');
-    await expandAll();
+    await waitForList();
 
     const card = await screen.findByRole('article', { name: 'I-1.04 Meeting' });
     await waitFor(() => expect(within(card).getByText('Geschlossen')).toBeInTheDocument());
@@ -135,7 +148,7 @@ describe('RoomsPage', () => {
 
   it('macht jede Karte über einen Link erreichbar', async () => {
     renderAt('/');
-    await expandAll();
+    await waitForList();
 
     expect(await screen.findByRole('link', { name: 'I-1.04 Meeting' })).toHaveAttribute(
       'href',
@@ -147,7 +160,7 @@ describe('RoomsPage', () => {
     renderAt('/');
 
     expect(screen.getByRole('status')).toHaveTextContent('Räume werden geladen');
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('3 Räume'));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('von 3 Räumen'));
   });
 
   it('übernimmt Filter aus der URL in Formular und Anfrage', async () => {
@@ -155,7 +168,7 @@ describe('RoomsPage', () => {
       '/?gebaeude=1&plaetze=10&tags=1,2&barrierefrei=1&datum=2026-10-14&von=09:00&bis=10:00',
     );
 
-    await expandAll();
+    await waitForList();
     expect(await screen.findByRole('article', { name: 'I-2.01 Konferenz' })).toBeInTheDocument();
     expect(screen.queryByRole('article', { name: 'I-1.04 Meeting' })).not.toBeInTheDocument();
 
@@ -181,7 +194,7 @@ describe('RoomsPage', () => {
   it('schreibt geänderte Filter in die URL und lädt die Liste neu', async () => {
     const user = userEvent.setup();
     renderAt('/');
-    await expandAll();
+    await waitForList();
 
     await user.click(await screen.findByRole('checkbox', { name: 'Whiteboard' }));
     await user.selectOptions(screen.getByLabelText('Gebäude'), 'MCI I');
@@ -195,7 +208,7 @@ describe('RoomsPage', () => {
 
   it('behält alle Filter, die direkt hintereinander geändert werden, bevor die Seite neu zeichnet', async () => {
     renderAt('/?plaetze=4');
-    await expandAll();
+    await waitForList();
     const whiteboard = await screen.findByRole('checkbox', { name: 'Whiteboard' });
     const beamer = screen.getByRole('checkbox', { name: 'Beamer' });
     const accessible = screen.getByRole('checkbox', { name: 'Nur barrierefreie Räume' });
@@ -279,7 +292,7 @@ describe('RoomsPage', () => {
   it('zeigt einen Fehler am Feld, wenn das Ende vor dem Beginn liegt, und filtert dann nicht nach Zeit', async () => {
     renderAt('/?von=10:00&bis=09:00');
 
-    await expandAll();
+    await waitForList();
     expect(screen.getByLabelText('Bis')).toHaveAccessibleDescription(
       'Das Ende muss nach dem Beginn liegen.',
     );
@@ -304,103 +317,63 @@ describe('RoomsPage', () => {
     const [reset] = screen.getAllByRole('button', { name: 'Filter zurücksetzen' });
     await user.click(reset!);
 
-    await expandAll();
+    await waitForList();
     expect(await screen.findByRole('article', { name: 'I-1.04 Meeting' })).toBeInTheDocument();
     expect(screen.getByTestId('search')).toBeEmptyDOMElement();
   });
 
-  it('klappt alles auf, wenn ein Link mit Filter geöffnet wird', async () => {
-    renderAt('/?tags=1');
+  it('zeigt zu Beginn alle Gebäude offen, ohne Klick und ohne Stockwerksebene', async () => {
+    renderAt('/');
 
-    expect(await screen.findByRole('article', { name: 'I-1.04 Meeting' })).toBeInTheDocument();
+    const building = await screen.findByRole('button', { name: 'MCI I 2 Räume, 1 frei' });
+    expect(building).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'MCI IV 1 Raum, 0 frei' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
     expect(screen.getAllByRole('article')).toHaveLength(3);
-    expect(screen.getByRole('button', { name: 'Alle aufklappen' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /Obergeschoss/ })).not.toBeInTheDocument();
   });
 
-  it('klappt beim Filtern alles auf und beim Zurücksetzen wieder zu', async () => {
+  it('öffnet nach einem Filterwechsel zugeklappte Gebäude wieder', async () => {
     const user = userEvent.setup();
     renderAt('/');
-    await screen.findByRole('button', { name: /MCI I\b/ });
-    expect(screen.queryByRole('article')).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'MCI I 2 Räume, 1 frei' }));
+    expect(screen.queryByRole('article', { name: 'I-1.04 Meeting' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('checkbox', { name: 'Nur barrierefreie Räume' }));
 
     expect(await screen.findByRole('article', { name: 'I-1.04 Meeting' })).toBeInTheDocument();
-    expect(screen.getByRole('article', { name: 'I-2.01 Konferenz' })).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
-
-    await waitFor(() => expect(screen.queryByRole('article')).not.toBeInTheDocument());
-    expect(screen.getByRole('button', { name: /MCI IV/ })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
   });
 
-  it('klappt nicht auf, solange das Zeitfenster unvollständig ist', async () => {
-    renderAt('/?datum=2026-10-14');
-
-    await screen.findByRole('button', { name: /MCI I\b/ });
-    expect(screen.queryByRole('article')).not.toBeInTheDocument();
-  });
-
-  it('zeigt zu Beginn nur die zugeklappten Gebäude', async () => {
-    renderAt('/');
-
-    const building = await screen.findByRole('button', { name: /MCI I\b.*2 Räume, 1 frei/ });
-    expect(building).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.getByRole('button', { name: /MCI IV/ })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
-    expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument();
-    expect(screen.queryByRole('article')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Alle zuklappen' })).toBeDisabled();
-  });
-
-  it('öffnet ein Gebäude zuerst mit zugeklappten Stockwerken', async () => {
+  it('klappt mit einer Schaltfläche alles zu und wieder auf', async () => {
     const user = userEvent.setup();
     renderAt('/');
 
-    await user.click(await screen.findByRole('button', { name: /MCI I\b/ }));
-    const floor = screen.getByRole('button', { name: /1\. Obergeschoss/ });
-    expect(floor).toHaveAttribute('aria-expanded', 'false');
+    await user.click(await screen.findByRole('button', { name: 'Alle zuklappen' }));
     expect(screen.queryByRole('article')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'MCI I 2 Räume, 1 frei' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
 
-    await user.click(floor);
-    expect(screen.getByRole('article', { name: 'I-1.04 Meeting' })).toBeInTheDocument();
-    expect(screen.queryByRole('article', { name: 'I-2.01 Konferenz' })).not.toBeInTheDocument();
-  });
-
-  it('klappt mit zwei Schaltflächen alles auf und alles zu', async () => {
-    const user = userEvent.setup();
-    renderAt('/');
-
-    await user.click(await screen.findByRole('button', { name: 'Alle aufklappen' }));
+    await user.click(screen.getByRole('button', { name: 'Alle aufklappen' }));
     expect(screen.getAllByRole('article')).toHaveLength(3);
-    expect(screen.getByRole('button', { name: 'Alle aufklappen' })).toBeDisabled();
-
-    await user.click(screen.getByRole('button', { name: 'Alle zuklappen' }));
-    expect(screen.queryByRole('article')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /MCI I\b/ })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
   });
 
-  it('lässt den Fokus nach „Alle aufklappen“ und „Alle zuklappen“ nicht fallen', async () => {
-    // Die gedrückte Schaltfläche ist danach deaktiviert; der Fokus fiel auf body (Bug INT-69)
+  it('lässt den Fokus auf „Alle zuklappen“, die nur ihren Text wechselt', async () => {
+    // Früher zwei Schaltflächen, die gedrückte danach deaktiviert: der Fokus fiel auf body (Bug INT-69)
     renderAt('/');
-    const expand = await screen.findByRole('button', { name: 'Alle aufklappen' });
-    expand.focus();
+    const toggle = await screen.findByRole('button', { name: 'Alle zuklappen' });
+    toggle.focus();
     await userEvent.keyboard('{Enter}');
-    const collapse = screen.getByRole('button', { name: 'Alle zuklappen' });
-    expect(expand).toBeDisabled();
-    expect(collapse).toHaveFocus();
+    expect(toggle).toHaveAccessibleName('Alle aufklappen');
+    expect(toggle).toBeEnabled();
+    expect(toggle).toHaveFocus();
 
     await userEvent.keyboard(' ');
-    expect(collapse).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Alle aufklappen' })).toHaveFocus();
+    expect(toggle).toHaveAccessibleName('Alle zuklappen');
+    expect(toggle).toHaveFocus();
   });
 
   it('setzt nach „Filter zurücksetzen“ den Fokus auf das erste Filterfeld', async () => {
@@ -440,39 +413,24 @@ describe('RoomsPage', () => {
     expect(dialog).toBeInTheDocument();
   });
 
-  it('ordnet die Räume nach Gebäude und Stockwerk', async () => {
+  it('ordnet die Räume nach Gebäude und darin nach Stockwerk', async () => {
     renderAt('/');
-    await expandAll();
+    await waitForList();
 
-    const building = screen.getByRole('button', { name: /MCI I\b.*2 Räume, 1 frei/ });
-    expect(building).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('button', { name: /MCI IV.*1 Raum, 0 frei/ })).toBeInTheDocument();
-
-    // Gruppen, keine Landmarken: eine Region je Gebäude und Stockwerk wäre Ballast
+    // Gruppen, keine Landmarken: eine Region je Gebäude wäre Ballast
     expect(screen.queryByRole('region', { name: 'MCI I' })).toBeNull();
-    const floors = within(screen.getByRole('group', { name: 'MCI I' }))
+    const rooms = within(screen.getByRole('list', { name: 'MCI I' }))
       .getAllByRole('heading', { level: 3 })
       .map((heading) => heading.textContent);
-    expect(floors).toEqual(['1. Obergeschoss 1 Raum', '2. Obergeschoss 1 Raum']);
-    expect(
-      within(screen.getByRole('list', { name: '2. Obergeschoss' })).getByRole('article', {
-        name: 'I-2.01 Konferenz',
-      }),
-    ).toBeInTheDocument();
+    expect(rooms).toEqual(['I-1.04 Meeting', 'I-2.01 Konferenz']);
   });
 
-  it('klappt Gebäude und Stockwerke zu und wieder auf', async () => {
+  it('klappt ein Gebäude zu und wieder auf', async () => {
     const user = userEvent.setup();
     renderAt('/');
-    await expandAll();
+    await waitForList();
 
-    const floor = screen.getByRole('button', { name: /1\. Obergeschoss/ });
-    await user.click(floor);
-    expect(floor).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('article', { name: 'I-1.04 Meeting' })).not.toBeInTheDocument();
-    expect(screen.getByRole('article', { name: 'I-2.01 Konferenz' })).toBeInTheDocument();
-
-    const building = screen.getByRole('button', { name: /MCI I\b.*2 Räume/ });
+    const building = screen.getByRole('button', { name: 'MCI I 2 Räume, 1 frei' });
     await user.click(building);
     expect(building).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('article', { name: 'I-2.01 Konferenz' })).not.toBeInTheDocument();
@@ -480,8 +438,6 @@ describe('RoomsPage', () => {
 
     await user.click(building);
     expect(screen.getByRole('article', { name: 'I-2.01 Konferenz' })).toBeInTheDocument();
-    // Das Stockwerk bleibt zu, bis man es selbst wieder öffnet
-    expect(screen.queryByRole('article', { name: 'I-1.04 Meeting' })).not.toBeInTheDocument();
   });
 
   it('zeigt bei einem Serverfehler eine Meldung mit erneutem Laden', async () => {
@@ -497,7 +453,7 @@ describe('RoomsPage', () => {
   it('lädt die Liste alle 15 Sekunden neu', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     renderAt('/');
-    await expandAll();
+    await waitForList();
     expect(roomRequests(fetchMock)).toHaveLength(1);
 
     await vi.advanceTimersByTimeAsync(14_000);
@@ -508,7 +464,7 @@ describe('RoomsPage', () => {
 
   it('lädt neu, wenn das Fenster wieder den Fokus bekommt', async () => {
     renderAt('/');
-    await expandAll();
+    await waitForList();
 
     window.dispatchEvent(new Event('visibilitychange'));
 
@@ -519,7 +475,7 @@ describe('RoomsPage', () => {
     setViewport(false);
     const user = userEvent.setup();
     renderAt('/?tags=1');
-    await expandAll();
+    await waitForList();
 
     expect(screen.queryByLabelText('Gebäude')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Filter, 1 aktiv' }));
