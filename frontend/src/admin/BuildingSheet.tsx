@@ -19,6 +19,7 @@ import {
   dayFocusOrder,
   fieldErrorCount,
   focusFirstError,
+  sameValues,
   goneText,
   isGone,
   removeErrorText,
@@ -65,7 +66,9 @@ export function BuildingSheet({
   onCloseAutoFocus,
 }: SheetControl & { building?: AdminBuilding }) {
   const queryClient = useQueryClient();
-  const [values, setValues] = useState<BuildingValues>(() => buildingValues(building));
+  // Stand beim Öffnen: weicht `values` davon ab, fragt Schließen ohne Speichern nach
+  const [initial] = useState<BuildingValues>(() => buildingValues(building));
+  const [values, setValues] = useState<BuildingValues>(initial);
   const [errors, setErrors] = useState<FormErrors>({});
   const [removeError, setRemoveError] = useState<string>();
 
@@ -155,6 +158,7 @@ export function BuildingSheet({
       formId={FORM_ID}
       pending={pending}
       saving={save.isPending && !reactivating}
+      dirty={!sameValues(initial, values)}
       className="md:max-w-xl!"
     >
       <form id={FORM_ID} noValidate onSubmit={onSubmit} className="flex flex-col gap-5 pt-2 pb-4">

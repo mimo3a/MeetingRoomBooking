@@ -4,6 +4,7 @@ import type { Room } from '@/api/rooms';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
 import { RoomCard } from '@/rooms/RoomCard';
+import { roomCountLabel } from '@/rooms/roomFacts';
 
 interface FloorGroup {
   id: number;
@@ -56,10 +57,6 @@ function groupRooms(rooms: Room[]): BuildingGroup[] {
 
 const buildingKey = (id: number) => `building-${id}`;
 const floorKey = (id: number) => `floor-${id}`;
-
-function roomCountLabel(count: number): string {
-  return count === 1 ? '1 Raum' : `${count} Räume`;
-}
 
 /**
  * Aufklappbarer Bereich: Überschrift mit Schaltfläche (`aria-expanded`), darunter der Inhalt.

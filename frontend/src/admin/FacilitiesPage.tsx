@@ -10,13 +10,8 @@ import {
 } from '@/api/admin';
 import { AdminSection } from '@/admin/AdminSection';
 import { BuildingSheet } from '@/admin/BuildingSheet';
-import {
-  adminBuildingsKey,
-  adminRoomsKey,
-  buildFacilityTree,
-  roomCountLabel,
-  treeIds,
-} from '@/admin/facilities';
+import { adminBuildingsKey, adminRoomsKey, buildFacilityTree, treeIds } from '@/admin/facilities';
+import { roomCountLabel } from '@/rooms/roomFacts';
 import { FacilityTree } from '@/admin/FacilityTree';
 import { FloorSheet } from '@/admin/FloorSheet';
 import type { SheetControl } from '@/admin/FormSheet';

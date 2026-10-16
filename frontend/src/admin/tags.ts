@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/api/client';
-import { fieldError, type AdminRoom } from '@/api/admin';
+import { detailMentions, fieldError, problemDetail, type AdminRoom } from '@/api/admin';
+import { CONFLICT_FALLBACK } from '@/admin/facilityForms';
 import type { Tag } from '@/api/rooms';
 
 /**
@@ -135,8 +136,10 @@ export interface TagErrorText {
 
 /**
  * Übersetzt eine Fehlerantwort des Backends (`TagService`, `ApiExceptionHandler`) in Text für die
- * Oberfläche. 400 und 409 beim Anlegen und Umbenennen betreffen den Namen und stehen am Feld;
- * alles andere ist ein Hinweis. Ohne Antwort (kein Netz) ist `error` kein `ApiError`.
+ * Oberfläche. 400 und ein 409, das den Namen nennt („Ein Tag „…“ existiert bereits.“), betreffen
+ * beim Anlegen und Umbenennen den Namen und stehen am Feld; ein anderes 409 (zwei Anfragen
+ * gleichzeitig: „Die Änderung widerspricht bestehenden Daten.“) ist ein Hinweis mit der Meldung des
+ * Servers, ebenso alles andere. Ohne Antwort (kein Netz) ist `error` kein `ApiError`.
  */
 export function tagErrorText(
   error: unknown,
@@ -152,9 +155,12 @@ export function tagErrorText(
     return { field: fieldError(error, 'name') ?? 'Dieser Name geht nicht. Prüfe deine Eingabe.' };
   }
   if (error.status === 409) {
-    return action === 'delete'
-      ? { notice: `„${name}“ gehört zum Kernset und lässt sich nicht löschen.` }
-      : { field: `Einen Tag „${name}“ gibt es schon. Wähle einen anderen Namen.` };
+    if (action === 'delete') {
+      return { notice: `„${name}“ gehört zum Kernset und lässt sich nicht löschen.` };
+    }
+    return detailMentions(error, `„${name}“`)
+      ? { field: `Einen Tag „${name}“ gibt es schon. Wähle einen anderen Namen.` }
+      : { notice: problemDetail(error) ?? CONFLICT_FALLBACK };
   }
   if (error.status === 404) {
     return { notice: 'Diesen Tag gibt es nicht mehr. Die Liste ist jetzt wieder aktuell.' };

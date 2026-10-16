@@ -48,6 +48,11 @@ export function orientationLabel(orientation: Orientation | null | undefined): s
   return orientation ? `nach ${orientationWord[orientation]}` : 'Keine Angabe';
 }
 
+/** „1 Raum“, „3 Räume“: in Raumliste, Belegung und Verwaltung dieselben Wörter. */
+export function roomCountLabel(count: number): string {
+  return count === 1 ? '1 Raum' : `${count} Räume`;
+}
+
 /**
  * „4 Min ab Haupteingang“ (CLAUDE.md: statische Gehzeit pro Raum). 0 Minuten heißt, der Raum liegt
  * am Eingang: „0 Min ab Haupteingang“ läse sich wie ein Fehler.

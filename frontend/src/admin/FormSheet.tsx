@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/Button';
+import { Dialog } from '@/components/ui/Dialog';
 import { Sheet } from '@/components/ui/Sheet';
 
 /** Was jedes Sheet der Verwaltung von der Seite bekommt. */
@@ -20,6 +21,11 @@ interface FormSheetProps extends Omit<SheetControl, 'onDone'> {
   pending: boolean;
   /** Das Speichern selbst läuft (Spinner auf „Speichern“). */
   saving: boolean;
+  /**
+   * Die Eingaben weichen vom gespeicherten Stand ab: Schließen ohne Speichern (Abbrechen, Escape,
+   * Schließen, Klick daneben, am Handy nach unten wischen) fragt dann vorher nach.
+   */
+  dirty: boolean;
   className?: string;
   children: ReactNode;
 }
@@ -28,6 +34,10 @@ interface FormSheetProps extends Omit<SheetControl, 'onDone'> {
  * Rahmen der Formulare für Gebäude, Stockwerk und Raum: ein Sheet mit dem Formular als Inhalt und
  * „Abbrechen“ und „Speichern“ unten (am Handy „Speichern“ oben). „Speichern“ sendet das Formular
  * über `form`, weil die Fußzeile außerhalb des scrollenden Formulars liegt.
+ *
+ * Wer mit Änderungen schließt, bekommt die Rückfrage „Änderungen verwerfen?“ (`ui/Dialog`); der
+ * Fokus steht dort auf „Weiter bearbeiten“, damit Enter oder ein versehentliches Escape nichts
+ * verliert. „Weiter bearbeiten“ gibt den Fokus dorthin zurück, wo er vor der Rückfrage war.
  */
 export function FormSheet({
   open,
@@ -38,14 +48,37 @@ export function FormSheet({
   formId,
   pending,
   saving,
+  dirty,
   className,
   children,
 }: FormSheetProps) {
+  const [confirming, setConfirming] = useState(false);
+  const resumeFocus = useRef<HTMLElement | null>(null);
+  const discarding = useRef(false);
+
+  function requestClose() {
+    if (pending) return;
+    if (!dirty) {
+      onCancel();
+      return;
+    }
+    const active = document.activeElement;
+    resumeFocus.current = active instanceof HTMLElement ? active : null;
+    discarding.current = false;
+    setConfirming(true);
+  }
+
+  function discard() {
+    discarding.current = true;
+    setConfirming(false);
+    onCancel();
+  }
+
   return (
     <Sheet
       open={open}
       onOpenChange={(next) => {
-        if (!next && !pending) onCancel();
+        if (!next) requestClose();
       }}
       title={title}
       description={description}
@@ -53,7 +86,7 @@ export function FormSheet({
       onCloseAutoFocus={onCloseAutoFocus}
       footer={
         <>
-          <Button variant="secondary" disabled={pending} onClick={onCancel}>
+          <Button variant="secondary" disabled={pending} onClick={requestClose}>
             Abbrechen
           </Button>
           <Button
@@ -69,6 +102,32 @@ export function FormSheet({
       }
     >
       {children}
+      <Dialog
+        open={confirming}
+        onOpenChange={(next) => {
+          if (!next) setConfirming(false);
+        }}
+        title="Änderungen verwerfen?"
+        description="Deine Eingaben in diesem Formular sind noch nicht gespeichert und gehen verloren."
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          // Verworfen: das Sheet schließt mit und setzt den Fokus selbst
+          if (!discarding.current && resumeFocus.current?.isConnected) {
+            resumeFocus.current.focus();
+          }
+        }}
+        actions={
+          // Zuerst im Dokument: Radix legt den Fokus beim Öffnen auf „Weiter bearbeiten“
+          <>
+            <Button variant="secondary" onClick={() => setConfirming(false)}>
+              Weiter bearbeiten
+            </Button>
+            <Button variant="danger" onClick={discard}>
+              Verwerfen
+            </Button>
+          </>
+        }
+      />
     </Sheet>
   );
 }

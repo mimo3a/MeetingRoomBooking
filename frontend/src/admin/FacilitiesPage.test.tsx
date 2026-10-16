@@ -73,9 +73,10 @@ async function openRoom(user: ReturnType<typeof userEvent.setup>, building: stri
   return screen.findByRole('dialog', { name: 'Raum bearbeiten' });
 }
 
-/** Wartet, bis das Sheet zu ist (die Ausblendung läuft über motion). */
+/** Wartet, bis das Sheet und eine Rückfrage darin zu sind (die Ausblendung läuft über motion). */
 async function sheetClosed() {
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
 }
 
 /** Eine Antwort, die erst nach `release()` weitergeht: die Anfrage läuft so lange. */
@@ -762,6 +763,25 @@ describe('FacilitiesPage', () => {
       expect(within(sheet).getByLabelText('Name')).toHaveFocus();
     });
 
+    it('zeigt ein anderes 409 mit der Meldung des Servers, nicht als vergebenen Namen', async () => {
+      const user = userEvent.setup();
+      // Zwei Anfragen gleichzeitig: ApiExceptionHandler antwortet für DataIntegrityViolationException
+      renderPage(({ init }) =>
+        init?.method === 'PUT'
+          ? json(409, { title: 'Konflikt', detail: 'Die Änderung widerspricht bestehenden Daten.' })
+          : undefined,
+      );
+      const sheet = await openRoom(user, 'MCI I', 'I-1.04 Meeting');
+
+      await user.click(within(sheet).getByRole('button', { name: 'Speichern' }));
+
+      expect(await within(sheet).findByRole('alert')).toHaveTextContent(
+        'Die Änderung widerspricht bestehenden Daten.',
+      );
+      expect(within(sheet).getByLabelText('Name')).not.toHaveAttribute('aria-invalid');
+      expect(within(sheet).queryByText(/gibt es schon einen Raum/)).not.toBeInTheDocument();
+    });
+
     it('übernimmt ohne eigene Zeiten die des Gebäudes und speichert eigene Zeiten je Tag', async () => {
       const user = userEvent.setup();
       const { fetchMock } = renderPage();
@@ -916,10 +936,47 @@ describe('FacilitiesPage', () => {
 
       await user.type(within(sheet).getByLabelText('Name'), ' neu');
       await user.click(within(sheet).getByRole('button', { name: 'Abbrechen' }));
+      // Mit Änderungen erst die Rückfrage, dann verwerfen
+      const confirm = await screen.findByRole('alertdialog', { name: 'Änderungen verwerfen?' });
+      await user.click(within(confirm).getByRole('button', { name: 'Verwerfen' }));
 
       await sheetClosed();
       expect(roomButton('I-1.04 Meeting')).toHaveFocus();
       expect(bodies(fetchMock, 'PUT', '/api/v1/admin/rooms/11')).toHaveLength(0);
+    });
+
+    it('schließt ohne Änderungen sofort, ohne Rückfrage', async () => {
+      const user = userEvent.setup();
+      renderPage();
+      const sheet = await openRoom(user, 'MCI I', 'I-1.04 Meeting');
+
+      await user.click(within(sheet).getByRole('button', { name: 'Abbrechen' }));
+
+      await sheetClosed();
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+      expect(roomButton('I-1.04 Meeting')).toHaveFocus();
+    });
+
+    it('fragt bei Escape mit Änderungen nach und lässt mit „Weiter bearbeiten“ alles stehen', async () => {
+      const user = userEvent.setup();
+      renderPage();
+      const sheet = await openRoom(user, 'MCI I', 'I-1.04 Meeting');
+      const name = within(sheet).getByLabelText('Name');
+
+      await user.type(name, ' neu');
+      await user.keyboard('{Escape}');
+
+      const confirm = await screen.findByRole('alertdialog', { name: 'Änderungen verwerfen?' });
+      // Der sichere Weg hat den Fokus: Enter verliert nichts
+      await waitFor(() =>
+        expect(within(confirm).getByRole('button', { name: 'Weiter bearbeiten' })).toHaveFocus(),
+      );
+      await user.keyboard('{Enter}');
+
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+      expect(screen.getByRole('dialog', { name: 'Raum bearbeiten' })).toBeInTheDocument();
+      expect(name).toHaveValue('I-1.04 Meeting neu');
+      await waitFor(() => expect(name).toHaveFocus());
     });
 
     it('lässt sich während des Speicherns nicht schließen', async () => {

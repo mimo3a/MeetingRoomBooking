@@ -14,13 +14,14 @@ import {
   floorTitle,
   putFloorInCache,
   refreshFacilityData,
-  roomCountLabel,
   treeIds,
 } from '@/admin/facilities';
+import { roomCountLabel } from '@/rooms/roomFacts';
 import {
   floorValues,
   fieldErrorCount,
   focusFirstError,
+  sameValues,
   goneText,
   isGone,
   removeErrorText,
@@ -76,7 +77,9 @@ export function FloorSheet({
   onCloseAutoFocus,
 }: FloorSheetProps) {
   const queryClient = useQueryClient();
-  const [values, setValues] = useState<FloorValues>(() => floorValues(floor));
+  // Stand beim Öffnen: weicht `values` davon ab, fragt Schließen ohne Speichern nach
+  const [initial] = useState<FloorValues>(() => floorValues(floor));
+  const [values, setValues] = useState<FloorValues>(initial);
   const [errors, setErrors] = useState<FormErrors>({});
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [removeError, setRemoveError] = useState<string>();
@@ -157,6 +160,7 @@ export function FloorSheet({
       formId={FORM_ID}
       pending={pending}
       saving={save.isPending}
+      dirty={!sameValues(initial, values)}
     >
       <form id={FORM_ID} noValidate onSubmit={onSubmit} className="flex flex-col gap-5 pt-2 pb-4">
         <TextField

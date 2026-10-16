@@ -11,7 +11,7 @@ import type {
   RoomRequest,
   Weekday,
 } from '@/api/admin';
-import { WEEKDAYS, fieldErrors } from '@/api/admin';
+import { WEEKDAYS, detailMentions, fieldErrors, problemDetail } from '@/api/admin';
 import { ApiError } from '@/api/client';
 import {
   fromDayRows,
@@ -64,6 +64,14 @@ export function focusFirstError(errors: FormErrors, order: [key: string, id: str
       return;
     }
   }
+}
+
+/**
+ * Ob ein Formular noch dem Stand beim Öffnen entspricht. Die Werte sind schlichte Daten (Text,
+ * Zahlen als Text, Listen), der Vergleich über JSON reicht.
+ */
+export function sameValues<T>(a: T, b: T): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 /** Wie viele Fehler an Feldern stehen (der Hinweis ohne Feld zählt nicht mit). */
@@ -368,9 +376,19 @@ export function isGone(error: unknown): boolean {
 }
 
 /**
+ * Text für ein 409, das kein vergebener Name und keine vergebene Ebene ist: die Meldung des Servers
+ * (etwa „Die Änderung widerspricht bestehenden Daten.“ aus `ApiExceptionHandler`, wenn zwei
+ * Anfragen gleichzeitig kamen), sonst ein allgemeiner Satz.
+ */
+export const CONFLICT_FALLBACK =
+  'Die Änderung passt nicht zu den gespeicherten Daten. Lade die Seite neu und versuch es noch einmal.';
+
+/**
  * Übersetzt die Antwort auf Speichern (POST/PUT) in Fehler am Feld. 400 bringt die Felder mit
- * (`errors`; `openingHours[0].open` und `tagIds[1]` zählen zu ihrem Feld), 409 heißt Name bzw.
- * Ebene vergeben. Alles andere wird ein Hinweis unter dem Formular.
+ * (`errors`; `openingHours[0].open` und `tagIds[1]` zählen zu ihrem Feld). 409 heißt Name bzw.
+ * Ebene vergeben, wenn die Meldung des Servers den Namen („…“) bzw. die Ebene nennt (so schreiben
+ * sie `BuildingService`, `RoomService`, `FloorService`); jedes andere 409 ist ein Hinweis mit der
+ * Meldung des Servers. Alles andere wird ein Hinweis unter dem Formular.
  */
 export function saveErrors(
   error: unknown,
@@ -395,14 +413,17 @@ export function saveErrors(
     return errors;
   }
   if (error.status === 409) {
-    if (kind === 'floor') {
+    if (kind === 'floor' && detailMentions(error, `Ebene ${sent.level}`)) {
       return { level: `Dieses Gebäude hat schon ein Stockwerk auf Ebene ${sent.level}.` };
     }
-    return kind === 'building'
-      ? { name: `Ein Gebäude „${sent.name}“ gibt es schon. Wähle einen anderen Namen.` }
-      : {
-          name: `Auf diesem Stockwerk gibt es schon einen Raum „${sent.name}“. Wähle einen anderen Namen.`,
-        };
+    if (kind !== 'floor' && sent.name && detailMentions(error, `„${sent.name}“`)) {
+      return kind === 'building'
+        ? { name: `Ein Gebäude „${sent.name}“ gibt es schon. Wähle einen anderen Namen.` }
+        : {
+            name: `Auf diesem Stockwerk gibt es schon einen Raum „${sent.name}“. Wähle einen anderen Namen.`,
+          };
+    }
+    return { notice: problemDetail(error) ?? CONFLICT_FALLBACK };
   }
   if (error.status === 401 || error.status === 403) return { notice: NO_ADMIN };
   return { notice: 'Der Server konnte gerade nicht speichern. Versuch es noch einmal.' };

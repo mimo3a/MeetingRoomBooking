@@ -4,13 +4,13 @@ import {
   accessTypeLabel,
   floorTitle,
   levelText,
-  roomCountLabel,
   seatsLabel,
   splitRoomName,
   treeIds,
   type BuildingNode,
   type FloorNode,
 } from '@/admin/facilities';
+import { roomCountLabel } from '@/rooms/roomFacts';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
 

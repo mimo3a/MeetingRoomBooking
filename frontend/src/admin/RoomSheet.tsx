@@ -35,6 +35,7 @@ import {
   moveToNotice,
   removeErrorText,
   roomValues,
+  sameValues,
   saveErrors,
   toRoomRequest,
   validateRoom,
@@ -116,9 +117,11 @@ export function RoomSheet({
 
   const hoursOfFloor = (id: string) =>
     (id && buildingOfFloor(buildings, Number(id))?.openingHours) || [];
-  const [values, setValues] = useState<RoomValues>(() =>
+  // Stand beim Öffnen: weicht `values` davon ab, fragt Schließen ohne Speichern nach
+  const [initial] = useState<RoomValues>(() =>
     roomValues(room, floorId, hoursOfFloor(String(room?.floorId ?? floorId ?? ''))),
   );
+  const [values, setValues] = useState<RoomValues>(initial);
   const [errors, setErrors] = useState<FormErrors>({});
   const [removeError, setRemoveError] = useState<string>();
 
@@ -274,6 +277,7 @@ export function RoomSheet({
       formId={FORM_ID}
       pending={pending}
       saving={save.isPending && !reactivating}
+      dirty={!sameValues(initial, values)}
       className="md:max-w-2xl!"
     >
       <form id={FORM_ID} noValidate onSubmit={onSubmit} className="flex flex-col gap-6 pt-2 pb-4">

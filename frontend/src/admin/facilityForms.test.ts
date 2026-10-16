@@ -2,6 +2,7 @@ import { ApiError } from '@/api/client';
 import { buildFacilityTree, floorOptions, floorTitle, splitRoomName } from '@/admin/facilities';
 import {
   buildingValues,
+  CONFLICT_FALLBACK,
   focusFirstError,
   moveToNotice,
   removeErrorText,
@@ -346,16 +347,48 @@ describe('Antworten des Servers', () => {
     );
   });
 
-  it('meldet 409 als vergebenen Namen bzw. vergebene Ebene am Feld', () => {
-    const conflict = new ApiError(409, {});
-    expect(saveErrors(conflict, 'building', { name: 'MCI I' })).toEqual({
-      name: 'Ein Gebäude „MCI I“ gibt es schon. Wähle einen anderen Namen.',
-    });
-    expect(saveErrors(conflict, 'room', { name: 'I-1.04 Meeting' })).toEqual({
+  it('meldet 409 als vergebenen Namen bzw. vergebene Ebene am Feld, wenn der Server sie nennt', () => {
+    // Meldungen wie in BuildingService, RoomService und FloorService
+    expect(
+      saveErrors(
+        new ApiError(409, { detail: 'Ein Gebäude mit dem Namen „MCI I“ existiert bereits.' }),
+        'building',
+        { name: 'MCI I' },
+      ),
+    ).toEqual({ name: 'Ein Gebäude „MCI I“ gibt es schon. Wähle einen anderen Namen.' });
+    expect(
+      saveErrors(
+        new ApiError(409, {
+          detail: 'Auf diesem Stockwerk gibt es bereits einen Raum „I-1.04 Meeting“.',
+        }),
+        'room',
+        { name: 'I-1.04 Meeting' },
+      ),
+    ).toEqual({
       name: 'Auf diesem Stockwerk gibt es schon einen Raum „I-1.04 Meeting“. Wähle einen anderen Namen.',
     });
-    expect(saveErrors(conflict, 'floor', { level: 1 })).toEqual({
-      level: 'Dieses Gebäude hat schon ein Stockwerk auf Ebene 1.',
+    expect(
+      saveErrors(
+        new ApiError(409, { detail: 'Das Gebäude hat bereits ein Stockwerk auf Ebene 1.' }),
+        'floor',
+        { level: 1 },
+      ),
+    ).toEqual({ level: 'Dieses Gebäude hat schon ein Stockwerk auf Ebene 1.' });
+  });
+
+  it('zeigt ein anderes 409 mit der Meldung des Servers, nicht als vergebenen Namen', () => {
+    // ApiExceptionHandler bei DataIntegrityViolationException (zwei Anfragen gleichzeitig)
+    const integrity = new ApiError(409, {
+      title: 'Konflikt',
+      detail: 'Die Änderung widerspricht bestehenden Daten.',
+    });
+    for (const kind of ['building', 'room', 'floor'] as const) {
+      expect(saveErrors(integrity, kind, { name: 'MCI I', level: 1 })).toEqual({
+        notice: 'Die Änderung widerspricht bestehenden Daten.',
+      });
+    }
+    expect(saveErrors(new ApiError(409, {}), 'room', { name: 'X' })).toEqual({
+      notice: CONFLICT_FALLBACK,
     });
   });
 

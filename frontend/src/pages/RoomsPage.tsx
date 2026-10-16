@@ -14,6 +14,7 @@ import { useLatestSearchParams } from '@/lib/useLatestSearchParams';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { isoDate } from '@/lib/zone';
 import { RoomCardSkeleton } from '@/rooms/RoomCard';
+import { roomCountLabel } from '@/rooms/roomFacts';
 import { RoomFilterForm } from '@/rooms/RoomFilterForm';
 import { RoomGroups } from '@/rooms/RoomGroups';
 import {
@@ -54,10 +55,6 @@ function paramsFor(filters: RoomFilters, view: RoomsView): URLSearchParams {
 
 /** Eine Filteränderung, gerechnet auf dem zuletzt gesetzten Stand (siehe `useLatestSearchParams`). */
 type FiltersUpdate = (current: RoomFilters) => RoomFilters;
-
-function countLabel(count: number): string {
-  return count === 1 ? '1 Raum' : `${count} Räume`;
-}
 
 /**
  * Startseite nach dem Login: Raumliste mit Filtern. Die Filter stehen in der URL; am Desktop
@@ -142,8 +139,8 @@ export function RoomsPage() {
       total === 0
         ? 'Keine Räume gefunden'
         : window.kind === 'valid'
-          ? `${countLabel(total)} frei am ${formatDay(window.from)} von ${formatTime(window.from)} bis ${formatTime(window.to)}`
-          : countLabel(total);
+          ? `${roomCountLabel(total)} frei am ${formatDay(window.from)} von ${formatTime(window.from)} bis ${formatTime(window.to)}`
+          : roomCountLabel(total);
   } else if (rooms.isError) {
     summary = 'Räume konnten nicht geladen werden';
   }
@@ -376,7 +373,7 @@ export function RoomsPage() {
             <>
               {resetButton}
               <Button onClick={() => setSheetOpen(false)}>
-                {page ? `${countLabel(total)} anzeigen` : 'Räume anzeigen'}
+                {page ? `${roomCountLabel(total)} anzeigen` : 'Räume anzeigen'}
               </Button>
             </>
           }

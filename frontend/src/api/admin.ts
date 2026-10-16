@@ -208,6 +208,23 @@ export function fieldErrors(error: unknown): Record<string, string> | undefined 
   return errors && typeof errors === 'object' ? errors : undefined;
 }
 
+/** Text der Fehlerantwort (`detail` der Problem Details), sonst `undefined`. */
+export function problemDetail(error: unknown): string | undefined {
+  if (!(error instanceof ApiError)) return undefined;
+  const detail = (error.body as Problem | undefined)?.detail;
+  return typeof detail === 'string' && detail.trim() ? detail.trim() : undefined;
+}
+
+/**
+ * Ob die Meldung des Servers diesen Text nennt, ohne auf Groß- und Kleinschreibung zu achten
+ * (Tag-Namen sind ohne sie eindeutig). Damit erkennt die Oberfläche, ob ein 409 den gesendeten Namen
+ * meint oder einen anderen Konflikt.
+ */
+export function detailMentions(error: unknown, text: string): boolean {
+  const detail = problemDetail(error);
+  return detail !== undefined && detail.toLowerCase().includes(text.toLowerCase());
+}
+
 /** Meldung des Backends zu einem Feld aus einer 400-Antwort, sonst `undefined`. */
 export function fieldError(error: unknown, field: string): string | undefined {
   return fieldErrors(error)?.[field];

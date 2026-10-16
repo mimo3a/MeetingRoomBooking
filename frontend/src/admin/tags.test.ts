@@ -1,4 +1,5 @@
 import { ApiError } from '@/api/client';
+import { CONFLICT_FALLBACK } from '@/admin/facilityForms';
 import {
   countTagUsage,
   deleteImpact,
@@ -99,6 +100,16 @@ describe('tagErrorText', () => {
       field: 'Einen Tag „beamer“ gibt es schon. Wähle einen anderen Namen.',
     });
     expect(tagErrorText(conflict, 'rename', 'Beamer').field).toMatch(/gibt es schon/);
+  });
+
+  it('zeigt ein anderes 409 beim Anlegen mit der Meldung des Servers als Hinweis', () => {
+    const integrity = new ApiError(409, { detail: 'Die Änderung widerspricht bestehenden Daten.' });
+    expect(tagErrorText(integrity, 'create', 'Flipchart')).toEqual({
+      notice: 'Die Änderung widerspricht bestehenden Daten.',
+    });
+    expect(tagErrorText(new ApiError(409, {}), 'rename', 'Flipchart').notice).toBe(
+      CONFLICT_FALLBACK,
+    );
   });
 
   it('übernimmt die Meldung des Backends für das Feld aus einer 400-Antwort', () => {

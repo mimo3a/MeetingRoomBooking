@@ -133,10 +133,6 @@ export const orientations: { value: Orientation; label: string }[] = [
   { value: 'NW', label: 'Nordwesten' },
 ];
 
-export function roomCountLabel(count: number): string {
-  return count === 1 ? '1 Raum' : `${count} Räume`;
-}
-
 export function seatsLabel(seats: number): string {
   return seats === 1 ? '1 Platz' : `${seats} Plätze`;
 }
