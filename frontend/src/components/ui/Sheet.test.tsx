@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -49,6 +49,26 @@ describe('Sheet', () => {
     expect(
       consoleWarn.mock.calls.filter(([message]) => String(message).includes('Description')),
     ).toHaveLength(0);
+  });
+
+  it('legt keine Landmarken an: Kopf und Fußzeile sind weder „banner“ noch „contentinfo“', () => {
+    // Vorher waren Kopf und Fußzeile `header` und `footer`; Chrome machte daraus in jedem Sheet
+    // die Landmarken „banner“ und „contentinfo“, die zur Seite gehören (Nacharbeit zu Bug INT-62)
+    render(
+      <Sheet
+        open
+        onOpenChange={() => {}}
+        title="Raum buchen"
+        footer={<button type="button">Abbrechen</button>}
+      >
+        <p>Inhalt</p>
+      </Sheet>,
+    );
+    const sheet = screen.getByRole('dialog', { name: 'Raum buchen' });
+    expect(within(sheet).queryByRole('banner')).not.toBeInTheDocument();
+    expect(within(sheet).queryByRole('contentinfo')).not.toBeInTheDocument();
+    expect(within(sheet).getByRole('heading', { name: 'Raum buchen' })).toBeInTheDocument();
+    expect(within(sheet).getByRole('button', { name: 'Abbrechen' })).toBeInTheDocument();
   });
 
   it('öffnet ohne Warnung zu Refs (Scrim nimmt die Ref des Portals an)', () => {

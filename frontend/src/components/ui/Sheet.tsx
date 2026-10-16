@@ -113,7 +113,9 @@ export function Sheet({
                       <span className="h-1 w-10 rounded-block bg-line-strong" />
                     </div>
                   )}
-                  <header className="flex shrink-0 items-start justify-between gap-4 px-5 pt-3 pb-2 md:pt-5">
+                  {/* Kopf und Fußzeile bewusst als `div`: `header` und `footer` wären in einem Dialog
+                      die Landmarken „banner“ und „contentinfo“ der Seite (Nacharbeit zu Bug INT-62) */}
+                  <div className="flex shrink-0 items-start justify-between gap-4 px-5 pt-3 pb-2 md:pt-5">
                     {/* Die Beschreibung trägt oft einen Namen (Raum, Gebäude): lange brechen um */}
                     <div className="min-w-0 wrap-anywhere">
                       <DialogPrimitive.Title className="text-xl font-semibold text-ink">
@@ -131,14 +133,14 @@ export function Sheet({
                     >
                       <X className="size-5" aria-hidden />
                     </DialogPrimitive.Close>
-                  </header>
+                  </div>
                   <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-2">
                     {children}
                   </div>
                   {footer && (
-                    <footer className="flex shrink-0 flex-col-reverse gap-2 border-t border-line px-5 py-4 sm:flex-row sm:justify-end">
+                    <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-line px-5 py-4 sm:flex-row sm:justify-end">
                       {footer}
-                    </footer>
+                    </div>
                   )}
                 </motion.div>
               </DialogPrimitive.Content>
