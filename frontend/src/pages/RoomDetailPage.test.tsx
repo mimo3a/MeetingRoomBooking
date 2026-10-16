@@ -117,11 +117,11 @@ describe('RoomDetailPage', () => {
     expect(fact('Beschattung', more)).toBe('Ja');
     expect(fact('Buchbar für', more)).toBe('Alle, auch Studierende');
 
-    // Die Woche als Timeline darunter, und Tab und Verlauf nennen den Raum
+    // Die Woche als Timeline darunter. Den Raum im Titel setzt der Rahmen (RouteAnnouncer): geprüft
+    // in App.test.tsx und RouteAnnouncer.test.tsx
     expect(
       await screen.findByRole('grid', { name: 'Wochenplan I-1.04 Meeting, 12. bis 18. Oktober' }),
     ).toBeInTheDocument();
-    expect(document.title).toBe('I-1.04 Meeting – MCI Raumbuchung');
   });
 
   it.each([
@@ -212,6 +212,35 @@ describe('RoomDetailPage', () => {
     expect(dialog.getByLabelText('Bis')).toHaveAccessibleDescription('Frei bis 13:00');
     // Die Buchungs-API fehlt noch: keine vorgetäuschte Buchung
     expect(dialog.getByRole('button', { name: 'Buchen' })).toBeDisabled();
+  });
+
+  it('öffnet mit „Jetzt buchen“ den angezeigten Vorschlag, auch wenn beim Klick die Viertelstunde läuft', async () => {
+    // 12:30: frei bis zur eigenen Buchung um 13:00, Vorschlag 12:30 bis 13:00. Um 12:30:20 ab der
+    // nächsten Viertelstunde (12:45) gerechnet, blieben nur 15 Minuten
+    vi.setSystemTime(viennaTime(2026, 10, 14, 12, 30));
+    const actor = user();
+    renderAt('/raeume/11');
+
+    const bookNow = await screen.findByRole('button', { name: 'Jetzt buchen' });
+    await waitFor(() =>
+      expect(bookNow).toHaveAccessibleDescription(
+        'Jetzt frei bis 13:00. Vorschlag: 12:30 bis 13:00. Die Zeit kannst du im nächsten Schritt ändern.',
+      ),
+    );
+    vi.setSystemTime(new Date(viennaTime(2026, 10, 14, 12, 30).getTime() + 20_000));
+
+    await actor.click(bookNow);
+    const dialog = within(await screen.findByRole('dialog', { name: 'Raum buchen' }));
+    expect(dialog.getByLabelText('Von')).toHaveValue('12:30');
+    expect(dialog.getByLabelText('Bis')).toHaveValue('13:00');
+  });
+
+  it('sagt Gehzeit 0 als „direkt am Haupteingang“', async () => {
+    installFakeApi(roomWith(11, { walkMinutes: 0 }));
+    renderAt('/raeume/11');
+
+    await screen.findByRole('heading', { level: 1, name: 'I-1.04 Meeting' });
+    expect(fact('Gehzeit')).toBe('Direkt am Haupteingang');
   });
 
   it('sagt bei einem belegten Raum, bis wann und ab wann er wieder frei ist', async () => {
@@ -380,6 +409,10 @@ describe('RoomDetailPage', () => {
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/\?plaetze=10$/);
     expect(await screen.findByRole('link', { name: 'I-2.01 Konferenz' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'I-1.04 Meeting' })).not.toBeInTheDocument();
+
+    // Zurück ging im Verlauf zurück: „Zurück“ im Browser führt nicht wieder auf die Raumseite
+    await actor.click(screen.getByRole('button', { name: 'Zurück im Browser' }));
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/\?plaetze=10$/);
   });
 
   it('behält die Filter auch mit Zurück im Browser', async () => {

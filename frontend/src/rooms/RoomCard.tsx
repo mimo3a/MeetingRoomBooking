@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import type { Room } from '@/api/rooms';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import { walkShortLabel } from '@/rooms/roomFacts';
 import type { RoomsListState } from '@/rooms/roomFilters';
 import { availabilityText } from '@/rooms/roomTime';
 
@@ -50,7 +51,7 @@ export function RoomCard({ room }: { room: Room }) {
         </li>
         <li className="flex items-center gap-1.5">
           <Footprints className="size-4 shrink-0" aria-hidden />
-          <span className="tnum">{room.walkMinutes} Min Gehzeit</span>
+          <span className="tnum">{walkShortLabel(room.walkMinutes)}</span>
         </li>
         {room.accessible && (
           <li className="flex items-center gap-1.5">

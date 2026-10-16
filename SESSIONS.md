@@ -1348,6 +1348,7 @@ und Installation als PWA in einem echten Browser.
 - Bug INT-62 (Überschriften und Landmarken): `EmptyState` mit `headingLevel`; Stockwerke der Verwaltung sowie Gebäude und Stockwerke der Raumliste als Gruppe statt Landmarke; Landmarke der Toasts deutsch. Landmarken und Überschriften je Seite per Playwright aus dem Barrierefreiheitsbaum gezählt (Skript außerhalb des Repos). Vitest-Zeitlimit 15 s.
 - Bug INT-63 (Timeline am Handy, Fehlertext der Belegung): Blöcke mit `overflow-clip` und klebender Beschriftung; 404 der Gebäude-Timeline mit eigenem Text und neu geladenen Gebäuden; neu `e2e/timeline-phone.spec.ts`.
 - Bug INT-64 (Türanzeige mit zu frühem Ende): `chainEnd` in `displayNow.ts`; im Backend ein Zeitpunkt für Status, Timeline und Frist (`Clock` in `DisplayService`, Überladungen mit `Instant now`), Mockito-Test ohne Docker.
+- Bug INT-65 (Raumseite): Rückweg im Verlauf, eigener Dokumenttitel über `useOwnDocumentTitle` (auch Türanzeige), „Jetzt buchen“ mit dem angezeigten Vorschlag, Gehzeit 0 als „Direkt am Haupteingang“; im Browser mit BrowserRouter nachgeprüft.
 
 **Entscheidungen:**
 - Annahmen der KI, im Review bestätigen: Statt `<BrowserRouter useTransitions={false}>` (gilt für die ganze App, ändert das Laden der nachgeladenen Seiten) ein eigener Hook nur für die Raumliste. In CLAUDE.md eingetragen: nein.

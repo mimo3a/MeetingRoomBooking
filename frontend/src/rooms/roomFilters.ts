@@ -151,6 +151,20 @@ export interface RoomsListState {
 }
 
 /**
+ * Ob die Seite von der Raumliste aus geöffnet wurde (die Raumkarte gibt `roomsSearch` mit, auch
+ * leer). Dann ist der vorige Eintrag im Verlauf die Liste, und „Zurück zur Raumliste“ geht dorthin
+ * zurück, statt einen neuen Eintrag anzulegen.
+ */
+export function cameFromRoomsList(state: unknown): boolean {
+  return (
+    typeof state === 'object' &&
+    state !== null &&
+    'roomsSearch' in state &&
+    typeof state.roomsSearch === 'string'
+  );
+}
+
+/**
  * Ziel für „Zurück zur Raumliste“: die Liste mit den Filtern aus dem Router-State, ohne State (Link
  * geteilt, Seite neu geöffnet) die Liste ohne Filter. Übernommen wird nur ein Suchteil.
  */

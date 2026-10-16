@@ -7,8 +7,7 @@ import { Surface } from '@/components/ui/Surface';
 import { timeFormat } from '@/lib/time';
 import { openingText } from '@/rooms/openingHours';
 import { timeRange } from '@/timeline/labels';
-import { isClosedNow, roomNow, SPONTANEOUS_MIN_MINUTES, type RoomNow } from '@/timeline/roomNow';
-import type { TimelineRowInput } from '@/timeline/slots';
+import { isClosedNow, SPONTANEOUS_MIN_MINUTES, type RoomNow } from '@/timeline/roomNow';
 
 const statusWord: Record<Exclude<RoomStatus, 'FREE'>, string> = {
   RESERVED: 'reserviert',
@@ -79,8 +78,6 @@ function describeNow(
  */
 export function RoomBookPanel({
   room,
-  today,
-  later,
   state,
   todayState,
   onRetryToday,
@@ -89,10 +86,7 @@ export function RoomBookPanel({
   className,
 }: {
   room: RoomDetails;
-  /** Die Zeile von heute aus der Timeline; `null`, solange sie lädt. */
-  today: TimelineRowInput | null;
-  /** Die Tage danach (für die nächste freie Zeit und die nächste Öffnung). */
-  later: TimelineRowInput[];
+  /** Lage jetzt aus der Belegung (mit der Uhr der Seite); `null`, solange sie lädt. */
   state: RoomNow | null;
   todayState: 'pending' | 'error' | 'ready';
   onRetryToday: () => void;
@@ -108,9 +102,10 @@ export function RoomBookPanel({
   const { text, hint } = describeNow(room.status, state, todayState, now);
 
   function bookNow() {
-    if (!ready || !today) return;
-    // Frisch rechnen: zwischen Anzeige und Klick kann die nächste Viertelstunde begonnen haben
-    const selection = roomNow(today, new Date(), later).spontaneous;
+    // Genau der Vorschlag, den der Text nennt (eine Rechnung mit der Uhr der Seite). Neu gerechnet
+    // mit der Uhr des Klicks fiel er an einer Viertelstunde weg (12:30:20: ab 12:45 blieben nur 15
+    // Minuten), und der Klick tat nichts. Geht es nicht, sagt der Text darüber, warum.
+    const selection = ready ? state?.spontaneous : undefined;
     if (!selection) return;
     setDraft({
       roomId: room.id,

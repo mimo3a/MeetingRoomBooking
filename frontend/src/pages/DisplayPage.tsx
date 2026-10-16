@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { CloudOff, DoorClosed, Lock } from 'lucide-react';
-import { useEffect, type CSSProperties, type ReactNode } from 'react';
+import { type CSSProperties, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { fetchDisplayRoom } from '@/api/display';
 import { Brand, BrandLine } from '@/components/Brand';
 import { Clock } from '@/components/Clock';
+import { useOwnDocumentTitle } from '@/components/documentTitle';
 import type { DayTrackBlockKind } from '@/components/ui/DayTrack';
 import { DayTrack } from '@/components/ui/DayTrack';
 import { Spinner } from '@/components/ui/Spinner';
@@ -22,7 +23,6 @@ import { useWakeLock } from '@/display/useWakeLock';
 import { cn } from '@/lib/cn';
 import { timeFormat } from '@/lib/time';
 import { useMinuteClock } from '@/lib/useMinuteClock';
-import { withAppName } from '@/navigation';
 import { kindWord, splitRoomName } from '@/timeline/labels';
 
 /** So oft fragt die Anzeige nach, wie die Raumliste (CLAUDE.md: Polling 10–30 s). */
@@ -263,11 +263,8 @@ export function DisplayPage() {
 
   const roomName = room.data?.roomName;
   const updatedAt = room.dataUpdatedAt;
-  // Nach jedem Abruf neu setzen: Der Rahmen der App (RouteAnnouncer) schreibt den Titel ohne Raum,
-  // wenn sich die Anmeldung auf dem Gerät ändert, auch nachdem der Raum schon geladen war
-  useEffect(() => {
-    document.title = withAppName(roomName ? `Türanzeige ${roomName}` : 'Türanzeige');
-  }, [roomName, updatedAt]);
+  // Der Rahmen der App (RouteAnnouncer) setzt den Titel; ohne Raum heißt er „Türanzeige“
+  useOwnDocumentTitle(roomName ? `Türanzeige ${roomName}` : undefined);
 
   const missing = id === null || (room.error instanceof ApiError && room.error.status === 404);
   if (missing) {

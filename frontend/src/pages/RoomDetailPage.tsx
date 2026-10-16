@@ -1,23 +1,23 @@
 import { useQuery } from '@tanstack/react-query';
 import { CloudOff, DoorClosed } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
-import { useContext, useEffect, useRef } from 'react';
+import { useContext, useRef } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { AuthContext } from '@/auth/useAuth';
 import { fetchBuildings, fetchRoom } from '@/api/rooms';
 import { fetchRoomTimeline } from '@/api/timeline';
+import { useOwnDocumentTitle } from '@/components/documentTitle';
 import { PageTitle } from '@/components/PageTitle';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useMinuteClock } from '@/lib/useMinuteClock';
 import { isoDate } from '@/lib/zone';
-import { withAppName } from '@/navigation';
 import { weekHours } from '@/rooms/openingHours';
 import { RoomBookPanel } from '@/rooms/RoomBookPanel';
 import { RoomFactList, RoomInfo } from '@/rooms/RoomInfo';
-import { roomsListPath } from '@/rooms/roomFilters';
+import { cameFromRoomsList, roomsListPath } from '@/rooms/roomFilters';
 import { RoomStatusNow } from '@/rooms/RoomStatusNow';
 import { roomDayRows } from '@/timeline/fromApi';
 import { splitRoomName } from '@/timeline/labels';
@@ -53,7 +53,7 @@ function RoomHeading({ name }: { name: string }) {
 }
 
 /** Platzhalter in der Form von Titel und Angaben, solange der Raum zum ersten Mal lädt. */
-function LoadingRoom({ back }: { back: { to: string; label: string } }) {
+function LoadingRoom({ back }: { back: { to: string; label: string; viaHistory: boolean } }) {
   return (
     <>
       <PageTitle
@@ -89,7 +89,11 @@ function LoadingRoom({ back }: { back: { to: string; label: string } }) {
 export function RoomDetailPage() {
   const { roomId } = useParams();
   const { state: routerState } = useLocation();
-  const back = { to: roomsListPath(routerState), label: 'Zurück zur Raumliste' };
+  const back = {
+    to: roomsListPath(routerState),
+    label: 'Zurück zur Raumliste',
+    viaHistory: cameFromRoomsList(routerState),
+  };
   const id = Number(roomId);
   const valid = Number.isInteger(id) && id > 0;
   const now = useMinuteClock();
@@ -125,9 +129,7 @@ export function RoomDetailPage() {
 
   // Die Titeltabelle kennt nur „Raumdetails“; Tab, Verlauf und Lesezeichen sollen den Raum nennen
   const roomName = room.data?.name;
-  useEffect(() => {
-    if (roomName) document.title = withAppName(roomName);
-  }, [roomName]);
+  useOwnDocumentTitle(roomName);
 
   const missing = room.error instanceof ApiError && room.error.status === 404;
 
@@ -227,8 +229,6 @@ export function RoomDetailPage() {
         <RoomBookPanel
           className="lg:col-start-2 lg:row-start-1 lg:self-start"
           room={data}
-          today={today}
-          later={later}
           state={state}
           todayState={todayState}
           onRetryToday={() => ahead.refetch()}

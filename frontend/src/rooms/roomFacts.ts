@@ -48,9 +48,17 @@ export function orientationLabel(orientation: Orientation | null | undefined): s
   return orientation ? `nach ${orientationWord[orientation]}` : 'Keine Angabe';
 }
 
-/** „4 Min ab Haupteingang“ (CLAUDE.md: statische Gehzeit pro Raum). */
+/**
+ * „4 Min ab Haupteingang“ (CLAUDE.md: statische Gehzeit pro Raum). 0 Minuten heißt, der Raum liegt
+ * am Eingang: „0 Min ab Haupteingang“ läse sich wie ein Fehler.
+ */
 export function walkLabel(minutes: number): string {
-  return `${minutes} Min ab Haupteingang`;
+  return minutes === 0 ? 'Direkt am Haupteingang' : `${minutes} Min ab Haupteingang`;
+}
+
+/** Kurzform für die Raumkarte: „4 Min Gehzeit“, bei 0 „Direkt am Haupteingang“. */
+export function walkShortLabel(minutes: number): string {
+  return minutes === 0 ? 'Direkt am Haupteingang' : `${minutes} Min Gehzeit`;
 }
 
 /** Tags als Aufzählung; ohne Tags „Keine eingetragen“. */

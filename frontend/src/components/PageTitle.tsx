@@ -1,6 +1,6 @@
 import { ChevronLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Link, type To } from 'react-router-dom';
+import { Link, useNavigate, type To } from 'react-router-dom';
 import { cn } from '@/lib/cn';
 import { dateFormat } from '@/lib/time';
 import { useMinuteClock } from '@/lib/useMinuteClock';
@@ -16,8 +16,13 @@ interface PageTitleProps {
   context?: ReactNode;
   /** Rechts neben dem Titel: eine Kennzahl oder die Aktion der Seite. */
   aside?: ReactNode;
-  /** Rückweg über dem Titelblock, für Unterseiten (Raumdetails zurück zur Raumliste). */
-  back?: { to: To; label: string };
+  /**
+   * Rückweg über dem Titelblock, für Unterseiten (Raumdetails zurück zur Raumliste). Mit
+   * `viaHistory` (der vorige Eintrag im Verlauf ist genau dieses Ziel) geht ein Klick im Verlauf
+   * zurück, statt einen neuen Eintrag anzulegen: sonst führte „Zurück“ im Browser danach wieder
+   * auf die Unterseite. Der Link behält `to`, damit „In neuem Tab öffnen“ funktioniert.
+   */
+  back?: { to: To; label: string; viaHistory?: boolean };
   /**
    * Überschrift auch am Handy zeigen, nicht nur im Header: für Unterseiten, deren Header nur sagt,
    * was für eine Seite es ist („Raum“), und deren Titel als großes Schild dasteht (Raumcode).
@@ -25,6 +30,34 @@ interface PageTitleProps {
   showOnPhone?: boolean;
   /** Für `aria-labelledby` am umgebenden Abschnitt. */
   id?: string;
+}
+
+type Back = NonNullable<PageTitleProps['back']>;
+
+/** Der Rückweg über dem Titel; eigene Komponente, weil nur er den Router braucht. */
+function BackLink({ back }: { back: Back }) {
+  const navigate = useNavigate();
+  return (
+    <Link
+      to={back.to}
+      onClick={(event) => {
+        // Mit Strg, Umschalt oder mittlerer Taste öffnet der Browser den Link selbst
+        const plain =
+          event.button === 0 &&
+          !event.metaKey &&
+          !event.ctrlKey &&
+          !event.shiftKey &&
+          !event.altKey;
+        if (!back.viaHistory || !plain) return;
+        event.preventDefault();
+        navigate(-1);
+      }}
+      className="inline-flex min-h-11 items-center gap-1 rounded-control text-label font-medium text-accent underline underline-offset-[0.15em] hover:text-accent-hover"
+    >
+      <ChevronLeft className="-ml-1.5 size-4.5 shrink-0" aria-hidden />
+      {back.label}
+    </Link>
+  );
 }
 
 /**
@@ -49,13 +82,7 @@ export function PageTitle({
       {back && (
         // Der Rückweg steht über dem Titel wie im Entwurf; der Titel rückt dafür näher heran
         <div className="md:pt-4">
-          <Link
-            to={back.to}
-            className="inline-flex min-h-11 items-center gap-1 rounded-control text-label font-medium text-accent underline underline-offset-[0.15em] hover:text-accent-hover"
-          >
-            <ChevronLeft className="-ml-1.5 size-4.5 shrink-0" aria-hidden />
-            {back.label}
-          </Link>
+          <BackLink back={back} />
         </div>
       )}
       <div

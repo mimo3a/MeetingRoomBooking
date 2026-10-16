@@ -127,7 +127,7 @@ describe('DisplayPage', () => {
       'ReserviertVorbeiJetzt',
     );
 
-    expect(document.title).toBe('Türanzeige I-1.04 Meeting – MCI Raumbuchung');
+    // Den Titel setzt der Rahmen der App (RouteAnnouncer), geprüft unten mit der ganzen App
     // Keine Bedienelemente: die Anzeige hängt an der Tür
     expect(screen.queryAllByRole('button')).toHaveLength(0);
     expect(screen.queryAllByRole('link')).toHaveLength(0);
@@ -371,7 +371,7 @@ describe('DisplayPage', () => {
     expect(new Headers(displayCalls(fetchMock)[0]?.[1]?.headers).has('Authorization')).toBe(false);
   });
 
-  it('nennt den Raum im Titel wieder, wenn die Anmeldung ihn nach dem Laden überschreibt', async () => {
+  it('behält den Raum im Titel, auch wenn die Anmeldung erst nach dem Laden kommt', async () => {
     // Auf dem Gerät ist jemand angemeldet; /me antwortet erst, als die Anzeige schon steht
     tokenStore.set(`token-${users.USER.id}`);
     installFakeApi({
@@ -384,11 +384,8 @@ describe('DisplayPage', () => {
     await statusBlock();
     expect(document.title).toBe('Türanzeige I-1.04 Meeting – MCI Raumbuchung');
 
-    // Mit der Rolle setzt der Rahmen der App den Titel ohne Raum ...
+    // Mit der Rolle setzte der Rahmen der App den Titel ohne Raum, bis zum nächsten Abruf
     await act(() => vi.advanceTimersByTimeAsync(2_500));
-    expect(document.title).toBe('Türanzeige – MCI Raumbuchung');
-    // ... die Anzeige setzt ihn beim nächsten Abruf wieder
-    await act(() => vi.advanceTimersByTimeAsync(15_000));
     expect(document.title).toBe('Türanzeige I-1.04 Meeting – MCI Raumbuchung');
   });
 
