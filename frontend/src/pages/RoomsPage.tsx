@@ -237,7 +237,7 @@ export function RoomsPage() {
     summary = { text: 'Räume konnten nicht geladen werden' };
   }
   const summaryLine = (
-    <p role="status" className="flex min-h-8 flex-wrap items-baseline gap-x-2">
+    <div role="status" className="flex min-h-8 flex-wrap items-baseline gap-x-2">
       {summary.count !== undefined ? (
         <>
           <span className="schild text-2xl text-free">{summary.count}</span>{' '}
@@ -252,7 +252,7 @@ export function RoomsPage() {
           )}
         </>
       )}
-    </p>
+    </div>
   );
 
   const scheduleSkeleton = (

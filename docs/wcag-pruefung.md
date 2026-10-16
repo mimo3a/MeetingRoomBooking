@@ -195,6 +195,22 @@ Am Handy (390 px) steht die Tab-Leiste am Ende der Reihenfolge, „Filter“ öf
 Gebäude, Datum, Von, Bis, Sitzplätze, Tags, barrierefrei, „Filter zurücksetzen“, „n Räume
 anzeigen“, „Schließen“ (Fokus beim Öffnen auf „Schließen“, wie bei allen Sheets).
 
+### Nachtrag INT-76 (16.10.2026)
+
+Mit dem Feinschliff nach der Gesamtprüfung hat sich die Reihenfolge auf zwei Seiten geändert; die
+Zahlen oben gelten dort nicht mehr und sind bei der nächsten Prüfung neu zu zählen:
+
+- Räume: Die Liste ist zu Beginn offen und besteht aus Zeilen. Nach der Ansicht folgen „Filter“ (nur
+  unter 1024 px), „Alle zuklappen“ (eine Schaltfläche, die ihren Text wechselt; ab 768 px), je
+  Gebäude die Schaltfläche der Gruppe und je Raum ein Link (die ganze Zeile, „Buchen“/„Ansehen“
+  gehört dazu). Die Filterspalte gibt es erst ab 1024 px; am Tablet öffnet „Filter“ das Sheet.
+- Raumseite: „Jetzt buchen“ und „Zeit wählen“ stehen vor dem Zeitplan (ab 1024 px rechts daneben),
+  danach „Tag“/„Woche“, „Vorige Woche“ (heute nicht verfügbar, bleibt erreichbar), „Nächste Woche“,
+  „Heute“, „Zeitplan“/„Liste“, Raster. Zugang, Öffnungszeiten und weitere Angaben stehen darunter
+  unter „Über den Raum“ (Überschriften Ebene 3).
+- Nachgezählt im Demo-Ablauf (`docs/demo-ohne-maus.md`): Umschalt+Tab vom Raster bis „Verwaltung“
+  bleibt 13; vom Kästchen „Whiteboard“ bis zur Zeile „I-2.01 Konferenz“ sind es acht Tabs.
+
 ## Hinweise ohne Ticket
 
 - Datums- und Zeitfelder sind die des Browsers. Ihr Format folgt der Sprache von Chrome, nicht der

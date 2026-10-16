@@ -37,25 +37,25 @@ INT-46). Danach im Prüfprotokoll die Zeilen „Screenreader NVDA“ und „Scre
 - [ ] Nach der Anmeldung: Titel „Räume – MCI Raumbuchung“, Fokus am Anfang des Inhalts.
 - [ ] Erster Tab: „Zum Inhalt springen, Link“; Enter, dann Tab: „Gebäude, Kombinationsfeld, Alle Gebäude“.
 - [ ] D (Landmarken): Banner, „Hauptnavigation“, Hauptbereich, „Räume“, „Filter“ (ergänzend), „Hinweise alt+T“. Keine Landmarke je Gebäude oder Stockwerk.
-- [ ] Gebäude „MCI I“ wählen: einmal höflich die Trefferzahl („5 Räume“). „Von“ auf 10:00 („Bis“ füllt sich mit 11:00): „5 Räume frei am Fr., 16.10. von 10:00 bis 11:00“.
+- [ ] Gebäude „MCI I“ wählen: einmal höflich die Kennzahl („… von 5 Räumen sind jetzt frei“). „Von“ auf 10:00 („Bis“ füllt sich mit 11:00): „5 Räume frei am Fr., 16.10. von 10:00 bis 11:00“.
 - [ ] „Bis“ vor „Von“ setzen: einmal „Bis: Das Ende muss nach dem Beginn liegen. Die Zeit filtert deshalb nicht.“
 - [ ] „Ausstattung, Gruppierung“, „Whiteboard, Kontrollkästchen, nicht aktiviert“; Leertaste: „aktiviert“. „Sitzplätze mindestens“ als Eingabefeld (Drehfeld), „12“ tippen bleibt „12“.
 - [ ] Umschalt+Tab auf „Filter zurücksetzen, Schalter“, Enter: Fokus steht danach auf „Gebäude, Kombinationsfeld, Alle Gebäude“ (nicht am Seitenanfang), Trefferzahl wird angesagt.
 - [ ] „Räume, Umschalter, gedrückt“ und „Belegung, Umschalter, nicht gedrückt“ in der Gruppe „Ansicht“.
-- [ ] „Alle aufklappen, Schalter“, Enter: Fokus auf „Alle zuklappen, Schalter“.
-- [ ] H: „MCI I 5 Räume, 5 frei, Schalter, erweitert, Überschrift Ebene 2“; Stockwerke Ebene 3; Raumkarten Ebene 4 „I-0.12 Besprechung, Link“, danach „Frei“, „Frei bis Sa., 17.10., 09:00“, Sitzplätze, Gehzeit, „Liste Ausstattung“.
+- [ ] „Alle zuklappen, Schalter“, Enter: dieselbe Schaltfläche heißt jetzt „Alle aufklappen“, der Fokus bleibt darauf (seit INT-76 eine Schaltfläche statt zwei).
+- [ ] H: „MCI I 5 Räume, 3 frei, Schalter, erweitert, Überschrift Ebene 2“ (zu Beginn offen, keine Stockwerksebene); Räume Ebene 3 „I-0.12 Besprechung, Link“, danach „Frei bis 11:00“ (bzw. „Geschlossen öffnet …“), die Angaben als Text, die Gruppe „Belegung“ mit den Blöcken als Bilder („Belegt 09:00 bis 11:30“). Darüber die Liste „Legende der Tagesleisten“.
 - [ ] 30 Sekunden still warten: Das Nachladen alle 15 s sagt nichts an.
 
 ### Räume, Belegung (3 Minuten)
-- [ ] „Belegung“ drücken: „Gebäude der Belegung, Gruppierung“, „MCI I, Umschalter, gedrückt“, Überschrift „MCI I“.
+- [ ] „Belegung“ drücken: „Gebäude der Belegung, Gruppierung“, „MCI I, Umschalter, gedrückt“, Überschrift „MCI I“; der Filter „Gebäude“ zeigt jetzt ebenfalls „MCI I“ (nicht „Alle Gebäude“).
 - [ ] Tab ins Raster: „Zeitplan MCI I, Freitag, 16. Oktober“, Raster/Tabelle, mit der Beschreibung „Mit den Pfeiltasten wechselst du Zeit und Zeile …“; Zelle „10:00 bis 10:15, frei“ mit Zeilenkopf (Raum) und Spaltenkopf („10 Uhr“). NVDA wechselt dafür selbst in den Fokusmodus.
 - [ ] Pfeil nach unten: neuer Zeilenkopf („I-0.15 Projektraum“) wird angesagt; Pfeil nach rechts nur die neue Zeit. Belegte Zellen nennen die ganze Buchung („belegt von 09:00 bis 11:30“) und sind „nicht verfügbar“.
 - [ ] Enter auf einer freien Zelle: „Raum buchen, Dialog“ (der Titel nur **einmal**), Fokus „Schließen, Schalter“. Escape: zurück auf derselben Zelle.
 - [ ] „Liste“: je Raum eine Überschrift Ebene 3, „Buchen ab 09:00, I-0.12 Besprechung, Schalter“.
 
 ### Raumseite und Buchungsdialog (4 Minuten)
-- [ ] Raumkarte öffnen: Titel „I-2.01 Konferenz – MCI Raumbuchung“; H: „I-2.01 Konferenz, Überschrift Ebene 1“ als Ganzes (nicht „I-2.01“ und „Konferenz“ getrennt).
-- [ ] D: der Bereich der Seite („I-2.01 Konferenz“), darin die Abschnitte „Buchen“, „Zugang“, „Öffnungszeiten“, „Weitere Angaben“, „Woche“.
+- [ ] Raumzeile öffnen: Titel „I-2.01 Konferenz – MCI Raumbuchung“; H: „I-2.01 Konferenz, Überschrift Ebene 1“ als Ganzes (nicht „I-2.01“ und „Konferenz“ getrennt).
+- [ ] D: der Bereich der Seite („I-2.01 Konferenz“), darin die Abschnitte „Buchen“, „Woche“ und „Über den Raum“; in diesem die Gruppen „Zugang“, „Öffnungszeiten“, „Weitere Angaben“ (Überschriften Ebene 3).
 - [ ] „Jetzt buchen, Schalter“ mit der Beschreibung „Jetzt frei bis 22:00. Vorschlag: 10:00 bis 11:00. Die Zeit kannst du im nächsten Schritt ändern.“ (außerhalb der Öffnungszeit „nicht verfügbar“ mit Grund).
 - [ ] Enter: „Raum buchen, Dialog“, „Schließen, Schalter“. Tab: „Von“, „Bis“ (Beschreibung „Frei bis 22:00“), dann „Abbrechen“; „Buchen“ ist nicht erreichbar. Im Lesemodus: „Deine Auswahl 10:00 bis 11:00“ und „Buchen ist noch nicht freigeschaltet. Sobald es geht, bestätigst du hier Raum und Zeit.“
 - [ ] „Bis“ vor „Von“: einmal höflich die Fehlermeldung. Escape: Fokus auf „Jetzt buchen“.
@@ -97,7 +97,7 @@ INT-46). Danach im Prüfprotokoll die Zeilen „Screenreader NVDA“ und „Scre
 - [ ] Räume: Rotor „Überschriften“ → „Räume“ (Ebene 1, im Header steht der Titel nur sichtbar), Gebäude Ebene 2. Die Tab-Leiste unten: „Räume, ausgewählt“ (bzw. aktuelle Seite), „Buchungen“.
 - [ ] „Filter, 1 aktiv, Taste“ (mit aktivem Filter), Doppeltippen: „Filter, Dialog“ (Titel nur einmal), Fokus „Schließen“. Wischen durch alle Felder bis „5 Räume anzeigen“; „Filter zurücksetzen“ doppeltippen: der Fokus steht danach auf „Gebäude“, das Sheet bleibt offen.
 - [ ] Zwei-Finger-Z im Filter-Sheet: Sheet zu, Fokus auf „Filter“. (Schließt es nicht: notieren; „Schließen“ geht immer.)
-- [ ] Raumkarte doppeltippen: Raumseite, Überschrift „I-2.01 Konferenz“ als Ganzes; „Jetzt buchen“ mit Vorschlag als Hinweis; Doppeltippen öffnet „Raum buchen“.
+- [ ] Raumzeile doppeltippen: Raumseite, Überschrift „I-2.01 Konferenz“ als Ganzes; „Jetzt buchen“ mit Vorschlag als Hinweis; Doppeltippen öffnet „Raum buchen“.
 - [ ] Zeitplan: Mit „Liste“ je Tag „Buchen ab …“-Tasten; im Raster (Zeitplan) liest VoiceOver beim Wischen die Zellen („10:00 bis 10:15, frei“). Hinweis: Im Raster ist die Liste für VoiceOver der bequemere Weg, beide müssen funktionieren.
 - [ ] Verwaltung (als Admin): Raumformular öffnen, durch die Felder wischen; Kästchen „Für Studierende buchbar, Taste/Kontrollkästchen, aktiviert“; die Zugangsart als Auswahl mit Beschreibung.
 - [ ] Türanzeige `/display/1` am iPhone: Raum, Status und „Heute“ werden der Reihe nach gelesen, nichts doppelt.

@@ -51,10 +51,12 @@ Alle Testnutzer haben das Passwort `demo1234` (**nur für die Entwicklung**):
 
 ## Raumliste und Filter-Links
 
-Die Startseite nach dem Login zeigt alle Räume, die die angemeldete Rolle buchen darf, mit Status
-(frei, reserviert, belegt), Sitzplätzen, Ausstattung und Gehzeit, geordnet in aufklappbaren Bereichen
-nach Gebäude und Stockwerk (ohne Filter zugeklappt, mit Filter aufgeklappt; „Alle aufklappen“ und „Alle zuklappen“ schalten alles um). Die Liste lädt alle 15 Sekunden
-und beim Zurückkehren ins Fenster neu. Am Handy öffnet die Schaltfläche „Filter“ die Filter.
+Die Startseite nach dem Login zeigt alle Räume, die die angemeldete Rolle buchen darf, als Zeilen je
+Gebäude (zu Beginn alles offen): Code und Name, Stockwerk, Sitzplätze, Ausstattung, Gehzeit, Status mit
+Zeit (frei, reserviert, belegt, außerhalb der Öffnungszeit geschlossen) und der Tag als Leiste. Oben
+steht, wie viele Räume jetzt frei sind. Die Liste lädt alle 15 Sekunden und beim Zurückkehren ins
+Fenster neu, dazu je Gebäude die Belegung des Tages. Unter 1024 px (Handy, Tablet) öffnet die
+Schaltfläche „Filter“ die Filter.
 
 Die Filter stehen in der Adresse, eine Suche lässt sich also als Link weitergeben, z. B.
 `http://localhost:5173/?gebaeude=1&datum=2026-10-14&von=09:00&bis=10:00&plaetze=8&tags=1,3&barrierefrei=1`.
@@ -131,13 +133,13 @@ Wer kein Chrome hat: einmal `npx playwright install chromium`, dann mit `E2E_BRO
 | `login.spec.ts` | Anmelden über das Formular für Admin, Mitarbeitende und Studierende, Bereiche je Rolle, Abmelden, falsches Passwort |
 | `room-booking.spec.ts` | Raum mit Filtern suchen, Raumseite, „Jetzt buchen“ und „Zeit wählen“ öffnen den Buchungsdialog vorausgefüllt. Buchen, Einchecken und Auschecken stehen als `test.fixme` bereit (in einem eigenen Raum), bis es die Buchungs-API gibt (INT-24, INT-26, INT-27, INT-31, INT-32) |
 | `admin-room.spec.ts` | Admin legt in der Verwaltung einen Raum an, er steht in der Raumliste, danach deaktiviert er ihn |
-| `long-names.spec.ts` | Ein Tag mit 50 Zeichen ohne Leerzeichen: Löschdialog und Umbenennen bei 320 px ohne seitliches Scrollen, „Speichern“ ab 768 px neben dem Feld |
+| `long-names.spec.ts` | Ein Tag mit 50 Zeichen ohne Leerzeichen: Löschdialog und Umbenennen bei 320 px ohne seitliches Scrollen, „Speichern“ ab 768 px neben dem Feld, Chip in Filterspalte und Filter-Sheet; ein Raum mit langem Code ohne Leerzeichen (Raumseite, Zeitplan als Raster und Liste bei 320 und 390 px) und mit 99 Zeichen auf der Türanzeige (quer und hoch kein Scrollen, „Heute“ sichtbar). Legt einen Tag und einen Raum an; der Tag wird gelöscht, der Raum deaktiviert |
 | `time-fields.spec.ts` | Zeitfelder in Chrome mit englischer Oberfläche (`--lang=en-US`, Format „07:00 AM“): Von/Bis in der Filterspalte und die Öffnungszeiten im Gebäudeformular (1280 und 320 px) sind mindestens so breit wie ihr Inhalt, „AM“/„PM“ wird nicht abgeschnitten |
 | `timeline-phone.spec.ts` | Belegung am Handy (375 px, Touch): Die Beschriftung eines Blocks, der unter den Zeilenköpfen beginnt, bleibt daneben sichtbar (die Buchung ergänzt der Test in der Antwort des Servers) |
-| `keyboard.spec.ts` | Bedienung nur mit der Tastatur (INT-46): der ganze Weg ohne Maus (Skip-Link, Filter, „Filter zurücksetzen“ lässt den Fokus im ersten Feld, Raumkarte, „Jetzt buchen“ und Escape zurück auf die Schaltfläche, „Zeit wählen“, Viertelstunde im Raster mit Enter, Escape zurück in die Zelle); „12“ ohne Pause in „Sitzplätze mindestens“ tippen, Feld und Adresse behalten beide Ziffern; Raumformular der Verwaltung mit Tab durchlaufen, jedes Feld bleibt mit Fokus sichtbar, Escape führt zurück zur Zeile; Filterspalte bei 200 % Zoom (960 × 475, Faktor 2): die unteren Filter bleiben mit Fokus sichtbar; Tags anlegen, umbenennen und löschen mit Rückfrage, Tab nach der letzten Schaltfläche landet nicht im Hinweis (Toast). Legt einen Tag `E2E…` an und löscht ihn wieder |
+| `keyboard.spec.ts` | Bedienung nur mit der Tastatur (INT-46): der ganze Weg ohne Maus (Skip-Link, Filter, „Filter zurücksetzen“ lässt den Fokus im ersten Feld, Raumzeile, „Jetzt buchen“ und Escape zurück auf die Schaltfläche, „Zeit wählen“, Viertelstunde im Raster mit Enter, Escape zurück in die Zelle); „12“ ohne Pause in „Sitzplätze mindestens“ tippen, Feld und Adresse behalten beide Ziffern; Raumformular der Verwaltung mit Tab durchlaufen, jedes Feld bleibt mit Fokus sichtbar, Escape führt zurück zur Zeile; Filterspalte bei 150 % Zoom (1280 × 560, Faktor 1,5): die unteren Filter bleiben mit Fokus sichtbar; Tags anlegen, umbenennen und löschen mit Rückfrage, Tab nach der letzten Schaltfläche landet nicht im Hinweis (Toast). Legt einen Tag `E2E…` an und löscht ihn wieder |
 | `forced-colors.spec.ts` | Kontrastmodus, im Browser emuliert (`forced-colors: active`): Raster der Raumseite ohne Strichellinien, Buchungsdialog mit Rahmen |
 | `student-rooms.spec.ts` | Studierende sehen nur Räume mit Student-Flag: Liste, Belegung, direkter Link; die Verwaltung ist für sie gesperrt (Oberfläche und API) |
-| `a11y.spec.ts` | axe auf Anmeldung, Räume (Liste und Belegung), Raumseite mit Buchungsdialog, Meine Buchungen, Verwaltung (Gebäude & Räume mit offenem Raumformular, Tags), Statistik, „Seite nicht gefunden“, „Kein Zugriff“ (Studierende in der Verwaltung); Räume zusätzlich bei 768 px, Anmeldung, Räume, Raumseite, Meine Buchungen und Verwaltung zusätzlich bei 375 px |
+| `a11y.spec.ts` | axe auf Anmeldung, Räume (Liste und Belegung), Raumseite mit Buchungsdialog, Meine Buchungen, Verwaltung (Gebäude & Räume mit offenem Raumformular, Tags), Statistik, „Seite nicht gefunden“, „Kein Zugriff“ (Studierende in der Verwaltung); Räume zusätzlich bei 768 px (eine Spalte, Filter im Sheet), Anmeldung, Räume, Raumseite, Meine Buchungen und Verwaltung zusätzlich bei 375 px |
 
 Gut zu wissen:
 

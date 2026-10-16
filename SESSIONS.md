@@ -1454,3 +1454,41 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Julian: die fünf Commits gegenlesen, besonders `useFocusReturn` (INT-75) und das Umbrechen von Von/Bis (INT-74); die Screenreader-Checkliste abarbeiten (neue Prüfpunkte zu INT-62 und INT-75); ein paar Zeilen des Prüfprotokolls stichprobenartig selbst ansehen.
 - Team: INT-72 entscheiden; 2.2.2 (Polling) im Review bestätigen.
+
+---
+
+## 2026-10-16 · Julian · INT-76 (Feinschliff nach der Gesamtprüfung)
+
+**Dauer:** ca. 4 h · **Branch:** aj8725/int-76-frontend-feinschliff-nach-gesamtprufung-gestaltung · **Commits/PR:** a9d2b8d (INT-77), 566a35f (INT-78), e412df2 (INT-79), a10855d (INT-80), 55059f1 (INT-81), cb4d265 (INT-82), d965160 (INT-83), 9332f01 (INT-84), 8261d15, 1c2f210 (INT-85), dbfc68e (INT-86), 8a43644 (INT-87), e0f4731, 71eb08d, b677cea, a2d786e (INT-88), 036e9f5, d42eac5, Abschluss „Part of INT-76: …“ mit Doku; noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Funde dreier unabhängiger Prüfungen (Gestaltung gegen die Zeichenflächen, Grenzfälle mit Extremdaten, Code-Durchsicht) nachprüfen und entscheiden: echte Fehler als Bug-Issues mit eigenem Commit beheben, Feinschliff und Aufräumen unter INT-76, den Rest begründet ablehnen oder als Folgearbeit notieren.
+
+**Gemacht:**
+- Jeden Fund nachgeprüft: im Browser (Playwright, installiertes Chrome) gegen den Ersatz der API (Seed auf 8196, Uhr 10:42 mit Buchungen auf 8201, Grenzfälle `worst`/`huge` auf 8199), im Code oder mit einem Test, der vorher scheitert. Vorher gemessen: Raumseite mit langem Code 2064 px seitlich bei 390 px, Filterspalte 145 px, Türanzeige 266 bis 304 px zu hoch.
+- Zwölf Bugs (INT-77 bis INT-88) angelegt und behoben: lange Codes und Tags, Türanzeige mit langen Namen, nächste Buchung nach der Kette, Zeitlimit für Anfragen, Fehlergrenze, alle Seiten der Suche, Stockwerk ohne Namen, „geschlossen“ und „bis …“ in der Raumliste, eindeutige Gebäudewahl der Belegung, Bidi, fehlende Gebäude/Tags im Filter, Text der Ladefehler.
+- Raumliste wie die Zeichenfläche: Zeilen mit Tagesleiste, alles offen, Kennzahl, Legende, Stundenkopf, Filterspalte erst ab 1024 px. Raumseite mit Plan neben „Buchen“ und Woche ab heute.
+- Feinschliff: Ghost deaktiviert ohne Fläche, Chip gewählt in `ink`, Sheet-Titel in der Schildstimme, Toasts unter dem Header, Titel springt nicht, 404 ohne Doppelung, Verwaltung mit einer Form für „Bearbeiten“, `optgroup` im Raumformular, kyrillische Schrift.
+- Code: eine `splitRoomName`, Neuladen nach Änderungen in der Verwaltung, kein `window` als Name (ESLint), Kommentare berichtigt, Test der ESLint-Sperre gegen Ortszeit.
+- Doku: `docs/design/README.md`, README, Demo-Skript, Screenreader-Checkliste, Nachtrag im Prüfprotokoll; TASKS.md bei INT-76 und Notizen bei INT-13, INT-17, INT-18, INT-21, INT-22, INT-23, INT-43, INT-57.
+- Linear: vorher geprüft, dass es keine passenden „Bug:“-Issues gab; INT-77 bis INT-88 (Bug, Frontend, Qualität; Projekt 09; verknüpft mit INT-76 und der Story).
+
+**Entscheidungen:**
+- Annahmen der KI, im Review bestätigen: „Buchen“ in der Raumzeile sekundär statt blau wie auf der Zeichenfläche (Teil des Zeilenlinks, führt zur Raumseite; README: eine primäre je Ansicht). Raumliste lädt je Gebäude die Tagesbelegung alle 15 s (für Tagesleiste und „bis …“, `GET /rooms` liefert das Ende der laufenden Buchung nicht). Suche mit Zeitfenster filtert geschlossene Räume im Frontend, bis INT-24 das im Backend tut. Die Woche der Raumseite beginnt heute und blättert nicht zurück. „Alle zuklappen“ am Handy ausgeblendet. In CLAUDE.md eingetragen: nein.
+- Abgelehnt bzw. ins Team gegeben (Begründung in TASKS.md bei INT-76): senkrechter Tagesplan mit Buchungsformular (INT-27), „Meine Buchungen“ und Statistik ohne API, zufälliger Schlüssel für die Türanzeige (API-Entscheidung), Ordnerumbau, Kommentar-Konvention.
+
+**Probleme / Erkenntnisse:**
+- Ein Ersatz der API mit verschobener Uhr läuft weiter; die Browser-Uhr der Sichtprüfung stand fest. Nach einer Stunde widersprachen sich Server und Browser („Frei“ ohne Zeit). Vor jeder Sichtprüfung den Ersatz neu starten.
+- Ein Text in einem `<span>` innerhalb eines Kästchens, das als unsichtbares Feld darüber liegt, ist für Playwright nicht klickbar („intercepts pointer events“); `wrap-anywhere` am `label` reicht, weil es die Mindestbreite des anonymen Flex-Elements ändert.
+- `cn` ist `clsx`, nicht `tailwind-merge`: `block` und `line-clamp-2` zugleich heben sich nicht auf, `display: block` gewann.
+- Der erste `lintText` von ESLint lädt Konfiguration und Parser und braucht unter voller Last über 15 s; Aufwärmen in `beforeAll`.
+
+**KI-Einsatz:**
+- Wofür: Nachprüfung der Funde, Umsetzung, Tests mit Gegenprobe, Sichtprüfung per Playwright mit Auswertung der Bilder, Doku, Bug-Issues in Linear.
+- Selbst geprüft/angepasst: Jeder Bug-Test gegen den alten Stand (scheitert) und den neuen (grün); zwei Tests nachgeschärft (Türanzeige am geschlossenen Tag lief zuerst auch gegen den alten Stand durch; die Kennzahl im Filter-Sheet brauchte eine verzögerte Antwort). Bilder vor und nach jeder sichtbaren Änderung angesehen.
+
+**Getestet:** Vor jedem Commit Prettier, `npm run lint`, `npx tsc -b`, `npm test` (zuletzt 1358 grün in 88 Dateien), `npm run build`, `npm run check:contrast` und E2E gegen den Ersatz der API (8196) und Vite (5196) mit Chrome (zuletzt 41 grün, 3 `fixme`). Abschließend alle 11 Routen bei 320, 375, 768, 1024 und 1280 px mit Seed und Grenzfalldaten: kein seitliches Scrollen, keine Fehler in der Konsole (ein Fund dabei: `div` in `p` beim Laden der Kennzahl, behoben). Nicht getestet: echtes Backend und Docker-Stack (auch nicht die zusätzliche Last durch die Gebäude-Timelines der Liste), Screenreader, echte Geräte, Safari/iOS und Firefox, Silbentrennung, die Fehlergrenze nach einem echten Deployment.
+
+**Nächste Schritte:**
+- Julian: die Commits gegenlesen, besonders die Annahmen oben; Raumliste und Raumseite am echten Handy ansehen; Screenreader-Checkliste mit den neuen Zeilen abarbeiten.
+- Team: „Meine Buchungen“ und Statistik bis zu ihren APIs (Platzhalter zeigen oder aus der Navigation nehmen); Schlüssel der Türanzeige; Ersatz der API ins Repo für alle ohne Docker; Folgearbeiten aus TASKS.md bei INT-76 als Storys.
