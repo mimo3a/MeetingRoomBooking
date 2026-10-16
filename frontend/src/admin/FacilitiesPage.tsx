@@ -153,7 +153,7 @@ export function FacilitiesPage() {
         </Button>
       }
     >
-      <div className="max-w-4xl">
+      <div>
         {!tree && !anyError && (
           <>
             <p role="status" className="sr-only">

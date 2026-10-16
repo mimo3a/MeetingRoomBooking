@@ -1,4 +1,4 @@
-import { ChevronDown, Plus } from 'lucide-react';
+import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
 import type { AdminBuilding, AdminFloor, AdminRoom } from '@/api/admin';
 import {
   accessTypeLabel,
@@ -93,7 +93,8 @@ function BuildingItem({
             )}
             onClick={() => onToggle(building.id)}
             className={cn(
-              '-mx-2 flex min-h-14 w-[calc(100%+1rem)] cursor-pointer items-center gap-2.5 rounded-control px-2 text-left',
+              // Die Fläche unter dem Mauszeiger beginnt an der Haarlinie, nicht 8 px links davon
+              'flex min-h-14 w-full cursor-pointer items-center gap-2.5 rounded-control pr-2 text-left',
               'transition-[background-color] duration-fast ease-out-strong hover:bg-surface-2',
             )}
           >
@@ -135,9 +136,11 @@ function BuildingItem({
             </span>
           </button>
         </h2>
+        {/* Eine Form für alle „Bearbeiten“ im Baum: umrandet, klein, rechtsbündig */}
         <Button
           id={treeIds.buildingEdit(building.id)}
           variant="secondary"
+          size="sm"
           aria-label={`${building.name} bearbeiten`}
           onClick={() => onEditBuilding(building)}
         >
@@ -217,7 +220,9 @@ function FloorGroup({
           </Button>
           <Button
             id={treeIds.floorEdit(floor.id)}
-            variant="ghost"
+            variant="secondary"
+            size="sm"
+            className="self-center"
             aria-label={`${title} in ${building.name} bearbeiten`}
             onClick={() => onEditFloor(building, floor)}
           >
@@ -283,8 +288,10 @@ function RoomRow({ room, onEdit }: { room: AdminRoom; onEdit: () => void }) {
             </>
           )}
         </span>{' '}
-        <span className="tnum shrink-0 text-sm text-ink-2">
+        <span className="tnum flex shrink-0 items-center gap-2 text-sm text-ink-2">
           {seatsLabel(room.seats)} · {accessTypeLabel(room.accessType)}
+          {/* Die Zeile öffnet das Formular: ein Winkel zeigt, dass sie weiterführt */}
+          <ChevronRight className="size-5 text-ink-3" aria-hidden />
         </span>
       </button>
     </li>
