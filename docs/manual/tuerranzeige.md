@@ -2,7 +2,7 @@
 
 Ein beliebiges Tablet an der Tür eines Raums zeigt, ob der Raum gerade frei ist. Es braucht dafür
 keine Anmeldung, keine eigene App und keine Hardware des MCI, nur einen Browser und WLAN. Dieser
-Abschnitt gehört ins Benutzer-Manual (INT-53), Teil für Admins.
+Abschnitt gehört zum [Benutzer-Manual](README.md), Kapitel [Für Admins](admin.md).
 
 ## Was die Anzeige zeigt
 

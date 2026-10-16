@@ -1,0 +1,75 @@
+# Benutzer-Manual MCI Raumbuchung
+
+Mit der MCI Raumbuchung findest du einen freien Meetingraum, buchst ihn und checkst vor Ort ein.
+Dieses Manual erklärt die App in einfachen Schritten.
+
+**Stand:** Entwurf vom 16.10.2026, vor dem Feature-Freeze. Buchen, Einchecken, Stornieren,
+Erinnerungen, Statistik und der Türsystem-Simulator gibt es noch nicht. Ihre Abschnitte stehen
+schon da, als **Platzhalter** mit dem geplanten Ablauf. Die Bilder werden nach dem Feature-Freeze
+(ab 23.11.2026) neu erzeugt.
+
+## Welches Kapitel ist für dich?
+
+| Kapitel | Für wen |
+|---|---|
+| [Für alle: Räume finden und buchen](nutzer.md) | Alle: Mitarbeitende, Lehrende und Studierende. Anmelden, Räume suchen, buchen, einchecken, stornieren, Erinnerungen, App installieren. |
+| [Für Studierende: was anders ist](studierende.md) | Studierende, zusätzlich zum ersten Kapitel. |
+| [Für Admins](admin.md) | Admins: Gebäude, Stockwerke, Räume und Tags anlegen, Zugangsart wählen, Statistik, Türsystem-Simulator, Türanzeige. |
+| [Türanzeige am Tablet](tuerranzeige.md) | Admins, die ein Tablet an einer Tür einrichten. |
+| [Technische Spezifikation](technik.md) | Betrieb: Voraussetzungen, Browser, Ports, Start. |
+
+So sind die Anleitungen aufgebaut: Jeder Schritt ist eine Handlung. Was du danach siehst, steht
+in der Zeile darunter. Wörter in **fett** stehen genau so in der App.
+
+<!-- pdf:aus -->
+
+## Für das Team: Bilder und PDF erzeugen
+
+Die Bilder in `bilder/` macht ein Skript mit Playwright (`frontend/e2e/manual/screenshots.spec.ts`).
+Es meldet sich je Rolle an, geht die Schritte durch und speichert die Bilder (Desktop 1280 × 800,
+Handy 390 × 844, Faktor 1). Die Uhr im Browser steht dabei auf dem nächsten Werktag um 09:50
+Wiener Zeit. Status und nächste Buchung rechnet das Skript zur selben Zeit aus der Belegung nach,
+weil der Server mit seiner echten Uhr rechnet; das Bild der Türanzeige ebenso.
+
+```bash
+docker compose down -v && docker compose up -d --build   # frische Demo-Daten
+cd frontend
+npm run manual:screenshots    # Bilder nach docs/manual/bilder/
+npm run manual:pdf            # PDF nach docs/manual/MCI-Raumbuchung-Manual.pdf
+```
+
+Ohne Docker geht es auch gegen einen anderen Server: `E2E_BASE_URL=http://localhost:5173` (wie bei
+den E2E-Tests, siehe README des Projekts). Vorher keine E2E-Tests gegen denselben Server laufen
+lassen, sonst stehen deren Testräume und Tags mit im Bild.
+
+`manual:pdf` setzt die Kapitel in der Reihenfolge der Tabelle oben zu einem PDF (A4) zusammen,
+ohne diesen Abschnitt. Es nimmt das installierte Chrome (wie die E2E-Tests,
+`E2E_BROWSER_CHANNEL`) und bricht ab, wenn das PDF mehr als 20 Seiten hat (Vorgabe von INT-53).
+Das PDF ist nicht im Repository; es wird für die Abgabe erzeugt.
+
+**Nach dem Feature-Freeze** (Platzhalter ersetzen):
+
+| Abschnitt | Story | Bild (geplant) |
+|---|---|---|
+| Für alle: Einen Raum buchen, Schritt 5 | INT-24, INT-27 | `nutzer-buchung-bestaetigt.png` |
+| Für alle: Standort beim Start | INT-29 | – |
+| Für alle: PIN und Code bei der Buchung | INT-35, INT-27, INT-36 | – |
+| Für alle: Einchecken | INT-31, INT-32 | `nutzer-meine-buchungen.png` |
+| Für alle: Meine Buchungen und Stornieren | INT-26, INT-28 | `nutzer-stornieren.png` |
+| Für alle: Erinnerungen aktivieren | INT-33, INT-34 | `nutzer-push.png` |
+| Für alle: Hinweis zur Installation auf dem iPhone | INT-34 | – |
+| Admins: Statistik lesen | INT-39, INT-40 | `admin-statistik.png` |
+| Admins: Türsystem-Simulator | INT-35, INT-36 | `admin-simulator.png` |
+| Admins: Alle Buchungen | INT-26, INT-28 | – |
+
+1. In `screenshots.spec.ts` beim passenden Test `test.fixme` zu `test` machen und Beschriftungen
+   an die echte Oberfläche anpassen.
+2. Den Platzhalter im Kapitel durch Schritte nach dem Muster der anderen ersetzen, das Bild
+   einbinden (Alternativtext: was auf dem Bild wichtig ist).
+3. Alle Bilder neu erzeugen und jedes ansehen. Die Alternativtexte beschreiben, was auf dem Bild
+   zu sehen ist (etwa „eine Reservierung um 10 Uhr“); welche Buchungen im Bild stehen, hängt aber
+   vom Tag der Aufnahme ab. Die Texte deshalb mit den neuen Bildern abgleichen.
+4. PDF erzeugen, Seitenzahl prüfen (die neuen Bilder brauchen Platz; Stand 16.10.: 19 von 20
+   Seiten).
+
+<!-- pdf:an -->

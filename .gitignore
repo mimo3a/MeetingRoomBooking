@@ -110,3 +110,6 @@ $RECYCLE.BIN/
 *.swp
 *~
 .claude/settings.local.json
+
+# Benutzer-Manual als PDF: wird mit `npm run manual:pdf` erzeugt (INT-53), nicht eingecheckt
+docs/manual/*.pdf

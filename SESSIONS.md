@@ -1454,3 +1454,41 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Julian: die fünf Commits gegenlesen, besonders `useFocusReturn` (INT-75) und das Umbrechen von Von/Bis (INT-74); die Screenreader-Checkliste abarbeiten (neue Prüfpunkte zu INT-62 und INT-75); ein paar Zeilen des Prüfprotokolls stichprobenartig selbst ansehen.
 - Team: INT-72 entscheiden; 2.2.2 (Polling) im Review bestätigen.
+
+---
+
+## 2026-10-16 · Julian · INT-53 (Benutzer-Manual als Markdown mit Bildgenerator und PDF)
+
+**Dauer:** ca. 2,5 h · **Branch:** aj8725/int-53-benutzer-manual-fur-nutzer-student-und-admin-mit-screenshots · **Commits/PR:** ein Commit „Part of INT-53: …“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Das Benutzer-Manual jetzt schon mit fester Gliederung schreiben (für alle, Studierende, Admins, Technik), alles Vorhandene genau nach der echten Oberfläche, Fehlendes als Platzhalter mit dem geplanten Ablauf aus Linear; Bilder per Skript erzeugen, damit sie nach dem Feature-Freeze (ab 23.11.) mit einem Befehl neu entstehen; PDF ohne neue Abhängigkeiten.
+
+**Gemacht:**
+- `docs/manual/README.md`, `nutzer.md`, `studierende.md`, `admin.md`, `technik.md`; `tuerranzeige.md` bleibt (Einleitung verlinkt aufs Manual). Beschriftungen aus dem Code gelesen, Linear-Stories INT-24, -26, -27, -28, -29, -31 bis -36, -38 bis -41 und -14 für die Platzhalter gelesen.
+- PWA geprüft, was es wirklich gibt: `vite-plugin-pwa` mit `autoUpdate`, Manifest „MCI Raumbuchung“/„Raumbuchung“, `standalone`, Start bei `/`, Apple-Touch-Icon, Workbox-Precache ohne `/api/`, kein eigener Installationshinweis und noch kein Push. Danach die Anleitung für Android, Computer und iPhone (Safari, Teilen, Zum Home-Bildschirm) mit dem Hinweis, dass Installieren nur über HTTPS (oder localhost) geht und an echten Geräten noch nicht ausprobiert ist.
+- Bildgenerator `frontend/e2e/manual/screenshots.spec.ts` (+ `support.ts`, `playwright.manual.config.ts`, `npm run manual:screenshots`), aus dem normalen E2E-Lauf ausgenommen (`testIgnore` in `playwright.config.ts`). 16 Bilder in `docs/manual/bilder/` (rund 1,0 MB).
+- PDF-Skript `frontend/scripts/manual-pdf.mjs` (`npm run manual:pdf`): 19 Seiten A4, Abbruch über 20 Seiten; PDF nicht im Repository (`.gitignore`).
+- README (Abschnitt „Benutzer-Manual“), TASKS.md bei INT-53 sowie Notizen bei INT-45 und INT-43.
+
+**Entscheidungen:**
+- Annahmen der KI, im Review bestätigen: ein Kapitel „für alle“ statt eines nur für die Rolle USER; die Türanzeige gehört zum Admin-Teil; Markdown ist die Quelle, das PDF wird nur erzeugt und nicht eingecheckt; der Bildgenerator gleicht Status und nächste Buchung an die angehaltene Uhr an (siehe unten). In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Mit angehaltener Uhr im Browser (nächster Werktag, 09:50) und echter Uhr auf dem Server stand in der Raumliste „Frei bis Sa., 17.10.“ auf einer Seite vom Montag. Lösung im Generator: `status` und `nextBooking` der Raumsuche und der Raumseite sowie die Antwort der Türanzeige zur angehaltenen Zeit aus der Belegung nachrechnen; alles andere bleibt die Antwort des Servers.
+- Ohne `--lang=de-AT` zeigte das installierte Chrome Datums- und Zeitfelder englisch („mm/dd/yyyy“, „10:00 AM“), obwohl die Seite `de-AT` hat (wie schon bei INT-74 gesehen).
+- Ein Raum mit Buchung zeigt auf der Raumseite „Jetzt buchen“ ausgegraut; für das Bild der Raumseite deshalb der immer freie Raum, für den Wochenplan der mit den meisten Buchungen.
+- Das Seitenbudget ist knapp (zuerst 21 Seiten): Bilder auf 0,12 mm je Pixel, neue Seite nur je Zielgruppe, Technik-Kapitel kürzer.
+- In der Bash dieses Rechners werden Backslashes in Heredocs umgedeutet; Hilfsskripte deshalb als Dateien geschrieben.
+- Ein Chrome mit eigenem Profil (`launchPersistentContext`) stürzte bei der Prüfung der Installierbarkeit zweimal ab; geprüft wurde deshalb im normalen Testkontext (dort meldet Chrome nur „in-incognito“).
+
+**KI-Einsatz:**
+- Wofür: Texte nach dem Code und den Linear-Stories, Bildgenerator, PDF-Umsetzer, Prüfung der Bilder und PDF-Seiten, Satzlängen gezählt, TASKS/SESSIONS.
+- Selbst geprüft/angepasst: Jedes Bild und jede PDF-Seite angesehen; dabei gefunden und behoben: englische Datumsfelder, „Frei bis“ mit falschem Tag, ausgegrautes „Jetzt buchen“ im Bild der Raumseite, verschachtelte Anführungszeichen, zwei zu lange Sätze, die Aussage „Bis springt eine Stunde weiter“ (stimmt nur, wenn Bis leer ist).
+
+**Getestet:** Bildgenerator gegen den lokalen Ersatz der API (Port 8198) und Vite (Port 5198) mit Chrome: 12 grün, 5 `fixme`, zwei Läufe mit byteweise gleichen Bildern. PDF erzeugt (19 Seiten) und im PDF-Viewer von Chrome Seite für Seite angesehen. Produktionsbuild mit `vite preview` (Port 4198): Service Worker aktiv, Manifest ohne Fehler, Installierbarkeit laut Chrome nur durch das Inkognito-Profil des Testbrowsers verhindert. Prettier auf den Code-Dateien, `npm run lint`, `npx tsc -b`, `npm test` (1276 grün in 80 Dateien), `npm run build`, `npm run check:contrast`, E2E gegen den Ersatz (38 grün, 3 `fixme`). Nicht getestet: echtes Backend und Docker Compose (Generator und PDF), Installation an echten Geräten, Darstellung der Markdown-Dateien in Gitea, PDF mit Edge oder Chromium, Druck auf Papier, Verständlichkeit mit Menschen aus der Zielgruppe.
+
+**Nächste Schritte:**
+- Julian: Texte gegenlesen (besonders die Platzhalter gegen die Linear-Stories und die Annahmen oben), Markdown einmal in Gitea ansehen.
+- Nach dem Feature-Freeze (ab 23.11.): Platzhalter ersetzen, `fixme` im Generator einschalten, Bilder gegen frische Demo-Daten neu erzeugen, Alternativtexte abgleichen, PDF erzeugen und Seitenzahl prüfen; dann „Fixes INT-53“.
+- Wer INT-27, INT-28, INT-32, INT-34, INT-36 oder INT-40 umsetzt: den passenden Platzhalter im Manual gleich mit anpassen (Liste in `docs/manual/README.md`).
