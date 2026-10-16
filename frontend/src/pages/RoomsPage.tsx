@@ -528,8 +528,15 @@ export function RoomsPage() {
           footer={
             <>
               {resetButton}
-              <Button onClick={() => setSheetOpen(false)}>
-                {page ? `${roomCountLabel(total)} anzeigen` : 'Räume anzeigen'}
+              {/* Solange ein neuer Filter lädt, keine alte Zahl: sonst stand „26 Räume anzeigen“ da,
+                  und es kam ein Raum */}
+              <Button
+                aria-busy={rooms.isPlaceholderData || undefined}
+                onClick={() => setSheetOpen(false)}
+              >
+                {page && !rooms.isPlaceholderData
+                  ? `${roomCountLabel(total)} anzeigen`
+                  : 'Räume anzeigen'}
               </Button>
             </>
           }

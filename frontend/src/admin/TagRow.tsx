@@ -46,9 +46,10 @@ export function TagRow({ tag, usage, usageStatus, onRename, onDelete }: TagRowPr
         {usageStatus === 'pending' && <Skeleton className="mt-1 h-3.5 w-24" />}
       </div>
       {tag.predefined ? (
-        <p className="flex items-center gap-1.5 text-sm text-ink-2 md:min-h-11">
-          <Lock className="size-4 shrink-0" aria-hidden />
-          Vordefiniert, nicht änderbar
+        // Kurz: warum es keine Aktionen gibt, erklärt der Hinweis über der Liste
+        <p className="flex items-center gap-1.5 text-meta text-ink-2 md:min-h-11">
+          <Lock className="size-[18px] shrink-0" aria-hidden />
+          Vordefiniert
         </p>
       ) : (
         <div className="flex w-full gap-2 md:w-auto">

@@ -319,6 +319,9 @@ export function DisplayPage() {
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-ink">
       <BrandLine />
+      {/* 2 px Weiß zwischen Markenlinie und Ampel: direkt auf Gelb verschwamm das Orange zu einem
+          schmutzigen Rand, auf Grün und Rot wirkte es wie ein Farbsaum statt wie die Marke */}
+      <div aria-hidden="true" className="h-0.5 shrink-0 bg-surface" />
       <main
         id="main"
         tabIndex={-1}
@@ -393,8 +396,10 @@ export function DisplayPage() {
             <h2 id="display-today" className={cn('schild', scale.heading)}>
               Heute
             </h2>
-            {/* Ohne Verbindung ist auch die nächste Buchung nicht sicher: dann steht hier nichts */}
-            {!unknown && (
+            {/* Ohne Verbindung ist auch die nächste Buchung nicht sicher: dann steht hier nichts.
+                Heute geschlossen und nichts geplant: dann auch nicht „Keine weiteren Buchungen“,
+                darunter steht schon „Heute geschlossen.“ */}
+            {!unknown && (view.next || view.day) && (
               <p className={scale.lead}>
                 {view.next ? (
                   <>

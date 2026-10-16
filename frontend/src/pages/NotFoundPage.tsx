@@ -9,10 +9,10 @@ export function NotFoundPage() {
   return (
     <section aria-labelledby="notfound-heading">
       <PageTitle id="notfound-heading" title="Seite nicht gefunden" />
+      {/* Ohne Titel: die Überschrift sagt schon, was los ist (am Handy der Header) */}
       <EmptyState
         icon={<Signpost className="size-6" />}
-        title="Unter dieser Adresse gibt es nichts"
-        description="Vielleicht hat sich die Adresse geändert oder du hast dich vertippt."
+        description="Die Adresse gibt es nicht oder nicht mehr. Vielleicht hast du dich vertippt."
         action={
           <Button asChild variant="secondary">
             <Link to="/">Zu den Räumen</Link>

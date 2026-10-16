@@ -98,7 +98,7 @@ describe('TagsPage', () => {
 
       const row = await rowOf('Beamer');
       expect(within(row).queryByRole('button')).not.toBeInTheDocument();
-      expect(within(row).getByText('Vordefiniert, nicht änderbar')).toBeInTheDocument();
+      expect(within(row).getByText('Vordefiniert', { exact: true })).toBeInTheDocument();
       expect(row.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
       expect(
         screen.getByText(/Vordefinierte Tags gehören zum Kernset der App/),

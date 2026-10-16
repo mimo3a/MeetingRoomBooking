@@ -144,7 +144,7 @@ describe('Baum und Beschriftungen', () => {
     expect(splitRoomName('Aula Nord')).toEqual({ rest: 'Aula Nord' });
   });
 
-  it('beschriftet die Stockwerke im Raumformular mit Gebäude und kennzeichnet deaktivierte', () => {
+  it('gruppiert die Stockwerke im Raumformular nach Gebäude, das Stockwerk vorn, deaktivierte gekennzeichnet', () => {
     const options = floorOptions([
       ...adminBuildings,
       {
@@ -156,13 +156,18 @@ describe('Baum und Beschriftungen', () => {
       },
     ]);
 
-    expect(options.map((option) => option.label)).toEqual([
-      'Altbau · Erdgeschoss (Gebäude deaktiviert)',
-      'MCI I · Erdgeschoss',
-      'MCI I · 1. Obergeschoss',
-      'MCI I · 2. Obergeschoss',
-      'MCI IV · Erdgeschoss',
-      'MCI IV · 1. Obergeschoss',
+    expect(options.map((group) => group.label)).toEqual([
+      'Altbau (Gebäude deaktiviert)',
+      'MCI I',
+      'MCI IV',
+    ]);
+    expect(options.flatMap((group) => group.options.map((option) => option.label))).toEqual([
+      'Erdgeschoss · Altbau',
+      'Erdgeschoss · MCI I',
+      '1. Obergeschoss · MCI I',
+      '2. Obergeschoss · MCI I',
+      'Erdgeschoss · MCI IV',
+      '1. Obergeschoss · MCI IV',
     ]);
   });
 });

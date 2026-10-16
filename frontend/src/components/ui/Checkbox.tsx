@@ -5,8 +5,8 @@ import { cn } from '@/lib/cn';
 export interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> {
   label: ReactNode;
   /**
-   * `row`: Kästchen mit Text daneben. `chip`: kompakte Auswahl für Mehrfachfilter (Tags); der
-   * Haken zeigt die Auswahl zusätzlich zur Farbe.
+   * `row`: Kästchen mit Text daneben. `chip`: kompakte Auswahl für Mehrfachfilter (Tags); gewählt
+   * wie jeder Umschalter eine Fläche in `ink`, dazu ein Haken als zweites Merkmal.
    */
   variant?: 'row' | 'chip';
 }
@@ -36,7 +36,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Che
         // `wrap-anywhere` und `min-w-0`: Ein langer Tag ohne Leerzeichen bricht im Chip um, statt
         // ihn breiter als die Filterspalte oder das Sheet zu machen (Bug INT-77)
         variant === 'chip' &&
-          'group max-w-full min-w-0 gap-1.5 rounded-control border border-line-strong bg-surface px-3 py-2 text-left text-sm font-medium wrap-anywhere text-ink transition-[border-color] duration-fast ease-out-strong hover:border-ink-3 has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:checked]:text-accent',
+          'group max-w-full min-w-0 gap-1.5 rounded-control border border-line-strong bg-surface px-3 py-2 text-left text-sm font-medium wrap-anywhere text-ink transition-[border-color] duration-fast ease-out-strong hover:border-ink-3 has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-surface forced-colors:has-[:checked]:border-[color:Highlight] forced-colors:has-[:checked]:bg-[color:Highlight] forced-colors:has-[:checked]:text-[color:HighlightText]',
         className,
       )}
     >
@@ -55,7 +55,11 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Che
           <Check className="size-4 opacity-0 group-has-[:checked]:opacity-100" strokeWidth={3} />
         </span>
       ) : (
-        <Check className="hidden size-4 shrink-0 group-has-[:checked]:block" aria-hidden />
+        <Check
+          className="hidden size-3 shrink-0 group-has-[:checked]:block"
+          strokeWidth={3}
+          aria-hidden
+        />
       )}
       {label}
     </label>

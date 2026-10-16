@@ -314,10 +314,14 @@ export function RoomSheet({
               className={cn(errors.floorId && '[&_select]:border-danger')}
             >
               {!values.floorId && <option value="">Stockwerk wählen</option>}
-              {options.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
+              {options.map((group) => (
+                <optgroup key={group.label} label={group.label}>
+                  {group.options.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </SelectField>
             {errors.floorId && (

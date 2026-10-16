@@ -515,4 +515,38 @@ describe('RoomsPage', () => {
     expect(within(dialog).getByRole('checkbox', { name: 'Beamer' })).toBeChecked();
     expect(within(dialog).getByRole('button', { name: '3 Räume anzeigen' })).toBeInTheDocument();
   });
+
+  it('nennt im Filter-Sheet keine alte Trefferzahl, solange ein neuer Filter lädt', async () => {
+    setViewport(false);
+    let release: () => void = () => {};
+    const slow = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    fetchMock = installFakeApi({
+      other: async ({ url }) => {
+        if (url.pathname.endsWith('/rooms') && url.searchParams.get('minSeats') === '40') {
+          await slow;
+        }
+        return undefined;
+      },
+    });
+    const user = userEvent.setup();
+    renderAt('/');
+    await waitForList();
+    await user.click(screen.getByRole('button', { name: 'Filter' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Filter' });
+    expect(within(dialog).getByRole('button', { name: '3 Räume anzeigen' })).toBeInTheDocument();
+
+    fireEvent.change(within(dialog).getByLabelText('Sitzplätze mindestens'), {
+      target: { value: '40' },
+    });
+
+    // Vorher stand hier noch „3 Räume anzeigen“, bis die Antwort kam
+    const button = await within(dialog).findByRole('button', { name: 'Räume anzeigen' });
+    expect(button).toHaveAttribute('aria-busy', 'true');
+    release();
+    expect(
+      await within(dialog).findByRole('button', { name: '0 Räume anzeigen' }),
+    ).not.toHaveAttribute('aria-busy');
+  });
 });

@@ -30,11 +30,15 @@ describe('PageTitle', () => {
     expect(context.compareDocumentPosition(heading)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
-  it('rendert ohne Kontext und Randspalte nur die Überschrift', () => {
+  it('rendert ohne Kontext und Randspalte nur die Überschrift und hält den Platz der Kontextzeile', () => {
     const { container } = render(<PageTitle title="Kein Zugriff" />);
 
     expect(container).toHaveTextContent(/^Kein Zugriff$/);
-    expect(container.querySelectorAll('p')).toHaveLength(0);
+    // Ab 768 px eine leere Zeile, damit die Überschrift auf jeder Seite gleich hoch steht
+    const placeholder = container.querySelector('p');
+    expect(placeholder).toBeEmptyDOMElement();
+    expect(placeholder).toHaveAttribute('aria-hidden', 'true');
+    expect(placeholder).toHaveClass('hidden', 'min-h-5', 'md:block');
   });
 
   it('beschriftet über die id den umgebenden Abschnitt', () => {

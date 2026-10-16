@@ -197,6 +197,21 @@ describe('DisplayPage', () => {
     expect(screen.queryByRole('group', { name: 'Belegung heute' })).not.toBeInTheDocument();
   });
 
+  it('sagt an einem geschlossenen Tag ohne Buchung nicht noch „Keine weiteren Buchungen“', async () => {
+    vi.setSystemTime(viennaTime(2026, 10, 18, 12, 0));
+    const sunday = { ...displayRoom(rooms[0]!), nextStart: null, nextEnd: null };
+    fetchMock = installFakeApi({
+      other: ({ url }) =>
+        url.pathname.includes('/display/rooms/') ? json(200, sunday) : undefined,
+    }) as FetchMock;
+    renderDisplay('/display/11');
+
+    await statusBlock();
+    expect(screen.getByText('Heute geschlossen.')).toBeInTheDocument();
+    // Dasselbe zweimal gesagt: darunter steht schon „Heute geschlossen.“
+    expect(screen.queryByText('Keine weiteren Buchungen')).not.toBeInTheDocument();
+  });
+
   it('zeigt für einen unbekannten Raum eine klare Meldung und fragt nicht zweimal', async () => {
     renderDisplay('/display/999');
 

@@ -30,7 +30,7 @@ function useToastsOutOfTabOrder() {
 
 /**
  * Toasts (Sonner). Einmal im Baum einhängen, dann überall `toast('…')` aus `sonner` aufrufen.
- * Oben zentriert, weil unten am Handy die Tab-Leiste sitzt. Farben kommen aus den Tokens; das
+ * Oben zentriert unter dem Header, weil unten am Handy die Tab-Leiste sitzt. Farben kommen aus den Tokens; das
  * Thema steht fest auf hell, weil die App dem Betriebssystem nicht in den Dunkelmodus folgt.
  * Toasts stehen nicht in der Tab-Reihenfolge (`useToastsOutOfTabOrder`); Alt+T fokussiert die
  * Liste, ihr Fokusrahmen steht in `index.css`.
@@ -44,8 +44,13 @@ export function Toaster() {
         position="top-center"
         theme="light"
         duration={4000}
-        offset={{ top: 'calc(var(--safe-top) + 12px)' }}
-        mobileOffset={{ top: 'calc(var(--safe-top) + 8px)', left: 12, right: 12 }}
+        // Unter dem Header statt darüber: sonst verdeckte jeder Toast Navigation und Uhr
+        offset={{ top: 'calc(var(--safe-top) + var(--brand-line) + var(--header-height) + 8px)' }}
+        mobileOffset={{
+          top: 'calc(var(--safe-top) + var(--brand-line) + var(--header-height) + 8px)',
+          left: 12,
+          right: 12,
+        }}
         gap={8}
         // Name der Landmarke, die Sonner anlegt (Standard englisch „Notifications alt+T“)
         containerAriaLabel="Hinweise"

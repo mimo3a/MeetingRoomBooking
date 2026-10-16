@@ -101,7 +101,13 @@ export function PageTitle({
             showOnPhone && 'gap-1.5',
           )}
         >
-          {context && <p className="text-label text-ink-2">{context}</p>}
+          {/* Ohne Kontextzeile bleibt ihr Platz ab 768 px frei: sonst stünde die Überschrift auf
+              404 und „Kein Zugriff“ 26 px höher als auf allen anderen Seiten */}
+          {context ? (
+            <p className="text-label text-ink-2">{context}</p>
+          ) : (
+            !back && <p aria-hidden="true" className="hidden min-h-5 md:block" />
+          )}
           {/* Im Kontrastmodus hinterlegt der Browser Text deckend: bei Zeilenhöhe 1 läge die
               Hinterlegung der Überschrift über den Unterlängen der Kontextzeile */}
           <h1

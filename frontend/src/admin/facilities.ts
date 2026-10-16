@@ -197,20 +197,27 @@ export function floorLocation(building: Pick<AdminBuilding, 'name'>, floor: Admi
   return `${building.name} · ${floorTitle(floor)}`;
 }
 
-/** Auswahl der Stockwerke im Raumformular, wie im Entwurf: „MCI I · Erdgeschoss“, sortiert. */
-export function floorOptions(
-  buildings: readonly AdminBuilding[],
-): { value: string; label: string }[] {
+/**
+ * Auswahl der Stockwerke im Raumformular: je Gebäude eine Gruppe (`optgroup`), sortiert. In jeder
+ * Option steht das Stockwerk vorn („Erdgeschoss · MCI I“): Das geschlossene Feld zeigt nur die
+ * Option, und bei langen Gebäudenamen war das unterscheidende Stockwerk abgeschnitten.
+ */
+export function floorOptions(buildings: readonly AdminBuilding[]): {
+  label: string;
+  options: { value: string; label: string }[];
+}[] {
   return [...buildings]
     .sort((a, b) => byName.compare(a.name, b.name))
-    .flatMap((building) =>
-      [...building.floors]
+    .filter((building) => building.floors.length > 0)
+    .map((building) => ({
+      label: `${building.name}${building.active ? '' : ' (Gebäude deaktiviert)'}`,
+      options: [...building.floors]
         .sort((a, b) => a.level - b.level)
         .map((floor) => ({
           value: String(floor.id),
-          label: `${floorLocation(building, floor)}${building.active ? '' : ' (Gebäude deaktiviert)'}`,
+          label: `${floorTitle(floor)} · ${building.name}`,
         })),
-    );
+    }));
 }
 
 /** IDs der Bedienelemente im Baum; dorthin geht der Fokus, wenn ein Sheet schließt. */

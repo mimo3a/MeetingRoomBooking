@@ -102,7 +102,10 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     'pressable relative inline-grid shrink-0 select-none place-items-center rounded-control border whitespace-nowrap',
     loading
       ? 'cursor-progress'
-      : 'cursor-pointer disabled:cursor-not-allowed disabled:border-transparent disabled:bg-surface-2 disabled:text-ink-3 aria-disabled:cursor-not-allowed',
+      : 'cursor-pointer disabled:cursor-not-allowed disabled:border-transparent disabled:text-ink-3 aria-disabled:cursor-not-allowed',
+    // Deaktiviert grau ist nur eine Schaltfläche mit Fläche; eine Ghost-Schaltfläche bekäme sonst
+    // gerade dann eine Fläche und läse sich wie ein gewähltes Segment
+    !loading && (variant === 'ghost' ? 'disabled:bg-transparent' : 'disabled:bg-surface-2'),
     variantClasses[variant],
     iconOnly ? iconOnlySizeClasses[size] : sizeClasses[size],
     fullWidth && 'w-full',
