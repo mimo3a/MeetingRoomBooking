@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { CloudOff, SearchX, SlidersHorizontal } from 'lucide-react';
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchBuildings, fetchRooms, fetchTags } from '@/api/rooms';
 import { Clock } from '@/components/Clock';
 import { PageTitle, Today } from '@/components/PageTitle';
@@ -100,6 +100,19 @@ export function RoomsPage() {
     });
   }
 
+  // „Filter zurücksetzen“ verschwindet mit dem letzten Filter (in der Seitenspalte, im Sheet und
+  // im leeren Zustand). Der Fokus fiele dann auf `body` bzw. auf das Sheet selbst (Bug INT-69);
+  // er geht stattdessen auf das erste Filterfeld oder, wenn die Filter nicht offen sind (Handy,
+  // Sheet zu), auf „Filter“. Die Zahl der Treffer sagt die Statuszeile an.
+  const firstFilterField = useRef<HTMLSelectElement>(null);
+  const filterButton = useRef<HTMLButtonElement>(null);
+  const focusAfterReset = useRef(false);
+
+  function resetFilters() {
+    focusAfterReset.current = true;
+    setFilters(() => emptyFilters);
+  }
+
   function setView(next: RoomsView) {
     // Ohne replace: Zurück im Browser führt zur vorigen Ansicht
     updateSearchParams((current) =>
@@ -108,6 +121,11 @@ export function RoomsPage() {
   }
 
   const activeCount = activeFilterCount(filters);
+  useEffect(() => {
+    if (!focusAfterReset.current || activeCount > 0) return;
+    focusAfterReset.current = false;
+    (firstFilterField.current ?? filterButton.current)?.focus();
+  });
   const window = timeWindow(filters);
   const page = rooms.data;
   const total = page?.totalElements ?? 0;
@@ -159,10 +177,11 @@ export function RoomsPage() {
       onChange={setFilters}
       buildings={buildings.data ?? []}
       tags={tags.data ?? []}
+      firstFieldRef={firstFilterField}
     />
   );
   const resetButton = activeCount > 0 && (
-    <Button variant="ghost" size="sm" onClick={() => setFilters(() => emptyFilters)}>
+    <Button variant="ghost" size="sm" onClick={resetFilters}>
       Filter zurücksetzen
     </Button>
   );
@@ -179,6 +198,7 @@ export function RoomsPage() {
             <Clock className="hidden md:block md:text-5xl lg:text-display" />
             {!isDesktop && (
               <Button
+                ref={filterButton}
                 variant="secondary"
                 onClick={() => setSheetOpen(true)}
                 aria-label={activeCount > 0 ? `Filter, ${activeCount} aktiv` : undefined}
@@ -336,7 +356,7 @@ export function RoomsPage() {
               }
               action={
                 activeCount > 0 && (
-                  <Button variant="secondary" onClick={() => setFilters(() => emptyFilters)}>
+                  <Button variant="secondary" onClick={resetFilters}>
                     Filter zurücksetzen
                   </Button>
                 )

@@ -1,7 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { signIn } from './support/auth';
+import { pinClockToNextWeekday } from './support/clock';
 import { expectFocusVisible, focusedName } from './support/focus';
-import { seedRoom, seedUsers } from './support/seed';
+import { bookingRoom, seedRoom, seedUsers } from './support/seed';
 
 /**
  * Bedienung nur mit der Tastatur (INT-46, WCAG 2.1.1, 2.4.3, 2.4.7, 2.4.11): die Wege, die im
@@ -26,6 +27,86 @@ const isFocused = (locator: Locator) => () =>
   locator.evaluate((element) => element === document.activeElement);
 
 test.describe('Bedienung ohne Maus', () => {
+  test('Raum finden: Skip-Link, Filter, Zurücksetzen, Raumkarte, Jetzt buchen, Zeit wählen, Escape', async ({
+    page,
+  }) => {
+    await pinClockToNextWeekday(page);
+    await signIn(page, seedUsers.user);
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1, name: 'Räume' })).toBeAttached();
+    const filters = page.getByRole('complementary', { name: 'Filter' });
+    const buildingFilter = filters.getByLabel('Gebäude', { exact: true });
+
+    // Skip-Link: erster Tab-Stopp, Enter springt in den Inhalt, der nächste Tab ins erste Filterfeld
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Zum Inhalt springen' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('main')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(buildingFilter).toBeFocused();
+
+    // Gebäude mit Pfeil wählen; „Filter zurücksetzen“ erscheint im Kopf der Spalte. Danach
+    // verschwindet es, der Fokus steht wieder im ersten Feld statt auf body (Bug INT-69)
+    await page.keyboard.press('ArrowDown');
+    await expect(page).toHaveURL(/gebaeude=\d+/);
+    await page.keyboard.press('Shift+Tab');
+    await expect(filters.getByRole('button', { name: 'Filter zurücksetzen' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page).not.toHaveURL(/gebaeude=/);
+    await expect(buildingFilter).toBeFocused();
+
+    // Suchen: Gebäude, mindestens 12 Plätze, Whiteboard (Leertaste auf dem Kästchen)
+    await buildingFilter.selectOption({ label: bookingRoom.building });
+    const seats = filters.getByLabel('Sitzplätze mindestens', { exact: true });
+    await tabUntil(page, isFocused(seats));
+    await page.keyboard.type('12');
+    const whiteboard = filters.getByRole('checkbox', { name: 'Whiteboard', exact: true });
+    await tabUntil(page, isFocused(whiteboard));
+    await page.keyboard.press('Space');
+    await expect(whiteboard).toBeChecked();
+    await expect(page.getByRole('main').getByRole('status')).toHaveText('1 Raum');
+
+    // Raumkarte: Tab bis zum Link, Enter öffnet die Raumseite
+    const card = page.getByRole('link', { name: bookingRoom.name, exact: true });
+    await tabUntil(page, isFocused(card));
+    await expectFocusVisible(page);
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { level: 1, name: bookingRoom.name })).toBeVisible();
+
+    // „Jetzt buchen“: Enter öffnet den Dialog, der Fokus liegt darin; Escape schließt, zurück auf
+    // die Schaltfläche
+    const bookNow = page.getByRole('button', { name: 'Jetzt buchen' });
+    await tabUntil(page, isFocused(bookNow));
+    await page.keyboard.press('Enter');
+    const sheet = page.getByRole('dialog', { name: 'Raum buchen' });
+    await expect(sheet).toBeVisible();
+    expect(await sheet.evaluate((dialog) => dialog.contains(document.activeElement))).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(bookNow).toBeFocused();
+
+    // „Zeit wählen“: Fokus auf die Überschrift des Plans, Tab ins Raster, Enter wählt die freie
+    // Viertelstunde (Uhr 09:50 → 10:00), Escape führt zurück in die Zelle
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Zeit wählen' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { level: 2, name: 'Woche' })).toBeFocused();
+    // Das Raster ist ein einziger Tab-Stopp: die erste freie Viertelstunde von heute
+    const cell = page.locator('[role="gridcell"][tabindex="0"]');
+    await tabUntil(page, isFocused(cell));
+    await expect(cell).toHaveAccessibleName('10:00 bis 10:15, frei');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowLeft');
+    await expect(cell).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByLabel('Von', { exact: true })).toHaveValue('10:00');
+    await expect(sheet.getByLabel('Bis', { exact: true })).toHaveValue('11:00');
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(cell).toBeFocused();
+  });
+
   test('Filter: schnell getippte Werte bleiben stehen', async ({ page }) => {
     await signIn(page, seedUsers.user);
     await page.goto('/');

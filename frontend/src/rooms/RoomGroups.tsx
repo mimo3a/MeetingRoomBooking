@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronsDownUp, ChevronsUpDown } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Room } from '@/api/rooms';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
@@ -155,7 +155,23 @@ export function RoomGroups({
     });
   }
 
+  // „Alle aufklappen“ ist danach deaktiviert (ebenso „Alle zuklappen“): Ein Fokus darauf fiele auf
+  // `body`, und Tab begänne wieder oben auf der Seite (Bug INT-69). Wer eine der beiden gedrückt
+  // hat, steht danach auf der anderen, die dann geht.
+  const expandAllButton = useRef<HTMLButtonElement>(null);
+  const collapseAllButton = useRef<HTMLButtonElement>(null);
+  const focusAfterRender = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (!focusAfterRender.current) return;
+    focusAfterRender.current.focus();
+    focusAfterRender.current = null;
+  });
+
   function setAll(allOpen: boolean) {
+    const pressed = allOpen ? expandAllButton.current : collapseAllButton.current;
+    if (pressed && document.activeElement === pressed) {
+      focusAfterRender.current = allOpen ? collapseAllButton.current : expandAllButton.current;
+    }
     setState({ allOpen, toggled: new Set() });
   }
 
@@ -163,6 +179,7 @@ export function RoomGroups({
     <div>
       <div className="mb-2 flex flex-wrap justify-end gap-2">
         <Button
+          ref={expandAllButton}
           variant="ghost"
           size="sm"
           disabled={openCount === allKeys.length}
@@ -172,6 +189,7 @@ export function RoomGroups({
           Alle aufklappen
         </Button>
         <Button
+          ref={collapseAllButton}
           variant="ghost"
           size="sm"
           disabled={openCount === 0}

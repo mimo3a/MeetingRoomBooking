@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import type { Building, Tag } from '@/api/rooms';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { SelectField } from '@/components/ui/SelectField';
@@ -10,17 +11,21 @@ import { oneHourLater, timeWindow, type RoomFilters } from '@/rooms/roomFilters'
  * in die URL und lädt die Liste neu. Dieselbe Komponente steht am Desktop in der Seitenspalte und
  * am Handy im Sheet. `onChange` bekommt keinen fertigen Stand, sondern die Änderung als Funktion
  * des aktuellen Stands: zwischen zwei schnellen Änderungen ist `filters` noch der alte Stand.
+ * `firstFieldRef` zeigt auf das erste Feld (Gebäude); dorthin setzt die Seite den Fokus, wenn
+ * „Filter zurücksetzen“ verschwindet.
  */
 export function RoomFilterForm({
   filters,
   onChange,
   buildings,
   tags,
+  firstFieldRef,
 }: {
   filters: RoomFilters;
   onChange: (update: (current: RoomFilters) => RoomFilters) => void;
   buildings: Building[];
   tags: Tag[];
+  firstFieldRef?: Ref<HTMLSelectElement>;
 }) {
   const window = timeWindow(filters);
   const windowError =
@@ -38,6 +43,7 @@ export function RoomFilterForm({
   return (
     <form className="flex flex-col gap-5" onSubmit={(event) => event.preventDefault()}>
       <SelectField
+        ref={firstFieldRef}
         label="Gebäude"
         value={filters.buildingId ?? ''}
         onChange={(event) => {

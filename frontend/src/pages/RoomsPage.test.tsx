@@ -337,6 +337,58 @@ describe('RoomsPage', () => {
     );
   });
 
+  it('lässt den Fokus nach „Alle aufklappen“ und „Alle zuklappen“ nicht fallen', async () => {
+    // Die gedrückte Schaltfläche ist danach deaktiviert; der Fokus fiel auf body (Bug INT-69)
+    renderAt('/');
+    const expand = await screen.findByRole('button', { name: 'Alle aufklappen' });
+    expand.focus();
+    await userEvent.keyboard('{Enter}');
+    const collapse = screen.getByRole('button', { name: 'Alle zuklappen' });
+    expect(expand).toBeDisabled();
+    expect(collapse).toHaveFocus();
+
+    await userEvent.keyboard(' ');
+    expect(collapse).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Alle aufklappen' })).toHaveFocus();
+  });
+
+  it('setzt nach „Filter zurücksetzen“ den Fokus auf das erste Filterfeld', async () => {
+    // Die Schaltfläche verschwindet mit dem letzten Filter; der Fokus fiel auf body (Bug INT-69)
+    const user = userEvent.setup();
+    renderAt('/?plaetze=4');
+    const reset = await screen.findByRole('button', { name: 'Filter zurücksetzen' });
+    reset.focus();
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => expect(screen.getByTestId('search')).toBeEmptyDOMElement());
+    expect(screen.queryByRole('button', { name: 'Filter zurücksetzen' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Gebäude')).toHaveFocus();
+  });
+
+  it('setzt am Handy nach dem Zurücksetzen im leeren Zustand den Fokus auf „Filter“', async () => {
+    setViewport(false);
+    const user = userEvent.setup();
+    renderAt('/?plaetze=500');
+    await screen.findByRole('heading', { name: 'Keine Räume gefunden' });
+
+    await user.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Filter' })).toHaveFocus());
+  });
+
+  it('setzt am Handy im Filter-Sheet nach dem Zurücksetzen den Fokus auf das erste Feld', async () => {
+    setViewport(false);
+    const user = userEvent.setup();
+    renderAt('/?plaetze=4');
+    await user.click(await screen.findByRole('button', { name: 'Filter, 1 aktiv' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Filter' });
+
+    await user.click(within(dialog).getByRole('button', { name: 'Filter zurücksetzen' }));
+
+    await waitFor(() => expect(within(dialog).getByLabelText('Gebäude')).toHaveFocus());
+    expect(dialog).toBeInTheDocument();
+  });
+
   it('ordnet die Räume nach Gebäude und Stockwerk', async () => {
     renderAt('/');
     await expandAll();
