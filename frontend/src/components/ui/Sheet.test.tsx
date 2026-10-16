@@ -12,6 +12,7 @@ function Opener() {
       <button type="button" onClick={() => setOpen(true)}>
         Filter öffnen
       </button>
+      <button type="button">Danach</button>
       <Sheet open={open} onOpenChange={setOpen} title="Filter">
         <input aria-label="Plätze" />
       </Sheet>
@@ -98,5 +99,23 @@ describe('Sheet', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await waitFor(() => expect(opener).toHaveFocus());
+  });
+
+  it('Tab gleich nach Escape geht von der Schaltfläche aus weiter, nicht verloren (Bug INT-75)', async () => {
+    // Radix gibt den Fokus erst nach dem Hinausgleiten zurück. Ein Tab in dieser Zeit lief vorher
+    // noch im schließenden Sheet, danach sprang der Fokus auf „Filter öffnen“ zurück
+    const user = userEvent.setup();
+    render(<Opener />);
+    const opener = screen.getByRole('button', { name: 'Filter öffnen' });
+
+    await user.click(opener);
+    const dialog = await screen.findByRole('dialog', { name: 'Filter' });
+    await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
+    await user.keyboard('{Escape}');
+    expect(dialog).toBeInTheDocument(); // gleitet noch hinaus
+    await user.keyboard('{Tab}');
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Danach' })).toHaveFocus();
   });
 });

@@ -1,4 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Sheet } from '@/components/ui/Sheet';
@@ -71,5 +73,50 @@ describe('Dialog ohne Beschreibung', () => {
     const dialog = screen.getByRole('alertdialog', { name: 'Stornieren?' });
     expect(dialog).not.toHaveAttribute('aria-describedby');
     expect(dialog).toHaveAccessibleDescription('');
+  });
+});
+
+/** Ein Dialog wie „Änderungen verwerfen?“: ohne Radix-Auslöser, der Fokus geht zurück ins Feld. */
+function AskBeforeLeaving() {
+  const [open, setOpen] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <input ref={field} aria-label="Adresse" />
+      <button type="button" onClick={() => setOpen(true)}>
+        Schließen
+      </button>
+      <Dialog
+        open={open}
+        onOpenChange={setOpen}
+        title="Änderungen verwerfen?"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          field.current?.focus();
+        }}
+        actions={<Button onClick={() => setOpen(false)}>Weiter bearbeiten</Button>}
+      />
+    </>
+  );
+}
+
+describe('Dialog beim Schließen', () => {
+  it('Tab gleich nach Escape geht vom Fokusziel aus weiter, nicht verloren (Bug INT-75)', async () => {
+    // Vorher setzte der Dialog den Fokus erst nach dem Ausblenden ins Feld; ein Tab in dieser Zeit
+    // ging verloren, der Fokus stand danach wieder im Feld statt dahinter
+    const user = userEvent.setup();
+    render(<AskBeforeLeaving />);
+    await user.click(screen.getByRole('button', { name: 'Schließen' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Änderungen verwerfen?' });
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Weiter bearbeiten' })).toHaveFocus(),
+    );
+
+    await user.keyboard('{Escape}');
+    expect(dialog).toBeInTheDocument(); // blendet noch aus
+    await user.keyboard('{Tab}');
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Schließen' })).toHaveFocus();
   });
 });

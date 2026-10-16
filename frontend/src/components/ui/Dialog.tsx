@@ -2,6 +2,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { ReactNode } from 'react';
 import { Scrim } from '@/components/ui/Scrim';
+import { useFocusReturn } from '@/components/ui/useFocusReturn';
 import { cn } from '@/lib/cn';
 
 export interface DialogProps {
@@ -39,6 +40,10 @@ export function Dialog({
 }: DialogProps) {
   const reduceMotion = useReducedMotion() ?? false;
   const hidden = reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 };
+  // Am Ende des Ausblendens, oder sofort, wenn währenddessen Tab gedrückt wird (Bug INT-75)
+  const { contentRef, onCloseAutoFocus: returnFocusOnClose } = useFocusReturn(open, (event) =>
+    onCloseAutoFocus?.(event),
+  );
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
@@ -48,9 +53,10 @@ export function Dialog({
             <Scrim />
             <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
               <DialogPrimitive.Content
+                ref={contentRef}
                 asChild
                 forceMount
-                onCloseAutoFocus={onCloseAutoFocus}
+                onCloseAutoFocus={returnFocusOnClose}
                 // Ohne Beschreibung kein `aria-describedby`; den Titel als versteckte Beschreibung
                 // zu wiederholen, ließ Screenreader ihn zweimal sagen (Bug INT-73)
                 {...(description ? {} : { 'aria-describedby': undefined })}

@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { AnimatePresence, motion, useDragControls, useReducedMotion } from 'motion/react';
 import { useRef, type ReactNode } from 'react';
 import { Scrim } from '@/components/ui/Scrim';
+import { useFocusReturn } from '@/components/ui/useFocusReturn';
 import { cn } from '@/lib/cn';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 
@@ -48,6 +49,16 @@ export function Sheet({
   // Radix gibt den Fokus beim Schließen nur an einen `Dialog.Trigger` zurück. Sheets öffnen über
   // `open`, ohne Trigger; der Fokus fiele sonst auf die Seite und die Tastatur stünde ganz oben.
   const returnFocus = useRef<HTMLElement | null>(null);
+  // Am Ende des Hinausgleitens, oder sofort, wenn währenddessen Tab gedrückt wird (Bug INT-75)
+  const { contentRef, onCloseAutoFocus: returnFocusOnClose } = useFocusReturn(open, (event) => {
+    const target = returnFocus.current;
+    returnFocus.current = null;
+    // Ein eigenes Ziel der aufrufenden Stelle (z. B. die bearbeitete Zeile) geht vor
+    onCloseAutoFocus?.(event);
+    if (event.defaultPrevented) return;
+    event.preventDefault();
+    if (target?.isConnected) target.focus();
+  });
 
   const hidden = reduceMotion
     ? { opacity: 0 }
@@ -64,6 +75,7 @@ export function Sheet({
             <Scrim />
             <div className="pointer-events-none fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6">
               <DialogPrimitive.Content
+                ref={contentRef}
                 asChild
                 forceMount
                 // Ohne Beschreibung kein `aria-describedby` (so will es Radix, sonst warnt es)
@@ -72,15 +84,7 @@ export function Sheet({
                   const active = document.activeElement;
                   returnFocus.current = active instanceof HTMLElement ? active : null;
                 }}
-                onCloseAutoFocus={(event) => {
-                  const target = returnFocus.current;
-                  returnFocus.current = null;
-                  // Ein eigenes Ziel der aufrufenden Stelle (z. B. die bearbeitete Zeile) geht vor
-                  onCloseAutoFocus?.(event);
-                  if (event.defaultPrevented) return;
-                  event.preventDefault();
-                  if (target?.isConnected) target.focus();
-                }}
+                onCloseAutoFocus={returnFocusOnClose}
               >
                 <motion.div
                   className={cn(
