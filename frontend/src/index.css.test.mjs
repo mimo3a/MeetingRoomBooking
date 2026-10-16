@@ -77,13 +77,15 @@ describe('index.css', () => {
     expect(dark.filter((name) => !light.includes(name))).toEqual([]);
   });
 
-  it('lädt Noto Sans nur in latin und latin-ext, mit Breiten-Achse für die Schildstimme', () => {
+  it('lädt Noto Sans in latin und kyrillisch, mit Breiten-Achse für die Schildstimme', () => {
     const faces = css.match(/@font-face\s*\{[^}]*\}/g) ?? [];
 
-    expect(faces).toHaveLength(2);
+    expect(faces).toHaveLength(4);
     expect(faces.map((face) => face.match(/noto-sans-([a-z-]+)-wdth-normal\.woff2/)?.[1])).toEqual([
       'latin-ext',
       'latin',
+      'cyrillic-ext',
+      'cyrillic',
     ]);
     for (const face of faces) {
       expect(face).toMatch(/font-family:\s*'Noto Sans Variable'/);
