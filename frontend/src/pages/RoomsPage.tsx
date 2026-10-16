@@ -205,7 +205,14 @@ export function RoomsPage() {
 
       <div className="mt-4 md:grid md:grid-cols-[16rem_minmax(0,1fr)] md:items-start md:gap-8">
         {isDesktop && (
-          <aside aria-labelledby="filter-heading" className="sticky top-20">
+          // Die Filter kleben beim Scrollen der Liste. Ist die Spalte höher als das Fenster
+          // (vergrößerte Schrift, Zoom ab etwa 150 %, niedrige Fenster), scrollt sie in sich:
+          // sonst lägen die unteren Filter dauerhaft unter dem Fensterrand, auch mit Fokus
+          // (Bug INT-67, WCAG 2.4.11). Der Innenabstand hält Platz für den Fokusring.
+          <aside
+            aria-labelledby="filter-heading"
+            className="sticky top-20 -mx-2 -mt-2 max-h-[calc(100dvh-6rem)] scroll-py-2 overflow-y-auto px-2 pt-2 pb-2"
+          >
             <div className="mb-3 flex min-h-9 items-center justify-between gap-2">
               <h2 id="filter-heading" className="text-lg font-semibold text-ink">
                 Filter
