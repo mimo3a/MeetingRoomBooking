@@ -24,6 +24,33 @@ describe('Sheet', () => {
     vi.restoreAllMocks();
   });
 
+  it('sagt den Titel nur einmal an: ohne Beschreibung keine Beschreibung, und ohne Warnung', () => {
+    // Vorher stand der Titel zusätzlich als versteckte Beschreibung da: „Raum buchen, Dialog,
+    // Raum buchen“ (Bug INT-73)
+    const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { unmount } = render(
+      <Sheet open onOpenChange={() => {}} title="Raum buchen">
+        <p>Inhalt</p>
+      </Sheet>,
+    );
+    const sheet = screen.getByRole('dialog', { name: 'Raum buchen' });
+    expect(sheet).not.toHaveAttribute('aria-describedby');
+    expect(sheet).toHaveAccessibleDescription('');
+    unmount();
+
+    render(
+      <Sheet open onOpenChange={() => {}} title="Raum bearbeiten" description="I-0.12 Besprechung">
+        <p>Inhalt</p>
+      </Sheet>,
+    );
+    expect(screen.getByRole('dialog', { name: 'Raum bearbeiten' })).toHaveAccessibleDescription(
+      'I-0.12 Besprechung',
+    );
+    expect(
+      consoleWarn.mock.calls.filter(([message]) => String(message).includes('Description')),
+    ).toHaveLength(0);
+  });
+
   it('öffnet ohne Warnung zu Refs (Scrim nimmt die Ref des Portals an)', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     render(

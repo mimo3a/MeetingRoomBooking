@@ -10,7 +10,10 @@ export interface SheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
-  /** Kurze Erläuterung unter dem Titel; wenn leer, nur für Screenreader vorhanden. */
+  /**
+   * Kurze Erläuterung unter dem Titel. Ohne sie hat das Sheet keine Beschreibung: Den Titel als
+   * versteckte Beschreibung zu wiederholen, ließ Screenreader ihn zweimal sagen (Bug INT-73).
+   */
   description?: string;
   children: ReactNode;
   footer?: ReactNode;
@@ -63,6 +66,8 @@ export function Sheet({
               <DialogPrimitive.Content
                 asChild
                 forceMount
+                // Ohne Beschreibung kein `aria-describedby` (so will es Radix, sonst warnt es)
+                {...(description ? {} : { 'aria-describedby': undefined })}
                 onOpenAutoFocus={() => {
                   const active = document.activeElement;
                   returnFocus.current = active instanceof HTMLElement ? active : null;
@@ -114,11 +119,11 @@ export function Sheet({
                       <DialogPrimitive.Title className="text-xl font-semibold text-ink">
                         {title}
                       </DialogPrimitive.Title>
-                      <DialogPrimitive.Description
-                        className={cn('mt-1 text-sm text-ink-2', !description && 'sr-only')}
-                      >
-                        {description ?? title}
-                      </DialogPrimitive.Description>
+                      {description && (
+                        <DialogPrimitive.Description className="mt-1 text-sm text-ink-2">
+                          {description}
+                        </DialogPrimitive.Description>
+                      )}
                     </div>
                     <DialogPrimitive.Close
                       className="pressable hit-44 -mt-1 -mr-2 grid size-10 shrink-0 place-items-center rounded-control text-ink-2 hover:bg-surface-2 hover:text-ink active:bg-surface-2 active:text-ink"

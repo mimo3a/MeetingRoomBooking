@@ -47,7 +47,14 @@ export function Dialog({
           <DialogPrimitive.Portal forceMount>
             <Scrim />
             <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
-              <DialogPrimitive.Content asChild forceMount onCloseAutoFocus={onCloseAutoFocus}>
+              <DialogPrimitive.Content
+                asChild
+                forceMount
+                onCloseAutoFocus={onCloseAutoFocus}
+                // Ohne Beschreibung kein `aria-describedby`; den Titel als versteckte Beschreibung
+                // zu wiederholen, ließ Screenreader ihn zweimal sagen (Bug INT-73)
+                {...(description ? {} : { 'aria-describedby': undefined })}
+              >
                 <motion.div
                   role="alertdialog"
                   className={cn(
@@ -68,11 +75,11 @@ export function Dialog({
                   <DialogPrimitive.Title className="text-xl font-semibold">
                     {title}
                   </DialogPrimitive.Title>
-                  <DialogPrimitive.Description
-                    className={cn('mt-1.5 text-ink-2', !description && 'sr-only')}
-                  >
-                    {description ?? title}
-                  </DialogPrimitive.Description>
+                  {description && (
+                    <DialogPrimitive.Description className="mt-1.5 text-ink-2">
+                      {description}
+                    </DialogPrimitive.Description>
+                  )}
                   {children && <div className="mt-4">{children}</div>}
                   <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                     {actions}

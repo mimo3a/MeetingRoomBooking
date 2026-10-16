@@ -61,3 +61,15 @@ describe('Dialog und Sheet im Kontrastmodus', () => {
     expect(screen.getByRole('dialog', { name: 'Raum buchen' })).toHaveClass('forced-colors:border');
   });
 });
+
+describe('Dialog ohne Beschreibung', () => {
+  it('sagt den Titel nur einmal an (Bug INT-73)', () => {
+    render(
+      <Dialog open onOpenChange={() => {}} title="Stornieren?" actions={<Button>Ok</Button>} />,
+    );
+
+    const dialog = screen.getByRole('alertdialog', { name: 'Stornieren?' });
+    expect(dialog).not.toHaveAttribute('aria-describedby');
+    expect(dialog).toHaveAccessibleDescription('');
+  });
+});
