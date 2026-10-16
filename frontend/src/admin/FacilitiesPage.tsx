@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Notice } from '@/components/ui/Notice';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { loadErrorText } from '@/lib/loadError';
 
 /**
  * Was gerade im Sheet bearbeitet wird. Die Daten sind der Stand beim Öffnen: ändert eine spätere
@@ -174,7 +175,7 @@ export function FacilitiesPage() {
           <EmptyState
             icon={<CloudOff className="size-6" />}
             title="Gebäude und Räume konnten nicht geladen werden"
-            description="Der Server antwortet nicht. Prüfe deine Verbindung und versuch es noch einmal."
+            description={loadErrorText(buildings.error ?? rooms.error)}
             action={
               <Button variant="secondary" onClick={retry}>
                 Erneut laden

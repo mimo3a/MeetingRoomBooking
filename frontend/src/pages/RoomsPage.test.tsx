@@ -477,6 +477,10 @@ describe('RoomsPage', () => {
     expect(
       await screen.findByRole('heading', { name: 'Räume konnten nicht geladen werden' }),
     ).toBeInTheDocument();
+    // Der Server hat geantwortet, nur mit Fehler: nicht „Der Server antwortet nicht“
+    expect(
+      screen.getByText('Der Server hat einen Fehler gemeldet. Versuch es gleich noch einmal.'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Erneut laden' })).toBeInTheDocument();
   });
 

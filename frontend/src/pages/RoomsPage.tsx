@@ -16,6 +16,7 @@ import { useLatestSearchParams } from '@/lib/useLatestSearchParams';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { useMinuteClock } from '@/lib/useMinuteClock';
 import { isoDate } from '@/lib/zone';
+import { loadErrorText } from '@/lib/loadError';
 import { RoomRowSkeleton } from '@/rooms/RoomRow';
 import { roomCountLabel } from '@/rooms/roomFacts';
 import { RoomFilterForm } from '@/rooms/RoomFilterForm';
@@ -417,7 +418,7 @@ export function RoomsPage() {
                 <EmptyState
                   icon={<CloudOff className="size-6" />}
                   title="Gebäude konnten nicht geladen werden"
-                  description="Der Server antwortet nicht. Prüfe deine Verbindung und versuch es noch einmal."
+                  description={loadErrorText(buildings.error)}
                   action={
                     <Button variant="secondary" onClick={() => buildings.refetch()}>
                       Erneut laden
@@ -471,7 +472,7 @@ export function RoomsPage() {
             <EmptyState
               icon={<CloudOff className="size-6" />}
               title="Räume konnten nicht geladen werden"
-              description="Der Server antwortet nicht. Prüfe deine Verbindung und versuch es noch einmal."
+              description={loadErrorText(rooms.error)}
               action={
                 <Button variant="secondary" onClick={() => rooms.refetch()}>
                   Erneut laden

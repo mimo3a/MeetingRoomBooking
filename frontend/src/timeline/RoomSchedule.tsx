@@ -13,6 +13,7 @@ import { cn } from '@/lib/cn';
 import { zonedFormat } from '@/lib/time';
 import { useMinuteClock } from '@/lib/useMinuteClock';
 import { addDays, isoDate, parseIsoDate, startOfDay, wallClock } from '@/lib/zone';
+import { loadErrorText } from '@/lib/loadError';
 import { roomDayRows } from '@/timeline/fromApi';
 import { longDay } from '@/timeline/labels';
 import type { SlotSelection } from '@/timeline/slots';
@@ -203,7 +204,7 @@ export function RoomSchedule({
           headingLevel={3}
           icon={<CloudOff className="size-6" />}
           title="Zeitplan konnte nicht geladen werden"
-          description="Der Server antwortet nicht. Prüfe deine Verbindung und versuch es noch einmal."
+          description={loadErrorText(timeline.error)}
           action={
             <Button variant="secondary" onClick={() => timeline.refetch()}>
               Erneut laden

@@ -25,6 +25,7 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Notice } from '@/components/ui/Notice';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { loadErrorText } from '@/lib/loadError';
 
 const LIST_HEADING_ID = 'tag-list-heading';
 
@@ -204,7 +205,7 @@ export function TagsPage() {
               headingLevel={3}
               icon={<CloudOff className="size-6" />}
               title="Tags konnten nicht geladen werden"
-              description="Der Server antwortet nicht. Prüfe deine Verbindung und versuch es noch einmal."
+              description={loadErrorText(tags.error)}
               action={
                 <Button variant="secondary" onClick={() => tags.refetch()}>
                   Erneut laden

@@ -16,6 +16,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { cn } from '@/lib/cn';
 import { useMinuteClock } from '@/lib/useMinuteClock';
 import { isoDate } from '@/lib/zone';
+import { loadErrorText } from '@/lib/loadError';
 import { weekHours } from '@/rooms/openingHours';
 import { RoomBookPanel } from '@/rooms/RoomBookPanel';
 import { floorLabel } from '@/rooms/roomFacts';
@@ -182,7 +183,7 @@ export function RoomDetailPage() {
         <EmptyState
           icon={<CloudOff className="size-6" />}
           title="Raum konnte nicht geladen werden"
-          description="Der Server antwortet nicht. Prüfe deine Verbindung und versuch es noch einmal."
+          description={loadErrorText(room.error)}
           action={
             <Button variant="secondary" onClick={() => room.refetch()}>
               Erneut laden

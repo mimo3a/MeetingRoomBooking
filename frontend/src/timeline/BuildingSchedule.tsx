@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useMinuteClock } from '@/lib/useMinuteClock';
 import { isSameDay, parseIsoDate } from '@/lib/zone';
+import { loadErrorText } from '@/lib/loadError';
 import { buildingRows } from '@/timeline/fromApi';
 import { longDay } from '@/timeline/labels';
 import type { SlotSelection } from '@/timeline/slots';
@@ -130,7 +131,7 @@ export function BuildingSchedule({
           headingLevel={3}
           icon={<CloudOff className="size-6" />}
           title="Zeitplan konnte nicht geladen werden"
-          description="Der Server antwortet nicht. Prüfe deine Verbindung und versuch es noch einmal."
+          description={loadErrorText(timeline.error)}
           action={
             <Button variant="secondary" onClick={() => timeline.refetch()}>
               Erneut laden
