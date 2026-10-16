@@ -1,0 +1,110 @@
+# Screenreader-Checkliste (INT-46)
+
+Für Julian: die Screenreader-Zeilen des [Prüfprotokolls](wcag-pruefung.md) abhaken, in rund 30
+Minuten. Die erwarteten Ansagen stammen aus dem Code und dem Barrierefreiheitsbaum von Chrome
+(16.10.2026); die genaue Wortwahl hängt von Screenreader und Version ab, es zählt der Inhalt.
+Zahlen und Uhrzeiten unten sind Beispiele aus den Demo-Daten.
+
+**Abhaken:** `[x]` = wie erwartet. Weicht etwas ab: Zeile stehen lassen, darunter kurz notieren,
+was zu hören war, und ein Bug-Issue in Linear anlegen (Label „Bug“, Projekt 09, verknüpft mit
+INT-46). Danach im Prüfprotokoll die Zeilen „Screenreader NVDA“ und „Screenreader VoiceOver“ von
+„offen“ auf das Ergebnis setzen.
+
+## Vorbereitung (5 Minuten)
+
+- Stack starten (`docker compose up -d`), Demo-Nutzer aus dem README: `admin@demo.mci.local`
+  (Verwaltung), `lena@demo.mci.local` (Räume), `sara@demo.mci.local` (Kein Zugriff).
+- **NVDA** (Windows): NVDA 2024 oder neuer, Sprache Deutsch, Chrome (danach kurz Firefox). Tasten:
+  Tab/Umschalt+Tab; im Lesemodus H (Überschrift), D (Landmarke), F (Formularfeld), B (Schalter),
+  K (Link); NVDA+F7 Elementliste; NVDA+Leertaste wechselt Lese-/Fokusmodus; NVDA+T liest den
+  Fenstertitel.
+- **VoiceOver** (iPhone, Safari): Einstellungen → Bedienungshilfen → VoiceOver (Kurzbefehl:
+  dreimal Seitentaste). Nach rechts/links wischen = nächstes/voriges Element, Doppeltippen =
+  aktivieren, Rotor (zwei Finger drehen) auf „Überschriften“, „Landmarken“, „Formularelemente“,
+  dann nach unten wischen. Zwei-Finger-Z = Zurück/Schließen. Die App am iPhone über die IP des
+  Rechners öffnen (Port 5173, gleiches WLAN).
+
+## NVDA (Windows, Chrome; Stichprobe in Firefox)
+
+### Anmelden (3 Minuten)
+- [ ] NVDA+T: „Anmelden – MCI Raumbuchung“. H: „Anmelden, Überschrift Ebene 1“.
+- [ ] Tab: „E-Mail, Eingabefeld, erforderlich“. Tab: „Passwort, Passwort-Eingabefeld, erforderlich“. Tab: „Passwort anzeigen, Schalter“; Leertaste, dann heißt er „Passwort verbergen“.
+- [ ] Beide Felder leer, „Anmelden“: Fokus auf E-Mail, „ungültig“, dazu „Gib deine E-Mail-Adresse ein.“; danach einmal höflich „2 Fehler im Formular, der Fokus steht auf dem ersten.“ (keine zweite, laute Warnung).
+- [ ] Falsches Passwort: Fokus auf „Passwort … ungültig“ mit „E-Mail oder Passwort ist falsch. Prüfe beides und versuche es erneut.“; während des Sendens „Anmeldung läuft“, der Fokus bleibt auf „Anmelden“.
+- [ ] Abgelaufene Sitzung (angemeldet, in den DevTools unter Application → Session Storage `mrb.token` auf `x` setzen, neu laden): „Deine Sitzung ist abgelaufen. Melde dich erneut an.“ wird angesagt; nach der Anmeldung geht es zur vorigen Seite.
+
+### Räume, Filter und Liste (6 Minuten, als Lena)
+- [ ] Nach der Anmeldung: Titel „Räume – MCI Raumbuchung“, Fokus am Anfang des Inhalts.
+- [ ] Erster Tab: „Zum Inhalt springen, Link“; Enter, dann Tab: „Gebäude, Kombinationsfeld, Alle Gebäude“.
+- [ ] D (Landmarken): Banner, „Hauptnavigation“, Hauptbereich, „Räume“, „Filter“ (ergänzend), „Hinweise alt+T“. Keine Landmarke je Gebäude oder Stockwerk.
+- [ ] Gebäude „MCI I“ wählen: einmal höflich die Trefferzahl („5 Räume“). „Von“ auf 10:00: „5 Räume frei am Freitag, 16. Oktober von 10:00 bis 11:00“ (sinngemäß).
+- [ ] „Bis“ vor „Von“ setzen: einmal „Bis: Das Ende muss nach dem Beginn liegen. Die Zeit filtert deshalb nicht.“
+- [ ] „Ausstattung, Gruppierung“, „Whiteboard, Kontrollkästchen, nicht aktiviert“; Leertaste: „aktiviert“. „Sitzplätze mindestens“ als Eingabefeld (Drehfeld), „12“ tippen bleibt „12“.
+- [ ] Umschalt+Tab auf „Filter zurücksetzen, Schalter“, Enter: Fokus steht danach auf „Gebäude, Kombinationsfeld, Alle Gebäude“ (nicht am Seitenanfang), Trefferzahl wird angesagt.
+- [ ] „Räume, Umschalter, gedrückt“ und „Belegung, Umschalter, nicht gedrückt“ in der Gruppe „Ansicht“.
+- [ ] „Alle aufklappen, Schalter“, Enter: Fokus auf „Alle zuklappen, Schalter“.
+- [ ] H: „MCI I 5 Räume, 5 frei, Schalter, erweitert, Überschrift Ebene 2“; Stockwerke Ebene 3; Raumkarten Ebene 4 „I-0.12 Besprechung, Link“, danach „Frei“, „Frei bis Sa., 17.10., 09:00“, Sitzplätze, Gehzeit, „Liste Ausstattung“.
+- [ ] 30 Sekunden still warten: Das Nachladen alle 15 s sagt nichts an.
+
+### Räume, Belegung (3 Minuten)
+- [ ] „Belegung“ drücken: „Gebäude der Belegung, Gruppierung“, „MCI I, Umschalter, gedrückt“, Überschrift „MCI I“.
+- [ ] Tab ins Raster: „Zeitplan MCI I, Freitag, 16. Oktober“, Raster/Tabelle, mit der Beschreibung „Mit den Pfeiltasten wechselst du Zeit und Zeile …“; Zelle „10:00 bis 10:15, frei“ mit Zeilenkopf (Raum) und Spaltenkopf („10 Uhr“). NVDA wechselt dafür selbst in den Fokusmodus.
+- [ ] Pfeil nach unten: neuer Zeilenkopf („I-0.15 Projektraum“) wird angesagt; Pfeil nach rechts nur die neue Zeit. Belegte Zellen nennen die ganze Buchung („belegt von 09:00 bis 11:30“) und sind „nicht verfügbar“.
+- [ ] Enter auf einer freien Zelle: „Raum buchen, Dialog“ (der Titel nur **einmal**), Fokus „Schließen, Schalter“. Escape: zurück auf derselben Zelle.
+- [ ] „Liste“: je Raum eine Überschrift Ebene 3, „Buchen ab 09:00, I-0.12 Besprechung, Schalter“.
+
+### Raumseite und Buchungsdialog (4 Minuten)
+- [ ] Raumkarte öffnen: Titel „I-2.01 Konferenz – MCI Raumbuchung“; H: „I-2.01 Konferenz, Überschrift Ebene 1“ als Ganzes (nicht „I-2.01“ und „Konferenz“ getrennt).
+- [ ] D: Abschnitte „Buchen“, „Zugang“, „Öffnungszeiten“, „Weitere Angaben“, „Woche“.
+- [ ] „Jetzt buchen, Schalter“ mit der Beschreibung „Jetzt frei bis 22:00. Vorschlag: 10:00 bis 11:00. Die Zeit kannst du im nächsten Schritt ändern.“ (außerhalb der Öffnungszeit „nicht verfügbar“ mit Grund).
+- [ ] Enter: „Raum buchen, Dialog“, „Schließen, Schalter“. Tab: „Von“, „Bis“ (Beschreibung „Frei bis 22:00“), dann „Abbrechen“; „Buchen“ ist nicht erreichbar. Im Lesemodus: „Deine Auswahl 10:00 bis 11:00“ und „Buchen ist noch nicht freigeschaltet. Sobald es geht, bestätigst du hier Raum und Zeit.“
+- [ ] „Bis“ vor „Von“: einmal höflich die Fehlermeldung. Escape: Fokus auf „Jetzt buchen“.
+- [ ] „Zeit wählen“: Fokus auf „Woche, Überschrift Ebene 2“. Raster „Wochenplan I-2.01 Konferenz, 12. bis 18. Oktober“, Zeilenkopf „Freitag, 16. Oktober, heute“. „Heute, Schalter, nicht verfügbar“ in der Woche von heute.
+- [ ] „Zurück zur Raumliste, Link“ führt zur Liste mit den Filtern von vorher.
+
+### Verwaltung (6 Minuten, als Admin)
+- [ ] H: „Verwaltung, Überschrift Ebene 1“; „Bereiche der Verwaltung“ (Navigation) mit „Gebäude & Räume, Link, aktuelle Seite“ und „Tags“.
+- [ ] Gebäude: „MCI I, Universitätsstraße 15, 6020 Innsbruck, 5 Räume, Schalter, reduziert, Überschrift Ebene 2“; Enter: „erweitert“. „MCI I bearbeiten, Schalter“.
+- [ ] Stockwerk: Überschrift Ebene 3 „Erdgeschoss · Ebene 0 · 2 Räume“. **Prüfen:** Liest NVDA „·“ als „Mittelpunkt“ vor? Wenn ja: Mangel (Kommas statt „·“).
+- [ ] „Raum anlegen in MCI I, Erdgeschoss, Schalter“; Raumzeile „I-0.12 Besprechung, 6 Plätze, Digital, bearbeiten, Schalter“.
+- [ ] Enter auf der Raumzeile: „Raum bearbeiten, Dialog, I-0.12 Besprechung“, Fokus „Schließen“. Mit Tab durch alle Felder: „Name … Raumcode und Name, z. B. „I-0.12 Besprechung“.“, „Stockwerk, Kombinationsfeld“, „Plätze“, „Türen“, „Anzeige“, „Gehzeit in Minuten … ab Haupteingang“, „Fensterseite“, „Zugangsart, Gruppierung, Digital, Auswahlschalter, aktiviert, 1 von 3, PIN am Türsystem …“, „Eigenschaften, Gruppierung, Für Studierende buchbar, Kontrollkästchen, aktiviert“, „Ausstattung, Gruppierung“, „Öffnungszeiten, Kombinationsfeld, Wie das Gebäude, MCI I: Mo bis Fr 07:00 bis 22:00, Sa 08:00 bis 18:00“, „Raum deaktivieren“ mit Erklärung, „Abbrechen“, „Speichern“.
+- [ ] Name leeren, „Speichern“: Fokus auf „Name … ungültig … Gib einen Namen ein.“ (bei zwei Fehlern zusätzlich „2 Fehler im Formular …“).
+- [ ] Etwas ändern, Escape: „Änderungen verwerfen?, Dialog“ (Warndialog) mit „Deine Eingaben in diesem Formular sind noch nicht gespeichert und gehen verloren.“, Fokus „Weiter bearbeiten, Schalter“. Escape: zurück ins Feld.
+- [ ] „Plätze“ ändern, Enter: Sheet zu, einmal „Raum „I-0.12 Besprechung“ gespeichert“, Fokus auf der Raumzeile.
+- [ ] „Gebäude anlegen“: „Gebäude anlegen, Dialog“ (Titel nur einmal). „Öffnungszeiten, Gruppierung“ mit „Geschlossen am Montag, Kontrollkästchen“ und „Montag von“, „Montag bis“.
+
+### Tags (3 Minuten)
+- [ ] „Neuer Tag, Eingabefeld, Höchstens 50 Zeichen, z. B. „Flipchart““. „Flipchart“, Enter: einmal „Tag „Flipchart“ angelegt“, der Fokus bleibt im Feld.
+- [ ] Tab bis ans Ende der Seite und weiter: Der Hinweis wird **nicht** angesprungen. Alt+T: die Hinweise werden vorgelesen; Tab führt zurück.
+- [ ] „Flipchart umbenennen, Schalter“, Enter: „Neuer Name für „Flipchart“, Eingabefeld“, Text markiert. Escape: zurück auf „Flipchart umbenennen“.
+- [ ] „Flipchart löschen“: „Tag „Flipchart“ löschen?, Dialog, Kein Raum hat diesen Tag. Das lässt sich nicht rückgängig machen.“, Fokus „Behalten“. Tab, Enter auf „Löschen“: „Tag „Flipchart“ gelöscht“, Fokus „Alle Tags, Überschrift Ebene 2“.
+
+### Kein Zugriff, Seite nicht gefunden, Türanzeige (3 Minuten)
+- [ ] Als Sara `/verwaltung`: Titel „Kein Zugriff – MCI Raumbuchung“, „Kein Zugriff“ (Ebene 1), „Dieser Bereich ist für Admins“ (Ebene 2), Link „Zu den Räumen“.
+- [ ] `/gibt-es-nicht`: „Seite nicht gefunden“ (Ebene 1), „Unter dieser Adresse gibt es nichts“ (Ebene 2).
+- [ ] `/display/1`: Titel „Türanzeige I-0.12 Besprechung – MCI Raumbuchung“, Überschrift „I-0.12 Besprechung“, Status „Frei bis 22:00“ (mit Pause zwischen „Frei“ und „bis“, nicht „Freibis“), „Heute“, „Nächste Buchung …“, „Belegung heute“. Die Uhr wird nicht vorgelesen.
+- [ ] Netz aus (DevTools → Network → Offline), 15 s warten: einmal „Stand 10:42, keine Verbindung“, nicht bei jedem Abruf erneut.
+- [ ] `/display/9999`: sofort „Diesen Raum gibt es nicht“ mit Erklärung (Warnung).
+
+### Firefox (Stichprobe, 2 Minuten)
+- [ ] Raster der Raumseite mit Pfeiltasten und Enter wie in Chrome; Buchungsdialog mit Escape.
+- [ ] Raumformular: Kästchen und Zugangsart werden wie in Chrome angesagt.
+
+## VoiceOver (iPhone, Safari)
+
+- [ ] Anmelden: Rotor „Formularelemente“ findet „E-Mail“, „Passwort“, „Passwort anzeigen“, „Anmelden“. Leer abschicken: VoiceOver springt auf „E-Mail“ und liest den Fehler.
+- [ ] Räume: Rotor „Überschriften“ → „Räume“ (Ebene 1, im Header steht der Titel nur sichtbar), Gebäude Ebene 2. Die Tab-Leiste unten: „Räume, ausgewählt“ (bzw. aktuelle Seite), „Buchungen“.
+- [ ] „Filter, 1 aktiv, Taste“ (mit aktivem Filter), Doppeltippen: „Filter, Dialog“ (Titel nur einmal), Fokus „Schließen“. Wischen durch alle Felder bis „5 Räume anzeigen“; „Filter zurücksetzen“ doppeltippen: der Fokus steht danach auf „Gebäude“, das Sheet bleibt offen.
+- [ ] Zwei-Finger-Z im Filter-Sheet: Sheet zu, Fokus auf „Filter“. (Schließt es nicht: notieren; „Schließen“ geht immer.)
+- [ ] Raumkarte doppeltippen: Raumseite, Überschrift „I-2.01 Konferenz“ als Ganzes; „Jetzt buchen“ mit Vorschlag als Hinweis; Doppeltippen öffnet „Raum buchen“.
+- [ ] Zeitplan: Mit „Liste“ je Tag „Buchen ab …“-Tasten; im Raster (Zeitplan) liest VoiceOver beim Wischen die Zellen („10:00 bis 10:15, frei“). Hinweis: Im Raster ist die Liste für VoiceOver der bequemere Weg, beide müssen funktionieren.
+- [ ] Verwaltung (als Admin): Raumformular öffnen, durch die Felder wischen; Kästchen „Für Studierende buchbar, Taste/Kontrollkästchen, aktiviert“; die Zugangsart als Auswahl mit Beschreibung.
+- [ ] Türanzeige `/display/1` am iPhone: Raum, Status und „Heute“ werden der Reihe nach gelesen, nichts doppelt.
+
+## Ergebnis eintragen
+
+| Screenreader | Datum | Ergebnis | Notizen / Tickets |
+|---|---|---|---|
+| NVDA … mit Chrome … | | | |
+| NVDA … mit Firefox … | | | |
+| VoiceOver, iOS … | | | |

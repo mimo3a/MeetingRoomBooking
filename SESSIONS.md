@@ -1373,3 +1373,46 @@ und Installation als PWA in einem echten Browser.
 - Julian: die acht Commits gegenlesen, besonders die Annahmen oben (Hook statt `useTransitions={false}`, ruhige Fehleransagen, Kette an der Türanzeige im Frontend) und die neue Rückfrage in der Verwaltung; mit Docker `./mvnw verify` laufen lassen.
 - Beobachtet, nicht behoben (Notiz bei INT-46): zeitweises Zeitlimit im E2E-Test „Raumseite mit Buchungsdialog“ (2 von rund 8 vollen Läufen), abgeschnittene Zeitfelder der Öffnungszeiten bei 12-Stunden-Format, Header bei 320 px innen 8 px zu eng.
 - INT-46 weiter: der eigentliche Durchgang mit Tastatur, NVDA/VoiceOver, 200 % Zoom und Kontrastmodus; Prüfprotokoll `docs/wcag-pruefung.md`.
+
+---
+
+## 2026-10-16 · Julian · INT-46 (WCAG-Durchgang mit Prüfprotokoll)
+
+**Dauer:** ca. 3,5 h · **Branch:** aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit · **Commits/PR:** acbea8e (INT-67), a652637 (INT-68), a3717cc (INT-69), 140c3a5 (INT-70), e4ef407 (INT-71), 7444268 (INT-73), Abschluss „Part of INT-46: …“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Der eigentliche Durchgang von INT-46: alle Seiten nur mit der Tastatur, bei 200 % und 400 % Zoom, mit Textabständen, im Kontrastmodus und mit reduzierter Bewegung prüfen, so nah an „von Hand“ wie möglich; jeden Mangel als Bug-Issue mit eigenem Commit beheben; Prüfprotokoll, Checkliste für die Screenreader und Demo-Skript „Bedienung ohne Maus“ schreiben.
+
+**Gemacht:**
+- Prüfskripte (Playwright, installiertes Chrome, außerhalb des Repos) gegen den Ersatz der API (Port 8195) und Vite (Port 5195): Tab-Lauf vorwärts und rückwärts je Seite bei 1280 × 800, 960 × 475 (Faktor 2) und 390 × 844 mit Fokusrahmen, Verdeckung und Bildausschnitt je Schritt, Übersichtsbild mit nummerierter Reihenfolge; Abläufe (Skip-Link, Filter, Zurücksetzen, Auf-/Zuklappen, Raster mit Pfeiltasten, Sheets und Dialoge mit Escape, Formulare der Verwaltung, Tags, Anmeldung mit Fehlern, abgelaufene Sitzung, Server weg); Zoom 640/320 px und 150/175 %; Textabstände; `forced-colors` hell und dunkel; reduzierte Bewegung; Barrierefreiheitsbaum per CDP, Live-Regionen 35 s, Beschriftung im Namen, Zielgrößen; Türanzeige in allen Zuständen (Antworten der API im Browser ergänzt). Bilder selbst angesehen.
+- Bug INT-67 (Fokus verdeckt): `ui/Checkbox` legt das unsichtbare Kästchen über die ganze Beschriftung statt `sr-only` (in Sheets scrollte nichts mit); Filterspalte der Raumliste scrollt in sich, wenn sie höher als das Fenster ist (200 % in Full HD).
+- Bug INT-68 (getippte Filterwerte gingen verloren, Datum nicht eintippbar): `useLatestSearchParams` gibt die zuletzt gesetzte Adresse sofort zurück, bis der Router auf einem anderen Verlaufseintrag steht.
+- Bug INT-69 (Fokus nach „Filter zurücksetzen“ und „Alle aufklappen“ weg): Fokus auf das erste Filterfeld bzw. „Filter“, auf die Gegen-Schaltfläche.
+- Bug INT-70 (Tab lief nach einem Toast im Kreis): Toasts aus der Tab-Reihenfolge, Fokusrahmen für Alt+T.
+- Bug INT-71 (Kontrastmodus): Rahmen um Sheet und Dialog, keine Strichellinien im Raster.
+- Bug INT-73 (Titel von Sheets doppelt angesagt): ohne `description` keine Beschreibung.
+- Bug INT-72 (Sitzung endet nach 12 h ohne Warnung, 2.2.1) nur angelegt: Todo, ohne Zuständigen, Entscheidung im Team.
+- Neu `e2e/keyboard.spec.ts` (5 Tests: Weg ohne Maus bis zum Buchungsdialog, schnelles Tippen, Raumformular, Tags mit Toast, Filterspalte bei 200 %), `e2e/support/focus.ts`, `e2e/forced-colors.spec.ts`; Unit-Tests zu jedem Bug.
+- Doku: `docs/wcag-pruefung.md`, `docs/wcag-screenreader-checkliste.md`, `docs/demo-ohne-maus.md` (per Skript nachgespielt); README, `docs/design/README.md` (Checkbox, Toaster, Sheet, Dialog, Timeline); TASKS.md bei INT-46 und Notizen bei INT-55, INT-17, INT-21, INT-23, INT-12.
+- Linear: vorher geprüft, dass es kein passendes „Bug:“-Issue gab; INT-67 bis INT-73 angelegt (Bug, Frontend bzw. Backend, Qualität; Projekt 09; verknüpft mit INT-46 und der Story).
+
+**Entscheidungen:**
+- Annahmen der KI, im Review bestätigen: 2.2.2 (Polling alle 15 s) als bestanden mit der Ausnahme „wesentlich“ gewertet. Toasts nicht mehr per Tab erreichbar (nur Alt+T), Toasts deshalb ohne Schaltflächen. Nach „Filter zurücksetzen“ geht der Fokus ins erste Filterfeld. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Ein `sr-only`-Feld ohne `relative` Elternteil hängt am nächsten positionierten Vorfahren; liegt der außerhalb eines scrollenden Bereichs, scrollt der Browser beim Fokus nichts ins Bild.
+- Felder, deren Wert aus der Adresse kommt, verlieren mit Router-Transitionen Tastendrücke: React setzt das Feld sofort auf den alten Wert zurück. Nachstellen im Test geht nur ohne `act` (zwischen zwei Tasten nur Microtasks).
+- Sonner gibt Toasts `tabIndex={0}` und holt den Fokus beim Verlassen zurück; ohne Gegenmittel entsteht am Seitenende eine Schleife.
+- Im Kontrastmodus werden auch durchsichtige Rahmen sichtbar; Schatten fallen weg.
+- Ein voller E2E-Lauf hing einmal nach Test 35 von 36 über 20 Minuten (Ursache offen); seitdem mit `--global-timeout`.
+
+**KI-Einsatz:**
+- Wofür: Prüfskripte, Messung und Auswertung, Umsetzung der Bugs, Tests und Gegenproben, Prüfprotokoll, Checkliste, Demo-Skript, Bug-Issues in Linear.
+- Selbst geprüft/angepasst: Jeder neue Test gegen den alten Stand (scheitert) und den neuen (grün); zwei Tests waren zunächst wirkungslos (Toast-Test lief durch eigene Testdaten nie bis ans Seitenende; Rasterzelle mehrdeutig) und wurden nachgeschärft. Bilder der Fokusschritte, Zoomstufen und des Kontrastmodus angesehen.
+
+**Getestet:** Vor jedem Commit Prettier, `npm run lint`, `npx tsc -b`, `npm test` (zuletzt 1270 grün in 80 Dateien), `npm run build`, `npm run check:contrast` und E2E gegen den Ersatz der API mit Chrome (zuletzt 36 grün, 3 `fixme`). Nach allen Behebungen alle Tab-Läufe und Abläufe erneut ohne Befund. Nicht getestet: Screenreader (NVDA, VoiceOver), echte Geräte, Safari/iOS und Firefox, echtes Windows-Kontrastdesign (nur emuliert), Chrome mit deutscher Oberfläche, Sprachsteuerung, echtes Backend und Docker-Stack.
+
+**Nächste Schritte:**
+- Julian: Screenreader-Checkliste abarbeiten (rund 30 Minuten) und das Prüfprotokoll nachtragen; die sechs Commits gegenlesen, besonders den Hook (INT-68) und den Toaster (INT-70).
+- Team: INT-72 entscheiden (Lebensdauer des Tokens oder Warnung mit Verlängerung).
+- Demo-Skript vor der Präsentation einmal am Präsentationsrechner durchspielen; Fallback-Video mit `npx playwright test e2e/keyboard.spec.ts --headed` aufnehmen (INT-51).

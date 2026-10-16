@@ -1,0 +1,174 @@
+# WCAG-Prüfprotokoll (INT-46)
+
+Prüfung der Web-App gegen **WCAG 2.2, Stufen A und AA** (Vorgabe in `CLAUDE.md`). Jeder gefundene
+Mangel ist ein eigenes Bug-Issue in Linear (Projekt „09 Qualität, WCAG & Stabilisierung“) mit
+eigenem Commit „Fixes INT-…“. Ergänzend: [Checkliste für die Screenreader](wcag-screenreader-checkliste.md),
+[Demo „Bedienung ohne Maus“](demo-ohne-maus.md).
+
+## Umfang
+
+| | |
+|---|---|
+| Datum | 16.10.2026 |
+| Prüfer | Julian, mit Claude Code (Opus 5.5) für Skripte, Messung und Behebung |
+| Stand | Branch `aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit`, Commits bis „Fixes INT-73“ |
+| Seiten | Anmelden (mit Fehlern und abgelaufener Sitzung), Räume (Liste, Filter am Desktop, Filter-Sheet am Handy, Belegung als Zeitplan und Liste), Raumseite (mit „Jetzt buchen“, „Zeit wählen“, Buchungsdialog), Meine Buchungen, Statistik, Verwaltung (Gebäude & Räume mit Gebäude-, Stockwerk- und Raumformular, Rückfrage „Änderungen verwerfen?“; Tags mit Anlegen, Umbenennen, Löschdialog), Kein Zugriff, Seite nicht gefunden, Türanzeige `/display/:id` (frei, reserviert, belegt, geschlossen, ohne Verbindung, unbekannt, unbekannter Raum) |
+| Nicht im Umfang | Buchen, Check-in, Meine Buchungen und Statistik mit Inhalt: gibt es noch nicht (INT-24 ff.). Sie brauchen eine eigene Prüfung, sobald sie da sind. |
+
+### Werkzeuge und Versionen
+
+Windows 11, Google Chrome 155.0.8059.40 (installiert), gesteuert mit Playwright 1.64.1;
+axe-core 4.14.0 über `@axe-core/playwright` (E2E-Tests `a11y.spec.ts`); Node 22.23.2; Frontend im
+Vite-Entwicklungsserver 7.3.7 (React 18.3.1). Statt des Backends lief ein lokaler Ersatz der API
+mit den Daten von `DemoDataSeeder` und der öffentlichen Türanzeige (Docker war auf dem Rechner
+nicht verfügbar). Für Zustände, die der Seed nicht hat (belegt, reserviert, eigene Buchung an der
+Türanzeige und im Zeitplan, keine Verbindung), ergänzten die Skripte die Antworten der API im
+Browser.
+
+### Was manuell, was gemessen, was emuliert war
+
+| Prüfung | Vorgehen | Art |
+|---|---|---|
+| Tastatur | Echte Tastendrücke im Chrome (Tab, Umschalt+Tab, Enter, Leertaste, Pfeiltasten, Pos1/Ende, Strg, Escape, Alt+T), gesteuert per Skript. Je Seite ein Tab-Lauf vorwärts und rückwärts; je Schritt: Element und Name, Fokusrahmen (berechnet aus `outline`/`box-shadow`, auch an Beschriftung und `::after`), Verdeckung (welches Element an neun Punkten oben liegt), ein Ausschnitt als Bild. Die Bilder und eine Gesamtansicht mit nummerierter Reihenfolge habe ich angesehen und mit der Lage auf der Seite verglichen. Dazu die Abläufe (Filter, Raster, Sheets, Dialoge, Formulare, Tags, Anmeldung). Breiten 1280 × 800, 960 × 475 (200 % in einem Full-HD-Fenster) und 390 × 844 (Handy mit Tastatur). | wie von Hand, aber per Skript; keine Hilfstechnik |
+| Zoom und Umfließen | 200 % = 640 × 512 CSS-Pixel bei Faktor 2, 400 % = 320 × 512 bei Faktor 4; dazu 960 × 475 (Faktor 2), 853 × 533 (150 %), 780 × 439 (175 % auf 1366 × 768). Gemessen: seitliches Scrollen der Seite, Elemente über dem Rand, abgeschnittener Text, eigene Scrollbereiche; Bilder angesehen. | gemessen im Browser |
+| Textabstände (1.4.12) | Stilregel eingespielt: Zeilenhöhe 1,5, Buchstabenabstand 0,12 em, Wortabstand 0,16 em, Absatzabstand 2 em; bei 1280, 640 und 320 px gemessen und angesehen. | gemessen |
+| Kontrastmodus | Chrome mit `forced-colors: active`, Farbschema hell und dunkel; Bilder angesehen. **Nur Emulation**, kein echtes Windows-Kontrastdesign. | emuliert |
+| Reduzierte Bewegung | `prefers-reduced-motion: reduce`; Transform und Deckkraft von Sheet und gedrückter Schaltfläche gemessen. | emuliert |
+| Namen, Rollen, Zustände, Live-Regionen | Barrierefreiheitsbaum von Chrome (DevTools-Protokoll) je Zustand ausgelesen; Überschriften, Landmarken, Beschriftung im Namen, Zielgrößen je Seite; Live-Regionen 35 s lang beobachtet (Raumliste, Belegung, Raumseite, Türanzeige). axe-core in den E2E-Tests. | gemessen |
+| Screenreader | NVDA und VoiceOver liefen nicht. Offen, Prüfung durch Julian mit der [Checkliste](wcag-screenreader-checkliste.md). | offen |
+| Nicht geprüft | Echte Handys und Tablets, Safari/iOS, Firefox, Sprachsteuerung, Bildschirmlupe, echtes Backend. | – |
+
+## Ergebnis in Kürze
+
+- Sieben Mängel gefunden. Sechs sind behoben, je mit Test, der mit dem alten Stand scheitert:
+  [INT-67](https://linear.app/integratives-gesamtprojekt/issue/INT-67) Fokus verdeckt (Kästchen in Sheets, Filterspalte bei Zoom),
+  [INT-68](https://linear.app/integratives-gesamtprojekt/issue/INT-68) getippte Filterwerte gingen verloren,
+  [INT-69](https://linear.app/integratives-gesamtprojekt/issue/INT-69) Fokus fiel nach „Filter zurücksetzen“ und „Alle aufklappen“ weg,
+  [INT-70](https://linear.app/integratives-gesamtprojekt/issue/INT-70) Tab lief nach einem Toast im Kreis,
+  [INT-71](https://linear.app/integratives-gesamtprojekt/issue/INT-71) Kontrastmodus: Dialoge ohne Rand, Raster voller Strichellinien,
+  [INT-73](https://linear.app/integratives-gesamtprojekt/issue/INT-73) Titel von Sheets doppelt angesagt.
+- Offen und beim Team: [INT-72](https://linear.app/integratives-gesamtprojekt/issue/INT-72) Sitzung endet nach 12 Stunden ohne Vorwarnung (2.2.1; Entscheidung Sicherheit gegen Barrierefreiheit, Backend).
+- Vorher in diesem Story-Zweig behoben (aus früheren Prüfungen): INT-58 bis INT-66 (Zeitzone, Filter, Fokus und Fehler in Formularen, lange Namen, Überschriften und Landmarken, Timeline am Handy, Türanzeige, Raumseite, Rückfrage beim Verwerfen).
+- Regressionstests: `frontend/e2e/keyboard.spec.ts` (Weg ohne Maus bis zum Buchungsdialog, schnelles Tippen, Raumformular, Tags, Filterspalte bei 200 %), `frontend/e2e/forced-colors.spec.ts`.
+- Offen: Screenreader (NVDA, VoiceOver), echte Geräte, echtes Kontrastdesign unter Windows.
+
+## Prüfprotokoll
+
+Ergebnis: **bestanden**, **Mangel → behoben** (mit Ticket), **offen**, **nicht anwendbar**. Wo das
+Ergebnis auf allen Seiten gleich ist, steht „alle“: Anmelden, Räume (Liste, Belegung), Raumseite,
+Meine Buchungen, Statistik, Verwaltung (Gebäude & Räume, Tags), Kein Zugriff, Seite nicht
+gefunden, Türanzeige.
+
+| Kriterium | Seite | Ergebnis | Ticket |
+|---|---|---|---|
+| 1.1.1 Nicht-Text-Inhalt (A) | alle | bestanden: Icons sind `aria-hidden`, die Bedeutung steht als Text daneben; Blöcke der Tagesleiste sind `role="img"` mit Namen („Belegt 09:00 bis 11:30“); Statuszeichen nie ohne Wort | – |
+| 1.2.1–1.2.5 Zeitbasierte Medien (A/AA) | alle | nicht anwendbar (keine Audio- oder Videoinhalte) | – |
+| 1.3.1 Info und Beziehungen (A) | alle | bestanden: h1 je Seite, Ebenen ohne Sprung; Landmarken nur für feste Bereiche; Gebäude und Stockwerke als benannte Gruppen; jedes Feld mit Beschriftung, `fieldset`/`legend`; Zeitplan als Raster mit Zeilen- und Spaltenköpfen | (INT-62) |
+| 1.3.2 Bedeutungstragende Reihenfolge (A) | alle | bestanden: Reihenfolge im DOM = Lesereihenfolge. Hinweis: In Sheets steht die Hauptaktion am Handy oben, im DOM hinter „Abbrechen“ (bewusst, Entwurf) | – |
+| 1.3.3 Sensorische Eigenschaften (A) | alle | bestanden (keine Anweisung nur über Form, Lage oder Farbe) | – |
+| 1.3.4 Ausrichtung (AA) | alle | bestanden: keine Sperre der Ausrichtung (Manifest ohne `orientation`); die Türanzeige quer (1024 × 768) und schmal (640 und 320 px) angesehen | – |
+| 1.3.5 Bestimmung des Eingabezwecks (AA) | Anmelden | bestanden (`autocomplete="username"`, `current-password`); andere Felder fragen keine Personendaten ab | – |
+| 1.4.1 Benutzung von Farbe (A) | Räume, Raumseite, Belegung, Türanzeige | bestanden: Status immer Zeichen und Wort (und Zeit), reserviert zusätzlich mit Schraffur, Links unterstrichen, aktive Navigation mit Balken und fetter Schrift | – |
+| 1.4.2 Audio-Steuerung (A) | alle | nicht anwendbar | – |
+| 1.4.3 Kontrast (Minimum) (AA) | alle | bestanden: `npm run check:contrast` ([tokens.md](design/tokens.md)), axe ohne Befund | – |
+| 1.4.4 Textgröße (AA) | Räume (Filterspalte am Desktop) | Mangel → behoben: bei 200 % im Full-HD-Fenster (960 × 475) lagen „Sitzplätze mindestens“, Ausstattung und „Nur barrierefreie Räume“ dauerhaft unter dem Fensterrand | [INT-67](https://linear.app/integratives-gesamtprojekt/issue/INT-67) |
+| 1.4.4 Textgröße (AA) | übrige Seiten | bestanden bei 200 % (640 und 960 px breit) | – |
+| 1.4.5 Bilder von Text (AA) | alle | bestanden (keine; die Marke ist Text) | – |
+| 1.4.10 Umfließen (AA) | alle | bestanden: bei 320 px scrollt keine Seite seitlich, nichts ragt über den Rand, kein Text abgeschnitten. Ausnahme: das Raster des Zeitplans scrollt in sich (zweidimensionale Darstellung, von 1.4.10 ausgenommen); die Ansicht „Liste“ daneben ist die gleichwertige Alternative | – |
+| 1.4.11 Nicht-Text-Kontrast (AA) | alle | bestanden: Rahmen der Bedienelemente 3,13:1, Fokusrahmen ≥ 8,58:1, Statuszeichen ≥ 5,02:1 | – |
+| 1.4.12 Textabstände (AA) | alle | bestanden: bei 1280, 640 und 320 px nichts abgeschnitten oder überlappend | – |
+| 1.4.13 Inhalt bei Hover oder Fokus (AA) | Raster | bestanden: nur der `title` des Browsers, keine eigenen Einblendungen | – |
+| 2.1.1 Tastatur (A) | Räume (Filter) | Mangel → behoben: schnell getipptes „12“ wurde zu „2“, ein Datum ließ sich nicht eintippen | [INT-68](https://linear.app/integratives-gesamtprojekt/issue/INT-68) |
+| 2.1.1 Tastatur (A) | übrige Seiten | bestanden: alles mit der Tastatur bedienbar; im Raster Pfeiltasten, Pos1/Ende (mit Strg das ganze Raster), Enter oder Leertaste wählt; die Liste ist die Alternative | – |
+| 2.1.2 Keine Tastaturfalle (A) | alle Seiten mit Hinweis (Toast), vor allem Verwaltung | Mangel → behoben: Tab lief am Seitenende zwischen letzter Schaltfläche und Toast im Kreis (Umschalt+Tab führte heraus, nach 4 s war es vorbei) | [INT-70](https://linear.app/integratives-gesamtprojekt/issue/INT-70) |
+| 2.1.2 Keine Tastaturfalle (A) | Sheets und Dialoge | bestanden: Der Fokus bleibt im offenen Dialog (gewollt), Escape schließt und gibt den Fokus zurück | – |
+| 2.1.4 Tastenkürzel (A) | alle | bestanden: nur Alt+T (Hinweise), mit Modifikator | – |
+| 2.2.1 Zeitbegrenzungen anpassbar (A) | alle Seiten mit Anmeldung | **offen**: Die Anmeldung endet nach 12 Stunden ohne Warnung und ohne Verlängerung (erlaubt wären mehr als 20 Stunden oder eine Warnung mit Verlängerung). Braucht eine Entscheidung im Team. | [INT-72](https://linear.app/integratives-gesamtprojekt/issue/INT-72) |
+| 2.2.1 Zeitbegrenzungen anpassbar (A) | Toasts | bestanden: Was ein Toast sagt, steht auch auf der Seite (neue Zeile, Fokus); der Toast ist nur zusätzlich, vorgelesen über `aria-live` | – |
+| 2.2.2 Pausieren, Stoppen, Ausblenden (A) | Räume, Raumseite, Türanzeige | bestanden mit Begründung (Ausnahme „wesentlich“, im Review bestätigen): Der Status lädt alle 15 s still nach; nichts bewegt sich, nichts wird angesagt, der Fokus bleibt. Der aktuelle Status ist der Zweck der Seiten | – |
+| 2.3.1 Grenzwert von dreimaligem Blitzen (A) | alle | bestanden | – |
+| 2.4.1 Bereiche überspringen (A) | alle Seiten mit Header | bestanden: „Zum Inhalt springen“ ist der erste Tab-Stopp, Enter setzt den Fokus auf `main`, der nächste Tab steht im ersten Feld; Anmeldung und Türanzeige haben keine wiederholten Blöcke | – |
+| 2.4.2 Seite mit Titel (A) | alle | bestanden: „Räume – MCI Raumbuchung“, Raumseite mit Raumname („I-2.01 Konferenz – …“), Türanzeige „Türanzeige I-0.12 Besprechung – …“, Sperr- und Fehlerseiten eigene Titel | – |
+| 2.4.3 Fokusreihenfolge (A) | Räume („Filter zurücksetzen“, „Alle aufklappen“/„Alle zuklappen“) | Mangel → behoben: der Fokus fiel auf `body` (nächster Tab beim Skip-Link) bzw. im Filter-Sheet auf das Sheet | [INT-69](https://linear.app/integratives-gesamtprojekt/issue/INT-69) |
+| 2.4.3 Fokusreihenfolge (A) | alle Seiten mit Toast | Mangel → behoben (siehe 2.1.2) | [INT-70](https://linear.app/integratives-gesamtprojekt/issue/INT-70) |
+| 2.4.3 Fokusreihenfolge (A) | übrige | bestanden: Reihenfolge folgt der Lage (Filterspalte vor der Liste, links vor rechts), Umschalt+Tab genau umgekehrt (auf allen 14 geprüften Ansichten), Sheets und Dialoge geben den Fokus zurück, ein Seitenwechsel setzt ihn auf `main` | – |
+| 2.4.4 Linkzweck im Kontext (A) | alle | bestanden („Zurück zur Raumliste“, Raumkarten mit Raumnamen, „Zu den Räumen“, „Türanzeige öffnen (neuer Tab)“) | – |
+| 2.4.5 Mehrere Wege (AA) | alle | bestanden: Navigation zu allen Bereichen auf jeder Seite; Raumseiten über die Liste, über die Filter (Suche) und per geteiltem Link | – |
+| 2.4.6 Überschriften und Beschriftungen (AA) | alle | bestanden | – |
+| 2.4.7 Fokus sichtbar (AA) | Raumformular, Gebäudeformular, Filter-Sheet, Filterspalte | Mangel → behoben: fokussierte Kästchen und Filter lagen unsichtbar unter Fußzeile oder Fensterrand | [INT-67](https://linear.app/integratives-gesamtprojekt/issue/INT-67) |
+| 2.4.7 Fokus sichtbar (AA) | alle Seiten mit Toast | Mangel → behoben: nach dem Toast Fokus ohne Rahmen, Alt+T ohne sichtbaren Fokus | [INT-70](https://linear.app/integratives-gesamtprojekt/issue/INT-70) |
+| 2.4.7 Fokus sichtbar (AA) | übrige | bestanden: jeder Tab-Stopp mit dem 3-px-Rahmen (Raumkarten um die ganze Karte, Kästchen um die Beschriftung, Rasterzelle, Header und Tab-Leiste nach innen) | – |
+| 2.4.11 Fokus nicht verdeckt (Minimum) (AA) | Raumformular (Desktop und Handy), Filter-Sheet, Filterspalte bei Zoom | Mangel → behoben | [INT-67](https://linear.app/integratives-gesamtprojekt/issue/INT-67) |
+| 2.4.11 Fokus nicht verdeckt (Minimum) (AA) | übrige | bestanden: Header und Tab-Leiste verdecken kein fokussiertes Element (`scroll-padding`), das Raster scrollt die Zelle neben die klebenden Zeilenköpfe | – |
+| 2.5.1 Zeigergesten (A) | Sheets am Handy | bestanden: Wischen schließt, „Schließen“, „Abbrechen“ und Escape ebenso | – |
+| 2.5.2 Zeigerabbruch (A) | alle | bestanden: ausgelöst wird beim Loslassen; das Drücken ist nur optisch | – |
+| 2.5.3 Beschriftung im Namen (A) | alle | bestanden: Namen beginnen mit dem sichtbaren Text oder enthalten ihn („Bearbeiten“ → „MCI I bearbeiten“, „Raum anlegen“ → „Raum anlegen in MCI I, Erdgeschoss“) | – |
+| 2.5.4 Auslösung durch Bewegung (A) | alle | nicht anwendbar | – |
+| 2.5.7 Ziehbewegungen (AA) | Sheets am Handy | bestanden: Ziehen am Griff hat Schaltflächen als Alternative | – |
+| 2.5.8 Zielgröße (Minimum) (AA) | alle | bestanden: alle Ziele mindestens 24 × 24 px (gemessen). Ausnahme: Viertelstunden im Raster mit Maus ab 768 px (8 bis 18 px breit); gleichwertig ist die Liste mit „Buchen“ (44 px) | – |
+| 3.1.1 Sprache der Seite (A) | alle | bestanden (`lang="de"`) | – |
+| 3.1.2 Sprache von Teilen (AA) | alle | bestanden (keine anderssprachigen Passagen) | – |
+| 3.2.1 Bei Fokus (A) | alle | bestanden | – |
+| 3.2.2 Bei Eingabe (A) | Räume (Filter) | bestanden: Filter ändern die Liste sofort, aber nicht den Kontext (Seite und Fokus bleiben); die Statuszeile meldet die Trefferzahl | – |
+| 3.2.3 Konsistente Navigation (AA) | alle | bestanden | – |
+| 3.2.4 Konsistente Erkennung (AA) | alle | bestanden | – |
+| 3.2.6 Konsistente Hilfe (A) | alle | nicht anwendbar (keine Hilfe-Angebote) | – |
+| 3.3.1 Fehlererkennung (A) | Anmelden, Formulare der Verwaltung, Filter, Buchungsdialog | bestanden: Fehler als Text am Feld, `aria-invalid`, Fokus auf das erste Feld mit Fehler | (INT-60) |
+| 3.3.2 Beschriftungen oder Anweisungen (A) | alle Formulare | bestanden | – |
+| 3.3.3 Fehlerempfehlung (AA) | alle Formulare | bestanden (Fehler sagen, was zu tun ist) | – |
+| 3.3.4 Fehlervermeidung (AA) | Verwaltung | bestanden: Rückfrage vor dem Verwerfen, Löschen eines Tags mit Rückfrage, Deaktivieren umkehrbar. Buchen ist noch nicht freigeschaltet: mit INT-24/INT-27 erneut prüfen | (INT-66) |
+| 3.3.7 Redundante Eingabe (A) | alle | nicht anwendbar (keine mehrstufigen Abläufe) | – |
+| 3.3.8 Barrierefreie Authentifizierung (Minimum) (AA) | Anmelden | bestanden: Passwortmanager (`autocomplete`), Einfügen erlaubt, „Passwort anzeigen“ | – |
+| 4.1.2 Name, Rolle, Wert (A) | Sheets ohne Beschreibung (Filter, Raum buchen, Gebäude anlegen) | Mangel → behoben: der Titel stand zusätzlich als Beschreibung da und wurde doppelt angesagt | [INT-73](https://linear.app/integratives-gesamtprojekt/issue/INT-73) |
+| 4.1.2 Name, Rolle, Wert (A) | übrige | bestanden laut Barrierefreiheitsbaum: jedes Bedienelement mit Namen, Zustände als `aria-pressed`, `aria-expanded`, `aria-disabled`, `aria-invalid`, Dialoge mit Namen. Wie es klingt: offen (Screenreader) | – |
+| 4.1.3 Statusmeldungen (AA) | Räume, Raumseite, Anmeldung, Formulare, Türanzeige | bestanden laut Baum: Trefferzahl, „2 Fehler im Formular …“, „Deine Sitzung ist abgelaufen …“, Status der Türanzeige als `status`; 35 s Beobachtung ohne Ansage durch das Nachladen. Wie es klingt: offen | – |
+
+### Ergänzende Prüfungen (Akzeptanzkriterien von INT-46)
+
+| Kriterium | Seite | Ergebnis | Ticket |
+|---|---|---|---|
+| Screenreader NVDA (Windows, Chrome/Firefox) | alle | offen – Prüfung durch Julian ([Checkliste](wcag-screenreader-checkliste.md)) | – |
+| Screenreader VoiceOver (iPhone, Safari) | alle | offen – Prüfung durch Julian ([Checkliste](wcag-screenreader-checkliste.md)) | – |
+| Windows-Kontrastmodus (nur emuliert) | Raumseite, Belegung, Verwaltung (Sheets, Rückfrage) | Mangel → behoben: Sheet und Rückfrage ohne Rand, Strichellinien über jeder Viertelstunde | [INT-71](https://linear.app/integratives-gesamtprojekt/issue/INT-71) |
+| Windows-Kontrastmodus (nur emuliert) | übrige | bestanden: Status über Zeichen und Wort, Fokusrahmen in der Systemfarbe, gewählte Umschalter und Kästchen in den Auswahlfarben, Schraffur bleibt, Türanzeige mit Trennlinie. Ein echtes Kontrastdesign unter Windows ist nicht geprüft | – |
+| 200 % Zoom | alle | siehe 1.4.4, 1.4.10, 2.4.11 | [INT-67](https://linear.app/integratives-gesamtprojekt/issue/INT-67) |
+| Reduzierte Bewegung (emuliert) | Sheets, Dialoge, Schaltflächen | bestanden: Sheet blendet nur ein (kein Transform), gedrückte Schaltfläche ohne Skalierung (Deckkraft 0,85) | – |
+| Tastatur am Handy (390 px, externe Tastatur) | Räume, Filter-Sheet, Raumseite, Buchungsdialog, Verwaltung | Mangel → behoben (Kästchen im Sheet verdeckt, Zurücksetzen im Sheet) | [INT-67](https://linear.app/integratives-gesamtprojekt/issue/INT-67), [INT-69](https://linear.app/integratives-gesamtprojekt/issue/INT-69) |
+
+## Tab-Reihenfolge je Seite (Desktop, 1280 × 800, nach den Behebungen)
+
+| Seite | Tab-Stopps | Reihenfolge |
+|---|---|---|
+| Anmelden | 4 | E-Mail, Passwort, „Passwort anzeigen“, „Anmelden“ |
+| Räume ohne Filter | 21 | Skip-Link, Marke, Navigation (2), „Abmelden“; Filter (Gebäude, Datum, Von, Bis, Sitzplätze, 3 Tags, barrierefrei); Ansicht „Räume“/„Belegung“; „Alle aufklappen“; 4 Gebäude |
+| Räume mit Filter (MCI I, 6 Plätze) | 26 | wie oben, dazu „Filter zurücksetzen“ vor den Filtern, aufgeklappte Stockwerke und Raumkarten |
+| Räume, Belegung | 23 | wie ohne Filter, dann Gebäude der Belegung (4), „Zeitplan“/„Liste“, das Raster als ein Stopp |
+| Raumseite | 16 | Kopf (5), „Zurück zur Raumliste“, „Jetzt buchen“, „Zeit wählen“, „Tag“/„Woche“, „Vorige Woche“, „Heute“ (nicht verfügbar, bleibt erreichbar), „Nächste Woche“, „Zeitplan“/„Liste“, Raster |
+| Meine Buchungen, Statistik, Kein Zugriff, Seite nicht gefunden | 5 bis 7 | Kopf, dazu „Zu den Räumen“ auf den Sperr- und Fehlerseiten |
+| Verwaltung, Gebäude & Räume | 18 | Kopf (7), „Gebäude anlegen“, „Gebäude & Räume“, „Tags“, je Gebäude Zeile und „Bearbeiten“; aufgeklappt je Stockwerk „Raum anlegen“, „Bearbeiten“, Räume, am Ende „Stockwerk anlegen“ |
+| Verwaltung, Tags | 11 | Kopf (7), Unterseiten (2), „Neuer Tag“, „Anlegen“; eigene Tags mit „Umbenennen“, „Löschen“ |
+| Türanzeige | 0 | keine Bedienelemente (Kiosk) |
+
+Am Handy (390 px) steht die Tab-Leiste am Ende der Reihenfolge, „Filter“ öffnet das Sheet; dort:
+Gebäude, Datum, Von, Bis, Sitzplätze, Tags, barrierefrei, „Filter zurücksetzen“, „n Räume
+anzeigen“, „Schließen“ (Fokus beim Öffnen auf „Schließen“, wie bei allen Sheets).
+
+## Hinweise ohne Ticket
+
+- Datums- und Zeitfelder sind die des Browsers. Ihr Format folgt der Sprache von Chrome, nicht der
+  Seite (in der Prüfung englisch: „mm/dd/yyyy“, „AM/PM“); NVDA liest dort z. B. „Month“. Kein Fehler
+  der App; mit deutschem Chrome erneut ansehen.
+- Sheets setzen den Fokus beim Öffnen auf „Schließen“ (erstes Element). Das entspricht dem Muster
+  für modale Dialoge; ob es mit Screenreader stört, prüft die Checkliste.
+- Die Überschriften der Stockwerke in der Verwaltung trennen mit „·“ („Erdgeschoss · Ebene 0 ·
+  2 Räume“). Ob NVDA das als „Mittelpunkt“ vorliest, prüft die Checkliste; wenn ja, Kommas nehmen.
+- Bekannt aus früheren Prüfungen (Notiz bei INT-46 in `TASKS.md`): Der Header ist bei 320 px innen
+  8 px zu eng (ohne seitliches Scrollen); Zeitfelder der Öffnungszeiten schneiden „07:00 AM“ im
+  12-Stunden-Format ab.
+
+## Wiederholen
+
+Die Prüfskripte lagen außerhalb des Repos (Playwright gegen `npm run dev` und den Ersatz der API).
+Im Repo bleiben die Regressionstests: `npm run e2e` mit `e2e/keyboard.spec.ts`,
+`e2e/forced-colors.spec.ts` und `e2e/a11y.spec.ts` (axe). Vor der Abschlusspräsentation erneut
+prüfen, sobald Buchen, Check-in, Meine Buchungen und Statistik Inhalte haben.

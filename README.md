@@ -9,7 +9,7 @@ Scope, Entscheidungen und Technik stehen in [CLAUDE.md](CLAUDE.md).
 |---|---|
 | `backend/` | Spring Boot (Java 21, Maven), REST-API unter `/api/v1` |
 | `frontend/` | React + TypeScript + Vite, PWA |
-| `docs/` | Analyse, ADRs (`docs/adr/`), Bericht und Manual |
+| `docs/` | Analyse, ADRs (`docs/adr/`), Bericht und Manual; WCAG-Prüfprotokoll (`docs/wcag-pruefung.md`), Checkliste für Screenreader und Demo „Bedienung ohne Maus“ |
 | `.github/workflows/` | Spiegel Gitea → GitHub (für die Linear-Anbindung), E2E-Tests gegen Docker Compose (von Hand, vorerst auch bei Push auf Branches von INT-45) |
 | `.env.example` | alle Umgebungsvariablen mit Erklärung |
 | `CLAUDE.md` | Projektkontext, einzige Quelle der Wahrheit |
