@@ -1335,7 +1335,7 @@ und Installation als PWA in einem echten Browser.
 
 ## 2026-10-16 · Julian · INT-46 (offene Mängel aus den Prüfungen)
 
-**Dauer:** ca. x h · **Branch:** aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit · **Commits/PR:** ein Commit je Bug („Fixes INT-59: …“ usw.), noch kein PR
+**Dauer:** ca. 1,75 h · **Branch:** aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit · **Commits/PR:** ein Commit je Bug („Fixes INT-59: …“ usw.), noch kein PR
 **KI:** Claude Code (Opus 5.5)
 
 **Ziel:** Die Mängel, die frühere Prüfungen (INT-17, INT-18, INT-21, INT-22, INT-23, INT-43, INT-45, INT-56, INT-57) gefunden und offen gelassen hatten, im Gesamtstand nachprüfen und beheben; jeder als eigenes Bug-Issue in Linear mit eigenem Commit.
@@ -1365,9 +1365,11 @@ und Installation als PWA in einem echten Browser.
 
 **KI-Einsatz:**
 - Wofür: Nachprüfung der Mängel im Code, Umsetzung, Tests, Gegenproben, Doku, Bug-Issues in Linear.
-- Selbst geprüft/angepasst: Jeder neue Test zuerst gegen den alten Stand (scheitert), dann gegen den neuen (grün).
+- Selbst geprüft/angepasst: Jeder neue Test zuerst gegen den alten Stand (scheitert), dann gegen den neuen (grün). Zwei Gegenproben deckten schwache Tests auf und wurden nachgeschärft (Teilstring-Vergleich der Adresse; Zurück erst nach dem Rendern geprüft). Die Linear-Issues INT-59 bis INT-66 beschreiben Fundort, WCAG-Kriterium, Schritte, Ursache und Behebung.
 
-**Getestet:** Je Commit `npm run lint`, `npx tsc -b`, `npm test`, `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Dateien, E2E gegen den Ersatz der API mit Chrome (27 grün, 3 `fixme`). Nicht getestet: echtes Backend und Docker-Stack, echte Handys, Safari/iOS, Firefox, Screenreader.
+**Getestet:** Vor jedem Commit `npm run lint`, `npx tsc -b`, `npm test` (zuletzt 1244 grün in 78 Dateien, 622 je Zone), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Dateien und E2E gegen den Ersatz der API mit Chrome (zuletzt 30 grün, 3 `fixme`; neu `long-names.spec.ts` und `timeline-phone.spec.ts`). Jeder neue Test gegen den alten Stand (scheitert) und den neuen (grün). Backend mit JDK 21: `DisplayServiceTest` (8) und `DisplaySecurityTest` (5) grün. Sichtprüfungen per Playwright (Chrome): Fokus beim Anmelden mit verzögerter Antwort, lange Namen bei 320/375/768 px, Landmarken je Seite, Rückweg im Verlauf mit BrowserRouter, Rückfrage beim Verwerfen. Nicht getestet: echtes Backend und Docker-Stack (auch nicht die Testcontainers-Tests nach der Änderung an `RoomService`, `TimelineService`, `DisplayService`), Screenreader (Fehleransagen, `ErrorSummary`, Rückfrage), echte Handys (Wischen mit Rückfrage, Touch-Scrollen im Raster), Safari/iOS und Firefox, eine echte Kette von Buchungen an der Türanzeige im Browser.
 
 **Nächste Schritte:**
-- Julian: Änderungen gegenlesen.
+- Julian: die acht Commits gegenlesen, besonders die Annahmen oben (Hook statt `useTransitions={false}`, ruhige Fehleransagen, Kette an der Türanzeige im Frontend) und die neue Rückfrage in der Verwaltung; mit Docker `./mvnw verify` laufen lassen.
+- Beobachtet, nicht behoben (Notiz bei INT-46): zeitweises Zeitlimit im E2E-Test „Raumseite mit Buchungsdialog“ (2 von rund 8 vollen Läufen), abgeschnittene Zeitfelder der Öffnungszeiten bei 12-Stunden-Format, Header bei 320 px innen 8 px zu eng.
+- INT-46 weiter: der eigentliche Durchgang mit Tastatur, NVDA/VoiceOver, 200 % Zoom und Kontrastmodus; Prüfprotokoll `docs/wcag-pruefung.md`.
