@@ -28,7 +28,7 @@ export const emptyFilters: RoomFilters = {
   accessible: false,
 };
 
-/** Höchste Seitengröße der API; die Liste lädt alles in einer Seite (siehe TASKS.md, INT-21). */
+/** Höchste Seitengröße der API; mehr Treffer lädt `fetchRooms` Seite für Seite nach. */
 export const PAGE_SIZE = 100;
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;

@@ -83,9 +83,33 @@ export interface RoomPage {
   totalPages: number;
 }
 
-/** Raumsuche; `query` sind die Parameter der API (siehe `toApiQuery`). */
-export function fetchRooms(query: string): Promise<RoomPage> {
-  return apiFetch<RoomPage>(`/rooms?${query}`);
+/** Mehr Seiten lädt die Liste nicht nach (bei 100 je Seite 2000 Räume); der Rest wäre ein Fehler. */
+const MAX_PAGES = 20;
+
+/**
+ * Raumsuche über alle Seiten; `query` sind die Parameter der API (siehe `toApiQuery`). Die Liste
+ * ordnet nach Gebäude und Stockwerk und zählt je Gruppe: Mit nur der ersten Seite (höchstens 100)
+ * stimmten die Zahlen nicht, und die Räume dahinter waren auch mit Filtern nicht erreichbar (Bug
+ * INT-82). Die API sortiert stabil (zuletzt nach Name und ID), die Seiten passen also aneinander;
+ * kommt ein Raum durch eine Änderung zwischen zwei Abrufen doppelt, zählt er einmal.
+ */
+export async function fetchRooms(query: string): Promise<RoomPage> {
+  const first = await apiFetch<RoomPage>(`/rooms?${query}`);
+  const pages = Math.min(first.totalPages, MAX_PAGES);
+  if (pages <= 1) return first;
+  const rest = await Promise.all(
+    Array.from({ length: pages - 1 }, (_, index) => {
+      const params = new URLSearchParams(query);
+      params.set('page', String(index + 1));
+      return apiFetch<RoomPage>(`/rooms?${params}`);
+    }),
+  );
+  const byId = new Map<number, Room>();
+  for (const room of [first, ...rest].flatMap((page) => page.content)) {
+    if (!byId.has(room.id)) byId.set(room.id, room);
+  }
+  const content = [...byId.values()];
+  return { ...first, content, page: 0, size: content.length, totalPages: 1 };
 }
 
 /** Ein Raum mit allen Angaben (`GET /rooms/{id}`), für die Raumdetails. */

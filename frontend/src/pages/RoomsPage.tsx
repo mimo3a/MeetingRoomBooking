@@ -380,12 +380,6 @@ export function RoomsPage() {
                   defaultExpanded={isFiltering(filters)}
                 />
               </div>
-              {total > page.content.length && (
-                <p className="mt-4 text-sm text-ink-2">
-                  Die Liste zeigt die ersten {page.content.length} von {total} Räumen. Grenze die
-                  Suche mit den Filtern ein.
-                </p>
-              )}
             </>
           )}
         </div>
