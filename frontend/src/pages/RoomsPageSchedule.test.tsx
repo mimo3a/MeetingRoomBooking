@@ -69,7 +69,8 @@ describe('RoomsPage, Belegung', () => {
     const views = within(screen.getByRole('group', { name: 'Ansicht' }));
     expect(views.getByRole('button', { name: 'Räume' })).toHaveAttribute('aria-pressed', 'true');
     expect(await screen.findByRole('button', { name: 'Alle aufklappen' })).toBeInTheDocument();
-    expect(timelineRequests(fetchMock)).toHaveLength(0);
+    // Die Liste lädt nur die Tagesbelegung je Gebäude (Zeit zum Status), den Zeitplan nicht
+    expect(timelineRequests(fetchMock).every((url) => url.includes('/buildings/'))).toBe(true);
 
     await user.click(views.getByRole('button', { name: 'Belegung' }));
 
@@ -78,7 +79,12 @@ describe('RoomsPage, Belegung', () => {
       await screen.findByRole('grid', { name: 'Zeitplan MCI I, Mittwoch, 14. Oktober' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'MCI I' })).toBeInTheDocument();
-    expect(timelineRequests(fetchMock).at(-1)).toContain('/buildings/1/timeline?date=2026-10-14');
+    // Die Liste lädt die Gebäude auch; die Belegung teilt sich deren Abfrage (gleicher Schlüssel)
+    expect(
+      timelineRequests(fetchMock).some((url) =>
+        url.includes('/buildings/1/timeline?date=2026-10-14'),
+      ),
+    ).toBe(true);
     expect(screen.queryByRole('button', { name: 'Alle aufklappen' })).not.toBeInTheDocument();
     expect(
       screen.getAllByRole('rowheader').map((header) => header.getAttribute('aria-label')),

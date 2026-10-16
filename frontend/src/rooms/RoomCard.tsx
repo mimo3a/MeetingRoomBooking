@@ -2,17 +2,17 @@ import { Accessibility, Footprints, Users } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import type { Room } from '@/api/rooms';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { StatusBadge } from '@/components/ui/StatusBadge';
 import { floorLabel, walkShortLabel } from '@/rooms/roomFacts';
 import type { RoomsListState } from '@/rooms/roomFilters';
-import { availabilityText } from '@/rooms/roomTime';
+import { ListStatusBadge } from '@/rooms/ListStatusBadge';
+import type { ListStatus } from '@/rooms/roomStatus';
 
 /**
  * Ein Raum in der Liste. Die ganze Karte ist ein Ziel: der Link im Namen spannt sich über die
- * Fläche, der Fokusring liegt um die Karte. Status immer als Badge mit Icon und Text, darunter die
- * Zeit, bis zu der das gilt.
+ * Fläche, der Fokusring liegt um die Karte. Status immer als Badge mit Zeichen, Wort und der Zeit,
+ * bis zu der er gilt (`listStatus`).
  */
-export function RoomCard({ room }: { room: Room }) {
+export function RoomCard({ room, status }: { room: Room; status: ListStatus }) {
   const headingId = `room-${room.id}`;
   // Die Filter reisen mit: „Zurück zur Raumliste“ auf der Raumseite stellt sie wieder her
   const listState: RoomsListState = { roomsSearch: useLocation().search };
@@ -37,10 +37,8 @@ export function RoomCard({ room }: { room: Room }) {
             {room.buildingName}, {floorLabel(room.floorLevel, room.floorName)}
           </p>
         </div>
-        <StatusBadge status={room.status} className="shrink-0" />
+        <ListStatusBadge status={status} className="shrink-0" />
       </div>
-
-      <p className="tnum text-lg font-medium text-ink">{availabilityText(room)}</p>
 
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-2">
         <li className="flex items-center gap-1.5">

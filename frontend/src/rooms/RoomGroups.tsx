@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
 import { RoomCard } from '@/rooms/RoomCard';
 import { floorLabel, roomCountLabel } from '@/rooms/roomFacts';
+import type { ListStatus } from '@/rooms/roomStatus';
 
 interface FloorGroup {
   id: number;
@@ -25,7 +26,7 @@ interface BuildingGroup {
  * Ordnet die Treffer nach Gebäude (alphabetisch) und Stockwerk (von unten nach oben). Innerhalb
  * eines Stockwerks bleibt die Reihenfolge der API (Gehzeit).
  */
-function groupRooms(rooms: Room[]): BuildingGroup[] {
+function groupRooms(rooms: Room[], statuses: ReadonlyMap<number, ListStatus>): BuildingGroup[] {
   const buildings = new Map<number, BuildingGroup>();
   for (const room of rooms) {
     let building = buildings.get(room.buildingId);
@@ -51,13 +52,18 @@ function groupRooms(rooms: Room[]): BuildingGroup[] {
     }
     floor.rooms.push(room);
     building.roomCount += 1;
-    if (room.status === 'FREE') building.freeCount += 1;
+    if (statusOf(room, statuses).kind === 'FREE') building.freeCount += 1;
   }
   const groups = [...buildings.values()].sort((a, b) => a.name.localeCompare(b.name, 'de'));
   for (const building of groups) {
     building.floors.sort((a, b) => a.level - b.level);
   }
   return groups;
+}
+
+/** Status aus der Liste der Seite; fehlt er, der des Servers ohne Zeit. */
+function statusOf(room: Room, statuses: ReadonlyMap<number, ListStatus>): ListStatus {
+  return statuses.get(room.id) ?? { kind: room.status, detail: null };
 }
 
 const buildingKey = (id: number) => `building-${id}`;
@@ -133,9 +139,12 @@ function Panel({
  */
 export function RoomGroups({
   rooms,
+  statuses,
   defaultExpanded = false,
 }: {
   rooms: Room[];
+  /** Status je Raum wie auf Raumseite und Türanzeige (`listStatus`), mit Zeit und „geschlossen“. */
+  statuses: ReadonlyMap<number, ListStatus>;
   defaultExpanded?: boolean;
 }) {
   // Grundzustand für alle Bereiche plus Ausnahmen, die jemand einzeln umgeschaltet hat. So sind
@@ -145,7 +154,7 @@ export function RoomGroups({
     toggled: new Set(),
   });
   const isOpen = (key: string) => state.allOpen !== state.toggled.has(key);
-  const groups = groupRooms(rooms);
+  const groups = groupRooms(rooms, statuses);
   const allKeys = groups.flatMap((building) => [
     buildingKey(building.id),
     ...building.floors.map((floor) => floorKey(floor.id)),
@@ -233,7 +242,7 @@ export function RoomGroups({
                     >
                       {floor.rooms.map((room) => (
                         <li key={room.id}>
-                          <RoomCard room={room} />
+                          <RoomCard room={room} status={statusOf(room, statuses)} />
                         </li>
                       ))}
                     </ul>

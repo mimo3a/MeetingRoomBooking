@@ -49,7 +49,9 @@ export interface Room {
   accessible: boolean;
   walkMinutes: number;
   tags: Tag[];
-  /** Aktueller, vom Backend berechneter Status. */
+  /** Abweichende Öffnungszeiten des Raums je Wochentag; für alle übrigen Tage gilt das Gebäude. */
+  openingHours: OpeningHours[];
+  /** Aktueller, vom Backend berechneter Status (nur aus Buchungen, ohne Öffnungszeiten). */
   status: RoomStatus;
   /** Nächste Buchung, die nach jetzt beginnt (UTC); fehlt, wenn keine ansteht. */
   nextBooking?: { start: string; end: string };
@@ -72,8 +74,6 @@ export interface RoomDetails extends Room {
   /** Freitext zum Schlüssel, z. B. wo die Box hängt; nie der Code selbst. */
   keyPickupInfo?: string | null;
   active: boolean;
-  /** Abweichende Öffnungszeiten des Raums je Wochentag; für alle übrigen Tage gilt das Gebäude. */
-  openingHours: OpeningHours[];
 }
 
 export interface RoomPage {

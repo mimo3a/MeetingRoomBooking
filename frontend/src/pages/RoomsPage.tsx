@@ -1,7 +1,8 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
 import { CloudOff, SearchX, SlidersHorizontal } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { fetchBuildings, fetchRooms, fetchTags } from '@/api/rooms';
+import { fetchBuildings, fetchRooms, fetchTags, type Building, type RoomPage } from '@/api/rooms';
+import { fetchBuildingTimeline } from '@/api/timeline';
 import { Clock } from '@/components/Clock';
 import { PageTitle, Today } from '@/components/PageTitle';
 import { Button } from '@/components/ui/Button';
@@ -12,7 +13,8 @@ import { ToggleButton } from '@/components/ui/ToggleButton';
 import { cn } from '@/lib/cn';
 import { useLatestSearchParams } from '@/lib/useLatestSearchParams';
 import { useMediaQuery } from '@/lib/useMediaQuery';
-import { isoDate } from '@/lib/zone';
+import { useMinuteClock } from '@/lib/useMinuteClock';
+import { isoDate, isSameDay, parseIsoDate } from '@/lib/zone';
 import { RoomCardSkeleton } from '@/rooms/RoomCard';
 import { roomCountLabel } from '@/rooms/roomFacts';
 import { RoomFilterForm } from '@/rooms/RoomFilterForm';
@@ -26,8 +28,12 @@ import {
   toApiQuery,
   toSearchParams,
   type RoomFilters,
+  type TimeWindow,
 } from '@/rooms/roomFilters';
+import { listStatus, openDuring, roomWeek, type ListStatus } from '@/rooms/roomStatus';
 import { formatDay, formatTime } from '@/rooms/roomTime';
+import { buildingRows } from '@/timeline/fromApi';
+import type { TimelineRowInput } from '@/timeline/slots';
 
 /** Raumstatus alle 15 s neu laden (CLAUDE.md: Polling 10–30 s), zusätzlich bei Fenster-Fokus. */
 const POLL_INTERVAL_MS = 15_000;
@@ -53,6 +59,24 @@ function paramsFor(filters: RoomFilters, view: RoomsView): URLSearchParams {
   return params;
 }
 
+/**
+ * Treffer einer Suche mit Zeitfenster ohne die Räume, die in dem Fenster geschlossen sind. Die API
+ * prüft bis INT-24 nur Buchungen und meldet auch geschlossene Räume als frei (Sonntag, 23 Uhr).
+ * Solange die Gebäude mit ihren Öffnungszeiten fehlen, bleibt die Antwort, wie sie ist.
+ */
+function openInWindow(
+  data: RoomPage | undefined,
+  buildings: Building[] | undefined,
+  span: TimeWindow,
+): RoomPage | undefined {
+  if (!data || span.kind !== 'valid' || !buildings) return data;
+  const content = data.content.filter((room) => {
+    const week = roomWeek(room, buildings);
+    return !week || openDuring(week, span.from, span.to);
+  });
+  return { ...data, content, totalElements: content.length };
+}
+
 /** Eine Filteränderung, gerechnet auf dem zuletzt gesetzten Stand (siehe `useLatestSearchParams`). */
 type FiltersUpdate = (current: RoomFilters) => RoomFilters;
 
@@ -71,6 +95,7 @@ export function RoomsPage() {
   const isDesktop = useMediaQuery('(min-width: 768px)');
   const [sheetOpen, setSheetOpen] = useState(false);
 
+  const now = useMinuteClock();
   const apiQuery = toApiQuery(filters);
   const rooms = useQuery({
     queryKey: ['rooms', apiQuery],
@@ -127,8 +152,50 @@ export function RoomsPage() {
     (firstFilterField.current ?? filterButton.current)?.focus();
   });
   const window = timeWindow(filters);
-  const page = rooms.data;
+  const page = useMemo(
+    () => openInWindow(rooms.data, buildings.data, timeWindow(filters)),
+    [rooms.data, buildings.data, filters],
+  );
   const total = page?.totalElements ?? 0;
+
+  // Belegung des Listentags je Gebäude: liefert die Zeit zum Status (bis wann frei oder belegt).
+  // Dieselben Abfragen wie die Belegung (gleicher Schlüssel), sie teilen sich den Cache.
+  const listDate = filters.date || isoDate(now);
+  const listBuildingIds = useMemo(
+    () => [...new Set((page?.content ?? []).map((room) => room.buildingId))].sort((a, b) => a - b),
+    [page],
+  );
+  const timelines = useQueries({
+    queries: listBuildingIds.map((buildingId) => ({
+      queryKey: ['timeline', 'building', buildingId, listDate],
+      queryFn: () => fetchBuildingTimeline(buildingId, listDate),
+      enabled: view === 'list',
+      refetchInterval: POLL_INTERVAL_MS,
+      refetchOnWindowFocus: 'always' as const,
+    })),
+    // Bleibt dasselbe Feld, solange sich keine Antwort ändert
+    combine: (results) => results.map((result) => result.data),
+  });
+  const showsToday = isSameDay(parseIsoDate(listDate), now);
+  const statuses = useMemo(() => {
+    const todayRows = new Map<number, TimelineRowInput>();
+    if (showsToday) {
+      for (const timeline of timelines) {
+        if (!timeline) continue;
+        for (const row of buildingRows(timeline, listDate)) {
+          todayRows.set(Number(row.id), row);
+        }
+      }
+    }
+    const result = new Map<number, ListStatus>();
+    for (const room of page?.content ?? []) {
+      result.set(
+        room.id,
+        listStatus(room, roomWeek(room, buildings.data), todayRows.get(room.id), now),
+      );
+    }
+    return result;
+  }, [page, buildings.data, now, showsToday, listDate, timelines]);
 
   // Belegung: ein Gebäude auf einmal, das aus dem Filter oder sonst das erste nach Namen
   const sortedBuildings = useMemo(
@@ -377,6 +444,7 @@ export function RoomsPage() {
                   // Neuer Filter = neue Liste: mit Filter alles aufgeklappt, ohne Filter alles zu
                   key={apiQuery}
                   rooms={page.content}
+                  statuses={statuses}
                   defaultExpanded={isFiltering(filters)}
                 />
               </div>

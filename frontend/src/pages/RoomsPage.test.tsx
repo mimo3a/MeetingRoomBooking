@@ -49,6 +49,8 @@ describe('RoomsPage', () => {
   let fetchMock: ReturnType<typeof installFakeApi>;
 
   beforeEach(() => {
+    // Mittwoch, 10:42 in Wien: Status und Öffnungszeiten hängen an der Uhr (Werktag, geöffnet)
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: viennaTime(2026, 10, 14, 10, 42) });
     fetchMock = installFakeApi();
     setViewport(true);
   });
@@ -90,6 +92,45 @@ describe('RoomsPage', () => {
       within(screen.getByRole('article', { name: 'IV-0.01 Altbau Salon' })).getByText('Reserviert'),
     ).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('3 Räume');
+  });
+
+  it('nennt wie Raumseite und Türanzeige, bis wann ein Raum belegt, reserviert oder frei ist', async () => {
+    renderAt('/');
+    await expandAll();
+
+    // Die Zeit kommt aus der Belegung von heute (Timeline des Gebäudes), nicht aus der nächsten
+    // Buchung: „Nächste Buchung ab 13:00“ sagte bei einem belegten Raum nicht, bis wann
+    const busy = await screen.findByRole('article', { name: 'I-2.01 Konferenz' });
+    await waitFor(() => expect(within(busy).getByText('bis 12:00')).toBeInTheDocument());
+    expect(within(busy).getByText('Belegt')).toBeInTheDocument();
+    expect(within(busy).queryByText(/Nächste Buchung/)).not.toBeInTheDocument();
+    const reserved = screen.getByRole('article', { name: 'IV-0.01 Altbau Salon' });
+    expect(within(reserved).getByText('bis 11:30')).toBeInTheDocument();
+    const free = screen.getByRole('article', { name: 'I-1.04 Meeting' });
+    expect(within(free).getByText('bis 13:00')).toBeInTheDocument();
+  });
+
+  it('zeigt einen Raum außerhalb der Öffnungszeit als geschlossen, nicht als frei', async () => {
+    // Sonntag: die Gebäude haben keine Öffnungszeit, der Server sagt trotzdem „frei“
+    vi.setSystemTime(viennaTime(2026, 10, 18, 11, 0));
+    renderAt('/');
+    await expandAll();
+
+    const card = await screen.findByRole('article', { name: 'I-1.04 Meeting' });
+    await waitFor(() => expect(within(card).getByText('Geschlossen')).toBeInTheDocument());
+    expect(within(card).queryByText('Frei')).not.toBeInTheDocument();
+    expect(within(card).getByText('öffnet morgen um 07:00')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'MCI I 2 Räume, 0 frei' })).toBeInTheDocument();
+  });
+
+  it('lässt bei einer Suche mit Zeitfenster Räume weg, die in dem Fenster geschlossen sind', async () => {
+    // Samstag 17 bis 19 Uhr: die Gebäude schließen um 18 Uhr, die Suche prüft nur Buchungen
+    renderAt('/?datum=2026-10-17&von=17:00&bis=19:00');
+
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('Keine Räume gefunden'),
+    );
+    expect(screen.queryByRole('link', { name: 'I-1.04 Meeting' })).not.toBeInTheDocument();
   });
 
   it('macht jede Karte über einen Link erreichbar', async () => {

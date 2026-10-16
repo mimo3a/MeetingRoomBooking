@@ -14,6 +14,7 @@ function room(id: number): Room {
     accessible: true,
     walkMinutes: 2,
     tags: [],
+    openingHours: [],
     status: 'FREE',
   };
 }
