@@ -1,7 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { CloudOff, SearchX, SlidersHorizontal } from 'lucide-react';
 import { lazy, Suspense, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { fetchBuildings, fetchRooms, fetchTags } from '@/api/rooms';
 import { Clock } from '@/components/Clock';
 import { PageTitle, Today } from '@/components/PageTitle';
@@ -11,6 +10,7 @@ import { Sheet } from '@/components/ui/Sheet';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ToggleButton } from '@/components/ui/ToggleButton';
 import { cn } from '@/lib/cn';
+import { useLatestSearchParams } from '@/lib/useLatestSearchParams';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { isoDate } from '@/lib/zone';
 import { RoomCardSkeleton } from '@/rooms/RoomCard';
@@ -42,6 +42,19 @@ const BuildingSchedule = lazy(() =>
 const VIEW_PARAM = 'ansicht';
 type RoomsView = 'list' | 'schedule';
 
+function viewOf(params: URLSearchParams): RoomsView {
+  return params.get(VIEW_PARAM) === 'belegung' ? 'schedule' : 'list';
+}
+
+function paramsFor(filters: RoomFilters, view: RoomsView): URLSearchParams {
+  const params = toSearchParams(filters);
+  if (view === 'schedule') params.set(VIEW_PARAM, 'belegung');
+  return params;
+}
+
+/** Eine Filteränderung, gerechnet auf dem zuletzt gesetzten Stand (siehe `useLatestSearchParams`). */
+type FiltersUpdate = (current: RoomFilters) => RoomFilters;
+
 function countLabel(count: number): string {
   return count === 1 ? '1 Raum' : `${count} Räume`;
 }
@@ -55,9 +68,9 @@ function countLabel(count: number): string {
  * Timeline darunter, sonst stünden zweimal „Liste“ und „Zeitplan“ übereinander.
  */
 export function RoomsPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, updateSearchParams] = useLatestSearchParams();
   const filters = useMemo(() => parseFilters(searchParams), [searchParams]);
-  const view: RoomsView = searchParams.get(VIEW_PARAM) === 'belegung' ? 'schedule' : 'list';
+  const view = viewOf(searchParams);
   const isDesktop = useMediaQuery('(min-width: 768px)');
   const [sheetOpen, setSheetOpen] = useState(false);
 
@@ -81,21 +94,20 @@ export function RoomsPage() {
     staleTime: MASTER_DATA_STALE_MS,
   });
 
-  function paramsFor(nextFilters: RoomFilters, nextView: RoomsView): URLSearchParams {
-    const params = toSearchParams(nextFilters);
-    if (nextView === 'schedule') params.set(VIEW_PARAM, 'belegung');
-    return params;
-  }
-
-  function setFilters(next: RoomFilters) {
+  // Jede Änderung baut auf dem zuletzt gesetzten Stand auf, nicht auf `filters` dieses Renders:
+  // sonst überschreibt die zweite von zwei schnellen Änderungen die erste
+  function setFilters(update: FiltersUpdate) {
     // replace: Tippen in einem Feld soll nicht für jede Ziffer einen Verlaufseintrag erzeugen
-    setSearchParams(paramsFor(next, view), { replace: true });
+    updateSearchParams((current) => paramsFor(update(parseFilters(current)), viewOf(current)), {
+      replace: true,
+    });
   }
 
   function setView(next: RoomsView) {
-    if (next === view) return;
     // Ohne replace: Zurück im Browser führt zur vorigen Ansicht
-    setSearchParams(paramsFor(filters, next));
+    updateSearchParams((current) =>
+      viewOf(current) === next ? null : paramsFor(parseFilters(current), next),
+    );
   }
 
   const activeCount = activeFilterCount(filters);
@@ -153,7 +165,7 @@ export function RoomsPage() {
     />
   );
   const resetButton = activeCount > 0 && (
-    <Button variant="ghost" size="sm" onClick={() => setFilters(emptyFilters)}>
+    <Button variant="ghost" size="sm" onClick={() => setFilters(() => emptyFilters)}>
       Filter zurücksetzen
     </Button>
   );
@@ -228,7 +240,9 @@ export function RoomsPage() {
                   <ToggleButton
                     key={building.id}
                     pressed={building.id === scheduleBuilding?.id}
-                    onClick={() => setFilters({ ...filters, buildingId: building.id })}
+                    onClick={() =>
+                      setFilters((current) => ({ ...current, buildingId: building.id }))
+                    }
                   >
                     {building.name}
                   </ToggleButton>
@@ -317,7 +331,7 @@ export function RoomsPage() {
               }
               action={
                 activeCount > 0 && (
-                  <Button variant="secondary" onClick={() => setFilters(emptyFilters)}>
+                  <Button variant="secondary" onClick={() => setFilters(() => emptyFilters)}>
                     Filter zurücksetzen
                   </Button>
                 )

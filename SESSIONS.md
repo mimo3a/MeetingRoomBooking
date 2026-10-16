@@ -1330,3 +1330,32 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Julian: Änderungen gegenlesen, besonders die ESLint-Sperre (gilt für alle im Team) und die Vitest-Laufzeit (rund 65 s statt 40 s).
 - INT-46 weiter: Tastatur, Screenreader, 200 % Zoom, Kontrastmodus; Prüfprotokoll `docs/wcag-pruefung.md`.
+
+---
+
+## 2026-10-16 · Julian · INT-46 (offene Mängel aus den Prüfungen)
+
+**Dauer:** ca. x h · **Branch:** aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit · **Commits/PR:** ein Commit je Bug („Fixes INT-59: …“ usw.), noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Mängel, die frühere Prüfungen (INT-17, INT-18, INT-21, INT-22, INT-23, INT-43, INT-45, INT-56, INT-57) gefunden und offen gelassen hatten, im Gesamtstand nachprüfen und beheben; jeder als eigenes Bug-Issue in Linear mit eigenem Commit.
+
+**Gemacht:**
+- Vorher: E2E gegen den lokalen Ersatz der API (Port 8195) und Vite (Port 5195) mit dem installierten Chrome: 27 grün, 3 `fixme`. Linear: außer INT-58 kein Issue mit „Bug:“ im Team.
+- Bug INT-59 (schnelle Filteränderungen überschreiben sich): neu `lib/useLatestSearchParams.ts`, `RoomsPage` und `RoomFilterForm` melden Änderungen als Funktion des aktuellen Stands; 2 neue Tests in `RoomsPage.test.tsx`.
+
+**Entscheidungen:**
+- Annahmen der KI, im Review bestätigen: Statt `<BrowserRouter useTransitions={false}>` (gilt für die ganze App, ändert das Laden der nachgeladenen Seiten) ein eigener Hook nur für die Raumliste. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- `setSearchParams((prev) => …)` ist in react-router 7.18 keine echte Funktionsform wie bei `useState`: `prev` ist der Stand des letzten Renders. Darum hilft sie gegen den Fehler nicht.
+- `toHaveTextContent('…')` vergleicht nur Teilstrings; für die Adresse im Test braucht es einen genauen Vergleich, sonst ist die Gegenprobe wirkungslos.
+
+**KI-Einsatz:**
+- Wofür: Nachprüfung der Mängel im Code, Umsetzung, Tests, Gegenproben, Doku, Bug-Issues in Linear.
+- Selbst geprüft/angepasst: Jeder neue Test zuerst gegen den alten Stand (scheitert), dann gegen den neuen (grün).
+
+**Getestet:** Je Commit `npm run lint`, `npx tsc -b`, `npm test`, `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Dateien, E2E gegen den Ersatz der API mit Chrome (27 grün, 3 `fixme`). Nicht getestet: echtes Backend und Docker-Stack, echte Handys, Safari/iOS, Firefox, Screenreader.
+
+**Nächste Schritte:**
+- Julian: Änderungen gegenlesen.

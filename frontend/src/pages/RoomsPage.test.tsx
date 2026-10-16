@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { RoomsPage } from '@/pages/RoomsPage';
 import { installFakeApi } from '@/test/fakeApi';
 import { viennaTime } from '@/lib/zone';
@@ -140,6 +140,63 @@ describe('RoomsPage', () => {
       expect(screen.queryByRole('article', { name: 'I-1.04 Meeting' })).not.toBeInTheDocument(),
     );
     expect(screen.getByRole('article', { name: 'I-2.01 Konferenz' })).toBeInTheDocument();
+  });
+
+  it('behält alle Filter, die direkt hintereinander geändert werden, bevor die Seite neu zeichnet', async () => {
+    renderAt('/?plaetze=4');
+    await expandAll();
+    const whiteboard = await screen.findByRole('checkbox', { name: 'Whiteboard' });
+    const beamer = screen.getByRole('checkbox', { name: 'Beamer' });
+    const accessible = screen.getByRole('checkbox', { name: 'Nur barrierefreie Räume' });
+    const building = screen.getByLabelText('Gebäude');
+
+    // Ein act für alle vier: der Router übernimmt die Adresse als Transition, React zeichnet also
+    // erst danach neu. Jede Änderung muss auf der vorigen aufbauen, nicht auf dem letzten Render.
+    act(() => {
+      fireEvent.click(whiteboard);
+      fireEvent.click(beamer);
+      fireEvent.change(building, { target: { value: '1' } });
+      fireEvent.click(accessible);
+    });
+
+    expect(decodeURIComponent(screen.getByTestId('search').textContent ?? '')).toBe(
+      '?gebaeude=1&plaetze=4&tags=1,3&barrierefrei=1',
+    );
+  });
+
+  it('nimmt nach Zurück im Browser den Stand der Adresse, nicht die zuletzt gesetzten Filter', async () => {
+    const user = userEvent.setup();
+    function GoBack() {
+      const navigate = useNavigate();
+      return (
+        <button type="button" onClick={() => navigate(-1)}>
+          Verlauf zurück
+        </button>
+      );
+    }
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/?plaetze=4']}>
+          <RoomsPage />
+          <LocationProbe />
+          <GoBack />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    // Ansicht wechseln legt einen Verlaufseintrag an, Filter ersetzen ihn
+    await user.click(await screen.findByRole('button', { name: 'Belegung' }));
+    const whiteboard = await screen.findByRole('checkbox', { name: 'Whiteboard' });
+
+    // Zurück, bevor React den Filter gezeigt hat: der gemerkte Stand darf danach nicht mehr gelten
+    act(() => {
+      fireEvent.click(whiteboard);
+      fireEvent.click(screen.getByRole('button', { name: 'Verlauf zurück' }));
+    });
+    expect(screen.getByTestId('search').textContent).toBe('?plaetze=4');
+    await user.click(screen.getByRole('checkbox', { name: 'Beamer' }));
+    expect(screen.getByTestId('search').textContent).toBe('?plaetze=4&tags=1');
   });
 
   it('zeigt einen Fehler am Feld, wenn das Ende vor dem Beginn liegt, und filtert dann nicht nach Zeit', async () => {

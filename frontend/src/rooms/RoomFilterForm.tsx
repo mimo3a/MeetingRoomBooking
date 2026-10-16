@@ -8,7 +8,8 @@ import { oneHourLater, timeWindow, type RoomFilters } from '@/rooms/roomFilters'
 /**
  * Filterfelder der Raumliste. Jede Änderung gilt sofort (kein „Anwenden“): die Seite schreibt sie
  * in die URL und lädt die Liste neu. Dieselbe Komponente steht am Desktop in der Seitenspalte und
- * am Handy im Sheet.
+ * am Handy im Sheet. `onChange` bekommt keinen fertigen Stand, sondern die Änderung als Funktion
+ * des aktuellen Stands: zwischen zwei schnellen Änderungen ist `filters` noch der alte Stand.
  */
 export function RoomFilterForm({
   filters,
@@ -17,17 +18,19 @@ export function RoomFilterForm({
   tags,
 }: {
   filters: RoomFilters;
-  onChange: (next: RoomFilters) => void;
+  onChange: (update: (current: RoomFilters) => RoomFilters) => void;
   buildings: Building[];
   tags: Tag[];
 }) {
   const window = timeWindow(filters);
 
   function toggleTag(id: number, checked: boolean) {
-    const tagIds = checked
-      ? [...filters.tagIds, id].sort((a, b) => a - b)
-      : filters.tagIds.filter((tagId) => tagId !== id);
-    onChange({ ...filters, tagIds });
+    onChange((current) => ({
+      ...current,
+      tagIds: checked
+        ? [...new Set([...current.tagIds, id])].sort((a, b) => a - b)
+        : current.tagIds.filter((tagId) => tagId !== id),
+    }));
   }
 
   return (
@@ -35,12 +38,10 @@ export function RoomFilterForm({
       <SelectField
         label="Gebäude"
         value={filters.buildingId ?? ''}
-        onChange={(event) =>
-          onChange({
-            ...filters,
-            buildingId: event.target.value ? Number(event.target.value) : null,
-          })
-        }
+        onChange={(event) => {
+          const buildingId = event.target.value ? Number(event.target.value) : null;
+          onChange((current) => ({ ...current, buildingId }));
+        }}
       >
         <option value="">Alle Gebäude</option>
         {buildings.map((building) => (
@@ -57,7 +58,10 @@ export function RoomFilterForm({
           type="date"
           value={filters.date}
           min={isoDate(new Date())}
-          onChange={(event) => onChange({ ...filters, date: event.target.value })}
+          onChange={(event) => {
+            const date = event.target.value;
+            onChange((current) => ({ ...current, date }));
+          }}
           hint={filters.date ? undefined : 'Ohne Datum gilt heute.'}
         />
         <div className="grid grid-cols-2 gap-3">
@@ -68,7 +72,11 @@ export function RoomFilterForm({
             value={filters.from}
             onChange={(event) => {
               const from = event.target.value;
-              onChange({ ...filters, from, to: filters.to || (from ? oneHourLater(from) : '') });
+              onChange((current) => ({
+                ...current,
+                from,
+                to: current.to || (from ? oneHourLater(from) : ''),
+              }));
             }}
           />
           <TextField
@@ -76,7 +84,10 @@ export function RoomFilterForm({
             type="time"
             step={900}
             value={filters.to}
-            onChange={(event) => onChange({ ...filters, to: event.target.value })}
+            onChange={(event) => {
+              const to = event.target.value;
+              onChange((current) => ({ ...current, to }));
+            }}
             error={window.kind === 'invalid' ? 'Das Ende muss nach dem Beginn liegen.' : undefined}
           />
         </div>
@@ -95,7 +106,7 @@ export function RoomFilterForm({
         value={filters.minSeats ?? ''}
         onChange={(event) => {
           const value = Math.floor(Number(event.target.value));
-          onChange({ ...filters, minSeats: value >= 1 ? value : null });
+          onChange((current) => ({ ...current, minSeats: value >= 1 ? value : null }));
         }}
       />
 
@@ -119,7 +130,10 @@ export function RoomFilterForm({
       <Checkbox
         label="Nur barrierefreie Räume"
         checked={filters.accessible}
-        onChange={(event) => onChange({ ...filters, accessible: event.target.checked })}
+        onChange={(event) => {
+          const accessible = event.target.checked;
+          onChange((current) => ({ ...current, accessible }));
+        }}
       />
     </form>
   );

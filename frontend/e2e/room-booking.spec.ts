@@ -18,8 +18,8 @@ test.describe('Raum suchen und buchen', () => {
     await signInWithForm(page, seedUsers.user);
 
     // Suchen: Filter in der Seitenspalte (ab 768 px), jede Änderung gilt sofort. Wie ein Mensch
-    // wartet der Test nach jedem Filter, bis die Liste ihn zeigt: Zwei Änderungen kurz
-    // hintereinander können sich sonst überschreiben (Notiz bei INT-21)
+    // wartet der Test nach jedem Filter, bis die Liste ihn zeigt (dass schnelle Änderungen sich
+    // nicht überschreiben, prüft RoomsPage.test.tsx, Bug INT-59)
     const filters = page.getByRole('complementary', { name: 'Filter' });
     const main = page.getByRole('main');
     const listed = (name: string) => main.getByRole('link', { name, exact: true });
