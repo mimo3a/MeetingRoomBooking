@@ -130,10 +130,9 @@ Gut zu wissen:
   die Datenbank zurück.
 - Einige Tests halten die Uhr im Browser auf dem nächsten Werktag um 09:50 an, damit die
   Öffnungszeiten passen und „Jetzt buchen“ zu jeder Tageszeit geht (`e2e/support/clock.ts`).
-- In der CI: auf dem GitHub-Spiegel unter Actions den Workflow „E2E-Tests (Playwright, axe)“ von
-  Hand starten (GitHub bietet das erst an, wenn `e2e.yml` auf `main` liegt; bis dahin startet er bei
-  jedem Push auf einen Branch mit `int-45` im Namen). Er startet den Stack mit Docker Compose, lässt
-  die Tests mit Chromium laufen und legt den HTML-Report als Artefakt `playwright-report` ab.
+- In der CI: Die Vorlage `docs/ci/e2e.yml` startet den Stack mit Docker Compose, lässt die Tests
+  mit Chromium laufen und legt den HTML-Report als Artefakt `playwright-report` ab. Sie ist noch nicht
+  aktiv: Wo und wann sie läuft, entscheidet das Team mit INT-9 (siehe Kopf der Datei).
 
 ## Konfiguration
 
