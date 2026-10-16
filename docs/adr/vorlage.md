@@ -2,8 +2,8 @@
 
 <!--
 Vorlage für ein Architecture Decision Record. Kopieren nach `adr-NNN-kurzname.md` (nächste freie
-Nummer aus dem Index in README.md), alle Abschnitte füllen, Index ergänzen. Ein ADR ist eine Seite.
-Hinweise in Kommentaren wie diesem vor dem Commit löschen.
+Nummer aus dem Index in README.md), alle Abschnitte füllen, Index ergänzen. Ein ADR ist eine Seite
+(ausgedruckt ein A4-Blatt). Hinweise in Kommentaren wie diesem vor dem Commit löschen.
 -->
 
 - **Status:** Vorgeschlagen <!-- Vorgeschlagen | Angenommen | Ersetzt durch ADR-NNN -->
@@ -23,9 +23,9 @@ Komponenten.
 
 ## Alternativen
 
-| Alternative | Warum nicht                                       |
-| ----------- | ------------------------------------------------- |
-| …           | Grund mit Quelle, sonst „Einschätzung“ dazu sagen |
+| Alternative | Warum nicht                                                                 |
+| ----------- | --------------------------------------------------------------------------- |
+| …           | Was für sie spräche und warum nicht; Grund mit Quelle, sonst „Einschätzung“ |
 
 ## Konsequenzen
 

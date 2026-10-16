@@ -1491,3 +1491,36 @@ und Installation als PWA in einem echten Browser.
 - Julian: ADRs gegenlesen, pushen, PR öffnen.
 - Team: Status von ADR-001 bis ADR-010 bestätigen, ADR-011 bis ADR-015 entscheiden (PR #24, Token, Wiener Zeit, öffentliche Türanzeige, CI mit INT-9); Gründe für ADR-007 und ADR-008 nachtragen; Vorschlag zu CLAUDE.md („Entscheidungen auch als ADR festhalten“) entscheiden.
 - INT-37 schreibt das nächste ADR (Geräte hinter Port/Adapter).
+
+---
+
+## 2026-10-16 · Julian · INT-54 (Prüfung der ADRs und Nacharbeit)
+
+**Dauer:** ca. 2 h · **Branch:** aj8725/int-54-architecture-decision-records-adr-001-bis-adr-010-laufend · **Commits/PR:** ein Commit „Part of INT-54: Nacharbeit aus der Prüfung“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die ADRs aus dem letzten Commit (`ce31ae3..HEAD`) wie ein Gutachter prüfen: jede Behauptung gegen Quelle und Code, Status ehrlich, Alternativen fair, Nachteile genannt, eine Seite, keine erfundenen Zahlen; dann beheben.
+
+**Gemacht:**
+- Beide PDFs Seite für Seite ausgelesen (`pdftotext`), Verlauf von CLAUDE.md (erste Fassung 14.09., 1dcbc04 und Merge 3e62eb8 am 04.10.), SESSIONS.md 03.10./04.10./08.10., TASKS.md, Linear (INT-13, INT-24, INT-29, INT-31, INT-42, INT-43, INT-45, INT-54, INT-57, INT-58), Code (Imports zwischen den Modulen, Migrationen, `application.yml`, Polling-Intervalle, `vite.config.ts`, `nginx.conf`, `contrast.mjs`, Auth, Türanzeige), PostgreSQL-Doku zu `btree_gist`.
+- Gefunden und behoben: kein ADR passte auf eine Seite (1,03 bis 1,69 A4-Seiten); PR #1 wurde von Maksym zwei Minuten nach dem Commit selbst gemergt, die ADRs mit „nur CLAUDE.md“ als Beleg sagten das nicht; ADR-003 „nur mit Superuser“ falsch; ADR-011 „drei Farbpaare“ statt sechs; ADR-007 „14 Abfragen“ ohne Einheit und „Demo geht so nicht“ überzogen; ADR-010 „öffnet den Buchungsdialog“ ohne Hinweis, dass Buchen noch nicht geht; ADR-012 missverständliche Alternative zum Kriterium von INT-13; ADR-006 Gehzeit-Regel ungenau gegenüber INT-29; mehrere Alternativen nur mit Gegenargument. Einzelheiten in TASKS.md, INT-54.
+- Alle 15 ADRs gekürzt und korrigiert, Index mit Abschnitt „Belege für „Angenommen““ und geschärfter Statusregel, Vorlage und Index mit der Regel „ein A4-Blatt“. TASKS.md: INT-54, Notizen bei INT-6 (`btree_gist`) und INT-57 (Farbpaare).
+
+**Entscheidungen:**
+- ADR-001, ADR-003, ADR-007 und ADR-008 bleiben „Angenommen“, mit offen gelegtem schwachem Beleg (CLAUDE.md ist laut eigener Regel die einzige Quelle der Wahrheit, andere im Team bauen darauf); Annahme der KI, im Review bestätigen. In CLAUDE.md eingetragen: nein.
+- „Eine Seite“ heißt: ausgedruckt ein A4-Blatt (10,5 pt, 2 cm Rand). Annahme der KI, steht im Index.
+
+**Probleme / Erkenntnisse:**
+- Prettier macht aus einer Zeile, die in einem Listenpunkt mit „+ “ beginnt, eine Unterliste („Spring Boot + JPA“ im Index); umgebrochen, damit kein „+“ am Zeilenanfang steht.
+- Chrome 155 übernimmt `sessionStorage` nur bei `window.open` und `rel="opener"` in einen neuen Tab; Strg+Klick und `target="_blank"` starten leer (Testseite, nicht die App).
+- Die README im Wurzelverzeichnis ist schon seit vor INT-54 nicht Prettier-sauber.
+
+**KI-Einsatz:**
+- Wofür: Quellen gegen die ADRs geprüft, Korrekturen und Kürzungen geschrieben, Seitenlänge und Tab-Verhalten per Playwright in Chrome gemessen, Links und Pfade per Skript geprüft.
+- Selbst geprüft/angepasst: noch nicht; Julian liest die ADRs und den Abschnitt „Belege“ vor dem PR gegen.
+
+**Getestet:** Prettier 3.9.9 (`--print-width 100`) auf `docs/adr/*.md`; Seitenlänge aller ADRs in Chrome als A4 gemessen (alle 15 auf einem Blatt); Links, Dateipfade und Testklassen per Skript; Index gegen Titel, Status und Datum der ADRs. Kein Code geändert, daher kein Lint und keine Tests. Nicht getestet: Darstellung in Gitea, sessionStorage beim Duplizieren eines Tabs und in Safari/Firefox, `btree_gist` mit einem Nutzer ohne Superuser (nur Doku).
+
+**Nächste Schritte:**
+- Julian: geänderte ADRs gegenlesen, pushen, PR öffnen.
+- Team: Belege für ADR-001, ADR-003, ADR-007, ADR-008 bestätigen oder Status auf „Vorgeschlagen“; Gründe für ADR-007 und ADR-008 nachtragen; ADR-011 bis ADR-015 entscheiden.
