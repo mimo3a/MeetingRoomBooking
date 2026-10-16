@@ -5,12 +5,17 @@ import { seedUsers } from './support/seed';
 /**
  * Lange Namen ohne Leerzeichen (deutsche Komposita, Raumcodes) dürfen weder einen Dialog noch eine
  * Zeile sprengen. Der Test legt dafür einen Tag mit 50 Zeichen an, so viel wie das Backend
- * erlaubt, und löscht ihn danach wieder (Tags lassen sich anders als Räume löschen).
+ * erlaubt, und löscht ihn danach wieder (Tags lassen sich anders als Räume löschen); dazu einen Raum
+ * mit langem Code ohne Leerzeichen, den er am Ende deaktiviert.
  */
 // Eindeutig je Worker (fullyParallel: jeder Worker legt seinen eigenen Tag an und löscht ihn)
 const unique = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const tagName = `E2E${unique}Hochleistungsvideokonferenzanlagemitdecke`.slice(0, 50);
 let tagId: number | undefined;
+// Ein realistischer Raumcode ohne Leerzeichen (Code und Name mit Bindestrich verbunden)
+const roomName = `H4.17-${unique}Hörsaalvorbereitungsraum`;
+const roomBuilding = 'MCI II';
+let roomId: number | undefined;
 
 test.describe('Lange Namen', () => {
   test.beforeAll(async ({ request }) => {
@@ -21,12 +26,90 @@ test.describe('Lange Namen', () => {
     });
     expect(response.status(), `Tag „${tagName}“ anlegen`).toBe(201);
     tagId = ((await response.json()) as { id: number }).id;
+
+    // Raum nicht für Studierende: student-rooms.spec.ts gleicht deren Liste mit der Verwaltung ab
+    const buildings = (await (
+      await request.get('/api/v1/admin/buildings', { headers: authHeaders(token) })
+    ).json()) as { name: string; floors: { id: number }[] }[];
+    const floorId = buildings.find((building) => building.name === roomBuilding)?.floors[0]?.id;
+    expect(floorId, `Stockwerk in ${roomBuilding}`).toBeDefined();
+    const created = await request.post('/api/v1/admin/rooms', {
+      headers: authHeaders(token),
+      data: {
+        floorId,
+        name: roomName,
+        seats: 4,
+        doors: 1,
+        displayType: 'NONE',
+        hasVentilation: false,
+        hasShading: false,
+        orientation: null,
+        accessible: false,
+        walkMinutes: 2,
+        accessType: 'OPEN',
+        studentBookable: false,
+        keyPickupInfo: null,
+        keyboxPin: null,
+        active: true,
+        openingHours: [],
+        tagIds: [tagId],
+      },
+    });
+    expect(created.status(), `Raum „${roomName}“ anlegen`).toBe(201);
+    roomId = ((await created.json()) as { id: number }).id;
   });
 
   test.afterAll(async ({ request }) => {
-    if (tagId === undefined) return;
     const token = await apiToken(request, seedUsers.admin);
+    // Gelöscht wird ein Raum nie: deaktiviert sieht ihn nur noch die Verwaltung
+    if (roomId !== undefined) {
+      await request.delete(`/api/v1/admin/rooms/${roomId}`, { headers: authHeaders(token) });
+    }
+    if (tagId === undefined) return;
     await request.delete(`/api/v1/admin/tags/${tagId}`, { headers: authHeaders(token) });
+  });
+
+  test('Raumcode ohne Leerzeichen: Raumseite, Belegung und Filter bei 320 und 390 px ohne seitliches Scrollen', async ({
+    page,
+  }) => {
+    await signIn(page, seedUsers.admin);
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`/raeume/${roomId}`);
+      await expect(page.getByRole('heading', { level: 1, name: roomName })).toBeVisible();
+      await expectNoSideScroll(page);
+
+      // Zeitplan des Gebäudes: der Code bleibt im Kopf seiner Zeile, statt über die Spur zu laufen
+      await page.goto(`/?ansicht=belegung&gebaeude=${await buildingIdOf(page, roomBuilding)}`);
+      const header = page.getByRole('rowheader', { name: new RegExp(`^${roomName}`) });
+      await expect(header).toBeVisible();
+      await expectFits(header);
+      await expectNoSideScroll(page);
+      await page.getByRole('button', { name: 'Liste', exact: true }).click();
+      await expect(page.getByRole('heading', { level: 3, name: roomName })).toBeVisible();
+      await expectNoSideScroll(page);
+
+      // Der Tag mit 50 Zeichen als Chip im Filter-Sheet
+      await page.goto('/');
+      await page.getByRole('button', { name: /^Filter/ }).click();
+      const chip = page.getByRole('dialog', { name: 'Filter' }).getByText(tagName, { exact: true });
+      await expect(chip).toBeVisible();
+      await expectNoSideScroll(page);
+      await expectInside(chip, page.getByRole('dialog', { name: 'Filter' }));
+    }
+  });
+
+  test('Tag mit 50 Zeichen: Chip bleibt in der Filterspalte am Desktop', async ({ page }) => {
+    await signIn(page, seedUsers.admin);
+    await page.goto('/');
+    const filters = page.getByRole('complementary', { name: 'Filter' });
+    const chip = filters.getByText(tagName, { exact: true });
+    await expect(chip).toBeVisible();
+    await expectFits(filters);
+    // Auch die Chips danach liegen sichtbar in der Spalte, nicht seitlich daneben
+    for (const other of ['Beamer', 'Whiteboard', 'Videokonferenz']) {
+      await expectInside(filters.getByText(other, { exact: true }), filters);
+    }
   });
 
   test('Tag mit 50 Zeichen: Löschdialog und Umbenennen bei 320 px ohne seitliches Scrollen', async ({
@@ -75,6 +158,30 @@ async function expectNoSideScroll(page: Page) {
     viewport: window.innerWidth,
   }));
   expect(widths.content, 'Seite scrollt nicht seitlich').toBeLessThanOrEqual(widths.viewport);
+}
+
+/** ID eines Gebäudes aus Sicht der angemeldeten Seite (`GET /api/v1/buildings`). */
+async function buildingIdOf(page: Page, name: string): Promise<number> {
+  const id = await page.evaluate(async (wanted) => {
+    const token = window.sessionStorage.getItem('mrb.token');
+    const response = await fetch('/api/v1/buildings', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const buildings = (await response.json()) as { id: number; name: string }[];
+    return buildings.find((building) => building.name === wanted)?.id;
+  }, name);
+  expect(id, `Gebäude „${name}“`).toBeDefined();
+  return id!;
+}
+
+/** Das Element liegt waagrecht ganz im Behälter (nicht abgeschnitten, nicht daneben). */
+async function expectInside(locator: Locator, container: Locator) {
+  const [box, outer] = [await locator.boundingBox(), await container.boundingBox()];
+  expect(box && outer, 'Element und Behälter sind sichtbar').toBeTruthy();
+  expect(box!.x, 'linker Rand im Behälter').toBeGreaterThanOrEqual(outer!.x - 0.5);
+  expect(box!.x + box!.width, 'rechter Rand im Behälter').toBeLessThanOrEqual(
+    outer!.x + outer!.width + 0.5,
+  );
 }
 
 /** Der Inhalt ist nicht breiter als das Element selbst (nichts ragt hinaus oder wird abgeschnitten). */

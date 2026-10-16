@@ -33,8 +33,10 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Che
         'pressable relative inline-flex min-h-11 cursor-pointer items-center select-none',
         'has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus',
         variant === 'row' && 'group gap-3 rounded-control text-base text-ink',
+        // `wrap-anywhere` und `min-w-0`: Ein langer Tag ohne Leerzeichen bricht im Chip um, statt
+        // ihn breiter als die Filterspalte oder das Sheet zu machen (Bug INT-77)
         variant === 'chip' &&
-          'group gap-1.5 rounded-control border border-line-strong bg-surface px-3 text-sm font-medium text-ink transition-[border-color] duration-fast ease-out-strong hover:border-ink-3 has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:checked]:text-accent',
+          'group max-w-full min-w-0 gap-1.5 rounded-control border border-line-strong bg-surface px-3 py-2 text-left text-sm font-medium wrap-anywhere text-ink transition-[border-color] duration-fast ease-out-strong hover:border-ink-3 has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:checked]:text-accent',
         className,
       )}
     >

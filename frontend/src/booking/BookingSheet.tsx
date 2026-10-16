@@ -64,7 +64,7 @@ function BookingForm({ draft }: { draft: BookingDraft }) {
     <div className="flex flex-col gap-5 pb-2">
       <dl className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5">
         <dt className="text-meta text-ink-2">Raum</dt>
-        <dd className="font-semibold">
+        <dd className="min-w-0 font-semibold wrap-anywhere">
           {draft.roomName}
           {draft.buildingName && (
             <span className="font-normal text-ink-2">, {draft.buildingName}</span>

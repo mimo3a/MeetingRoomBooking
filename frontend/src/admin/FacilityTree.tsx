@@ -112,7 +112,7 @@ function BuildingItem({
                 mit dem `aria-label` (WCAG 2.5.3, Beschriftung im Namen) */}
             <span className="flex min-w-0 flex-1 flex-col gap-0.5 py-1.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-2.5">
               <span className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
-                <span className="schild min-w-0 text-2xl wrap-break-word text-ink">
+                <span className="schild min-w-0 text-2xl wrap-anywhere hyphens-auto text-ink">
                   {building.name}
                 </span>
                 {!building.active && (
@@ -122,7 +122,7 @@ function BuildingItem({
                   </>
                 )}
               </span>{' '}
-              <span className="min-w-0 text-sm wrap-break-word text-ink-2">
+              <span className="min-w-0 text-sm wrap-anywhere hyphens-auto text-ink-2">
                 {building.address}
                 <span className="tnum sm:hidden">
                   {building.address && ' · '}
@@ -198,7 +198,7 @@ function FloorGroup({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 py-1.5 pl-7">
         <h3
           id={headingId}
-          className="min-w-0 flex-[1_1_12rem] text-sm font-semibold wrap-break-word text-ink-2"
+          className="min-w-0 flex-[1_1_12rem] text-sm font-semibold wrap-anywhere hyphens-auto text-ink-2"
         >
           {title}{' '}
           <span className="tnum font-normal">
@@ -267,10 +267,12 @@ function RoomRow({ room, onEdit }: { room: AdminRoom; onEdit: () => void }) {
         <span className="flex min-w-0 flex-[1_1_12rem] flex-wrap items-baseline gap-x-2">
           {code && (
             <>
-              <span className="schild min-w-0 text-xl wrap-break-word text-ink">{code}</span>{' '}
+              <span className="schild min-w-0 text-xl wrap-anywhere hyphens-auto text-ink">
+                {code}
+              </span>{' '}
             </>
           )}
-          <span className="min-w-0 text-base wrap-break-word text-ink">{rest}</span>
+          <span className="min-w-0 text-base wrap-anywhere hyphens-auto text-ink">{rest}</span>
           {!room.active && (
             <>
               {' '}

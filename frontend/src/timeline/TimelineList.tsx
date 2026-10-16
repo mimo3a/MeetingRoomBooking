@@ -24,11 +24,11 @@ function Heading({
   if (rowKind === 'room') {
     const { code, label } = splitRoomName(rowModel.row.name);
     return (
-      <h3 id={id} className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-        {code && <span className="schild text-xl">{code}</span>}
+      <h3 id={id} className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
+        {code && <span className="schild min-w-0 text-xl wrap-anywhere">{code}</span>}
         {/* Das Leerzeichen trennt Code und Name im vorgelesenen Namen */}
         {code && label && ' '}
-        <span className="text-base font-medium">{label}</span>
+        <span className="min-w-0 text-base font-medium wrap-anywhere hyphens-auto">{label}</span>
       </h3>
     );
   }

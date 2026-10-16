@@ -49,7 +49,9 @@ export function RoomFactList({ room }: { room: RoomDetails }) {
           )}
         >
           <dt className="text-meta text-ink-2">{term}</dt>
-          <dd className={cn('font-semibold wrap-break-word', numeric && 'tnum')}>{value}</dd>
+          <dd className={cn('font-semibold wrap-anywhere hyphens-auto', numeric && 'tnum')}>
+            {value}
+          </dd>
         </div>
       ))}
     </dl>

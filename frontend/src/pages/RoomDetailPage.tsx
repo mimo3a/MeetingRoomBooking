@@ -12,6 +12,7 @@ import { PageTitle } from '@/components/PageTitle';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { cn } from '@/lib/cn';
 import { useMinuteClock } from '@/lib/useMinuteClock';
 import { isoDate } from '@/lib/zone';
 import { weekHours } from '@/rooms/openingHours';
@@ -36,15 +37,24 @@ const MASTER_DATA_STALE_MS = 5 * 60_000;
 /** Titel, solange der Raum nicht geladen ist; wie in der Titeltabelle (`navigation.ts`). */
 const FALLBACK_TITLE = 'Raumdetails';
 
+/** Ab dieser Länge steht ein Raumcode eine Stufe kleiner, sonst füllt er am Handy den Bildschirm. */
+const LONG_CODE = 12;
+
 /** Raumcode groß in der Schildstimme, der Name daneben in der Lesestimme (Zeichenfläche „Raum“). */
 function RoomHeading({ name }: { name: string }) {
   const { code, label } = splitRoomName(name);
   if (!code) return <>{name}</>;
   return (
     <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1 md:gap-x-4">
-      <span>{code}</span>
+      {/* min-w-0 und wrap-anywhere: Ein Code ohne Leerzeichen („H4.17-Hörsaalvorbereitungsraum“)
+          ist sonst als Flex-Element so breit wie das ganze Wort und schiebt die Seite seitlich */}
+      <span
+        className={cn('min-w-0 wrap-anywhere', code.length > LONG_CODE && 'text-4xl md:text-5xl')}
+      >
+        {code}
+      </span>
       {label && (
-        <span className="text-xl leading-none font-medium font-stretch-normal wrap-anywhere md:text-2xl">
+        <span className="min-w-0 text-xl leading-none font-medium font-stretch-normal wrap-anywhere hyphens-auto md:text-2xl">
           {label}
         </span>
       )}

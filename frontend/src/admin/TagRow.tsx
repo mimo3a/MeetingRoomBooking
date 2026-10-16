@@ -39,7 +39,7 @@ export function TagRow({ tag, usage, usageStatus, onRename, onDelete }: TagRowPr
   return (
     <li className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line py-3">
       <div className="min-w-0 flex-[1_1_14rem]">
-        <p className="text-base font-semibold wrap-break-word text-ink">{tag.name}</p>
+        <p className="text-base font-semibold wrap-anywhere hyphens-auto text-ink">{tag.name}</p>
         {usageStatus === 'success' && (
           <p className="tnum text-meta text-ink-2">{usageLabel(usage)}</p>
         )}

@@ -107,7 +107,7 @@ export function PageTitle({
           <h1
             id={id}
             className={cn(
-              'schild wrap-break-word md:text-5xl lg:text-display forced-colors:leading-[1.2]',
+              'schild wrap-anywhere hyphens-auto md:text-5xl lg:text-display forced-colors:leading-[1.2]',
               showOnPhone ? 'text-display' : 'sr-only md:not-sr-only',
             )}
           >

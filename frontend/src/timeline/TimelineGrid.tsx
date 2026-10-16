@@ -82,11 +82,13 @@ function RowHeading({ rowModel, rowKind }: { rowModel: TimelineRowModel; rowKind
       <>
         {code ? (
           <>
-            <span className="schild text-lg">{code}</span>
-            {label && <span className="text-meta wrap-break-word text-ink-2">{label}</span>}
+            <span className="schild min-w-0 text-lg wrap-anywhere">{code}</span>
+            {label && (
+              <span className="text-meta wrap-anywhere hyphens-auto text-ink-2">{label}</span>
+            )}
           </>
         ) : (
-          <span className="text-label font-semibold wrap-break-word">{label}</span>
+          <span className="text-label font-semibold wrap-anywhere hyphens-auto">{label}</span>
         )}
         {state && <span className="text-meta text-ink-2">{state}</span>}
       </>
