@@ -50,6 +50,17 @@ export default defineConfig({
   resolve: {
     alias: { '@': path.resolve(__dirname, 'src') },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        // Bibliotheken in ein eigenes Paket: Sie ändern sich selten und bleiben nach einem Update
+        // der App im Cache des Browsers; geladen wird nur der neue App-Code
+        manualChunks(id) {
+          if (id.includes('node_modules')) return 'vendor';
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     host: true,
