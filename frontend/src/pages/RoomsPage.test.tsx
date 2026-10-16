@@ -440,6 +440,36 @@ describe('RoomsPage', () => {
     expect(screen.getByRole('article', { name: 'I-2.01 Konferenz' })).toBeInTheDocument();
   });
 
+  it('sagt im Filter, wenn Gebäude und Ausstattung nicht laden, und lädt sie auf Wunsch neu', async () => {
+    let failing = true;
+    fetchMock = installFakeApi({
+      other: ({ url }) =>
+        failing && (url.pathname.endsWith('/buildings') || url.pathname.endsWith('/tags'))
+          ? new Response('{}', { status: 500 })
+          : undefined,
+    });
+    const user = userEvent.setup();
+    renderAt('/');
+
+    // Vorher fehlten Gebäudeauswahl und Ausstattung still, ohne Hinweis
+    expect(
+      await screen.findByText(
+        'Gebäude und Ausstattung konnten nicht geladen werden. Die übrigen Filter gehen.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Beamer' })).not.toBeInTheDocument();
+
+    failing = false;
+    await user.click(screen.getByRole('button', { name: 'Filter neu laden' }));
+
+    expect(await screen.findByRole('checkbox', { name: 'Beamer' })).toBeInTheDocument();
+    expect(
+      screen.queryByText(
+        'Gebäude und Ausstattung konnten nicht geladen werden. Die übrigen Filter gehen.',
+      ),
+    ).not.toBeInTheDocument();
+  });
+
   it('zeigt bei einem Serverfehler eine Meldung mit erneutem Laden', async () => {
     fetchMock.mockImplementation(async () => new Response('{}', { status: 500 }));
     renderAt('/');

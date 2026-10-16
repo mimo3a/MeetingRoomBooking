@@ -270,6 +270,14 @@ export function RoomsPage() {
       tags={tags.data ?? []}
       firstFieldRef={firstFilterField}
       shownBuildingId={view === 'schedule' ? scheduleBuilding?.id : undefined}
+      onRetryMasterData={
+        buildings.isError || tags.isError
+          ? () => {
+              if (buildings.isError) void buildings.refetch();
+              if (tags.isError) void tags.refetch();
+            }
+          : undefined
+      }
     />
   );
   const resetButton = activeCount > 0 && (

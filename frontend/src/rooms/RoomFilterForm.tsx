@@ -1,6 +1,8 @@
 import type { Ref } from 'react';
 import type { Building, Tag } from '@/api/rooms';
+import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
+import { Notice } from '@/components/ui/Notice';
 import { SelectField } from '@/components/ui/SelectField';
 import { TextField } from '@/components/ui/TextField';
 import { isoDate } from '@/lib/zone';
@@ -21,12 +23,18 @@ export function RoomFilterForm({
   tags,
   firstFieldRef,
   shownBuildingId,
+  onRetryMasterData,
 }: {
   filters: RoomFilters;
   onChange: (update: (current: RoomFilters) => RoomFilters) => void;
   buildings: Building[];
   tags: Tag[];
   firstFieldRef?: Ref<HTMLSelectElement>;
+  /**
+   * Gebäude oder Tags ließen sich nicht laden: Dann fehlten Gebäudeauswahl und Ausstattung still im
+   * Filter. Stattdessen ein Hinweis mit „Erneut laden“ (lädt beide neu).
+   */
+  onRetryMasterData?: () => void;
   /**
    * Die Belegung zeigt immer genau ein Gebäude: dann steht es hier, ohne „Alle Gebäude“. Sonst
    * stünde im Filter „Alle Gebäude“, während darüber ein Gebäude gewählt ist.
@@ -48,6 +56,16 @@ export function RoomFilterForm({
 
   return (
     <form className="flex flex-col gap-5" onSubmit={(event) => event.preventDefault()}>
+      {onRetryMasterData && (
+        <div className="flex flex-col items-start gap-2">
+          <Notice variant="danger" role="alert">
+            Gebäude und Ausstattung konnten nicht geladen werden. Die übrigen Filter gehen.
+          </Notice>
+          <Button variant="secondary" size="sm" onClick={onRetryMasterData}>
+            Filter neu laden
+          </Button>
+        </div>
+      )}
       <SelectField
         ref={firstFieldRef}
         label="Gebäude"
