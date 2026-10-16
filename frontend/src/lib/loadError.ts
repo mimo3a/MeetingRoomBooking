@@ -1,4 +1,4 @@
-import { ApiError } from '@/api/client';
+import { ApiError, isTimeoutError } from '@/api/client';
 
 /**
  * Was ein Ladefehler bedeutet, in einem Satz mit dem nächsten Schritt. Vorher hieß jeder Fehler
@@ -16,7 +16,7 @@ export function loadErrorText(error: unknown): string {
     }
     return 'Der Server hat die Anfrage abgelehnt. Lade die Seite neu und versuch es noch einmal.';
   }
-  if (error instanceof DOMException && error.name === 'TimeoutError') {
+  if (isTimeoutError(error)) {
     return 'Der Server antwortet nicht. Prüfe deine Verbindung und versuch es noch einmal.';
   }
   return 'Keine Verbindung zum Server. Prüfe deine Verbindung und versuch es noch einmal.';

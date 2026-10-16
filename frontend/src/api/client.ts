@@ -10,6 +10,21 @@ const baseUrl = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
  */
 export const API_TIMEOUT_MS = 20_000;
 
+/** Die Anfrage brach am Zeitlimit ab (`API_TIMEOUT_MS` oder das kürzere der Türanzeige). */
+export function isTimeoutError(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'TimeoutError';
+}
+
+/**
+ * Standard für Wiederholungen aller Abfragen (`main.tsx`): einmal nachfassen, aber nicht nach dem
+ * Zeitlimit. Ein Server, der 20 s nicht antwortete, tut es beim zweiten Versuch meist auch nicht;
+ * mit Wiederholung stand die Fehlermeldung erst nach rund 41 s da statt nach 20 s. „Erneut laden“
+ * bleibt der Weg für einen neuen Versuch, das Polling versucht es ohnehin wieder.
+ */
+export function retryOnceUnlessTimeout(failureCount: number, error: unknown): boolean {
+  return failureCount < 1 && !isTimeoutError(error);
+}
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,

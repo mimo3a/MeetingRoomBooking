@@ -3,6 +3,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { App } from '@/App';
+import { retryOnceUnlessTimeout } from '@/api/client';
 import { AuthProvider } from '@/auth/AuthContext';
 import { Toaster } from '@/components/ui/Toaster';
 import '@/index.css';
@@ -15,7 +16,8 @@ const queryClient = new QueryClient({
       // Türanzeige: 15 s)
       refetchOnWindowFocus: true,
       staleTime: 10_000,
-      retry: 1,
+      // Einmal nachfassen, nach dem Zeitlimit nicht (sonst stünde der Fehler erst nach 41 s da)
+      retry: retryOnceUnlessTimeout,
     },
   },
 });

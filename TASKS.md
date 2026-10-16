@@ -211,6 +211,7 @@ Status: 🔵 Review · Zuständig: Maksym · Branch: maksymgulenko/int-13-fronte
 - Nicht getestet: Safari/iOS, Screenreader.
 - Achtung (Julian, 13.10.): PR #20 ist seit 13.10. auf main gemergt, der Status hier steht noch auf Review. Die Punkte aus dem Review (u. a. Abmelden merkt sich die letzte Seite, Start-Check verwirft gültige Sitzungen) und die Token-Farben der drei Seiten sind in INT-56 behoben.
 - Achtung (Julian, 16.10., INT-76): Im `Layout` liegt jetzt eine Fehlergrenze um den Inhalt der Seite (Bug INT-81), `apiFetch` hat ein Zeitlimit von 20 s ohne eigenes Signal (Bug INT-80).
+- Achtung (Julian, 16.10., Gegenprüfung INT-76): Abfragen werden nach dem Zeitlimit nicht mehr wiederholt (`retry: retryOnceUnlessTimeout` im `QueryClient` von `main.tsx`), sonst wie bisher einmal; die Türanzeige hat ihre eigene Regel. Wer eine Abfrage mit eigenem `retry` anlegt, prüft, ob ein Zeitlimit wiederholt werden soll.
 
 ### INT-14 · Nutzerverwaltung durch Admin und Passwort ändern
 Status: ⬜ Offen · Zuständig: – · Branch: – · Backend/Frontend · Should · Sprint 6
@@ -656,7 +657,7 @@ Status: 🟡 In Arbeit · Zuständig: Julian · Branch: aj8725/int-76-frontend-f
 - Erledigt (Bug INT-77): Lange Raumcodes und Tags ohne Leerzeichen sprengten Raumseite (265 px seitlich bei 390 px), Zeilenkopf des Rasters, Liste der Belegung, Buchungsdialog und Filterspalte. `wrap-anywhere`/`min-w-0` statt `wrap-break-word` an Titel, Code, Zeilenkopf, Listenüberschrift, Dialog, Chip, Verwaltung; lange Codes eine Stufe kleiner. Neu in `e2e/long-names.spec.ts` (Raum mit langem Code, Chip in Spalte und Sheet).
 - Erledigt (Bug INT-78): Türanzeige mit langem Raumnamen schob „Heute“ unter den Rand. Namen über 24 Zeichen kleiner, je Teil höchstens zwei Zeilen; E2E quer und hoch.
 - Erledigt (Bug INT-79): Türanzeige nannte als nächste Buchung eine, die schon im „bis“ der Kette steckt (der Unit-Test hielt das falsche Verhalten fest). Jetzt die erste Buchung nach dem Ende der Kette.
-- Erledigt (Bug INT-80): `apiFetch` bricht ohne eigenes Signal nach 20 s ab; vorher blieben Seiten bei hängender Antwort für immer im Laden.
+- Erledigt (Bug INT-80): `apiFetch` bricht ohne eigenes Signal nach 20 s ab; vorher blieben Seiten bei hängender Antwort für immer im Laden. Nacharbeit aus der Gegenprüfung: Im Browser gemessen stand die Fehlermeldung erst nach 41 s da, weil TanStack Query jede Abfrage einmal wiederholt (zweimal 20 s und 1 s Pause). Nach dem Zeitlimit wird jetzt nicht wiederholt (`retryOnceUnlessTimeout` in `api/client.ts`, Standard in `main.tsx`), sonst wie bisher einmal; gemessen 21 s mit einer Anfrage. Test in `api/client.test.ts`.
 - Erledigt (Bug INT-81): Fehlergrenze (`components/ErrorBoundary.tsx`) um jede Seite und die Türanzeige: nach einem Update „Neue Version verfügbar“ statt weißer Seite, sonst „Seite konnte nicht angezeigt werden“, je mit „Neu laden“.
 - Erledigt (Bug INT-82): Raumliste lud nur die erste Seite (100) der Suche und zählte falsch; `fetchRooms` lädt alle Seiten.
 - Erledigt (Bug INT-83): Stockwerk ohne Namen (`floorName: null` vom Backend) gab eine leere Überschrift und „X, “; `floorLabel(level, name)` in `rooms/roomFacts.ts`, Typen `string | null`.

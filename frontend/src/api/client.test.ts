@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { API_TIMEOUT_MS, apiFetch } from '@/api/client';
+import { API_TIMEOUT_MS, apiFetch, retryOnceUnlessTimeout } from '@/api/client';
 
 /** fetch, das nie antwortet, aber wie der Browser beim Abbruch des Signals scheitert. */
 function hangingFetch() {
@@ -26,6 +26,13 @@ describe('apiFetch', () => {
     timeout.abort(new DOMException('Zeitlimit', 'TimeoutError'));
 
     await expect(request).rejects.toMatchObject({ name: 'TimeoutError' });
+  });
+
+  it('wiederholt eine Abfrage nach dem Zeitlimit nicht, sonst einmal (Fehler nach 20 s statt 41 s)', () => {
+    const timeout = new DOMException('Zeitlimit', 'TimeoutError');
+    expect(retryOnceUnlessTimeout(0, timeout)).toBe(false);
+    expect(retryOnceUnlessTimeout(0, new TypeError('Failed to fetch'))).toBe(true);
+    expect(retryOnceUnlessTimeout(1, new TypeError('Failed to fetch'))).toBe(false);
   });
 
   it('behält ein eigenes Signal der aufrufenden Stelle (Türanzeige, Anmeldung)', async () => {
