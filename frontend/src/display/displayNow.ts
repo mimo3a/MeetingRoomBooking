@@ -95,6 +95,26 @@ export function chainEnd(end: Date, bookings: readonly DisplayBooking[]): Date {
   }
 }
 
+/**
+ * Die nächste Buchung, die nach `until` beginnt (dem Ende der laufenden Kette): zuerst unter den
+ * Buchungen von heute, sonst die nächste des Servers, wenn sie danach liegt (an einem späteren Tag).
+ * Die Buchungen der Kette stecken schon im „bis …“; als „Nächste Buchung“ sagten sie dasselbe
+ * zweimal und verschwiegen die wirklich nächste.
+ */
+function nextAfter(until: Date, room: DisplayRoom): { start: Date; end: Date } | null {
+  const time = until.getTime();
+  const today = room.todayBookings
+    .filter(
+      (booking) => booking.status !== 'COMPLETED' && new Date(booking.start).getTime() >= time,
+    )
+    .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime())[0];
+  if (today) return { start: new Date(today.start), end: new Date(today.end) };
+  if (room.nextStart && room.nextEnd && new Date(room.nextStart).getTime() >= time) {
+    return { start: new Date(room.nextStart), end: new Date(room.nextEnd) };
+  }
+  return null;
+}
+
 function todayRow(room: DisplayRoom, now: Date): TimelineRowInput {
   return {
     id: 'heute',
@@ -141,9 +161,11 @@ export function displayNow(room: DisplayRoom, now: Date): DisplayNow {
     room.nextStart && room.nextEnd
       ? { start: new Date(room.nextStart), end: new Date(room.nextEnd) }
       : null;
-  const nextText = next
-    ? { day: laterDay(next.start, now), range: timeRange(next.start, next.end) }
-    : null;
+  const describe = (booking: { start: Date; end: Date } | null) =>
+    booking
+      ? { day: laterDay(booking.start, now), range: timeRange(booking.start, booking.end) }
+      : null;
+  const nextText = describe(next);
   const day = dayOf(row, now);
   const at = (value: string) => timeFormat.format(new Date(value));
 
@@ -162,7 +184,7 @@ export function displayNow(room: DisplayRoom, now: Date): DisplayNow {
       tone: reserved ? 'reserved' : 'occupied',
       detail: until ? `bis ${timeFormat.format(until)}` : null,
       hint: deadline ? `Check-in bis ${at(deadline)}, sonst wird der Raum frei.` : null,
-      next: nextText,
+      next: until ? describe(nextAfter(until, room)) : nextText,
       day,
       validUntil: ends[0] ?? null,
     };

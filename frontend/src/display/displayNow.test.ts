@@ -94,9 +94,35 @@ describe('displayNow', () => {
 
     expect(view.tone).toBe('occupied');
     expect(view.detail).toBe('bis 13:45');
-    expect(view.next).toEqual({ day: null, range: '12:30 bis 13:00' });
+    // Nächste ist die nach der Kette, nicht die schon im „bis“ enthaltene von 12:30
+    expect(view.next).toEqual({ day: null, range: '14:00 bis 15:00' });
     // Um 12:30 kann der Status wechseln (die nächste ist nur reserviert): bis dahin gilt die Anzeige
     expect(view.validUntil).toEqual(at(12, 30));
+  });
+
+  it('nennt keine nächste Buchung, wenn die Kette den Rest des Tages füllt, sonst die vom Server danach', () => {
+    const chain = {
+      status: 'OCCUPIED' as const,
+      currentStart: iso(17),
+      currentEnd: iso(19),
+      // Der Server nennt als nächste die von 19:00: Sie steckt schon im „bis 22:00“
+      nextStart: iso(19),
+      nextEnd: iso(22),
+      todayBookings: [
+        booking([17, 0], [19, 0], 'CHECKED_IN'),
+        booking([19, 0], [22, 0], 'RESERVED'),
+      ],
+    };
+    const full = displayNow(room(chain), at(17, 32));
+    expect(full.detail).toBe('bis 22:00');
+    expect(full.next).toBeNull();
+
+    // Steht morgen etwas an, liefert der Server es erst, wenn heute nichts mehr kommt
+    const tomorrow = displayNow(
+      room({ ...chain, nextStart: iso(9, 0, 15), nextEnd: iso(10, 0, 15) }),
+      at(17, 32),
+    );
+    expect(tomorrow.next).toEqual({ day: 'morgen', range: '09:00 bis 10:00' });
   });
 
   it('verlängert nicht über eine Lücke oder eine vergangene Buchung hinaus', () => {
