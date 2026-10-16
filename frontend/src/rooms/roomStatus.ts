@@ -39,6 +39,20 @@ function openNow(week: (DayHours | null)[], now: Date): boolean {
   return hours.open <= minutes && minutes < hours.close;
 }
 
+/** Schluss heute, wenn jetzt geöffnet ist; sonst (oder ohne Öffnungszeiten) `null`. */
+function closesToday(week: (DayHours | null)[] | null, now: Date): Date | null {
+  if (!week || !openNow(week, now)) return null;
+  const hours = week[weekIndex(now)];
+  return hours ? atMinutes(startOfDay(now), hours.close) : null;
+}
+
+/** Der frühere von zwei Zeitpunkten; fehlt einer, der andere. */
+function earliest(a: Date | null | undefined, b: Date | null | undefined): Date | null {
+  if (!a) return b ?? null;
+  if (!b) return a;
+  return a.getTime() <= b.getTime() ? a : b;
+}
+
 /** Nächste Öffnung nach jetzt in den kommenden sieben Tagen; `null`, wenn keine. */
 export function nextOpening(week: (DayHours | null)[], now: Date): Date | null {
   const today = startOfDay(now);
@@ -83,8 +97,15 @@ export function listStatus(
   if (room.status === 'FREE') {
     if (state?.freeUntil)
       return { kind: 'FREE', detail: `bis ${timeFormat.format(state.freeUntil)}` };
-    if (!state && room.nextBooking) {
-      return { kind: 'FREE', detail: `bis ${formatWhen(new Date(room.nextBooking.start), now)}` };
+    if (!state) {
+      // Ohne Belegung von heute (sie lädt noch oder scheiterte): bis zur nächsten Buchung des
+      // Servers, aber höchstens bis zum Schluss heute. Sonst stand um 10 Uhr „Frei bis Sa.,
+      // 17.10., 09:00“, während Raumseite und Türanzeige „bis 22:00“ sagen
+      const until = earliest(
+        room.nextBooking && new Date(room.nextBooking.start),
+        closesToday(week, now),
+      );
+      if (until) return { kind: 'FREE', detail: `bis ${formatWhen(until, now)}` };
     }
     return { kind: 'FREE', detail: null };
   }

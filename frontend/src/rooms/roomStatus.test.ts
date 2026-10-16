@@ -68,6 +68,25 @@ describe('listStatus', () => {
       detail: null,
     });
   });
+
+  it('nennt ohne Timeline höchstens den Schluss heute, auch wenn die nächste Buchung erst morgen ist', () => {
+    // Die Belegung des Gebäudes lädt noch oder scheiterte; der Server kennt nur die Buchung morgen
+    const tomorrow = { start: at(9, 0, 15).toISOString(), end: at(10, 0, 15).toISOString() };
+    expect(listStatus({ status: 'FREE', nextBooking: tomorrow }, week, undefined, at(10))).toEqual({
+      kind: 'FREE',
+      detail: 'bis 22:00',
+    });
+    // Ohne Buchung bis zum Schluss, wie auf Raumseite und Türanzeige
+    expect(listStatus({ status: 'FREE' }, week, undefined, at(10))).toEqual({
+      kind: 'FREE',
+      detail: 'bis 22:00',
+    });
+    // Ohne Öffnungszeiten (Gebäude fehlen) bleibt es bei der Buchung des Servers
+    expect(listStatus({ status: 'FREE', nextBooking: tomorrow }, null, undefined, at(10))).toEqual({
+      kind: 'FREE',
+      detail: 'bis Do., 15.10., 09:00',
+    });
+  });
 });
 
 describe('nextOpening und openDuring', () => {
