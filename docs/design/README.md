@@ -186,6 +186,10 @@ Dazu gilt auf jeder Breite:
   Hauptaktion am Handy 56 px. Was
   kleiner als 44 px ist, bekommt mit der Klasse `hit-44` auf Touch-Geräten eine unsichtbare, größere
   Trefferfläche. Zwischen kleinen Schaltflächen mindestens 8 px Abstand.
+- Landmarken nur für die festen Bereiche einer Seite (Header, Navigation, `main`, Filter, die
+  Abschnitte einer Seite mit eigener Überschrift). Was sich je Datensatz wiederholt (Gebäude und
+  Stockwerke in Raumliste und Verwaltung), ist eine Gruppe (`role="group"` mit
+  `aria-labelledby`), keine `section` mit Namen: sonst füllt jede Zeile die Liste der Landmarken.
 - Namen aus Daten (Gebäude, Stockwerk, Raum, Tag) können lang und ohne Leerzeichen sein
   (Komposita, bis 100 Zeichen): wo sie stehen, bricht der Text mit `wrap-anywhere` um, statt die
   Seite seitlich scrollen zu lassen oder abgeschnitten zu werden. `wrap-anywhere` statt
@@ -226,7 +230,7 @@ Behälter, die den Fokus per Skript bekommen (Dialog, Sheet, `main`).
 | `SubNav` | Unterseiten eines Bereichs (Verwaltung: „Gebäude & Räume“, „Tags“) | Reihe von Links unter dem Titelblock, auf jeder Breite gleich, 44 px hoch, über einer Haarlinie; der erste Eintrag steht bündig mit dem Titel. Die aktuelle Seite trägt `aria-current="page"`, Gewicht 600 in `ink` und einen 3 px hohen Balken in `accent` auf der Haarlinie, wie die Navigation im Header; die übrigen stehen in `ink-2`. Keine Tab-Komponente (`role="tablist"`): jede Unterseite hat eine eigene Adresse und einen eigenen Titel (`pages` in `navigation.ts`). Wird es eng, brechen die Einträge um. Liegt in `frontend/src/components/`. |
 | `Toaster` / `toast()` | Rückmeldung nach Handlungen | Oben zentriert. Erfolg kurz und konkret („Buchung bestätigt“ plus Raum und Zeit). Fehler mit Grund. Keine Toasts für Dinge, die der Nutzer gerade vor sich sieht. |
 | `Skeleton` | Laden von Listen | Form des späteren Inhalts andeuten, nicht Spinner. Statisch bei reduzierter Bewegung. |
-| `EmptyState` | Leere Listen | Linksbündig: ein schlichtes Strich-Icon ohne Kachel, Titel, Text, eine Handlung. Titel sagt, was fehlt; Text sagt, was man tun kann. Keine Entschuldigungen. |
+| `EmptyState` | Leere Listen | Linksbündig: ein schlichtes Strich-Icon ohne Kachel, Titel, Text, eine Handlung. Titel sagt, was fehlt; Text sagt, was man tun kann. Keine Entschuldigungen. Der Titel ist eine Überschrift eine Ebene unter dem Abschnitt (`headingLevel`, Standard 2; unter einem h2 wie „Alle Tags“ oder dem Gebäude der Belegung 3). |
 | `Spinner` | Laden in Schaltflächen | Dreht schnell (0,7 s), wirkt dadurch kürzer. |
 
 Icons kommen aus `lucide-react`, als Striche mit 1,75 px Stärke, 18 bis 20 px groß, in leeren

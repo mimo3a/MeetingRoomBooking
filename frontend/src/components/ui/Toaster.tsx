@@ -16,6 +16,8 @@ export function Toaster() {
       offset={{ top: 'calc(var(--safe-top) + 12px)' }}
       mobileOffset={{ top: 'calc(var(--safe-top) + 8px)', left: 12, right: 12 }}
       gap={8}
+      // Name der Landmarke, die Sonner anlegt (Standard englisch „Notifications alt+T“)
+      containerAriaLabel="Hinweise"
       icons={{
         success: <CircleCheck className="size-5 text-free" aria-hidden />,
         error: <CircleAlert className="size-5 text-danger" aria-hidden />,

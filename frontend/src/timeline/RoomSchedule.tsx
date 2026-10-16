@@ -175,6 +175,7 @@ export function RoomSchedule({
 
       {timeline.isError && !data && (
         <EmptyState
+          headingLevel={3}
           icon={<CloudOff className="size-6" />}
           title="Zeitplan konnte nicht geladen werden"
           description="Der Server antwortet nicht. Prüfe deine Verbindung und versuch es noch einmal."

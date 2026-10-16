@@ -84,7 +84,9 @@ function Panel({
 }) {
   const Heading = level === 'building' ? 'h2' : 'h3';
   return (
-    <section aria-labelledby={`${id}-title`}>
+    // Eine Gruppe, keine Landmarke: eine Region je Gebäude und Stockwerk füllte die Liste der
+    // Landmarken der Screenreader. Die Überschrift bleibt das Sprungziel.
+    <div role="group" aria-labelledby={`${id}-title`}>
       <Heading>
         <button
           type="button"
@@ -116,7 +118,7 @@ function Panel({
         </button>
       </Heading>
       {open && <div id={`${id}-content`}>{children}</div>}
-    </section>
+    </div>
   );
 }
 

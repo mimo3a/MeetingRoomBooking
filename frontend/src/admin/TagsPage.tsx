@@ -201,6 +201,7 @@ export function TagsPage() {
 
           {tags.isError && !sorted && (
             <EmptyState
+              headingLevel={3}
               icon={<CloudOff className="size-6" />}
               title="Tags konnten nicht geladen werden"
               description="Der Server antwortet nicht. Prüfe deine Verbindung und versuch es noch einmal."
@@ -214,6 +215,7 @@ export function TagsPage() {
 
           {sorted && sorted.length === 0 && (
             <EmptyState
+              headingLevel={3}
               icon={<Tags className="size-6" />}
               title="Noch keine Tags"
               description="Lege oben den ersten an. Danach kannst du ihn Räumen zuweisen."

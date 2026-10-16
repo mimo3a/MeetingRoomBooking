@@ -1345,6 +1345,7 @@ und Installation als PWA in einem echten Browser.
 - Bug INT-59 (schnelle Filteränderungen überschreiben sich): neu `lib/useLatestSearchParams.ts`, `RoomsPage` und `RoomFilterForm` melden Änderungen als Funktion des aktuellen Stands; 2 neue Tests in `RoomsPage.test.tsx`.
 - Bug INT-60 (Formulare verlieren Fokus und melden Fehler unruhig): `Button` beim Laden mit `aria-disabled` statt `disabled`; Feldfehler ohne `role="alert"`; neuer Baustein `ErrorSummary` in Anmeldung, Gebäude-, Stockwerk- und Raumformular; höfliche Live-Regionen für Fehler beim Tippen (Raumfilter, Buchungsdialog); Notbehelf in der Anmeldung entfernt.
 - Bug INT-61 (lange Namen sprengen Dialog und Zeilen): Playwright-Skript außerhalb des Repos legt einen Tag (50 Zeichen), ein Gebäude (100) und einen Raum mit langen Namen an und misst bei 320, 375 und 768 px, was hinausragt; `wrap-anywhere` an allen gefundenen Stellen, `ToggleButton` mit `wrap`, Umbenennen mit dem Namen über dem Feld; neu `e2e/long-names.spec.ts`.
+- Bug INT-62 (Überschriften und Landmarken): `EmptyState` mit `headingLevel`; Stockwerke der Verwaltung sowie Gebäude und Stockwerke der Raumliste als Gruppe statt Landmarke; Landmarke der Toasts deutsch. Landmarken und Überschriften je Seite per Playwright aus dem Barrierefreiheitsbaum gezählt (Skript außerhalb des Repos). Vitest-Zeitlimit 15 s.
 
 **Entscheidungen:**
 - Annahmen der KI, im Review bestätigen: Statt `<BrowserRouter useTransitions={false}>` (gilt für die ganze App, ändert das Laden der nachgeladenen Seiten) ein eigener Hook nur für die Raumliste. In CLAUDE.md eingetragen: nein.
@@ -1352,6 +1353,7 @@ und Installation als PWA in einem echten Browser.
 
 **Probleme / Erkenntnisse:**
 - `wrap-break-word` hilft in Flex- und Grid-Zellen nicht: die Mindestbreite bleibt das ganze Wort. Erst `wrap-anywhere` lässt die Zelle schmaler werden.
+- Seit jede Testdatei in zwei Zonen läuft, scheiterten lange userEvent-Abläufe in der Verwaltung unter voller Last zeitweise an den 5 s von Vitest (allein rund 2 s); daher 15 s.
 - Der Ersatz der API hält Daten im Speicher; nach Sichtprüfungen, die Daten anlegen, vor dem E2E-Lauf neu starten (sonst zählt der Student-Test einen Raum zu viel).
 - `setSearchParams((prev) => …)` ist in react-router 7.18 keine echte Funktionsform wie bei `useState`: `prev` ist der Stand des letzten Renders. Darum hilft sie gegen den Fehler nicht.
 - `toHaveTextContent('…')` vergleicht nur Teilstrings; für die Adresse im Test braucht es einen genauen Vergleich, sonst ist die Gegenprobe wirkungslos.

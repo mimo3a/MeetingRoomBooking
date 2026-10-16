@@ -166,6 +166,15 @@ describe('RoomsPage, Belegung', () => {
     ).toEqual(['I-2.01 Konferenz']);
   });
 
+  it('nennt den leeren Zustand eine Ebene unter dem Gebäude (h3 unter h2)', async () => {
+    renderAt('/?plaetze=500&ansicht=belegung');
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'MCI I' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 3, name: 'Kein Raum passt zu deinen Filtern' }),
+    ).toBeInTheDocument();
+  });
+
   it('öffnet beim Klick in eine freie Lücke den Buchungsdialog mit vorausgefüllter Zeit', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderAt('/?ansicht=belegung');

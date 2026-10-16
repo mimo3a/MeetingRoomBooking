@@ -122,7 +122,10 @@ describe('TagsPage', () => {
         admin.tags = [];
       });
 
-      expect(await screen.findByText('Noch keine Tags')).toBeInTheDocument();
+      // Unter „Alle Tags“ (h2) eine Ebene tiefer, sonst stünde der Zustand neben der Liste
+      expect(
+        await screen.findByRole('heading', { level: 3, name: 'Noch keine Tags' }),
+      ).toBeInTheDocument();
       expect(screen.getByText('0 Tags')).toBeInTheDocument();
       expect(screen.queryByText(/Vordefinierte Tags gehören/)).not.toBeInTheDocument();
     });
@@ -132,7 +135,9 @@ describe('TagsPage', () => {
       let fail = true;
       renderTags(({ url }) => (fail && url.pathname.endsWith('/tags') ? json(500, {}) : undefined));
 
-      expect(await screen.findByText('Tags konnten nicht geladen werden')).toBeInTheDocument();
+      expect(
+        await screen.findByRole('heading', { level: 3, name: 'Tags konnten nicht geladen werden' }),
+      ).toBeInTheDocument();
       fail = false;
       await user.click(screen.getByRole('button', { name: 'Erneut laden' }));
 

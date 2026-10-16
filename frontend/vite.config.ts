@@ -62,6 +62,9 @@ export default defineConfig({
     // e2e/ gehört Playwright (npm run e2e), nicht Vitest
     exclude: [...configDefaults.exclude, 'e2e/**'],
     css: false,
+    // Lange Abläufe mit userEvent (Raum anlegen: zwölf Felder) brauchen allein rund 2 s; seit jede
+    // Datei in zwei Zonen läuft, kamen sie unter voller Last manchmal über die 5 s des Standards
+    testTimeout: 15_000,
     // Die App rechnet fest in Wiener Zeit (src/lib/zone.ts), egal in welcher Zone das Gerät läuft.
     // Damit die Tests das beweisen, läuft jede Testdatei zweimal mit einem Gerät außerhalb Wiens:
     // hinter Wien mit anderen Umstellungstagen (Los Angeles) und vor Wien ohne Sommerzeit (Tokio).

@@ -319,7 +319,9 @@ describe('RoomsPage', () => {
     expect(building).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('button', { name: /MCI IV.*1 Raum, 0 frei/ })).toBeInTheDocument();
 
-    const floors = within(screen.getByRole('region', { name: 'MCI I' }))
+    // Gruppen, keine Landmarken: eine Region je Gebäude und Stockwerk wäre Ballast
+    expect(screen.queryByRole('region', { name: 'MCI I' })).toBeNull();
+    const floors = within(screen.getByRole('group', { name: 'MCI I' }))
       .getAllByRole('heading', { level: 3 })
       .map((heading) => heading.textContent);
     expect(floors).toEqual(['1. Obergeschoss 1 Raum', '2. Obergeschoss 1 Raum']);

@@ -31,6 +31,18 @@ describe('EmptyState', () => {
     expect(iconBox?.className).not.toMatch(/(^|\s)(bg-|rounded-|size-)/);
   });
 
+  it('nimmt in einem Abschnitt mit h2 die Ebene darunter', () => {
+    render(
+      <section aria-labelledby="liste">
+        <h2 id="liste">Alle Tags</h2>
+        <EmptyState headingLevel={3} title="Noch keine Tags" />
+      </section>,
+    );
+
+    expect(screen.getByRole('heading', { level: 3, name: 'Noch keine Tags' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 2, name: 'Noch keine Tags' })).toBeNull();
+  });
+
   it('kommt ohne Icon, Text und Handlung aus', () => {
     const { container } = render(<EmptyState title="Keine Räume gefunden" />);
 

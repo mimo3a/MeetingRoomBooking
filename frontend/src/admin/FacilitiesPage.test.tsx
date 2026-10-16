@@ -166,7 +166,9 @@ describe('FacilitiesPage', () => {
       renderPage();
       await expand(user, 'MCI IV');
 
-      const floor = screen.getByRole('region', { name: /^1\. Obergeschoss · Ebene 1/ });
+      // Eine Gruppe je Stockwerk, keine Landmarke (sonst eine Region je Stockwerk)
+      const floor = screen.getByRole('group', { name: /^1\. Obergeschoss · Ebene 1/ });
+      expect(screen.queryByRole('region', { name: /Obergeschoss|Erdgeschoss/ })).toBeNull();
       expect(within(floor).getByText('Noch keine Räume.')).toBeInTheDocument();
       expect(
         within(floor).getByRole('button', { name: 'Raum anlegen in MCI IV, 1. Obergeschoss' }),
@@ -901,7 +903,7 @@ describe('FacilitiesPage', () => {
 
       await sheetClosed();
       expect(await buildingToggle('MCI IV')).toHaveAttribute('aria-expanded', 'true');
-      const floor = screen.getByRole('region', { name: /^1\. Obergeschoss · Ebene 1 · 1 Raum/ });
+      const floor = screen.getByRole('group', { name: /^1\. Obergeschoss · Ebene 1 · 1 Raum/ });
       await waitFor(() =>
         expect(within(floor).getByRole('button', { name: /^I-1\.04 Meeting,/ })).toHaveFocus(),
       );

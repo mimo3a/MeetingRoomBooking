@@ -191,7 +191,9 @@ function FloorGroup({
   const title = floorTitle(floor);
   const headingId = `floor-${floor.id}-title`;
   return (
-    <section aria-labelledby={headingId} className="border-t border-line">
+    // Eine Gruppe, keine Landmarke: eine Region je Stockwerk füllte die Liste der Landmarken der
+    // Screenreader mit Dutzenden Einträgen. Die Überschrift (h3) bleibt das Sprungziel.
+    <div role="group" aria-labelledby={headingId} className="border-t border-line">
       {/* Am Handy rücken die Aktionen unter den Titel */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 py-1.5 pl-7">
         <h3
@@ -232,7 +234,7 @@ function FloorGroup({
       ) : (
         <p className="border-t border-line py-3 pl-7 text-sm text-ink-2">Noch keine Räume.</p>
       )}
-    </section>
+    </div>
   );
 }
 

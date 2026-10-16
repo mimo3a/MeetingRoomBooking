@@ -103,6 +103,7 @@ export function BuildingSchedule({
 
       {timeline.isError && !timeline.data && (
         <EmptyState
+          headingLevel={3}
           icon={<CloudOff className="size-6" />}
           title="Zeitplan konnte nicht geladen werden"
           description="Der Server antwortet nicht. Prüfe deine Verbindung und versuch es noch einmal."
@@ -122,6 +123,7 @@ export function BuildingSchedule({
 
       {timeline.data && !waiting && rows.length === 0 && (
         <EmptyState
+          headingLevel={3}
           icon={<SearchX className="size-6" />}
           title={roomIds ? 'Kein Raum passt zu deinen Filtern' : 'Keine Räume in diesem Gebäude'}
           description={
