@@ -1416,3 +1416,41 @@ und Installation als PWA in einem echten Browser.
 - Julian: Screenreader-Checkliste abarbeiten (rund 30 Minuten) und das Prüfprotokoll nachtragen; die sechs Commits gegenlesen, besonders den Hook (INT-68) und den Toaster (INT-70).
 - Team: INT-72 entscheiden (Lebensdauer des Tokens oder Warnung mit Verlängerung).
 - Demo-Skript vor der Präsentation einmal am Präsentationsrechner durchspielen; Fallback-Video mit `npx playwright test e2e/keyboard.spec.ts --headed` aufnehmen (INT-51).
+
+---
+
+## 2026-10-16 · Julian · INT-46 (Gegenprüfung der Bugs INT-58 bis INT-73 und des Prüfprotokolls)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit · **Commits/PR:** 25ccfac (Part of INT-58), 90a6257 (Part of INT-62), 99e61bc (Fixes INT-74), 1fdb363 (Fixes INT-75), Abschluss „Part of INT-46: Nacharbeit aus der Prüfung“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Arbeit dieses Zweigs seit 3341a35 (Zeitzone, Bugs INT-59 bis INT-73, Prüfprotokoll, Checkliste, Demo-Skript) mit der Annahme gegenprüfen, dass Fehler drin sind; Gefundenes beheben, Doku ehrlich machen.
+
+**Gemacht:**
+- Zeitzone (INT-58): Vitest zusätzlich in Europe/Vienna, Asia/Kolkata, Pacific/Kiritimati, America/St_Johns; E2E komplett mit Browser in America/Los_Angeles und Pacific/Honolulu; Raster und Türanzeige mit echter Uhr in fremden Zonen; Gegenprobe (Rechnen in Gerätezeit: 156 Tests rot); grep über alle `new Date`, Getter und Formate. Gefunden: Die ESLint-Sperre ließ `` new Date(`${datum}T${uhrzeit}`) `` (das Muster des alten Fehlers), `Date.parse` mit Text ohne Zone, `Intl.DateTimeFormat()` ohne `new`, `toDateString`, `toTimeString`, `toLocaleString` durch. Nachgearbeitet in `eslint.config.js`. Die INT-58-Notiz zu `lib/time.ts` stand in TASKS.md unter „02 Auth & Rollen“, jetzt bei INT-57.
+- Barrierefreiheitsbaum mit offenem Sheet (CDP): jedes Sheet legte „banner“ und „contentinfo“ an (`header`/`footer` in `ui/Sheet`), axe meldete es nicht. Nachgearbeitet unter INT-62 (`div`, Test, Regel in `docs/design/README.md`).
+- Neuer Bug INT-74 (behoben): Mit englischer Oberfläche von Chrome schnitten Zeitfelder „AM“/„PM“ ab (Öffnungszeiten 112 px, Von/Bis in der Filterspalte 122 px, nötig 133 px). `min-w-fit`, Von/Bis umbrechend; neu `e2e/time-fields.spec.ts` (Chrome mit `--lang=en-US`).
+- Neuer Bug INT-75 (behoben): Ein Tab in den rund 0,3 s, in denen Sheet oder Dialog nach Escape ausblenden, ging verloren (Fokus sprang danach auf die auslösende Stelle). Neu `ui/useFocusReturn.ts`, genutzt von `Sheet` und `Dialog`; Tests in `Sheet.test.tsx` und `Dialog.test.tsx`.
+- Bugs INT-59 bis INT-73 im Code gegengelesen (Hook `useLatestSearchParams`, `Button` beim Laden, `FormSheet` mit Rückfrage, `Toaster`, `Checkbox`, `chainEnd`, Rückweg im Verlauf, Dokumenttitel) und, wo möglich, im Browser nachgestellt: Demo-Skript zweimal nur mit Tastendrücken, Tab-Reihenfolge aller Seiten (deutsch und englisch), Türanzeige 100 s ohne Netz, Pfeiltasten im Wochenraster.
+- Linear: INT-58 bis INT-73 je einmal vorhanden, Beschreibungen passen zu den Commits; INT-74 und INT-75 neu (vorher geprüft, dass es kein passendes „Bug:“-Issue gab); Kommentare zur Nacharbeit an INT-58 und INT-62.
+- Doku: `docs/wcag-pruefung.md` (Abschnitt „Gegenprüfung“, neue Zeilen 1.3.1, 1.4.10, 2.4.3 und Sprache von Chrome, „angesehen“ heißt „von der KI ausgewertet“, Handy-Tastatur als Chrome-Fenster gekennzeichnet, Tab-Zahlen mit Teilfeldern der Datums- und Zeitfelder), `docs/wcag-screenreader-checkliste.md` (Trefferzahl im echten Format, Bereich der Raumseite, Prüfpunkte zu INT-62 und INT-75), `docs/demo-ohne-maus.md` (Tab-Zahl deutsch/englisch), Kommentare in `e2e/support/seed.ts` und `playwright.config.ts` sowie README (welche Tests Tags anlegen), TASKS.md bei INT-46, INT-17, INT-21, INT-55, INT-57.
+
+**Entscheidungen:**
+- Annahmen der KI, im Review bestätigen: Von/Bis stehen in englischem Chrome in der Filterspalte untereinander statt abgeschnitten nebeneinander (deutsch unverändert). Bei INT-75 wird nur Tab abgefangen, nicht jede Taste. `toLocaleString` ist in `src/` gesperrt, auch für Zahlen (dafür `Intl.NumberFormat`). In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Die E2E-Projekte mit fixer Uhr (09:50 in Wien) liegen in Los Angeles noch auf demselben Kalendertag; ein Fehler nur beim Datum fiele dort nicht auf. Abgedeckt ist das in Vitest (00:30 und 23:30 in Wien in Los Angeles bzw. Tokio); zusätzlich lief die Suite einmal in Honolulu (Vortag).
+- Das Format von Datums- und Zeitfeldern kommt von der Sprache des Browsers (`--lang`), nicht vom `locale` der Seite; Tab-Zahlen und Breiten hängen davon ab.
+- Chrome macht `header`/`footer` innerhalb eines Dialogs zu Landmarken der Seite; axe meldet das nicht.
+- Node nennt Asia/Kolkata „Asia/Calcutta“; die Zonenprüfung in `zone.test.ts` schlägt deshalb dort fehl (nur in der Prüfung benutzt).
+- Einmal stürzte das von Playwright gestartete Chrome beim Offline-Test der Türanzeige ab; nicht wiederholbar.
+
+**KI-Einsatz:**
+- Wofür: Gegenprüfung (Code lesen, Prüfskripte mit Playwright außerhalb des Repos, Barrierefreiheitsbaum per CDP, Vitest- und Playwright-Läufe in fremden Zonen), Umsetzung der Nacharbeit und von INT-74 und INT-75, Tests mit Gegenprobe, Doku, Linear.
+- Selbst geprüft/angepasst: Jeder neue Test gegen den alten Stand (scheitert) und den neuen (grün); ein E2E-Test maß zunächst während der Einblend-Animation (110 statt 112 px) und wartet jetzt, bis das Sheet still steht. Die ESLint-Regel gegen eine Probedatei mit neun Stellen in Ortszeit und drei unbedenklichen geprüft. Prettier formatierte `docs/design/README.md` komplett um; zurückgenommen, nur die zwei geänderten Zeilen behalten.
+
+**Getestet:** Vor jedem Commit Prettier auf den geänderten Code-Dateien, `npm run lint`, `npx tsc -b`, `npm test` (zuletzt 1276 grün in 80 Dateien, 638 je Zone), `npm run build`, `npm run check:contrast` und E2E gegen den Ersatz der API (Port 8195) und Vite (Port 5195) mit dem installierten Chrome (zuletzt 41 Tests: 38 grün, 3 `fixme`); zum Abschluss zusätzlich die ganze E2E-Suite mit `timezoneId` America/Los_Angeles. Nicht getestet: Screenreader (auch nicht die Fokusrückgabe von INT-75, während die Seite noch `aria-hidden` ist), echtes deutsches Windows (nur `--lang`), Firefox und Safari, echte Geräte, echtes Backend und Docker-Stack (Backend in dieser Sitzung nicht geändert), die Zeitumstellung live.
+
+**Nächste Schritte:**
+- Julian: die fünf Commits gegenlesen, besonders `useFocusReturn` (INT-75) und das Umbrechen von Von/Bis (INT-74); die Screenreader-Checkliste abarbeiten (neue Prüfpunkte zu INT-62 und INT-75); ein paar Zeilen des Prüfprotokolls stichprobenartig selbst ansehen.
+- Team: INT-72 entscheiden; 2.2.2 (Polling) im Review bestätigen.

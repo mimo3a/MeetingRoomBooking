@@ -12,7 +12,11 @@ Publikum den Text.
   dem Seed entsprechen. Chrome, Zoom 125 % (Strg + +), DevTools zu, Lesezeichenleiste aus.
 - Zeit: werktags 07:00 bis 22:00 (Öffnungszeit im Seed), sonst geht „Jetzt buchen“ nicht (siehe
   Notfall).
-- Einmal durchspielen; nachgespielt per Skript am 16.10. (Chrome, englische Oberfläche: Datum und Uhrzeiten haben dort mehr Teilfelder, bis „Sitzplätze mindestens“ waren es 13 Tabs).
+- Einmal durchspielen. Per Skript nachgespielt am 16.10., nur mit Tastendrücken (Chrome 155,
+  1536 × 730 bei Faktor 1,25 wie 125 % auf Full HD, frischer Seed): Alle Schritte und Zahlen unten
+  stimmten. Von „Gebäude“ bis „Sitzplätze mindestens“ sind es mit deutscher Oberfläche von Chrome
+  11 Tabs, mit englischer 13 (Datum und Uhrzeiten haben je Teilfeld und Kalender- bzw. Uhr-Knopf
+  einen Stopp). Mit englischer Oberfläche stehen „Von“ und „Bis“ untereinander.
 - Abgemeldet auf http://localhost:5173/login, Konto `admin@demo.mci.local` (Passwort im README):
   Admins sehen Räume und Verwaltung.
 - Nach der Demo die Plätze von „I-0.12 Besprechung“ wieder auf 6 setzen (oder den Stack neu
@@ -25,7 +29,7 @@ Publikum den Text.
 | 0:00 | Tab, Adresse tippen, Tab, Passwort tippen, Enter | Blauer Fokusrahmen wandert von „E-Mail“ zu „Passwort“, dann die Raumliste | „E-Mail, Eingabefeld, erforderlich“ … „Räume – MCI Raumbuchung“ | „Alles, was ihr jetzt seht, geht nur mit der Tastatur.“ |
 | 0:15 | F5, Tab, Enter, Tab | Nach dem Neuladen erscheint beim ersten Tab oben links „Zum Inhalt springen“; danach steht der Rahmen im Filter „Gebäude“ | „Zum Inhalt springen, Link“ … „Gebäude, Kombinationsfeld, Alle Gebäude“ | „Der erste Tab-Stopp überspringt Kopf und Navigation.“ (Nach der Anmeldung selbst steht der Fokus schon am Inhalt; deshalb F5, um den Skip-Link zu zeigen.) |
 | 0:25 | ↓ (einmal) | Gebäude „MCI I“, die Liste klappt die Treffer auf | „MCI I“, danach höflich „5 Räume“ | „Filter gelten sofort, die Trefferzahl wird angesagt.“ |
-| 0:35 | Tab, bis „Sitzplätze mindestens“ den Rahmen trägt (Datum und Uhrzeiten haben je Teil einen Stopp), `12` tippen; Tab bis „Whiteboard“, Leertaste | Feld „12“, das Kästchen „Whiteboard“ wird blau mit Haken, ein Raum bleibt übrig | „Sitzplätze mindestens …“, „Whiteboard, Kontrollkästchen, aktiviert“, „1 Raum“ | „Mindestens 12 Plätze und ein Whiteboard: bleibt die I-2.01.“ |
+| 0:35 | Tab, bis „Sitzplätze mindestens“ den Rahmen trägt (Datum und Uhrzeiten haben je Teil und Knopf einen Stopp; deutsches Chrome 11-mal), `12` tippen; Tab bis „Whiteboard“, Leertaste | Feld „12“, das Kästchen „Whiteboard“ wird blau mit Haken, ein Raum bleibt übrig | „Sitzplätze mindestens …“, „Whiteboard, Kontrollkästchen, aktiviert“, „1 Raum“ | „Mindestens 12 Plätze und ein Whiteboard: bleibt die I-2.01.“ |
 | 0:55 | Tab, bis die Raumkarte „I-2.01 Konferenz“ umrandet ist, Enter | Rahmen um die ganze Karte, dann die Raumseite mit großem „I-2.01“ | „I-2.01 Konferenz, Link“ … „I-2.01 Konferenz – MCI Raumbuchung“ | „Die ganze Karte ist ein Ziel.“ |
 | 1:05 | Tab, Tab (über „Zurück zur Raumliste“ auf „Jetzt buchen“), Enter | Sheet „Raum buchen“, Von/Bis mit dem Vorschlag (nächste Viertelstunde, eine Stunde) | „Jetzt buchen, Schalter, Jetzt frei bis 22:00. Vorschlag: 10:00 bis 11:00 …“ → „Raum buchen, Dialog“ | „Spontan buchen ist ein Tastendruck.“ |
 | 1:15 | (nur zeigen) | „Buchen“ ist grau, darüber der Hinweis | „Buchen ist noch nicht freigeschaltet …“ | **„Buchen selbst kommt mit dem Backend der Buchung, das ist der nächste Sprint.“** |

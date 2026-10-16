@@ -1,9 +1,9 @@
 /**
  * Testdaten aus dem Seed des Backends: `backend/src/main/java/at/mci/meetingroombooking/config/
  * DemoDataSeeder.java` (Profil `dev`, in Docker Compose Standard). Die Tests legen außer einem
- * eigenen Raum in der Verwaltung (`admin-room.spec.ts`) und einem Tag, den sie wieder löschen
- * (`long-names.spec.ts`), nichts an und verlassen sich auf diese Namen. Ändert sich der Seed, hier
- * nachziehen.
+ * eigenen Raum in der Verwaltung (`admin-room.spec.ts`) und Tags, die sie wieder löschen
+ * (`long-names.spec.ts`, `keyboard.spec.ts`), nichts an und verlassen sich auf diese Namen. Ändert
+ * sich der Seed, hier nachziehen.
  *
  * Zugangsdaten kommen aus der Umgebung; ohne Angabe gelten die Testnutzer aus dem README
  * („Testnutzer und Demo-Daten“). Nur für Entwicklungs- und Testumgebungen.

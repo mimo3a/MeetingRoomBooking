@@ -37,7 +37,7 @@ INT-46). Danach im Prüfprotokoll die Zeilen „Screenreader NVDA“ und „Scre
 - [ ] Nach der Anmeldung: Titel „Räume – MCI Raumbuchung“, Fokus am Anfang des Inhalts.
 - [ ] Erster Tab: „Zum Inhalt springen, Link“; Enter, dann Tab: „Gebäude, Kombinationsfeld, Alle Gebäude“.
 - [ ] D (Landmarken): Banner, „Hauptnavigation“, Hauptbereich, „Räume“, „Filter“ (ergänzend), „Hinweise alt+T“. Keine Landmarke je Gebäude oder Stockwerk.
-- [ ] Gebäude „MCI I“ wählen: einmal höflich die Trefferzahl („5 Räume“). „Von“ auf 10:00: „5 Räume frei am Freitag, 16. Oktober von 10:00 bis 11:00“ (sinngemäß).
+- [ ] Gebäude „MCI I“ wählen: einmal höflich die Trefferzahl („5 Räume“). „Von“ auf 10:00 („Bis“ füllt sich mit 11:00): „5 Räume frei am Fr., 16.10. von 10:00 bis 11:00“.
 - [ ] „Bis“ vor „Von“ setzen: einmal „Bis: Das Ende muss nach dem Beginn liegen. Die Zeit filtert deshalb nicht.“
 - [ ] „Ausstattung, Gruppierung“, „Whiteboard, Kontrollkästchen, nicht aktiviert“; Leertaste: „aktiviert“. „Sitzplätze mindestens“ als Eingabefeld (Drehfeld), „12“ tippen bleibt „12“.
 - [ ] Umschalt+Tab auf „Filter zurücksetzen, Schalter“, Enter: Fokus steht danach auf „Gebäude, Kombinationsfeld, Alle Gebäude“ (nicht am Seitenanfang), Trefferzahl wird angesagt.
@@ -55,10 +55,11 @@ INT-46). Danach im Prüfprotokoll die Zeilen „Screenreader NVDA“ und „Scre
 
 ### Raumseite und Buchungsdialog (4 Minuten)
 - [ ] Raumkarte öffnen: Titel „I-2.01 Konferenz – MCI Raumbuchung“; H: „I-2.01 Konferenz, Überschrift Ebene 1“ als Ganzes (nicht „I-2.01“ und „Konferenz“ getrennt).
-- [ ] D: Abschnitte „Buchen“, „Zugang“, „Öffnungszeiten“, „Weitere Angaben“, „Woche“.
+- [ ] D: der Bereich der Seite („I-2.01 Konferenz“), darin die Abschnitte „Buchen“, „Zugang“, „Öffnungszeiten“, „Weitere Angaben“, „Woche“.
 - [ ] „Jetzt buchen, Schalter“ mit der Beschreibung „Jetzt frei bis 22:00. Vorschlag: 10:00 bis 11:00. Die Zeit kannst du im nächsten Schritt ändern.“ (außerhalb der Öffnungszeit „nicht verfügbar“ mit Grund).
 - [ ] Enter: „Raum buchen, Dialog“, „Schließen, Schalter“. Tab: „Von“, „Bis“ (Beschreibung „Frei bis 22:00“), dann „Abbrechen“; „Buchen“ ist nicht erreichbar. Im Lesemodus: „Deine Auswahl 10:00 bis 11:00“ und „Buchen ist noch nicht freigeschaltet. Sobald es geht, bestätigst du hier Raum und Zeit.“
 - [ ] „Bis“ vor „Von“: einmal höflich die Fehlermeldung. Escape: Fokus auf „Jetzt buchen“.
+- [ ] Noch einmal öffnen, im Dialog D drücken: keine Landmarke „Banner“ oder „Inhaltsinformation“ (Nacharbeit zu INT-62). Escape und **sofort** Tab: „Zeit wählen, Schalter“ (der Tab geht nicht verloren, INT-75).
 - [ ] „Zeit wählen“: Fokus auf „Woche, Überschrift Ebene 2“. Raster „Wochenplan I-2.01 Konferenz, 12. bis 18. Oktober“, Zeilenkopf „Freitag, 16. Oktober, heute“. „Heute, Schalter, nicht verfügbar“ in der Woche von heute.
 - [ ] „Zurück zur Raumliste, Link“ führt zur Liste mit den Filtern von vorher.
 

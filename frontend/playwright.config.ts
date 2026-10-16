@@ -20,7 +20,8 @@ const channel = requested === '' || requested === 'chromium' ? undefined : reque
 
 export default defineConfig({
   testDir: './e2e',
-  // Die Tests ändern bis auf einen eigenen Raum (wird am Ende deaktiviert) keine Daten
+  // Die Tests ändern bis auf einen eigenen Raum (wird am Ende deaktiviert) und Tags `E2E…` (werden
+  // am Ende gelöscht) keine Daten
   fullyParallel: true,
   forbidOnly: isCi,
   retries: isCi ? 1 : 0,

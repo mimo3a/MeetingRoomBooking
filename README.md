@@ -145,7 +145,8 @@ Gut zu wissen:
   `DemoDataSeeder`, dort nachziehen.
 - Der Admin-Test legt je Lauf einen Raum `E2E-… Testraum` im MCI I an und deaktiviert ihn am Ende
   (gelöscht wird nie). Deaktivierte Räume sieht nur die Verwaltung; `docker compose down -v` setzt
-  die Datenbank zurück. `long-names.spec.ts` legt einen Tag `E2E…` an und löscht ihn am Ende wieder.
+  die Datenbank zurück. `long-names.spec.ts` und `keyboard.spec.ts` legen je einen Tag `E2E…` an und
+  löschen ihn am Ende wieder.
 - Einige Tests halten die Uhr im Browser auf dem nächsten Werktag um 09:50 an, damit die
   Öffnungszeiten passen und „Jetzt buchen“ zu jeder Tageszeit geht (`e2e/support/clock.ts`).
 - Alle Tests laufen im Projekt `wien` (Browser in Europe/Vienna wie am MCI), der Suchablauf aus

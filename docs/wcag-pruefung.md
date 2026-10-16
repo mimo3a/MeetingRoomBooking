@@ -11,7 +11,7 @@ eigenem Commit „Fixes INT-…“. Ergänzend: [Checkliste für die Screenreade
 |---|---|
 | Datum | 16.10.2026 |
 | Prüfer | Julian, mit Claude Code (Opus 5.5) für Skripte, Messung und Behebung |
-| Stand | Branch `aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit`, Commits bis „Fixes INT-73“ |
+| Stand | Branch `aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit`, Commits bis „Fixes INT-73“; Gegenprüfung am selben Tag mit Nacharbeit zu INT-58 und INT-62 und den Bugs INT-74 und INT-75 (siehe „Gegenprüfung“) |
 | Seiten | Anmelden (mit Fehlern und abgelaufener Sitzung), Räume (Liste, Filter am Desktop, Filter-Sheet am Handy, Belegung als Zeitplan und Liste), Raumseite (mit „Jetzt buchen“, „Zeit wählen“, Buchungsdialog), Meine Buchungen, Statistik, Verwaltung (Gebäude & Räume mit Gebäude-, Stockwerk- und Raumformular, Rückfrage „Änderungen verwerfen?“; Tags mit Anlegen, Umbenennen, Löschdialog), Kein Zugriff, Seite nicht gefunden, Türanzeige `/display/:id` (frei, reserviert, belegt, geschlossen, ohne Verbindung, unbekannt, unbekannter Raum) |
 | Nicht im Umfang | Buchen, Check-in, Meine Buchungen und Statistik mit Inhalt: gibt es noch nicht (INT-24 ff.). Sie brauchen eine eigene Prüfung, sobald sie da sind. |
 
@@ -29,14 +29,41 @@ Browser.
 
 | Prüfung | Vorgehen | Art |
 |---|---|---|
-| Tastatur | Echte Tastendrücke im Chrome (Tab, Umschalt+Tab, Enter, Leertaste, Pfeiltasten, Pos1/Ende, Strg, Escape, Alt+T), gesteuert per Skript. Je Seite ein Tab-Lauf vorwärts und rückwärts; je Schritt: Element und Name, Fokusrahmen (berechnet aus `outline`/`box-shadow`, auch an Beschriftung und `::after`), Verdeckung (welches Element an neun Punkten oben liegt), ein Ausschnitt als Bild. Die Bilder und eine Gesamtansicht mit nummerierter Reihenfolge habe ich angesehen und mit der Lage auf der Seite verglichen. Dazu die Abläufe (Filter, Raster, Sheets, Dialoge, Formulare, Tags, Anmeldung). Breiten 1280 × 800, 960 × 475 (200 % in einem Full-HD-Fenster) und 390 × 844 (Handy mit Tastatur). | wie von Hand, aber per Skript; keine Hilfstechnik |
+| Tastatur | Echte Tastendrücke im Chrome (Tab, Umschalt+Tab, Enter, Leertaste, Pfeiltasten, Pos1/Ende, Strg, Escape, Alt+T), gesteuert per Skript. Je Seite ein Tab-Lauf vorwärts und rückwärts; je Schritt: Element und Name, Fokusrahmen (berechnet aus `outline`/`box-shadow`, auch an Beschriftung und `::after`), Verdeckung (welches Element an neun Punkten oben liegt), ein Ausschnitt als Bild. Die Bilder und eine Gesamtansicht mit nummerierter Reihenfolge hat Claude Code angesehen und mit der Lage auf der Seite verglichen. Dazu die Abläufe (Filter, Raster, Sheets, Dialoge, Formulare, Tags, Anmeldung). Breiten 1280 × 800, 960 × 475 (200 % in einem Full-HD-Fenster) und 390 × 844 (Chrome-Fenster in Handybreite mit Tastatur; kein echtes Handy). | wie von Hand, aber per Skript; keine Hilfstechnik |
 | Zoom und Umfließen | 200 % = 640 × 512 CSS-Pixel bei Faktor 2, 400 % = 320 × 512 bei Faktor 4; dazu 960 × 475 (Faktor 2), 853 × 533 (150 %), 780 × 439 (175 % auf 1366 × 768). Gemessen: seitliches Scrollen der Seite, Elemente über dem Rand, abgeschnittener Text, eigene Scrollbereiche; Bilder angesehen. | gemessen im Browser |
 | Textabstände (1.4.12) | Stilregel eingespielt: Zeilenhöhe 1,5, Buchstabenabstand 0,12 em, Wortabstand 0,16 em, Absatzabstand 2 em; bei 1280, 640 und 320 px gemessen und angesehen. | gemessen |
 | Kontrastmodus | Chrome mit `forced-colors: active`, Farbschema hell und dunkel; Bilder angesehen. **Nur Emulation**, kein echtes Windows-Kontrastdesign. | emuliert |
 | Reduzierte Bewegung | `prefers-reduced-motion: reduce`; Transform und Deckkraft von Sheet und gedrückter Schaltfläche gemessen. | emuliert |
 | Namen, Rollen, Zustände, Live-Regionen | Barrierefreiheitsbaum von Chrome (DevTools-Protokoll) je Zustand ausgelesen; Überschriften, Landmarken, Beschriftung im Namen, Zielgrößen je Seite; Live-Regionen 35 s lang beobachtet (Raumliste, Belegung, Raumseite, Türanzeige). axe-core in den E2E-Tests. | gemessen |
 | Screenreader | NVDA und VoiceOver liefen nicht. Offen, Prüfung durch Julian mit der [Checkliste](wcag-screenreader-checkliste.md). | offen |
+| Sprache von Chrome | Datums- und Zeitfelder nehmen ihr Format von der Sprache des Browsers, nicht von der Seite. Gegenprüfung mit Chrome per `--lang=de-AT` („tt.mm.jjjj“, „--:--“) und `--lang=en-US` („mm/dd/yyyy“, „--:-- --“). **Nur die Sprache von Chrome umgestellt**, kein deutsches Windows. | gemessen |
 | Nicht geprüft | Echte Handys und Tablets, Safari/iOS, Firefox, Sprachsteuerung, Bildschirmlupe, echtes Backend. | – |
+
+„Angesehen“ heißt in diesem Protokoll: Bilder, Barrierefreiheitsbaum und Messwerte hat Claude Code
+ausgewertet. Julian prüft die Screenreader-Zeilen selbst mit der Checkliste; die übrigen Zeilen hat
+bisher nur die KI gesehen, sie sollten beim Review stichprobenartig nachgesehen werden.
+
+### Gegenprüfung (16.10.2026)
+
+Eine zweite Sitzung hat die Behebungen und dieses Protokoll gegengeprüft, mit der Annahme, dass
+Fehler drin sind:
+
+- **Zeitzone (INT-58):** Vitest mit Geräten in Los Angeles, Tokio, Wien, Kolkata (+5:30),
+  Kiritimati (+14) und St. John’s (−3:30, im Sommer −2:30); E2E komplett mit Browser in Los Angeles
+  und in Honolulu (dort ist um 09:50 in Wien noch der Vortag), Raster und Türanzeige mit echter Uhr
+  in Honolulu, Tokio und Los Angeles; Gegenprobe: in Gerätezeit gerechnet scheitern 156 Tests.
+  Gefunden: Die ESLint-Sperre ließ `` new Date(`${datum}T${uhrzeit}`) ``, `Date.parse('…')` ohne
+  Zone, `Intl.DateTimeFormat(…)` ohne `new`, `toDateString`, `toTimeString` und `toLocaleString`
+  durch, also genau das Muster des alten Fehlers. Nachgearbeitet (INT-58).
+- **Demo „Bedienung ohne Maus“:** zweimal nur mit Tastendrücken nachgespielt (Chrome 155,
+  1536 × 730 bei Faktor 1,25, wie 125 % auf Full HD). Alle Schritte und Zahlen stimmen; dabei
+  gefunden: Ein Tab direkt nach Escape ging verloren (INT-75).
+- **Barrierefreiheitsbaum mit offenem Sheet (CDP):** Jedes Sheet legte „banner“ und „contentinfo“
+  an; axe meldete das nicht. Nachgearbeitet (INT-62).
+- **Sprache von Chrome:** Mit englischer Oberfläche schnitten Zeitfelder „AM“/„PM“ ab (INT-74).
+- **Tab-Reihenfolge** je Seite nachgezählt (deutsch und englisch), Türanzeige 100 s ohne Netz und
+  wieder mit Netz (Hinweis „keine Verbindung“, danach wieder aktuell), Checkliste gegen den
+  Barrierefreiheitsbaum abgeglichen (zwei Ansagen korrigiert).
 
 ## Ergebnis in Kürze
 
@@ -48,8 +75,13 @@ Browser.
   [INT-71](https://linear.app/integratives-gesamtprojekt/issue/INT-71) Kontrastmodus: Dialoge ohne Rand, Raster voller Strichellinien,
   [INT-73](https://linear.app/integratives-gesamtprojekt/issue/INT-73) Titel von Sheets doppelt angesagt.
 - Offen und beim Team: [INT-72](https://linear.app/integratives-gesamtprojekt/issue/INT-72) Sitzung endet nach 12 Stunden ohne Vorwarnung (2.2.1; Entscheidung Sicherheit gegen Barrierefreiheit, Backend).
+- In der Gegenprüfung dazu: zwei neue Mängel behoben,
+  [INT-74](https://linear.app/integratives-gesamtprojekt/issue/INT-74) Zeitfelder schnitten in englischem Chrome „AM“/„PM“ ab,
+  [INT-75](https://linear.app/integratives-gesamtprojekt/issue/INT-75) ein Tab direkt nach dem Schließen eines Sheets oder Dialogs ging verloren;
+  nachgearbeitet: [INT-62](https://linear.app/integratives-gesamtprojekt/issue/INT-62) (Sheets legten Landmarken „banner“ und „contentinfo“ an) und
+  [INT-58](https://linear.app/integratives-gesamtprojekt/issue/INT-58) (ESLint-Sperre gegen Ortszeit lückenhaft).
 - Vorher in diesem Story-Zweig behoben (aus früheren Prüfungen): INT-58 bis INT-66 (Zeitzone, Filter, Fokus und Fehler in Formularen, lange Namen, Überschriften und Landmarken, Timeline am Handy, Türanzeige, Raumseite, Rückfrage beim Verwerfen).
-- Regressionstests: `frontend/e2e/keyboard.spec.ts` (Weg ohne Maus bis zum Buchungsdialog, schnelles Tippen, Raumformular, Tags, Filterspalte bei 200 %), `frontend/e2e/forced-colors.spec.ts`.
+- Regressionstests: `frontend/e2e/keyboard.spec.ts` (Weg ohne Maus bis zum Buchungsdialog, schnelles Tippen, Raumformular, Tags, Filterspalte bei 200 %), `frontend/e2e/forced-colors.spec.ts`, `frontend/e2e/time-fields.spec.ts` (Zeitfelder mit englischer Oberfläche).
 - Offen: Screenreader (NVDA, VoiceOver), echte Geräte, echtes Kontrastdesign unter Windows.
 
 ## Prüfprotokoll
@@ -63,6 +95,7 @@ gefunden, Türanzeige.
 |---|---|---|---|
 | 1.1.1 Nicht-Text-Inhalt (A) | alle | bestanden: Icons sind `aria-hidden`, die Bedeutung steht als Text daneben; Blöcke der Tagesleiste sind `role="img"` mit Namen („Belegt 09:00 bis 11:30“); Statuszeichen nie ohne Wort | – |
 | 1.2.1–1.2.5 Zeitbasierte Medien (A/AA) | alle | nicht anwendbar (keine Audio- oder Videoinhalte) | – |
+| 1.3.1 Info und Beziehungen (A) | Sheets (alle) | Mangel → behoben (Gegenprüfung): Kopf und Fußzeile jedes offenen Sheets waren die Landmarken „banner“ und „contentinfo“ (Barrierefreiheitsbaum von Chrome; axe meldete es nicht) | [INT-62](https://linear.app/integratives-gesamtprojekt/issue/INT-62) |
 | 1.3.1 Info und Beziehungen (A) | alle | bestanden: h1 je Seite, Ebenen ohne Sprung; Landmarken nur für feste Bereiche; Gebäude und Stockwerke als benannte Gruppen; jedes Feld mit Beschriftung, `fieldset`/`legend`; Zeitplan als Raster mit Zeilen- und Spaltenköpfen | (INT-62) |
 | 1.3.2 Bedeutungstragende Reihenfolge (A) | alle | bestanden: Reihenfolge im DOM = Lesereihenfolge. Hinweis: In Sheets steht die Hauptaktion am Handy oben, im DOM hinter „Abbrechen“ (bewusst, Entwurf) | – |
 | 1.3.3 Sensorische Eigenschaften (A) | alle | bestanden (keine Anweisung nur über Form, Lage oder Farbe) | – |
@@ -74,6 +107,7 @@ gefunden, Türanzeige.
 | 1.4.4 Textgröße (AA) | Räume (Filterspalte am Desktop) | Mangel → behoben: bei 200 % im Full-HD-Fenster (960 × 475) lagen „Sitzplätze mindestens“, Ausstattung und „Nur barrierefreie Räume“ dauerhaft unter dem Fensterrand | [INT-67](https://linear.app/integratives-gesamtprojekt/issue/INT-67) |
 | 1.4.4 Textgröße (AA) | übrige Seiten | bestanden bei 200 % (640 und 960 px breit) | – |
 | 1.4.5 Bilder von Text (AA) | alle | bestanden (keine; die Marke ist Text) | – |
+| 1.4.10 Umfließen (AA) | Räume (Filterspalte), Verwaltung (Öffnungszeiten) | Mangel → behoben (Gegenprüfung): Mit englischer Oberfläche von Chrome („07:00 AM“) schnitten die Zeitfelder „AM“/„PM“ ab, bei jeder Breite (aus 22:00 wurde „10:00 P“); mit deutscher Oberfläche passten sie | [INT-74](https://linear.app/integratives-gesamtprojekt/issue/INT-74) |
 | 1.4.10 Umfließen (AA) | alle | bestanden: bei 320 px scrollt keine Seite seitlich, nichts ragt über den Rand, kein Text abgeschnitten. Ausnahme: das Raster des Zeitplans scrollt in sich (zweidimensionale Darstellung, von 1.4.10 ausgenommen); die Ansicht „Liste“ daneben ist die gleichwertige Alternative | – |
 | 1.4.11 Nicht-Text-Kontrast (AA) | alle | bestanden: Rahmen der Bedienelemente 3,13:1, Fokusrahmen ≥ 8,58:1, Statuszeichen ≥ 5,02:1 | – |
 | 1.4.12 Textabstände (AA) | alle | bestanden: bei 1280, 640 und 320 px nichts abgeschnitten oder überlappend | – |
@@ -91,6 +125,7 @@ gefunden, Türanzeige.
 | 2.4.2 Seite mit Titel (A) | alle | bestanden: „Räume – MCI Raumbuchung“, Raumseite mit Raumname („I-2.01 Konferenz – …“), Türanzeige „Türanzeige I-0.12 Besprechung – …“, Sperr- und Fehlerseiten eigene Titel | – |
 | 2.4.3 Fokusreihenfolge (A) | Räume („Filter zurücksetzen“, „Alle aufklappen“/„Alle zuklappen“) | Mangel → behoben: der Fokus fiel auf `body` (nächster Tab beim Skip-Link) bzw. im Filter-Sheet auf das Sheet | [INT-69](https://linear.app/integratives-gesamtprojekt/issue/INT-69) |
 | 2.4.3 Fokusreihenfolge (A) | alle Seiten mit Toast | Mangel → behoben (siehe 2.1.2) | [INT-70](https://linear.app/integratives-gesamtprojekt/issue/INT-70) |
+| 2.4.3 Fokusreihenfolge (A) | Sheets und Dialoge | Mangel → behoben (Gegenprüfung): Ein Tab in den rund 0,3 s, in denen ein Sheet oder Dialog nach Escape ausblendet, lief noch im schließenden Fenster; danach sprang der Fokus auf die auslösende Stelle zurück, der Tab war verloren. Bekannte Grenze: schließen Rückfrage und Sheet zugleich („Verwerfen“), bleibt es in den ersten 0,1 s so | [INT-75](https://linear.app/integratives-gesamtprojekt/issue/INT-75) |
 | 2.4.3 Fokusreihenfolge (A) | übrige | bestanden: Reihenfolge folgt der Lage (Filterspalte vor der Liste, links vor rechts), Umschalt+Tab genau umgekehrt (auf allen 14 geprüften Ansichten), Sheets und Dialoge geben den Fokus zurück, ein Seitenwechsel setzt ihn auf `main` | – |
 | 2.4.4 Linkzweck im Kontext (A) | alle | bestanden („Zurück zur Raumliste“, Raumkarten mit Raumnamen, „Zu den Räumen“, „Türanzeige öffnen (neuer Tab)“) | – |
 | 2.4.5 Mehrere Wege (AA) | alle | bestanden: Navigation zu allen Bereichen auf jeder Seite; Raumseiten über die Liste, über die Filter (Suche) und per geteiltem Link | – |
@@ -133,11 +168,18 @@ gefunden, Türanzeige.
 | Windows-Kontrastmodus (nur emuliert) | übrige | bestanden: Status über Zeichen und Wort, Fokusrahmen in der Systemfarbe, gewählte Umschalter und Kästchen in den Auswahlfarben, Schraffur bleibt, Türanzeige mit Trennlinie. Ein echtes Kontrastdesign unter Windows ist nicht geprüft | – |
 | 200 % Zoom | alle | siehe 1.4.4, 1.4.10, 2.4.11 | [INT-67](https://linear.app/integratives-gesamtprojekt/issue/INT-67) |
 | Reduzierte Bewegung (emuliert) | Sheets, Dialoge, Schaltflächen | bestanden: Sheet blendet nur ein (kein Transform), gedrückte Schaltfläche ohne Skalierung (Deckkraft 0,85) | – |
-| Tastatur am Handy (390 px, externe Tastatur) | Räume, Filter-Sheet, Raumseite, Buchungsdialog, Verwaltung | Mangel → behoben (Kästchen im Sheet verdeckt, Zurücksetzen im Sheet) | [INT-67](https://linear.app/integratives-gesamtprojekt/issue/INT-67), [INT-69](https://linear.app/integratives-gesamtprojekt/issue/INT-69) |
+| Tastatur in Handybreite (Chrome-Fenster 390 px; kein echtes Handy mit externer Tastatur) | Räume, Filter-Sheet, Raumseite, Buchungsdialog, Verwaltung | Mangel → behoben (Kästchen im Sheet verdeckt, Zurücksetzen im Sheet) | [INT-67](https://linear.app/integratives-gesamtprojekt/issue/INT-67), [INT-69](https://linear.app/integratives-gesamtprojekt/issue/INT-69) |
+| Datums- und Zeitfelder je Sprache von Chrome (Gegenprüfung, `--lang=de-AT` und `--lang=en-US`; kein deutsches Windows) | Räume (Filter am Desktop und im Sheet), Raumseite (Buchungsdialog), Verwaltung (Öffnungszeiten) bei 1280, 390 und 320 px | Mangel → behoben: englisch „AM“/„PM“ abgeschnitten (siehe 1.4.10); deutsch passte alles | [INT-74](https://linear.app/integratives-gesamtprojekt/issue/INT-74) |
 
 ## Tab-Reihenfolge je Seite (Desktop, 1280 × 800, nach den Behebungen)
 
-| Seite | Tab-Stopps | Reihenfolge |
+Gezählt sind Bedienelemente (Räume als Lena, Verwaltung als Admin; in der Gegenprüfung
+nachgezählt). Datum, Von und Bis zählen je als eines; im Browser hat aber jedes Teilfeld und der
+Kalender- bzw. Uhr-Knopf einen eigenen Tab-Stopp: mit deutscher Oberfläche von Chrome 4 + 3 + 3,
+mit englischer 4 + 4 + 4. „Räume ohne Filter“ braucht deshalb 28 (deutsch) bzw. 30 (englisch)
+Tabs, mit Filter 33 bzw. 35, die Belegung 30 bzw. 32.
+
+| Seite | Bedienelemente | Reihenfolge |
 |---|---|---|
 | Anmelden | 4 | E-Mail, Passwort, „Passwort anzeigen“, „Anmelden“ |
 | Räume ohne Filter | 21 | Skip-Link, Marke, Navigation (2), „Abmelden“; Filter (Gebäude, Datum, Von, Bis, Sitzplätze, 3 Tags, barrierefrei); Ansicht „Räume“/„Belegung“; „Alle aufklappen“; 4 Gebäude |
@@ -156,19 +198,23 @@ anzeigen“, „Schließen“ (Fokus beim Öffnen auf „Schließen“, wie bei 
 ## Hinweise ohne Ticket
 
 - Datums- und Zeitfelder sind die des Browsers. Ihr Format folgt der Sprache von Chrome, nicht der
-  Seite (in der Prüfung englisch: „mm/dd/yyyy“, „AM/PM“); NVDA liest dort z. B. „Month“. Kein Fehler
-  der App; mit deutschem Chrome erneut ansehen.
+  Seite (im ersten Durchgang englisch: „mm/dd/yyyy“, „AM/PM“; NVDA liest dort z. B. „Month“). In
+  der Gegenprüfung mit deutscher Oberfläche (`--lang=de-AT`) angesehen: „tt.mm.jjjj“ und „--:--“,
+  alles passt. Was NVDA mit deutschem Chrome vorliest, ist offen (Checkliste).
 - Sheets setzen den Fokus beim Öffnen auf „Schließen“ (erstes Element). Das entspricht dem Muster
   für modale Dialoge; ob es mit Screenreader stört, prüft die Checkliste.
 - Die Überschriften der Stockwerke in der Verwaltung trennen mit „·“ („Erdgeschoss · Ebene 0 ·
   2 Räume“). Ob NVDA das als „Mittelpunkt“ vorliest, prüft die Checkliste; wenn ja, Kommas nehmen.
 - Bekannt aus früheren Prüfungen (Notiz bei INT-46 in `TASKS.md`): Der Header ist bei 320 px innen
-  8 px zu eng (ohne seitliches Scrollen); Zeitfelder der Öffnungszeiten schneiden „07:00 AM“ im
-  12-Stunden-Format ab.
+  8 px zu eng (ohne seitliches Scrollen). Dass die Zeitfelder der Öffnungszeiten „07:00 AM“
+  abschnitten, ist mit INT-74 behoben.
+- Nach Escape kehrt der Fokus erst zurück, wenn ein Sheet ausgeblendet ist (rund 0,3 s); Tab in
+  dieser Zeit wird seit INT-75 abgefangen, andere Tasten (Enter, Pfeile) nicht. Wer die Demo zeigt,
+  wartet nach Escape kurz.
 
 ## Wiederholen
 
 Die Prüfskripte lagen außerhalb des Repos (Playwright gegen `npm run dev` und den Ersatz der API).
 Im Repo bleiben die Regressionstests: `npm run e2e` mit `e2e/keyboard.spec.ts`,
-`e2e/forced-colors.spec.ts` und `e2e/a11y.spec.ts` (axe). Vor der Abschlusspräsentation erneut
+`e2e/forced-colors.spec.ts`, `e2e/time-fields.spec.ts` und `e2e/a11y.spec.ts` (axe). Vor der Abschlusspräsentation erneut
 prüfen, sobald Buchen, Check-in, Meine Buchungen und Statistik Inhalte haben.
