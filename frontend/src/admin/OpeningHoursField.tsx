@@ -71,8 +71,11 @@ export function OpeningHoursField({
           const name = weekdayNames[row.weekday];
           const dayError = errors[dayKey(row.weekday)];
           const dayErrorId = `${idPrefix}-${row.weekday}-error`;
+          // `min-w-fit`: nie schmaler als der Inhalt. Das Format kommt von der Sprache des Browsers;
+          // in englischem Chrome („07:00 AM“, 133 px) schnitt `w-28` (112 px) „AM“/„PM“ ab
+          // (Bug INT-74)
           const timeClasses = cn(
-            'tnum h-12 w-28 rounded-control border bg-surface px-3 text-base text-ink md:h-11',
+            'tnum h-12 w-28 min-w-fit rounded-control border bg-surface px-3 text-base text-ink md:h-11',
             'transition-[border-color] duration-fast ease-out-strong',
             dayError
               ? 'border-danger'

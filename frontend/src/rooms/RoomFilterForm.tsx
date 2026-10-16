@@ -72,8 +72,14 @@ export function RoomFilterForm({
           }}
           hint={filters.date ? undefined : 'Ohne Datum gilt heute.'}
         />
-        <div className="grid grid-cols-2 gap-3">
+        {/* Von und Bis nebeneinander, solange beide ganz hineinpassen, sonst untereinander. Das
+            Format der Zeitfelder kommt von der Sprache des Browsers: In englischem Chrome
+            („10:00 AM“) passten zwei nicht in die 16 rem breite Filterspalte, „AM“/„PM“ war
+            abgeschnitten (Bug INT-74). `min-w-fit` hält jedes Feld so breit wie seinen
+            Inhalt. */}
+        <div className="flex flex-wrap gap-3">
           <TextField
+            className="flex-1 [&_input]:min-w-fit"
             label="Von"
             type="time"
             step={900}
@@ -88,6 +94,7 @@ export function RoomFilterForm({
             }}
           />
           <TextField
+            className="flex-1 [&_input]:min-w-fit"
             label="Bis"
             type="time"
             step={900}
