@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { installFakeApi } from '@/test/fakeApi';
@@ -127,6 +127,28 @@ describe('RoomSchedule', () => {
         name: 'Tagesplan I-1.04 Meeting, Mittwoch, 14. Oktober',
       }),
     ).toBeInTheDocument();
+  });
+
+  it('führt nach Mitternacht mit „Heute“ zum neuen Tag, zurück geht es nicht', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    vi.setSystemTime(viennaTime(2026, 10, 14, 23, 58));
+    renderSchedule();
+    await screen.findByRole('grid', { name: 'Wochenplan I-1.04 Meeting, 14. bis 20. Oktober' });
+
+    // Über Mitternacht: die Seite bleibt offen, der Zeitraum beginnt jetzt gestern
+    await act(() => vi.advanceTimersByTimeAsync(3 * 60_000));
+    const today = screen.getByRole('button', { name: 'Heute' });
+    expect(today).not.toHaveAttribute('aria-disabled');
+    expect(screen.getByRole('button', { name: 'Vorige Woche' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+
+    await user.click(today);
+    expect(
+      await screen.findByRole('grid', { name: 'Wochenplan I-1.04 Meeting, 15. bis 21. Oktober' }),
+    ).toBeInTheDocument();
+    expect(today).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('behält die Liste beim Blättern', async () => {

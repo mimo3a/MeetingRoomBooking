@@ -12,8 +12,8 @@ import { ToggleButton } from '@/components/ui/ToggleButton';
 import { cn } from '@/lib/cn';
 import { zonedFormat } from '@/lib/time';
 import { useMinuteClock } from '@/lib/useMinuteClock';
-import { addDays, isoDate, parseIsoDate, startOfDay, wallClock } from '@/lib/zone';
 import { loadErrorText } from '@/lib/loadError';
+import { addDays, isoDate, isSameDay, parseIsoDate, startOfDay, wallClock } from '@/lib/zone';
 import { roomDayRows } from '@/timeline/fromApi';
 import { longDay } from '@/timeline/labels';
 import type { SlotSelection } from '@/timeline/slots';
@@ -102,8 +102,10 @@ export function RoomSchedule({
   const loadedSpan: ScheduleSpan = loadedDays === 1 ? 'day' : 'week';
   const requested = rangeText(span, first);
   const shown = loadedDate ? rangeText(loadedSpan, parseIsoDate(loadedDate)) : requested;
-  // Der Zeitraum beginnt heute (oder früher): weiter zurück blättern geht nicht
-  const showsToday = startOfDay(now).getTime() >= first.getTime();
+  // Beginnt der Zeitraum heute oder früher (nach Mitternacht steht er noch auf gestern), geht es
+  // nicht weiter zurück; „Heute“ ist nur aus, wenn er genau heute beginnt
+  const atOrBeforeToday = startOfDay(now).getTime() >= first.getTime();
+  const startsToday = isSameDay(first, now);
   const step = span === 'week' ? 7 : 1;
 
   function select(selection: SlotSelection) {
@@ -159,10 +161,10 @@ export function RoomSchedule({
           <Button
             variant="secondary"
             size="sm"
-            aria-disabled={showsToday || undefined}
+            aria-disabled={atOrBeforeToday || undefined}
             className="aria-disabled:border-line aria-disabled:text-ink-3 aria-disabled:hover:bg-surface"
             onClick={() => {
-              if (!showsToday) {
+              if (!atOrBeforeToday) {
                 const earlier = addDays(anchor, -step);
                 const today = startOfDay(new Date());
                 setAnchor(earlier.getTime() < today.getTime() ? today : earlier);
@@ -177,10 +179,10 @@ export function RoomSchedule({
           <Button
             variant="ghost"
             size="sm"
-            aria-disabled={showsToday || undefined}
+            aria-disabled={startsToday || undefined}
             className="aria-disabled:text-ink-3 aria-disabled:hover:bg-transparent"
             onClick={() => {
-              if (!showsToday) setAnchor(startOfDay(new Date()));
+              if (!startsToday) setAnchor(startOfDay(new Date()));
             }}
           >
             Heute
