@@ -26,6 +26,19 @@ const isFocused = (locator: Locator) => () =>
   locator.evaluate((element) => element === document.activeElement);
 
 test.describe('Bedienung ohne Maus', () => {
+  test('Filter: schnell getippte Werte bleiben stehen', async ({ page }) => {
+    await signIn(page, seedUsers.user);
+    await page.goto('/');
+    const seats = page
+      .getByRole('complementary', { name: 'Filter' })
+      .getByLabel('Sitzplätze mindestens', { exact: true });
+    await tabUntil(page, isFocused(seats));
+    // Tasten ohne Pause wie beim schnellen Tippen; vorher blieb von „12“ nur „2“ (Bug INT-68)
+    await page.keyboard.type('12');
+    await expect(seats).toHaveValue('12');
+    await expect(page).toHaveURL(/plaetze=12(&|$)/);
+  });
+
   test('Raumformular: jedes Feld bleibt mit Fokus sichtbar, Escape führt zurück zur Zeile', async ({
     page,
   }) => {

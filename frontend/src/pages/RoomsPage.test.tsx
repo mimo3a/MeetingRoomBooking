@@ -164,6 +164,32 @@ describe('RoomsPage', () => {
     );
   });
 
+  it('behält schnell getippte Ziffern und zeigt den getippten Stand sofort', async () => {
+    renderAt('/');
+    const seats = await screen.findByLabelText('Sitzplätze mindestens');
+    seats.focus();
+
+    // Wie im Browser, ohne act: Nach jedem Tastendruck setzt React das Feld auf den Wert des
+    // letzten Renders zurück. Die Adresse übernimmt der Router als Transition; bevor sie gerendert
+    // ist, kommt die nächste Taste (zwischen zwei Tasten laufen nur Microtasks). Vorher wurde aus
+    // „12“ so „2“ (Bug INT-68).
+    const reactGlobals = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    const actEnvironment = reactGlobals.IS_REACT_ACT_ENVIRONMENT;
+    reactGlobals.IS_REACT_ACT_ENVIRONMENT = false;
+    try {
+      const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+      for (const digit of '12') {
+        setValue.call(seats, (seats as HTMLInputElement).value + digit);
+        seats.dispatchEvent(new Event('input', { bubbles: true }));
+        await Promise.resolve();
+      }
+      expect(seats).toHaveValue(12);
+    } finally {
+      reactGlobals.IS_REACT_ACT_ENVIRONMENT = actEnvironment;
+    }
+    await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent(/^\?plaetze=12$/));
+  });
+
   it('nimmt nach Zurück im Browser den Stand der Adresse, nicht die zuletzt gesetzten Filter', async () => {
     const user = userEvent.setup();
     function GoBack() {
