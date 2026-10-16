@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { RequireAuth } from '@/auth/RequireAuth';
 import { Layout } from '@/components/Layout';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { RouteAnnouncer } from '@/components/RouteAnnouncer';
 import { LoginPage } from '@/pages/LoginPage';
 import { MyBookingsPage } from '@/pages/MyBookingsPage';
@@ -39,9 +40,12 @@ export function App() {
         <Route
           path="display/*"
           element={
-            <Suspense fallback={null}>
-              <DisplayPage />
-            </Suspense>
+            // Ohne Rahmen der App: eigene Fehlergrenze, die Meldung steht dann in einem eigenen main
+            <ErrorBoundary standalone>
+              <Suspense fallback={null}>
+                <DisplayPage />
+              </Suspense>
+            </ErrorBoundary>
           }
         />
         {UiShowcasePage && (

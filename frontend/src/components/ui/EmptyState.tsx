@@ -17,7 +17,8 @@ export function EmptyState({
   className,
 }: {
   icon?: ReactNode;
-  title: string;
+  /** Fehlt, wenn die Überschrift der Seite schon sagt, was los ist (keine Doppelung). */
+  title?: string;
   description?: ReactNode;
   action?: ReactNode;
   headingLevel?: 2 | 3 | 4;
@@ -33,8 +34,8 @@ export function EmptyState({
       )}
       {/* Der Text nennt manchmal einen Namen (Gebäude): lange brechen um */}
       <div className="max-w-md wrap-anywhere">
-        <Heading className="text-lg font-semibold text-ink">{title}</Heading>
-        {description && <p className="mt-1 text-ink-2">{description}</p>}
+        {title && <Heading className="text-lg font-semibold text-ink">{title}</Heading>}
+        {description && <p className={cn('text-ink-2', title && 'mt-1')}>{description}</p>}
       </div>
       {action}
     </div>

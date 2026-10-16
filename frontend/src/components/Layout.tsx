@@ -4,6 +4,7 @@ import { useAuth } from '@/auth/useAuth';
 import { roleLabel } from '@/auth/types';
 import { Brand, BrandLine } from '@/components/Brand';
 import { Clock } from '@/components/Clock';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { TabBar } from '@/components/TabBar';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
@@ -125,7 +126,11 @@ export function Layout() {
         tabIndex={-1}
         className="page-frame flex-1 pt-4 pb-[calc(var(--tabbar-height)+var(--safe-bottom)+1.5rem)] outline-none md:pt-0 md:pb-16"
       >
-        <Outlet />
+        {/* Scheitert eine Seite (Update, Renderfehler), bleiben Header und Navigation bedienbar;
+            auf einer anderen Adresse versucht die Grenze es neu */}
+        <ErrorBoundary resetKey={pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
 
       <TabBar />
