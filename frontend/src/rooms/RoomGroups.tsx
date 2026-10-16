@@ -101,9 +101,10 @@ function BuildingPanel({
   );
 }
 
-/** Legende der Tagesleisten: nur die Arten, die vorkommen, und die Jetzt-Linie (wenn heute). */
+/** Legende der Tagesleisten: nur die Arten, die vorkommen, und die Jetzt-Linie, wenn sie zu sehen ist. */
 function TrackLegend({ day }: { day: ListDay }) {
-  if (day.kinds.length === 0 && !day.today) return <span />;
+  const showNow = day.now !== undefined;
+  if (day.kinds.length === 0 && !showNow) return <span />;
   return (
     <ul
       aria-label="Legende der Tagesleisten"
@@ -121,7 +122,7 @@ function TrackLegend({ day }: { day: ListDay }) {
           {kindWord[kind]}
         </li>
       ))}
-      {day.today && (
+      {showNow && (
         <li className="flex items-center gap-2">
           <span
             aria-hidden="true"

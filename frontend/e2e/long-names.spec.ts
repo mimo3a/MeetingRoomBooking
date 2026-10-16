@@ -6,12 +6,15 @@ import { seedUsers } from './support/seed';
  * Lange Namen ohne Leerzeichen (deutsche Komposita, Raumcodes) dürfen weder einen Dialog noch eine
  * Zeile sprengen. Der Test legt dafür einen Tag mit 50 Zeichen an, so viel wie das Backend
  * erlaubt, und löscht ihn danach wieder (Tags lassen sich anders als Räume löschen); dazu einen Raum
- * mit langem Code ohne Leerzeichen, den er am Ende deaktiviert.
+ * mit langem Code ohne Leerzeichen, den er am Ende deaktiviert. Der Raum trägt zwei solche Tags und
+ * die vordefinierten: Seine Ausstattung ist länger als eine Zeile der Raumseite am Desktop.
  */
 // Eindeutig je Worker (fullyParallel: jeder Worker legt seinen eigenen Tag an und löscht ihn)
 const unique = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const tagName = `E2E${unique}Hochleistungsvideokonferenzanlagemitdecke`.slice(0, 50);
 let tagId: number | undefined;
+const secondTagName = `E2E${unique}Dokumentenkameraunterstützungsvorrichtung`.slice(0, 50);
+let secondTagId: number | undefined;
 // Ein realistischer Raumcode ohne Leerzeichen (Code und Name mit Bindestrich verbunden)
 const roomName = `H4.17-${unique}Hörsaalvorbereitungsraum`;
 const roomBuilding = 'MCI II';
@@ -26,6 +29,21 @@ test.describe('Lange Namen', () => {
     });
     expect(response.status(), `Tag „${tagName}“ anlegen`).toBe(201);
     tagId = ((await response.json()) as { id: number }).id;
+    const second = await request.post('/api/v1/admin/tags', {
+      headers: authHeaders(token),
+      data: { name: secondTagName },
+    });
+    expect(second.status(), `Tag „${secondTagName}“ anlegen`).toBe(201);
+    secondTagId = ((await second.json()) as { id: number }).id;
+    // Nur die vordefinierten dazu: Tags anderer Tests (E2E…) können zwischendurch verschwinden
+    const predefined = (
+      (await (await request.get('/api/v1/tags', { headers: authHeaders(token) })).json()) as {
+        id: number;
+        predefined: boolean;
+      }[]
+    )
+      .filter((tag) => tag.predefined)
+      .map((tag) => tag.id);
 
     // Raum nicht für Studierende: student-rooms.spec.ts gleicht deren Liste mit der Verwaltung ab
     const buildings = (await (
@@ -52,7 +70,7 @@ test.describe('Lange Namen', () => {
         keyboxPin: null,
         active: true,
         openingHours: [],
-        tagIds: [tagId],
+        tagIds: [tagId, secondTagId, ...predefined],
       },
     });
     expect(created.status(), `Raum „${roomName}“ anlegen`).toBe(201);
@@ -65,8 +83,11 @@ test.describe('Lange Namen', () => {
     if (roomId !== undefined) {
       await request.delete(`/api/v1/admin/rooms/${roomId}`, { headers: authHeaders(token) });
     }
-    if (tagId === undefined) return;
-    await request.delete(`/api/v1/admin/tags/${tagId}`, { headers: authHeaders(token) });
+    for (const id of [tagId, secondTagId]) {
+      if (id !== undefined) {
+        await request.delete(`/api/v1/admin/tags/${id}`, { headers: authHeaders(token) });
+      }
+    }
   });
 
   test('Raumcode ohne Leerzeichen: Raumseite, Belegung und Filter bei 320 und 390 px ohne seitliches Scrollen', async ({
@@ -96,6 +117,24 @@ test.describe('Lange Namen', () => {
       await expect(chip).toBeVisible();
       await expectNoSideScroll(page);
       await expectInside(chip, page.getByRole('dialog', { name: 'Filter' }));
+    }
+  });
+
+  test('Raumseite am Desktop: lange Ausstattung bricht in ihrer Angabe um, statt die Seite zu verbreitern', async ({
+    page,
+  }) => {
+    await signIn(page, seedUsers.admin);
+    // 1024 px: drei Spalten wie am Tablet; ab 1280 px eine Zeile, die Ausstattung bekommt den Rest
+    for (const width of [1024, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`/raeume/${roomId}`);
+      const facts = page.locator('dl', { has: page.getByText('Ausstattung', { exact: true }) });
+      await expect(facts.getByText(secondTagName, { exact: false })).toBeVisible();
+      await expectFits(facts);
+      for (const cell of await facts.locator(':scope > div').all()) {
+        await expectInside(cell, facts);
+      }
+      await expectNoSideScroll(page);
     }
   });
 

@@ -23,10 +23,16 @@ const accessIcon: Record<AccessType, LucideIcon> = {
 };
 
 /**
- * Die wichtigsten Angaben als Zeilen mit Haarlinien, wie auf den Zeichenflächen: am Handy zwei,
- * am Tablet drei Spalten, ab 1024 px eine Zeile mit Zellen so breit wie ihr Inhalt (gleich breite
- * Zellen brachen um: „2 Min ab / Haupteingang“). Ab dem Tablet trennt eine senkrechte Haarlinie
- * die Spalten einer Zeile, am Handy nicht (wie gezeichnet).
+ * Die wichtigsten Angaben als Zeilen mit Haarlinien, wie auf den Zeichenflächen: am Handy zwei
+ * Spalten, ab 768 px drei, ab 1280 px eine Zeile mit Zellen so breit wie ihr Inhalt (gleich breite
+ * Zellen brachen um: „2 Min ab / Haupteingang“). Von 1024 bis 1279 px bleibt es bei drei Spalten
+ * wie bei den Raumzeilen: Neben „Buchen“ reichten 960 px für sechs Angaben nicht, jede brach um.
+ * Ab dem Tablet trennt eine senkrechte Haarlinie die Spalten einer Zeile, am Handy nicht.
+ *
+ * Die eine Zeile ist ein Raster aus sechs Spalten der Breite `auto`, linksbündig (`justify-start`):
+ * Passt alles, ist jede Spalte so breit wie ihr Inhalt; ist eine Angabe länger als die Zeile (viele
+ * oder lange Tags unter „Ausstattung“), bekommt sie den übrigen Platz und bricht um. Als Flex-Zeile
+ * mit `flex-none` war die Zelle so breit wie ihr ganzer Text, und die Seite scrollte seitlich.
  */
 export function RoomFactList({ room }: { room: RoomDetails }) {
   const facts: { term: string; value: string; numeric?: boolean }[] = [
@@ -38,15 +44,15 @@ export function RoomFactList({ room }: { room: RoomDetails }) {
     { term: 'Barrierefrei', value: yesNo(room.accessible) },
   ];
   return (
-    <dl className="grid grid-cols-2 border-b border-line md:grid-cols-3 lg:flex lg:flex-wrap lg:border-t">
+    <dl className="grid grid-cols-2 border-b border-line md:grid-cols-3 xl:grid-cols-[repeat(6,auto)] xl:justify-start xl:border-t">
       {facts.map(({ term, value, numeric }, index) => (
         <div
           key={term}
           className={cn(
-            'min-w-0 border-t border-line py-3 pr-4 lg:flex-none lg:border-t-0 lg:pr-8',
-            // Erste Spalte einer Zeile ohne Linie links: am Tablet jede dritte, ab 1024 px nur die erste
+            'min-w-0 border-t border-line py-3 pr-4 xl:border-t-0 xl:pr-8',
+            // Erste Spalte einer Zeile ohne Linie links: bis 1279 px jede dritte, ab 1280 px nur die erste
             index % 3 !== 0 && 'md:border-l md:pl-6',
-            index === 3 && 'lg:border-l lg:pl-6',
+            index === 3 && 'xl:border-l xl:pl-6',
           )}
         >
           <dt className="text-meta text-ink-2">{term}</dt>

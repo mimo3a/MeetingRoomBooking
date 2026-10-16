@@ -26,7 +26,10 @@ export interface ListDay {
   /** Gemeinsame Achse in Minuten seit Mitternacht, auf volle Stunden gerundet. */
   dayStart: number;
   dayEnd: number;
-  /** Jetzt in Minuten seit Mitternacht, nur heute. */
+  /**
+   * Jetzt in Minuten seit Mitternacht: nur heute und nur, solange es auf der Achse liegt (sonst
+   * zeigte die Legende „Jetzt“ ohne Linie, etwa um 23 Uhr).
+   */
   now?: number;
   /** Arten, die vorkommen, für die Legende (feste Reihenfolge). */
   kinds: DayTrackBlockKind[];
@@ -60,13 +63,16 @@ export function listDay(
   }
 
   const bounds = gridBounds([...rows.values()]);
+  const dayStart = bounds ? Math.floor(bounds.from / 60) * 60 : DEFAULT_START;
+  const dayEnd = bounds ? Math.ceil(bounds.to / 60) * 60 : DEFAULT_END;
+  const minutes = today ? minutesInDay(now, day) : undefined;
   return {
     today,
     rows,
     blocks,
-    dayStart: bounds ? Math.floor(bounds.from / 60) * 60 : DEFAULT_START,
-    dayEnd: bounds ? Math.ceil(bounds.to / 60) * 60 : DEFAULT_END,
-    now: today ? minutesInDay(now, day) : undefined,
+    dayStart,
+    dayEnd,
+    now: minutes !== undefined && minutes >= dayStart && minutes <= dayEnd ? minutes : undefined,
     kinds: KIND_ORDER.filter((kind) => kinds.has(kind)),
   };
 }

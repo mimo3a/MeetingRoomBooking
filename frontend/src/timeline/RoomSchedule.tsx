@@ -157,12 +157,14 @@ export function RoomSchedule({
         <div className="flex flex-wrap gap-2">
           {/* aria-disabled statt disabled: Eine deaktivierte Schaltfläche verlöre nach dem Klick
               den Fokus an die Seite, die Tastatur stünde wieder ganz oben */}
-          {/* Klein (36 px, auf Touch 44 px Trefferfläche): so passen die drei am Handy in eine Zeile */}
+          {/* Klein (36 px, auf Touch 44 px Trefferfläche): so passen die drei am Handy in eine Zeile.
+              Im Kontrastmodus ersetzt der Browser die gedämpften Farben; dort zeigt GrayText (wie bei
+              „Jetzt buchen“), dass es gerade nicht geht */}
           <Button
             variant="secondary"
             size="sm"
             aria-disabled={atOrBeforeToday || undefined}
-            className="aria-disabled:border-line aria-disabled:text-ink-3 aria-disabled:hover:bg-surface"
+            className="aria-disabled:border-line aria-disabled:text-ink-3 aria-disabled:hover:bg-surface forced-colors:aria-disabled:border-[color:GrayText] forced-colors:aria-disabled:text-[color:GrayText]"
             onClick={() => {
               if (!atOrBeforeToday) {
                 const earlier = addDays(anchor, -step);
@@ -180,7 +182,7 @@ export function RoomSchedule({
             variant="ghost"
             size="sm"
             aria-disabled={startsToday || undefined}
-            className="aria-disabled:text-ink-3 aria-disabled:hover:bg-transparent"
+            className="aria-disabled:text-ink-3 aria-disabled:hover:bg-transparent forced-colors:aria-disabled:text-[color:GrayText]"
             onClick={() => {
               if (!startsToday) setAnchor(startOfDay(new Date()));
             }}

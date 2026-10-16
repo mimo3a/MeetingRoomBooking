@@ -90,10 +90,12 @@ export function RoomRow({
           >
             {code ? (
               <>
-                <span className="schild text-xl">{code}</span>
+                {/* Abstand rechts am Code, nicht links am Namen: Bricht der Name am Handy in die
+                    nächste Zeile um, stünde er sonst 8 px eingerückt unter dem Code */}
+                <span className="mr-2 schild text-xl">{code}</span>
                 {/* Das Leerzeichen trennt Code und Name im vorgelesenen Namen */}
                 {label && ' '}
-                {label && <span className="ml-2 text-base font-medium">{label}</span>}
+                {label && <span className="text-base font-medium">{label}</span>}
               </>
             ) : (
               <span className="text-base font-semibold">{label}</span>

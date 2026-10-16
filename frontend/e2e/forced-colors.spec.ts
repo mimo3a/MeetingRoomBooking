@@ -8,7 +8,8 @@ import { bookingRoom, seedUsers } from './support/seed';
  * Windows-Kontrastmodus, im Browser emuliert (`forced-colors: active`, dunkles Systemdesign).
  * Der Browser ersetzt dort Farben durch Systemfarben und lässt Schatten weg. Geprüft wird, was im
  * Durchgang (INT-46) auffiel (Bug INT-71): Strichellinien über jeder Viertelstunde des Rasters und
- * ein Sheet ohne Rand. Ein echtes Windows-Kontrastdesign ersetzt das nicht.
+ * ein Sheet ohne Rand; dazu der gewählte Tag-Chip (INT-76). Ein echtes Windows-Kontrastdesign
+ * ersetzt das nicht.
  */
 test.describe('Kontrastmodus (emuliert)', () => {
   test.use({ forcedColors: 'active', colorScheme: 'dark', reducedMotion: 'reduce' });
@@ -40,5 +41,30 @@ test.describe('Kontrastmodus (emuliert)', () => {
     });
     expect(border.style).toBe('solid');
     expect(border.width).toBeGreaterThanOrEqual(1);
+  });
+
+  test('Raumliste: gewählter Tag-Chip bleibt lesbar', async ({ page }) => {
+    await pinClockToNextWeekday(page);
+    await signIn(page, seedUsers.user);
+    await page.goto('/');
+    const chip = page
+      .getByRole('complementary', { name: 'Filter' })
+      .getByRole('checkbox', { name: 'Whiteboard', exact: true });
+    await chip.check();
+    await expect(chip).toBeChecked();
+
+    // Gewählt steht der Chip in den Auswahlfarben des Systems. Passt der Browser ihn selbst an,
+    // legt er hinter den Text eine Fläche in `Canvas`: `HighlightText` darauf war unsichtbar
+    // (schwarz auf schwarz). Der Chip nimmt deshalb die Anpassung zurück wie der `ToggleButton`
+    const style = await chip.evaluate((input) => {
+      const label = getComputedStyle(input.closest('label')!);
+      return {
+        adjust: label.forcedColorAdjust,
+        color: label.color,
+        background: label.backgroundColor,
+      };
+    });
+    expect(style.adjust, 'keine Fläche des Browsers hinter dem Text').toBe('none');
+    expect(style.color, 'Schrift hebt sich von der Fläche ab').not.toBe(style.background);
   });
 });
