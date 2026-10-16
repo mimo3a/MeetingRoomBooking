@@ -1,16 +1,12 @@
-import { mkdirSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { apiToken, authHeaders } from '../support/auth';
-import type { SeedUser } from '../support/seed';
+import { seedRooms, type SeedUser } from '../support/seed';
 
 /**
  * Hilfen für die Bilder des Benutzer-Manuals (INT-53, `npm run manual:screenshots`). Die Bilder
- * landen in docs/manual/bilder/ und werden von den Markdown-Dateien daneben eingebunden.
+ * landen in docs/manual/bilder/ (`snapshotPathTemplate` in playwright.manual.config.ts) und werden
+ * von den Markdown-Dateien daneben eingebunden.
  */
-
-/** Ziel der Bilder, relativ zu dieser Datei: frontend/e2e/manual → docs/manual/bilder. */
-export const IMAGE_DIR = fileURLToPath(new URL('../../../docs/manual/bilder/', import.meta.url));
 
 /** Handy wie im Manual beschrieben: 390 × 844 CSS-Pixel, Touch, Faktor 1 (kleine Dateien). */
 export const PHONE = {
@@ -63,6 +59,12 @@ async function settle(page: Page): Promise<void> {
 /**
  * Speichert ein Bild `<name>.png`: die sichtbare Fläche der Seite, ein Element oder einen
  * Ausschnitt. Animationen stehen still, die Schreibmarke ist ausgeblendet.
+ *
+ * Über `toHaveScreenshot` mit `updateSnapshots: 'changed'` (playwright.manual.config.ts): Eine
+ * Datei wird nur neu geschrieben, wenn sich das Bild sichtbar geändert hat. Chrome zeichnet
+ * Strichellinien nicht bei jedem Lauf gleich (im Wochenplan wichen bei 2 von 8 Läufen 87 Pixel um
+ * einen Farbwert ab); ohne den Vergleich stünde nach manchem Lauf ein geändertes Bild in Git, an dem
+ * niemand etwas sieht. Fehlt ein Bild, legt der Lauf es an.
  */
 export async function shoot(
   page: Page,
@@ -70,11 +72,9 @@ export async function shoot(
   target?: Locator | { from: Locator; to: Locator },
 ): Promise<void> {
   await settle(page);
-  mkdirSync(IMAGE_DIR, { recursive: true });
-  const path = `${IMAGE_DIR}${name}.png`;
-  const options = { path, animations: 'disabled', caret: 'hide' } as const;
+  const file = `${name}.png`;
   if (!target) {
-    await page.screenshot(options);
+    await expect(page).toHaveScreenshot(file);
   } else if ('from' in target) {
     // Ausschnitt vom oberen Rand von `from` bis zum unteren Rand von `to`, über die volle Breite
     // von `from`; beide müssen dafür im Bild stehen
@@ -82,8 +82,7 @@ export async function shoot(
     const bottom = await target.to.boundingBox();
     if (!top || !bottom) throw new Error(`Ausschnitt für „${name}“ nicht im Bild`);
     const margin = 12;
-    await page.screenshot({
-      ...options,
+    await expect(page).toHaveScreenshot(file, {
       clip: {
         x: Math.max(0, top.x - margin),
         y: Math.max(0, top.y - margin),
@@ -92,7 +91,7 @@ export async function shoot(
       },
     });
   } else {
-    await target.screenshot(options);
+    await expect(target).toHaveScreenshot(file);
   }
 }
 
@@ -147,14 +146,55 @@ export async function busiestBuilding(
 }
 
 /**
- * Räume und Tags, die die E2E-Tests anlegen (`E2E-… Testraum`, deaktiviert; Tags `E2E…`, die bei
- * einem Abbruch übrig bleiben). In der Verwaltung sind sie sichtbar und gehören nicht ins Manual.
+ * Was in der Verwaltung vom Seed abweicht (e2e/support/seed.ts): Gebäude, Räume und eigene Tags,
+ * die der Seed nicht anlegt, zusätzliche Stockwerke, fehlende und deaktivierte Seed-Räume. Solche
+ * Daten stünden sonst in den Bildern, etwa der deaktivierte `E2E-… Testraum` aus den E2E-Tests oder
+ * ein „MCI V“, das jemand von Hand ausprobiert hat. Leer, wenn die Demo-Daten frisch sind.
  */
-export async function e2eLeftovers(request: APIRequestContext, admin: SeedUser): Promise<string[]> {
+export async function differencesFromSeed(
+  request: APIRequestContext,
+  admin: SeedUser,
+): Promise<string[]> {
   const token = await apiToken(request, admin);
-  const rooms = await getJson<{ name: string }[]>(request, token, '/api/v1/admin/rooms');
-  const tags = await getJson<{ name: string }[]>(request, token, '/api/v1/tags');
-  return [...rooms, ...tags].map((entry) => entry.name).filter((name) => name.startsWith('E2E'));
+  const buildings = await getJson<{ name: string; active: boolean; floors: unknown[] }[]>(
+    request,
+    token,
+    '/api/v1/admin/buildings',
+  );
+  const rooms = await getJson<{ name: string; active: boolean }[]>(
+    request,
+    token,
+    '/api/v1/admin/rooms',
+  );
+  const tags = await getJson<{ name: string; predefined: boolean }[]>(
+    request,
+    token,
+    '/api/v1/tags',
+  );
+  const seedFloors = new Map<string, Set<string>>();
+  for (const room of seedRooms) {
+    seedFloors.set(room.building, (seedFloors.get(room.building) ?? new Set()).add(room.floor));
+  }
+  const found: string[] = [];
+  for (const building of buildings) {
+    const floors = seedFloors.get(building.name);
+    if (!floors) found.push(`Gebäude „${building.name}“`);
+    else if (!building.active) found.push(`Gebäude „${building.name}“ deaktiviert`);
+    else if (building.floors.length !== floors.size) {
+      found.push(`Gebäude „${building.name}“ mit ${building.floors.length} Stockwerken`);
+    }
+  }
+  for (const room of rooms) {
+    if (!seedRooms.some((seed) => seed.name === room.name)) found.push(`Raum „${room.name}“`);
+    else if (!room.active) found.push(`Raum „${room.name}“ deaktiviert`);
+  }
+  for (const seed of seedRooms) {
+    if (!rooms.some((room) => room.name === seed.name)) found.push(`Raum „${seed.name}“ fehlt`);
+  }
+  for (const tag of tags) {
+    if (!tag.predefined) found.push(`Tag „${tag.name}“`);
+  }
+  return found;
 }
 
 /** ID eines Gebäudes nach Namen (`GET /buildings`). */

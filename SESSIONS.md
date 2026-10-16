@@ -1493,3 +1493,41 @@ und Installation als PWA in einem echten Browser.
 - Julian: Texte gegenlesen (besonders die Platzhalter gegen die Linear-Stories und die Annahmen oben), Markdown einmal in Gitea ansehen.
 - Nach dem Feature-Freeze (ab 23.11.): Platzhalter ersetzen, `fixme` im Generator einschalten, Bilder gegen frische Demo-Daten neu erzeugen, Alternativtexte abgleichen, PDF erzeugen und Seitenzahl prüfen; dann „Fixes INT-53“.
 - Wer INT-27, INT-28, INT-32, INT-34, INT-36 oder INT-40 umsetzt: den passenden Platzhalter im Manual gleich mit anpassen (Liste in `docs/manual/README.md`).
+
+---
+
+## 2026-10-16 · Julian · INT-53 (Prüfung des Benutzer-Manuals mit Nacharbeit)
+
+**Dauer:** ca. 2,5 h · **Branch:** aj8725/int-53-benutzer-manual-fur-nutzer-student-und-admin-mit-screenshots · **Commits/PR:** „Part of INT-53: Nacharbeit aus der Prüfung“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Das Manual dieses Zweigs (seit ce31ae3) kritisch prüfen wie eine neue Nutzerin: jeden Schritt gegen die echte Oberfläche, einfache Sprache, Seitenzahl, Bilder und Alternativtexte, Platzhalter, Technik-Kapitel, gleiche Bilder bei jedem Lauf, Links. Gefundenes beheben.
+
+**Gemacht:**
+- Alle Anleitungen mit einem Playwright-Skript außerhalb des Repos Schritt für Schritt nachgegangen (Ersatz der API auf 8198, Vite auf 5198, Chrome, Uhr wie im Generator auf Montag 09:50), am Computer, am Handy, als Studentin und als Admin (Gebäude, Stockwerk und Raum mit Schlüsselbox angelegt, Rückfrage beim Schließen, Tag angelegt und Löschen-Frage). Das meiste stimmte. Abweichungen und Lücken behoben: Schritt 5 „Buchen“ als funktionierender Schritt (Schaltfläche ist aus), Legende der Belegung („Geschlossen“ und „Jetzt“ nur, wenn vorhanden), welches Gebäude die Belegung zuerst zeigt.
+- `tuerranzeige.md` in einfacher Sprache neu geschrieben (vorher 13,5 Wörter je Satz, 23 Sätze über 15 Wörter; jetzt 7,6 und 2), `technik.md` gekürzt; Sätze per Skript gezählt.
+- `technik.md`: Die Buchungsregeln lassen sich mit Docker Compose nicht über `.env` ändern (`docker-compose.yml` reicht `BOOKING_…` nicht weiter); steht jetzt so da, Notiz bei INT-6. `/actuator/info` als öffentlich ergänzt.
+- Platzhalter ohne Dateinamen fürs Team; iPhone-Hinweis auf „Teilen“ hinter den drei Punkten; Satz, dass die Installationsschritte an Geräten nicht ausprobiert sind.
+- Bildgenerator: `shoot` über `toHaveScreenshot` mit `updateSnapshots: 'changed'` (Bild wird nur bei sichtbarer Änderung geschrieben; vorher wich der Wochenplan bei 2 von 8 Läufen um einen Farbwert ab und erschien als Änderung in Git). Prüfung auf Testdaten jetzt gegen den ganzen Seed (`differencesFromSeed`) statt nur `E2E…`. Anmeldung, „Gebäude anlegen“ und „Raum anlegen“ als Ausschnitt.
+- PDF: mit den Korrekturen zuerst 21 Seiten; mit den Ausschnitten, „Raum anlegen“ und „Zugangsart“ nebeneinander und dem Kapitel für Studierende ohne neue Seite jetzt 18.
+- TASKS.md: INT-53 (Nacharbeit, Tests, Seitenbudget), Notizen bei INT-43 (Text der Türanzeige neu), INT-45 (Seed-Vergleich, falsche Zeile in der README-Tabelle) und INT-6 (`BOOKING_…`).
+
+**Entscheidungen:**
+- Annahmen der KI, im Review bestätigen: Kapitel für Studierende ohne eigene Seite im PDF; Ausschnitte statt ganzer Fenster; Bilder als Vergleichsbilder von Playwright (Datei bleibt bei unsichtbaren Abweichungen). In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Chrome zeichnet die gestrichelten Stundenlinien nicht bei jedem Lauf gleich. `--disable-gpu` machte den Wochenplan gleich, dafür vier andere Bilder wechselnd; `--num-raster-threads=1` half nicht. Der Vergleich mit Schwelle löst es ohne Browser-Schalter.
+- `toHaveScreenshot` schreibt im Modus `changed` fehlende und sichtbar geänderte Bilder und bleibt grün; geprüft mit einem gelöschten und einem vertauschten Bild.
+- Jede Korrektur am Text kostet Platz: Kurze Sätze und Aufzählungen sind länger als Schachtelsätze. Mit den Korrekturen allein kam das PDF auf 21 Seiten.
+- MiKTeX-`pdftoppm` läuft auf diesem Windows nicht; die PDF-Seiten wurden im PDF-Viewer von Chrome angesehen.
+
+**KI-Einsatz:**
+- Wofür: Prüfskripte (Ablauf, Satzlängen, Links, Pixelvergleich), Änderungen an Texten, Generator und PDF-Skript, TASKS/SESSIONS.
+- Selbst geprüft/angepasst: Jede geänderte Seite des PDFs und jedes neue Bild angesehen; die Abbruchprüfung mit einem eigenen Tag und nach dem E2E-Lauf gegengeprobt; die Behauptung zu `BOOKING_…` nur aus `docker-compose.yml` und `.env.example` abgeleitet.
+
+**Getestet:** Generator dreimal auf frischen Daten: 12 grün, 5 `fixme`, alle 16 Bilder byteweise gleich. Gegenproben (gelöschtes Bild, vertauschtes Bild, zusätzlicher Tag, Testraum nach E2E-Lauf) wie erwartet. `npx playwright test --list` ohne `e2e/manual`. PDF 18 Seiten, Seiten angesehen. 39 Links ohne Fehler. Prettier (Code-Dateien), `npm run lint`, `npx tsc -b`, `npm test` (1276 grün in 80 Dateien), `npm run build`, `npm run check:contrast`, E2E gegen den Ersatz (38 grün, 3 `fixme`). Nicht getestet: echtes Backend und Docker Compose (auch nicht die fehlenden `BOOKING_…` im Container), Safari in iOS 26 am Gerät, Darstellung in Gitea, Druck auf Papier, Lesbarkeit mit Menschen aus der Zielgruppe.
+
+**Nächste Schritte:**
+- Julian: die geänderten Kapitel gegenlesen, besonders `tuerranzeige.md` (neu formuliert) und die Annahmen oben; Markdown in Gitea ansehen (zwei Bilder nebeneinander im Admin-Kapitel).
+- Maksym oder wer INT-6 übernimmt: `BOOKING_…` in `docker-compose.yml` durchreichen, dann `technik.md` anpassen.
+- Nach dem Feature-Freeze wie geplant: Platzhalter ersetzen, `fixme` einschalten, Bilder neu erzeugen (der Lauf schreibt nur geänderte), PDF prüfen.

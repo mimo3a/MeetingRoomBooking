@@ -69,6 +69,7 @@ Dazu **Bearbeiten**, **Stockwerk löschen** und in der Frage **Löschen**.
    Der Raum steht jetzt in der Verwaltung und in der Raumliste.
 
 ![Fenster Raum anlegen: Name I-0.20 Besprechung, Stockwerk MCI I Erdgeschoss, Plätze 6, Türen 1, Anzeige, Gehzeit in Minuten, Fensterseite und darunter der Anfang der Zugangsart.](bilder/admin-raum-anlegen.png)
+![Weiter unten im selben Fenster, die Zugangsart: die drei Möglichkeiten Digital, Schlüsselbox und Offen mit je einem Satz Erklärung, Schlüsselbox ist gewählt, darunter die Felder Boxcode und Abholhinweis.](bilder/admin-zugangsart.png)
 
 **Für Studierende buchbar** entscheidet, ob Studierende den Raum sehen. Nimmst du den Haken später
 weg, bleiben ihre Buchungen gültig. Neue sind nicht mehr möglich.
@@ -89,13 +90,11 @@ alle drei gleich.
 | **Schlüsselbox** | Der Schlüssel hängt in einer Box mit Zahlencode. | Den Code der Box und deinen Abholhinweis. Check-in in der App. |
 | **Offen** | Die Tür ist nicht versperrt. | Nichts weiter. Check-in in der App. |
 
-Bei **Schlüsselbox** erscheinen zwei Felder mehr:
+Bei **Schlüsselbox** erscheinen zwei Felder mehr (Bild oben, rechts):
 
 - **Boxcode**: genau 4 Ziffern. Nur die buchende Person sieht ihn bei ihrer Buchung.
 - **Abholhinweis**: wo die Box hängt und was mit dem Schlüssel zu tun ist. Er steht auch auf der
   Raumseite.
-
-![Ausschnitt Zugangsart: die drei Möglichkeiten Digital, Schlüsselbox und Offen mit je einem Satz Erklärung, Schlüsselbox ist gewählt, darunter die Felder Boxcode und Abholhinweis.](bilder/admin-zugangsart.png)
 
 Wechselst du von Schlüsselbox zu einer anderen Zugangsart, entfernt die App Boxcode und
 Abholhinweis beim Speichern.
@@ -137,7 +136,7 @@ Heute steht unter **Statistik** nur „Die Auswertung kommt bald“.
 > - **Ø Dauer**, **Top 5** und **Flop 5** der Räume.
 >
 > Jedes Diagramm lässt sich als Tabelle anzeigen. **CSV** lädt die Zahlen für Excel herunter. Die
-> Statistik zeigt nur Summen, keine Namen. Bild folgt: `bilder/admin-statistik.png`.
+> Statistik zeigt nur Summen, keine Namen. Bild folgt.
 
 ## Den Türsystem-Simulator bedienen
 
@@ -154,7 +153,7 @@ Heute steht unter **Statistik** nur „Die Auswertung kommt bald“.
 >
 > Sonst sagt der Simulator, warum nicht: „PIN ungültig“, „zu früh“ oder „Frist abgelaufen“. Darunter
 > stehen die letzten 20 Ereignisse des Raums, zum Beispiel Tür entriegelt oder Licht an. Bild
-> folgt: `bilder/admin-simulator.png`.
+> folgt.
 
 > **Platzhalter – alle Buchungen, kommt mit INT-26 und INT-28.** Eine Seite **Alle Buchungen**
 > mit Filter nach Raum, Zeitraum und Person. Dort kannst du jede Buchung stornieren.
@@ -167,8 +166,8 @@ keine Namen. Die Adresse ist `/display/` mit der Nummer des Raums, zum Beispiel 
 
 ![Türanzeige auf einem Tablet: oben Gebäude, Stockwerk und Raumnummer, groß der Status Frei bis 10:00 auf grünem Grund, unten die Leiste Heute mit einer Reservierung um 10 Uhr und Nächste Buchung 10:00 bis 11:00.](bilder/admin-tueranzeige.png)
 
-Wie du ein Tablet einrichtest (Kiosk-Modus für Android und iPad, Bildschirm wach halten, Netz),
-steht im Abschnitt [Türanzeige am Tablet](tuerranzeige.md).
+Wie du ein Tablet einrichtest, steht im Kapitel [Türanzeige am Tablet](tuerranzeige.md). Dort
+steht auch, wie das Tablet auf der Anzeige bleibt und nicht ausgeht.
 
 ## Nutzerkonten
 

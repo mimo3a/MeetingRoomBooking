@@ -10,6 +10,11 @@ import base from './playwright.config';
  * Gleiche Bilder bei jedem Lauf: Browser in Wien und auf Deutsch, Faktor 1 (kleine Dateien),
  * reduzierte Bewegung (Sheets blenden nur ein), Uhr angehalten in den Tests selbst
  * (e2e/support/clock.ts).
+ *
+ * Die Bilder sind Vergleichsbilder von `toHaveScreenshot` mit Pfad docs/manual/bilder/<name>.png.
+ * `updateSnapshots: 'changed'` schreibt eine Datei nur, wenn das neue Bild sichtbar abweicht
+ * (Standard-Schwelle 0,2 je Pixel; Kantenglättung bleibt darunter), und legt fehlende an; der Test
+ * bleibt dabei grün. Welche Dateien neu sind, steht in der Ausgabe („is re-generated“).
  */
 export default defineConfig({
   ...base,
@@ -19,6 +24,8 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   reporter: [['list']],
+  snapshotPathTemplate: '../docs/manual/bilder/{arg}{ext}',
+  updateSnapshots: 'changed',
   use: {
     ...base.use,
     timezoneId: 'Europe/Vienna',

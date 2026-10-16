@@ -31,6 +31,10 @@ Handy 390 × 844, Faktor 1). Die Uhr im Browser steht dabei auf dem nächsten We
 Wiener Zeit. Status und nächste Buchung rechnet das Skript zur selben Zeit aus der Belegung nach,
 weil der Server mit seiner echten Uhr rechnet; das Bild der Türanzeige ebenso.
 
+Eine Bilddatei ändert sich nur, wenn das Bild sichtbar anders ist (Vergleich mit
+`toHaveScreenshot`). Ein zweiter Lauf am selben Tag ändert also nichts in Git. Welche Bilder neu
+geschrieben wurden, steht in der Ausgabe („is re-generated“ bzw. „doesn't exist“).
+
 ```bash
 docker compose down -v && docker compose up -d --build   # frische Demo-Daten
 cd frontend
@@ -39,8 +43,9 @@ npm run manual:pdf            # PDF nach docs/manual/MCI-Raumbuchung-Manual.pdf
 ```
 
 Ohne Docker geht es auch gegen einen anderen Server: `E2E_BASE_URL=http://localhost:5173` (wie bei
-den E2E-Tests, siehe README des Projekts). Vorher keine E2E-Tests gegen denselben Server laufen
-lassen, sonst stehen deren Testräume und Tags mit im Bild.
+den E2E-Tests, siehe README des Projekts). Die Daten müssen genau die Demo-Daten sein. Weicht etwas
+ab (Testräume und Tags der E2E-Tests, ein von Hand angelegtes Gebäude, ein deaktivierter Raum),
+bricht das Skript gleich zu Beginn ab und nennt die Abweichung.
 
 `manual:pdf` setzt die Kapitel in der Reihenfolge der Tabelle oben zu einem PDF (A4) zusammen,
 ohne diesen Abschnitt. Es nimmt das installierte Chrome (wie die E2E-Tests,
@@ -69,7 +74,7 @@ Das PDF ist nicht im Repository; es wird für die Abgabe erzeugt.
 3. Alle Bilder neu erzeugen und jedes ansehen. Die Alternativtexte beschreiben, was auf dem Bild
    zu sehen ist (etwa „eine Reservierung um 10 Uhr“); welche Buchungen im Bild stehen, hängt aber
    vom Tag der Aufnahme ab. Die Texte deshalb mit den neuen Bildern abgleichen.
-4. PDF erzeugen, Seitenzahl prüfen (die neuen Bilder brauchen Platz; Stand 16.10.: 19 von 20
+4. PDF erzeugen, Seitenzahl prüfen (die neuen Bilder brauchen Platz; Stand 16.10.: 18 von 20
    Seiten).
 
 <!-- pdf:an -->

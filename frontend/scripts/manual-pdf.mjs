@@ -23,13 +23,15 @@ const manualDir = join(repo, 'docs/manual');
 const output = join(manualDir, 'MCI-Raumbuchung-Manual.pdf');
 const MAX_PAGES = 20;
 /**
- * Reihenfolge im PDF, wie die Tabelle in docs/manual/README.md. Jede Zielgruppe beginnt auf einer
- * neuen Seite; die Türanzeige gehört zum Teil für Admins und schließt direkt an.
+ * Reihenfolge im PDF, wie die Tabelle in docs/manual/README.md. „Für alle“, „Für Admins“ und die
+ * Technik beginnen auf einer neuen Seite. Direkt an schließen das kurze Kapitel für Studierende
+ * (ergänzt „Für alle“) und die Türanzeige (gehört zum Teil für Admins): So bleiben bis 20 Seiten
+ * zwei Seiten Platz für die Bilder nach dem Feature-Freeze.
  */
 const parts = [
   { file: 'README.md', newPage: false },
   { file: 'nutzer.md', newPage: true },
-  { file: 'studierende.md', newPage: true },
+  { file: 'studierende.md', newPage: false },
   { file: 'admin.md', newPage: true },
   { file: 'tuerranzeige.md', newPage: false },
   { file: 'technik.md', newPage: true },

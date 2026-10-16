@@ -5,13 +5,16 @@ Dieses Kapitel ist für alle, die die App betreiben. Die ausführliche Anleitung
 
 ## Aufbau und Zeitzone
 
-Vier Docker-Container, die Docker Compose zusammen startet: die Web-App (React 18 mit
-TypeScript, installierbar als PWA, ausgeliefert von nginx), der Server (Java 21, Spring Boot 3.5,
-REST unter `/api/v1`, Doku in der Swagger-UI), die Datenbank (PostgreSQL 16) und Mailhog, das in
-der Entwicklung alle E-Mails abfängt.
+Docker Compose startet vier Container:
+
+- **Web-App:** React 18 mit TypeScript, installierbar als PWA, ausgeliefert von nginx.
+- **Server:** Java 21, Spring Boot 3.5, REST-API unter `/api/v1` mit Swagger-UI.
+- **Datenbank:** PostgreSQL 16.
+- **Mailhog:** fängt in der Entwicklung alle E-Mails ab.
 
 Server und Datenbank speichern Zeiten in UTC. Die App rechnet Tage und Uhrzeiten fest in Wiener
-Zeit (Europe/Vienna), auch auf einem Gerät in einer anderen Zeitzone, mit Sommer- und Winterzeit.
+Zeit (Europe/Vienna), mit Sommer- und Winterzeit. Das gilt auch auf einem Gerät in einer anderen
+Zeitzone.
 
 ## Systemvoraussetzungen
 
@@ -21,20 +24,20 @@ Zeit (Europe/Vienna), auch auf einem Gerät in einer anderen Zeitzone, mit Somme
   (Linux). Mailhog gibt es nur für x86 (amd64); auf Apple Silicon läuft es emuliert.
 - Die Ports aus der Tabelle unten müssen frei sein.
 - Für den echten Betrieb eine HTTPS-Adresse (Reverse Proxy mit Zertifikat). Docker Compose liefert
-  nur HTTP. Ohne HTTPS lässt sich die App auf anderen Geräten nicht installieren, und Push und
-  „Bildschirm wach halten“ der Türanzeige gehen nicht. Auf demselben Rechner (`localhost`) geht
-  alles auch mit HTTP.
+  nur HTTP. Ohne HTTPS lässt sich die App auf anderen Geräten nicht installieren. Auch Push und
+  „Bildschirm wach halten“ der Türanzeige gehen dann nicht. Auf demselben Rechner (`localhost`)
+  geht alles auch mit HTTP.
 - Speicher- und Rechenbedarf sind nicht gemessen (Lasttest folgt mit INT-48).
 
 **Entwicklung ohne Container:** Java 21 oder neuer, Node 22, dazu Docker für Datenbank und Tests.
 
-**Geräte der Nutzerinnen und Nutzer:** ein aktueller Browser mit JavaScript, Bildschirm ab 360
-Pixel Breite, Netz zum Server und eine Uhr, die sich automatisch stellt.
+**Geräte der Nutzerinnen und Nutzer:** ein aktueller Browser mit JavaScript und ein Bildschirm ab
+360 Pixel Breite. Dazu Netz zum Server und eine Uhr, die sich automatisch stellt.
 
 ## Browser-Unterstützung
 
 Ehrlich nach Stand 16.10.2026: Geprüft ist nur Chrome am Computer. Auch die Installation als App
-ist an echten Geräten noch nicht ausprobiert; geprüft ist nur, dass der fertige Build Manifest und
+ist an echten Geräten noch nicht ausprobiert. Geprüft ist nur, dass der fertige Build Manifest und
 Service Worker mitbringt.
 
 | Browser | Stand | Was geprüft ist |
@@ -61,7 +64,7 @@ Aus `docker-compose.yml`:
 | PostgreSQL | localhost:5432 | Datenbank (Daten im Volume `pgdata`) |
 
 Ohne Anmeldung erreichbar sind nur die Anmeldung, die Türanzeige
-(`GET /api/v1/display/rooms/{id}`), Health und die API-Doku.
+(`GET /api/v1/display/rooms/{id}`), Health und Info (`/actuator/…`) und die API-Doku.
 
 ## Starten
 
@@ -72,13 +75,15 @@ Ohne Anmeldung erreichbar sind nur die Anmeldung, die Türanzeige
    Demo-Passwort stehen im README unter „Testnutzer und Demo-Daten“.
 
 Beim ersten Start legt der Server Demo-Daten an: MCI I bis IV, 15 Räume, Tags und Buchungen. Alles
-zurücksetzen: `docker compose down -v`. Einstellungen (Passwörter, Schlüssel, Buchungsregeln)
-stehen in `.env.example`; kopiere sie nach `.env` und passe sie an.
+zurücksetzen: `docker compose down -v`. Einstellungen (Passwörter, Schlüssel, Anmeldedauer) stehen
+in `.env.example`. Kopiere sie nach `.env` und passe sie an.
 
 ## Buchungsregeln
 
-Die Regeln stehen in `application.yml` und lassen sich über Umgebungsvariablen ändern. Sie wirken,
-sobald Buchen und Einchecken fertig sind (INT-24 ff.).
+Die Regeln stehen in `application.yml`. Sie wirken, sobald Buchen und Einchecken fertig sind
+(INT-24 ff.). Ändern lassen sie sich mit den Variablen `BOOKING_…` aus `.env.example`. Achtung
+(Stand 16.10.2026): Docker Compose gibt sie nicht an den Server weiter. Dort gelten also immer die
+Standardwerte, auch wenn in `.env` andere stehen.
 
 | Einstellung | Standard |
 |---|---|
@@ -90,10 +95,10 @@ sobald Buchen und Einchecken fertig sind (INT-24 ff.).
 
 ## Barrierefreiheit
 
-Ziel ist WCAG 2.2 Stufe AA. Die App ist ganz mit der Tastatur bedienbar (der erste Druck auf Tab
-zeigt „Zum Inhalt springen“), Farbe ist nie das einzige Merkmal, und jede Timeline gibt es auch als
-Liste. Am 16.10.2026 wurde sie mit Tastatur, 200 % und 400 % Zoom, Textabständen, Kontrastmodus und
-reduzierter Bewegung geprüft. Offen sind die Prüfung mit Screenreadern (NVDA, VoiceOver) und eine
-Warnung vor dem Ende der Anmeldung (INT-72). Prüfprotokoll:
+Ziel ist WCAG 2.2 Stufe AA. Die App ist ganz mit der Tastatur bedienbar. Der erste Druck auf Tab
+zeigt „Zum Inhalt springen“. Farbe ist nie das einzige Merkmal, und jede Timeline gibt es auch als
+Liste. Am 16.10.2026 haben wir die App mit Tastatur, 200 % und 400 % Zoom, Textabständen,
+Kontrastmodus und reduzierter Bewegung geprüft. Offen sind die Prüfung mit Screenreadern (NVDA,
+VoiceOver) und eine Warnung vor dem Ende der Anmeldung (INT-72). Prüfprotokoll:
 [docs/wcag-pruefung.md](../wcag-pruefung.md); Vorführung ohne Maus:
 [docs/demo-ohne-maus.md](../demo-ohne-maus.md).

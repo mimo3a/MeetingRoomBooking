@@ -27,7 +27,7 @@ eingestellt ist.
 4. Tippe auf **Anmelden**.\
    Du siehst jetzt die Seite **Räume**.
 
-![Anmeldeseite am Computer: links in Blau die große Uhrzeit 09:50 und das Datum, rechts die Felder E-Mail und Passwort und darunter die Schaltfläche Anmelden.](bilder/nutzer-anmelden.png)
+![Anmeldeformular: Überschrift Anmelden, die Felder E-Mail und Passwort mit dem Auge rechts im Passwortfeld, darunter die Schaltfläche Anmelden.](bilder/nutzer-anmelden.png)
 
 Gut zu wissen:
 
@@ -60,8 +60,9 @@ der Adresse der Seite. Du kannst die Suche also als Link weitergeben.
 
 ![Raumliste am Computer mit Filtern: links Gebäude MCI I, Datum, Von 10:00 und Bis 11:00; rechts die Räume im MCI I als Karten, jede mit Status Frei, Sitzplätzen, Gehzeit und Ausstattung.](bilder/nutzer-raeume-filter.png)
 
-Jede Karte zeigt: Name des Raums, Status, bis wann er frei ist („Frei bis 13:00“ oder „Keine
-Buchung geplant“), Sitzplätze, Gehzeit ab dem Haupteingang und die Ausstattung.
+Jede Karte zeigt den Namen des Raums und seinen Status. Darunter steht, bis wann er frei ist
+(„Frei bis 13:00“ oder „Keine Buchung geplant“). Dazu kommen Sitzplätze, Gehzeit ab dem
+Haupteingang und Ausstattung.
 
 **Am Handy** liegen die Filter hinter einer Schaltfläche.
 
@@ -79,17 +80,20 @@ Unten am Bildschirm wechselst du zwischen **Räume** und **Buchungen**.
 
 Die Belegung zeigt alle Räume eines Gebäudes an einem Tag als Zeitplan.
 
-1. Tippe bei **Ansicht** auf **Belegung**.
-2. Tippe auf ein Gebäude, zum Beispiel „MCI II“.\
+1. Tippe bei **Ansicht** auf **Belegung**.\
+   Du siehst das Gebäude aus deinem Filter. Ohne Filter ist es „MCI I“.
+2. Tippe bei Bedarf auf ein anderes Gebäude, zum Beispiel „MCI II“.\
    Du siehst je Raum eine Zeile über die Öffnungszeit des Tages. Die blaue Linie ist jetzt.
 3. Tippe in einer Zeile auf eine freie Stelle.\
    Das Fenster **Raum buchen** öffnet sich mit dieser Zeit (siehe unten).
 
 Die Legende über dem Plan erklärt die Flächen: **Frei** (hellgrau), **Reserviert** (gelb
-gestreift), **Belegt** (rot), **Deine Buchung** (blau), **Vorbei** (grau), **Geschlossen** (weiß)
-und **Jetzt** (blaue Linie). Bei **Darstellung** wählst du **Liste** statt **Zeitplan**. Dann
-stehen die Zeiten untereinander, jede freie Zeit hat eine Schaltfläche **Buchen**. Das ist
-praktisch am Handy und mit einem Screenreader.
+gestreift), **Belegt** (rot), **Deine Buchung** (blau) und **Vorbei** (grau, schon zu Ende).
+**Geschlossen** (weiß) und **Jetzt** (blaue Linie) stehen nur da, wenn es sie im Plan gibt.
+
+Bei **Darstellung** wählst du **Liste** statt **Zeitplan**. Dann stehen die Zeiten untereinander.
+Jede freie Zeit hat eine Schaltfläche **Buchen**. Das ist praktisch am Handy und mit einem
+Screenreader.
 
 ![Belegung eines Gebäudes am Computer: je Raum eine Zeile mit Stunden von 07 bis 21, ein gelb gestreifter Block für eine Reservierung um 10 Uhr und eine blaue Linie bei 09:50 für jetzt.](bilder/nutzer-belegung.png)
 
@@ -97,8 +101,8 @@ praktisch am Handy und mit einem Screenreader.
 
 Tippe in der Liste auf den Namen eines Raums. Du siehst:
 
-- oben den Status mit Zeit, etwa „Frei bis 22:00“, oder „Frei ab 12:00“, wenn er gerade nicht
-  frei ist,
+- oben den Status mit Zeit, etwa „Frei bis 22:00“. Ist der Raum gerade nicht frei, steht
+  darunter, ab wann er frei ist, etwa „Frei ab 12:00“.
 - die wichtigsten Angaben: **Plätze**, **Anzeige**, **Ausstattung**, **Gehzeit**, **Zugang** und
   **Barrierefrei**,
 - unter **Zugang**, wie du in den Raum kommst (siehe [Zutritt](#zutritt-pin-schlüsselbox-oder-offen)),
@@ -108,7 +112,7 @@ Tippe in der Liste auf den Namen eines Raums. Du siehst:
 
 **Zurück zur Raumliste** bringt dich zur Liste mit deinen Filtern.
 
-![Raumseite am Computer: oben Raumnummer I-2.01 Konferenz und der Status Frei bis 22:00, darunter die Angaben in einer Zeile; links Zugang und Öffnungszeiten, rechts der Kasten Buchen mit den Schaltflächen Jetzt buchen und Zeit wählen.](bilder/nutzer-raum.png)
+![Raumseite am Computer: oben Raumnummer I-2.01 Konferenz und der Status Frei bis 22:00, darunter die Angaben in einer Zeile; links Zugang, in der Mitte die Öffnungszeiten, rechts der Kasten Buchen mit den Schaltflächen Jetzt buchen und Zeit wählen.](bilder/nutzer-raum.png)
 
 Im Zeitplan **Woche** blätterst du mit **Vorige Woche**, **Heute** und **Nächste Woche**. Mit
 **Tag** siehst du nur einen Tag.
@@ -128,21 +132,21 @@ Im Zeitplan **Woche** blätterst du mit **Vorige Woche**, **Heute** und **Nächs
 4. Ändere bei Bedarf **Von** und **Bis**. Es gehen nur volle Viertelstunden. Unter **Bis** steht,
    bis wann der Raum frei ist.\
    Unten siehst du **Deine Auswahl**, zum Beispiel „10:00 bis 11:00“.
-5. Tippe auf **Buchen**.
+5. **Buchen** ist heute noch ausgegraut. Im Fenster steht „Buchen ist noch nicht freigeschaltet“.
+   Schließe das Fenster mit **Abbrechen**.
 
 ![Raumseite am Handy: Raum I-2.01 Konferenz, Status Frei bis 22:00, darunter der Kasten Buchen mit Jetzt buchen und dem Vorschlag 10:00 bis 11:00.](bilder/nutzer-raum-handy.png)
-![Fenster Raum buchen am Handy: Raum und Tag, die Felder Von 10:00 und Bis 11:00, Deine Auswahl 10:00 bis 11:00, unten die Schaltflächen Buchen und Abbrechen.](bilder/nutzer-buchen-handy.png)
+![Fenster Raum buchen am Handy: Raum und Tag, die Felder Von 10:00 und Bis 11:00, Deine Auswahl 10:00 bis 11:00, der Hinweis Buchen ist noch nicht freigeschaltet, unten Buchen ausgegraut und Abbrechen.](bilder/nutzer-buchen-handy.png)
 
-> **Platzhalter – Schritt 5 kommt mit INT-24 und INT-27.** Heute ist **Buchen** noch ausgegraut,
-> im Fenster steht „Buchen ist noch nicht freigeschaltet“. Geplant ist: Du tippst auf **Buchen**
+> **Platzhalter – Schritt 5 kommt mit INT-24 und INT-27.** Geplant ist: Du tippst auf **Buchen**
 > und siehst eine Bestätigung mit der Zutrittsinfo für deinen Raum und der Frist zum Einchecken.
 > Ist der Raum inzwischen weg, schlägt die App Alternativen vor. Das sind derselbe Raum zu einer
 > anderen Zeit, ähnliche Räume zur selben Zeit oder größere Räume im selben Gebäude. Tippst du
-> eine an, landet sie im Fenster. Bild folgt: `bilder/nutzer-buchung-bestaetigt.png`.
-
-Geplante Regeln (gelten ab INT-24): Eine Buchung dauert höchstens 4 Stunden. Du buchst höchstens
-30 Tage im Voraus. Du hast höchstens 2 aktive Buchungen. Nach Beginn hast du 5 Minuten Zeit zum
-Einchecken.
+> eine an, landet sie im Fenster.
+>
+> Diese Regeln gelten dann: Eine Buchung dauert höchstens 4 Stunden. Du buchst höchstens 30 Tage
+> im Voraus. Du hast höchstens 2 aktive Buchungen. Nach Beginn hast du 5 Minuten Zeit zum
+> Einchecken.
 
 > **Platzhalter – Standort, kommt mit INT-29.** Beim Start fragt die App „Wo bist du gerade?“: im
 > Netz eines MCI-Gebäudes oder nicht im MCI-Netz. Bist du im Gebäude, kannst du ab jetzt plus
@@ -179,7 +183,7 @@ dafür verantwortlich.
 > Ein Countdown zeigt, wie lange du noch Zeit hast, etwa „Noch 4:32 bis zur Freigabe“. Checkst du
 > nicht innerhalb von 5 Minuten nach Beginn ein, gibt die App den Raum frei. Du bekommst dann den
 > Hinweis „Buchung wurde freigegeben“. Bist du früher fertig, tippe auf **Vorzeitig auschecken**.
-> Dann ist der Raum sofort wieder frei. Bild folgt: `bilder/nutzer-meine-buchungen.png`.
+> Dann ist der Raum sofort wieder frei. Bild folgt.
 
 ## Meine Buchungen und Stornieren
 
@@ -193,7 +197,7 @@ Heute steht unter **Meine Buchungen** nur „Deine Buchungen stehen bald hier“
 > 3. Bestätige die Frage.\
 >    Die Buchung ist storniert, der Raum ist wieder frei.
 >
-> Stornieren geht nur, bevor die Buchung zu Ende ist. Bild folgt: `bilder/nutzer-stornieren.png`.
+> Stornieren geht nur, bevor die Buchung zu Ende ist. Bild folgt.
 
 ## Erinnerungen aktivieren (Push)
 
@@ -206,16 +210,19 @@ Heute steht unter **Meine Buchungen** nur „Deine Buchungen stehen bald hier“
 > Dann erinnert dich die App 5 Minuten vor Beginn und 2 Minuten vor Ende der Frist zum
 > Einchecken. Sie meldet sich auch, wenn eine Buchung freigegeben wurde. Bei einer Schlüsselbox
 > sagt sie am Ende „Schlüssel zurücklegen“. Alle Hinweise stehen auch bei der Glocke oben in der
-> App. Bild folgt: `bilder/nutzer-push.png`.
+> App. Bild folgt.
 
-**Wichtig fürs iPhone und iPad:** Dort kommen Erinnerungen nur an, wenn du die App auf dem
-Home-Bildschirm installiert hast (ab iOS 16.4) und sie von dort öffnest.
+**Wichtig fürs iPhone und iPad:** Dort kommen Erinnerungen nur in der installierten App an. Du
+brauchst dafür iOS 16.4 oder neuer. Öffne die App dann immer über den Home-Bildschirm.
 
 ## Die App installieren
 
 Du kannst die App auf den Startbildschirm legen. Sie öffnet sich dann in einem eigenen Fenster
 ohne Adressleiste, neue Versionen kommen von selbst. Ohne Netz zeigt sie keine Räume. Installieren
 geht nur, wenn die App über eine sichere Adresse läuft (`https://…`).
+
+Die Schritte unten sind an echten Geräten noch nicht ausprobiert. Die Wörter im Menü können je nach
+Version etwas anders heißen.
 
 **Android (Chrome):**
 
@@ -230,12 +237,13 @@ geht nur, wenn die App über eine sichere Adresse läuft (`https://…`).
 1. Öffne die App im Browser.
 2. Klicke rechts in der Adressleiste auf das Symbol zum Installieren (Bildschirm mit Pfeil).
 3. Klicke auf **Installieren**.\
-   Die App startet in einem eigenen Fenster. Die genauen Wörter hängen von der Browser-Version ab.
+   Die App startet in einem eigenen Fenster.
 
 **iPhone und iPad (Safari):**
 
 1. Öffne die App in Safari.
-2. Tippe auf **Teilen** (Quadrat mit Pfeil nach oben).
+2. Tippe auf **Teilen** (Quadrat mit Pfeil nach oben). In neueren iOS-Versionen liegt **Teilen**
+   hinter den drei Punkten neben der Adresse.
 3. Tippe auf **Zum Home-Bildschirm**. Eventuell musst du dafür nach unten wischen.
 4. Tippe auf **Hinzufügen**.\
    Auf dem Home-Bildschirm liegt jetzt **Raumbuchung**. Öffne die App ab jetzt dort.

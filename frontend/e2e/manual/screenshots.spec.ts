@@ -10,8 +10,8 @@ import {
   buildingIdByName,
   busiestBuilding,
   busiestRoomOfWeek,
+  differencesFromSeed,
   displayAt,
-  e2eLeftovers,
   roomDay,
   roomSearch,
   shoot,
@@ -24,11 +24,13 @@ import {
  *
  * Gleiche Bilder bei jedem Lauf: Die Uhr im Browser steht auf dem nächsten Werktag um 09:50 Wiener
  * Zeit (e2e/support/clock.ts), Desktop 1280 × 800, Handy 390 × 844, Faktor 1, reduzierte Bewegung.
+ * Eine Datei ändert sich nur, wenn das Bild sichtbar anders ist (`shoot` in ./support.ts).
  * Was der Server liefert, ändert sich aber: Die Buchungen des Seeds liegen relativ zu „heute“.
  * Deshalb wählen die Tests für Belegung, Wochenplan und Türanzeige das Gebäude bzw. den Raum mit
  * den meisten Buchungen am angehaltenen Tag. Vorher die Demo-Daten frisch anlegen
  * (`docker compose down -v`, dann `docker compose up`), sonst stehen Räume und Tags aus den
- * E2E-Tests mit im Bild; der Lauf bricht dann gleich zu Beginn ab.
+ * E2E-Tests oder von Hand Angelegtes mit im Bild; der Lauf bricht dann gleich zu Beginn ab und nennt,
+ * was vom Seed abweicht.
  *
  * Schritte, die es vor dem Feature-Freeze noch nicht gibt, stehen als `test.fixme` mit der Story
  * und dem geplanten Bild. Die Beschriftungen darin kommen aus den Linear-Stories; beim Einschalten
@@ -36,10 +38,10 @@ import {
  */
 
 test.beforeAll(async ({ request }) => {
-  const leftovers = await e2eLeftovers(request, seedUsers.admin);
+  const differences = await differencesFromSeed(request, seedUsers.admin);
   expect(
-    leftovers,
-    'Testdaten der E2E-Tests in der Verwaltung: Demo-Daten frisch anlegen (docker compose down -v)',
+    differences,
+    'Daten weichen vom Seed ab: Demo-Daten frisch anlegen (docker compose down -v)',
   ).toEqual([]);
 });
 
@@ -68,7 +70,11 @@ test.describe('Manual: für alle', () => {
     await pinClockToNextWeekday(page);
     await page.goto('/login');
     await page.getByLabel('E-Mail').fill(seedUsers.user.email);
-    await shoot(page, 'nutzer-anmelden');
+    // Nur das Formular: Die Uhr links hilft beim Anmelden nicht und kostete im PDF eine halbe Seite
+    await shoot(page, 'nutzer-anmelden', {
+      from: page.getByRole('heading', { level: 1, name: 'Anmelden' }),
+      to: page.getByRole('button', { name: 'Anmelden' }),
+    });
   });
 
   test('Räume mit Filtern', async ({ page }) => {
@@ -214,7 +220,8 @@ test.describe('Manual: Admin', () => {
     await page.getByRole('button', { name: 'Gebäude anlegen' }).click();
     const building = page.getByRole('dialog', { name: 'Gebäude anlegen' });
     await building.getByLabel('Name', { exact: true }).fill('MCI V');
-    await shoot(page, 'admin-gebaeude-anlegen');
+    // Nur das Fenster: die Verwaltung dahinter ist schon im Bild davor
+    await shoot(page, 'admin-gebaeude-anlegen', building);
   });
 
   test('Raum anlegen mit Zugangsart', async ({ page }) => {
@@ -225,7 +232,7 @@ test.describe('Manual: Admin', () => {
     const sheet = page.getByRole('dialog', { name: 'Raum anlegen' });
     await sheet.getByLabel('Name', { exact: true }).fill('I-0.20 Besprechung');
     await sheet.getByLabel('Plätze', { exact: true }).fill('6');
-    await shoot(page, 'admin-raum-anlegen');
+    await shoot(page, 'admin-raum-anlegen', sheet);
 
     await sheet.getByRole('radio', { name: 'Schlüsselbox' }).check();
     const access = sheet.getByRole('group', { name: 'Zugangsart' });
