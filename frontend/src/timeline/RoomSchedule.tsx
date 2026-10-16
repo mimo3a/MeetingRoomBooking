@@ -12,35 +12,31 @@ import { ToggleButton } from '@/components/ui/ToggleButton';
 import { cn } from '@/lib/cn';
 import { zonedFormat } from '@/lib/time';
 import { useMinuteClock } from '@/lib/useMinuteClock';
-import {
-  addDays,
-  isoDate,
-  isSameDay,
-  parseIsoDate,
-  startOfDay,
-  startOfWeek,
-  wallClock,
-} from '@/lib/zone';
+import { addDays, isoDate, parseIsoDate, startOfDay, wallClock } from '@/lib/zone';
 import { roomDayRows } from '@/timeline/fromApi';
 import { longDay } from '@/timeline/labels';
 import type { SlotSelection } from '@/timeline/slots';
 import { Timeline, type TimelineView } from '@/timeline/Timeline';
 
-/** Seltener als die Raumliste: eine Woche ändert sich langsamer als der Status jetzt. */
-const POLL_INTERVAL_MS = 30_000;
+/**
+ * Wie die Raumseite (15 s): Die erste Woche ab heute ist dieselbe Abfrage wie die Belegung der
+ * Raumseite (gleicher Schlüssel), TanStack fragt sie nur einmal ab.
+ */
+const POLL_INTERVAL_MS = 15_000;
+const MS_PER_DAY = 86_400_000;
 
 export type ScheduleSpan = 'day' | 'week';
 
 const dayMonth = zonedFormat({ day: 'numeric', month: 'long' });
 const dayOnly = zonedFormat({ day: 'numeric' });
 
-/** „19. bis 25. Oktober“, über den Monatswechsel „26. Oktober bis 1. November“. */
-function weekText(monday: Date): string {
-  const sunday = addDays(monday, 6);
-  if (wallClock(monday).month === wallClock(sunday).month) {
-    return `${dayOnly.format(monday)}. bis ${dayMonth.format(sunday)}`;
+/** „16. bis 22. Oktober“, über den Monatswechsel „28. Oktober bis 3. November“. */
+function weekText(first: Date): string {
+  const last = addDays(first, 6);
+  if (wallClock(first).month === wallClock(last).month) {
+    return `${dayOnly.format(first)}. bis ${dayMonth.format(last)}`;
   }
-  return `${dayMonth.format(monday)} bis ${dayMonth.format(sunday)}`;
+  return `${dayMonth.format(first)} bis ${dayMonth.format(last)}`;
 }
 
 function rangeText(span: ScheduleSpan, first: Date): string {
@@ -48,9 +44,11 @@ function rangeText(span: ScheduleSpan, first: Date): string {
 }
 
 /**
- * Raumansicht der Timeline: ein Tag oder eine Woche (Montag bis Sonntag) eines Raums, eine Zeile
- * je Tag. Lädt `GET /rooms/{id}/timeline`, blättert tage- oder wochenweise und öffnet beim
- * Wählen einer freien Zeit den Buchungsdialog. Für die Raumdetails (INT-22).
+ * Raumansicht der Timeline: ein Tag oder eine Woche eines Raums, eine Zeile je Tag. Die Woche
+ * beginnt heute (sieben Tage ab dem gewählten Tag), nicht am Montag: sonst waren an einem Freitag
+ * vier von sieben Zeilen „Vorbei“. Vor heute blättert sie nicht, gebucht wird ab jetzt. Lädt
+ * `GET /rooms/{id}/timeline` und öffnet beim Wählen einer freien Zeit den Buchungsdialog. Für die
+ * Raumdetails (INT-22).
  */
 export function RoomSchedule({
   roomId,
@@ -70,28 +68,41 @@ export function RoomSchedule({
   // Die gewählte Darstellung (Raster oder Liste) bleibt beim Blättern und nach einem Fehler stehen
   const [view, setView] = useState<TimelineView>('grid');
 
-  const first = span === 'week' ? startOfWeek(anchor) : anchor;
+  const first = anchor;
   const days = span === 'week' ? 7 : 1;
   const date = isoDate(first);
   const timeline = useQuery({
     queryKey: ['timeline', 'room', roomId, date, days],
-    // Der Zeitraum reist mit der Antwort: beim Blättern zeigt die alte Woche ihre eigenen Tage
-    queryFn: async () => ({ date, span, response: await fetchRoomTimeline(roomId, date, days) }),
+    queryFn: () => fetchRoomTimeline(roomId, date, days),
     // Beim Blättern bleibt die alte Woche stehen, bis die neue da ist (kein Flackern)
     placeholderData: keepPreviousData,
     refetchInterval: POLL_INTERVAL_MS,
     refetchOnWindowFocus: 'always',
   });
 
-  const loaded = timeline.data;
-  const data = loaded?.response;
+  const data = timeline.data;
+  // Welcher Zeitraum geladen ist, sagt die Antwort selbst (`from`/`to`): beim Blättern zeigt die
+  // alte Woche bis zur neuen ihre eigenen Tage. Ein Tag hat bei der Zeitumstellung 23 oder 25 Stunden.
+  const loaded = data
+    ? {
+        date: isoDate(new Date(data.from)),
+        days: Math.max(
+          1,
+          Math.round((new Date(data.to).getTime() - new Date(data.from).getTime()) / MS_PER_DAY),
+        ),
+      }
+    : null;
+  const loadedDate = loaded?.date;
+  const loadedDays = loaded?.days;
   const rows = useMemo(
-    () => (loaded ? roomDayRows(loaded.response, loaded.date, loaded.span === 'week' ? 7 : 1) : []),
-    [loaded],
+    () => (data && loadedDate && loadedDays ? roomDayRows(data, loadedDate, loadedDays) : []),
+    [data, loadedDate, loadedDays],
   );
+  const loadedSpan: ScheduleSpan = loadedDays === 1 ? 'day' : 'week';
   const requested = rangeText(span, first);
-  const shown = loaded ? rangeText(loaded.span, parseIsoDate(loaded.date)) : requested;
-  const showsToday = span === 'week' ? isSameDay(startOfWeek(now), first) : isSameDay(now, first);
+  const shown = loadedDate ? rangeText(loadedSpan, parseIsoDate(loadedDate)) : requested;
+  // Der Zeitraum beginnt heute (oder früher): weiter zurück blättern geht nicht
+  const showsToday = startOfDay(now).getTime() >= first.getTime();
   const step = span === 'week' ? 7 : 1;
 
   function select(selection: SlotSelection) {
@@ -141,13 +152,30 @@ export function RoomSchedule({
           </ToggleButton>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => setAnchor(addDays(anchor, -step))}>
-            {span === 'week' ? 'Vorige Woche' : 'Voriger Tag'}
-          </Button>
           {/* aria-disabled statt disabled: Eine deaktivierte Schaltfläche verlöre nach dem Klick
               den Fokus an die Seite, die Tastatur stünde wieder ganz oben */}
+          {/* Klein (36 px, auf Touch 44 px Trefferfläche): so passen die drei am Handy in eine Zeile */}
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-disabled={showsToday || undefined}
+            className="aria-disabled:border-line aria-disabled:text-ink-3 aria-disabled:hover:bg-surface"
+            onClick={() => {
+              if (!showsToday) {
+                const earlier = addDays(anchor, -step);
+                const today = startOfDay(new Date());
+                setAnchor(earlier.getTime() < today.getTime() ? today : earlier);
+              }
+            }}
+          >
+            {span === 'week' ? 'Vorige Woche' : 'Voriger Tag'}
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => setAnchor(addDays(anchor, step))}>
+            {span === 'week' ? 'Nächste Woche' : 'Nächster Tag'}
+          </Button>
           <Button
             variant="ghost"
+            size="sm"
             aria-disabled={showsToday || undefined}
             className="aria-disabled:text-ink-3 aria-disabled:hover:bg-transparent"
             onClick={() => {
@@ -155,9 +183,6 @@ export function RoomSchedule({
             }}
           >
             Heute
-          </Button>
-          <Button variant="secondary" onClick={() => setAnchor(addDays(anchor, step))}>
-            {span === 'week' ? 'Nächste Woche' : 'Nächster Tag'}
           </Button>
         </div>
       </div>
@@ -202,13 +227,13 @@ export function RoomSchedule({
           )}
         >
           <Timeline
-            label={`${loaded.span === 'week' ? 'Wochenplan' : 'Tagesplan'} ${data.roomName}, ${shown}`}
+            label={`${loadedSpan === 'week' ? 'Wochenplan' : 'Tagesplan'} ${data.roomName}, ${shown}`}
             rows={rows}
             now={now}
             rowKind="day"
             onSelectSlot={select}
             closedText={
-              loaded.span === 'week'
+              loadedSpan === 'week'
                 ? 'In dieser Woche ist der Raum geschlossen.'
                 : `Am ${shown}, ist der Raum geschlossen.`
             }

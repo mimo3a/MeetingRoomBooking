@@ -185,6 +185,17 @@ describe('Timeline als Raster', () => {
     expect(legend.querySelector('[data-kind="mine"] svg')).toBeInTheDocument();
   });
 
+  it('nennt in der Legende nur, was im Raster vorkommt', () => {
+    renderTimeline([room('12', 'I-2.01 Konferenz', [booking(10, 12, 'CHECKED_IN')])]);
+
+    const legend = screen.getByRole('list', { name: 'Legende' });
+    expect(
+      within(legend)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Frei', 'Belegt', 'Jetzt']);
+  });
+
   it('hat genau einen Tab-Stopp, auf der ersten freien Viertelstunde', async () => {
     const user = userEvent.setup();
     renderTimeline();

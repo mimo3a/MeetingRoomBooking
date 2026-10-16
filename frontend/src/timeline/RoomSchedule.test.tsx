@@ -39,23 +39,24 @@ describe('RoomSchedule', () => {
     return fetchMock.mock.calls.map(([url]) => String(url)).at(-1);
   }
 
-  it('zeigt die Woche des Raums von Montag bis Sonntag, eine Zeile je Tag', async () => {
+  it('zeigt die Woche ab heute, eine Zeile je Tag, ohne vergangene Tage', async () => {
     renderSchedule();
 
+    // Nicht Montag bis Sonntag: an einem Mittwoch wären sonst zwei Zeilen „Vorbei“
     expect(
       await screen.findByRole('grid', {
-        name: 'Wochenplan I-1.04 Meeting, 12. bis 18. Oktober',
+        name: 'Wochenplan I-1.04 Meeting, 14. bis 20. Oktober',
       }),
     ).toBeInTheDocument();
-    expect(lastRequest()).toContain('/rooms/11/timeline?date=2026-10-12&days=7');
+    expect(lastRequest()).toContain('/rooms/11/timeline?date=2026-10-14&days=7');
     expect(rowHeaders()).toEqual([
-      'Montag, 12. Oktober, vorbei',
-      'Dienstag, 13. Oktober, vorbei',
       'Mittwoch, 14. Oktober, heute',
       'Donnerstag, 15. Oktober',
       'Freitag, 16. Oktober',
       'Samstag, 17. Oktober',
       'Sonntag, 18. Oktober, geschlossen',
+      'Montag, 19. Oktober',
+      'Dienstag, 20. Oktober',
     ]);
     // Samstag öffnet erst um 08:00
     const saturday = screen
@@ -64,11 +65,15 @@ describe('RoomSchedule', () => {
     expect(
       within(saturday).getByRole('gridcell', { name: '07:45 bis 08:00, geschlossen' }),
     ).toBeInTheDocument();
-    // Schon bei heute: „Heute“ ist aus, bleibt aber fokussierbar
+    // Schon bei heute: zurück und „Heute“ sind aus, bleiben aber fokussierbar
     expect(screen.getByRole('button', { name: 'Heute' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: 'Vorige Woche' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
-  it('blättert wochen- und tageweise und kommt mit „Heute“ zurück', async () => {
+  it('blättert wochen- und tageweise, nie vor heute, und kommt mit „Heute“ zurück', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderSchedule();
     await screen.findByRole('grid');
@@ -76,10 +81,10 @@ describe('RoomSchedule', () => {
     await user.click(screen.getByRole('button', { name: 'Nächste Woche' }));
     expect(
       await screen.findByRole('grid', {
-        name: 'Wochenplan I-1.04 Meeting, 19. bis 25. Oktober',
+        name: 'Wochenplan I-1.04 Meeting, 21. bis 27. Oktober',
       }),
     ).toBeInTheDocument();
-    expect(lastRequest()).toContain('date=2026-10-19&days=7');
+    expect(lastRequest()).toContain('date=2026-10-21&days=7');
 
     const today = screen.getByRole('button', { name: 'Heute' });
     expect(today).not.toHaveAttribute('aria-disabled');
@@ -87,7 +92,18 @@ describe('RoomSchedule', () => {
     // Der Fokus bleibt auf „Heute“, auch wenn die Schaltfläche danach aus ist
     expect(today).toHaveFocus();
     expect(today).toHaveAttribute('aria-disabled', 'true');
-    expect(lastRequest()).toContain('date=2026-10-12&days=7');
+    expect(
+      await screen.findByRole('grid', {
+        name: 'Wochenplan I-1.04 Meeting, 14. bis 20. Oktober',
+      }),
+    ).toBeInTheDocument();
+
+    // Zurück vor heute geht nicht: die Woche bleibt bei heute
+    const earlier = screen.getByRole('button', { name: 'Vorige Woche' });
+    await user.click(earlier);
+    expect(lastRequest()).toContain('date=2026-10-14&days=7');
+    expect(earlier).toHaveFocus();
+
     await user.click(
       within(screen.getByRole('group', { name: 'Zeitraum' })).getByRole('button', { name: 'Tag' }),
     );
@@ -99,10 +115,16 @@ describe('RoomSchedule', () => {
     expect(lastRequest()).toContain('date=2026-10-14&days=1');
     expect(rowHeaders()).toEqual(['Mittwoch, 14. Oktober, heute']);
 
+    await user.click(screen.getByRole('button', { name: 'Nächster Tag' }));
+    expect(
+      await screen.findByRole('grid', {
+        name: 'Tagesplan I-1.04 Meeting, Donnerstag, 15. Oktober',
+      }),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Voriger Tag' }));
     expect(
       await screen.findByRole('grid', {
-        name: 'Tagesplan I-1.04 Meeting, Dienstag, 13. Oktober',
+        name: 'Tagesplan I-1.04 Meeting, Mittwoch, 14. Oktober',
       }),
     ).toBeInTheDocument();
   });
@@ -114,7 +136,7 @@ describe('RoomSchedule', () => {
 
     await user.click(screen.getByRole('button', { name: 'Liste' }));
     await user.click(screen.getByRole('button', { name: 'Nächste Woche' }));
-    expect(await screen.findByRole('list', { name: 'Montag, 19. Oktober' })).toBeInTheDocument();
+    expect(await screen.findByRole('list', { name: 'Mittwoch, 21. Oktober' })).toBeInTheDocument();
     expect(screen.queryByRole('grid')).not.toBeInTheDocument();
   });
 

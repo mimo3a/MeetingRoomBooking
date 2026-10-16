@@ -24,7 +24,8 @@ const accessIcon: Record<AccessType, LucideIcon> = {
 
 /**
  * Die wichtigsten Angaben als Zeilen mit Haarlinien, wie auf den Zeichenflächen: am Handy zwei,
- * am Tablet drei Spalten, ab 1024 px eine Zeile. Ab dem Tablet trennt eine senkrechte Haarlinie
+ * am Tablet drei Spalten, ab 1024 px eine Zeile mit Zellen so breit wie ihr Inhalt (gleich breite
+ * Zellen brachen um: „2 Min ab / Haupteingang“). Ab dem Tablet trennt eine senkrechte Haarlinie
  * die Spalten einer Zeile, am Handy nicht (wie gezeichnet).
  */
 export function RoomFactList({ room }: { room: RoomDetails }) {
@@ -37,12 +38,12 @@ export function RoomFactList({ room }: { room: RoomDetails }) {
     { term: 'Barrierefrei', value: yesNo(room.accessible) },
   ];
   return (
-    <dl className="grid grid-cols-2 border-b border-line md:grid-cols-3 lg:grid-cols-6">
+    <dl className="grid grid-cols-2 border-b border-line md:grid-cols-3 lg:flex lg:flex-wrap lg:border-t">
       {facts.map(({ term, value, numeric }, index) => (
         <div
           key={term}
           className={cn(
-            'min-w-0 border-t border-line py-3 pr-4',
+            'min-w-0 border-t border-line py-3 pr-4 lg:flex-none lg:border-t-0 lg:pr-8',
             // Erste Spalte einer Zeile ohne Linie links: am Tablet jede dritte, ab 1024 px nur die erste
             index % 3 !== 0 && 'md:border-l md:pl-6',
             index === 3 && 'lg:border-l lg:pl-6',
@@ -58,16 +59,16 @@ export function RoomFactList({ room }: { room: RoomDetails }) {
   );
 }
 
-/** Abschnitt mit Überschrift in der Schildstimme. */
+/** Unterabschnitt mit Überschrift (Ebene 3) in der Schildstimme. */
 function InfoSection({ title, children }: { title: string; children: ReactNode }) {
   const headingId = useId();
   return (
-    <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3">
-      <h2 id={headingId} className="schild text-xl">
+    <div role="group" aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3">
+      <h3 id={headingId} className="schild text-xl">
         {title}
-      </h2>
+      </h3>
       {children}
-    </section>
+    </div>
   );
 }
 
@@ -112,8 +113,8 @@ function OpeningHoursRows({ week, now }: { week: (DayHours | null)[]; now: Date 
 }
 
 /**
- * Zugang, Öffnungszeiten und die übrigen Angaben des Raums. `week` sind die Öffnungszeiten aus Raum
- * und Gebäude (`null`, solange das Gebäude lädt oder fehlt).
+ * „Über den Raum“: Zugang, Öffnungszeiten und die übrigen Angaben, ab 1024 px nebeneinander. `week`
+ * sind die Öffnungszeiten aus Raum und Gebäude (`null`, solange das Gebäude lädt oder fehlt).
  */
 export function RoomInfo({
   room,
@@ -136,64 +137,70 @@ export function RoomInfo({
     room.openingHours.some((entry) => entry.weekday === weekday),
   ).length;
 
+  const headingId = useId();
   return (
-    <div className={cn('grid content-start gap-x-10 gap-y-8 md:grid-cols-2', className)}>
-      <InfoSection title="Zugang">
-        <div className="flex items-start gap-3">
-          <AccessIcon className="mt-0.5 size-5 shrink-0 text-ink-2" aria-hidden />
-          <div className="flex min-w-0 flex-col gap-1">
-            <p className="font-semibold">{access.title}</p>
-            <p className="max-w-prose text-ink-2">{access.text}</p>
-            {room.keyPickupInfo && (
-              <p className="max-w-prose text-ink-2">
-                <span className="font-medium text-ink">Hinweis:</span> {room.keyPickupInfo}
+    <section aria-labelledby={headingId} className={cn('flex flex-col gap-5', className)}>
+      <h2 id={headingId} className="schild text-2xl">
+        Über den Raum
+      </h2>
+      <div className="grid content-start gap-x-10 gap-y-8 md:grid-cols-2 lg:grid-cols-3">
+        <InfoSection title="Zugang">
+          <div className="flex items-start gap-3">
+            <AccessIcon className="mt-0.5 size-5 shrink-0 text-ink-2" aria-hidden />
+            <div className="flex min-w-0 flex-col gap-1">
+              <p className="font-semibold">{access.title}</p>
+              <p className="max-w-prose text-ink-2">{access.text}</p>
+              {room.keyPickupInfo && (
+                <p className="max-w-prose text-ink-2">
+                  <span className="font-medium text-ink">Hinweis:</span> {room.keyPickupInfo}
+                </p>
+              )}
+            </div>
+          </div>
+        </InfoSection>
+
+        <InfoSection title="Öffnungszeiten">
+          {weekState === 'ready' && week && (
+            <>
+              <p className="text-meta text-ink-2">
+                {ownDays === 0
+                  ? `Wie im Gebäude ${room.buildingName}.`
+                  : ownDays === WEEK.length
+                    ? 'Für diesen Raum gelten eigene Zeiten.'
+                    : `Für diesen Raum gelten teils eigene Zeiten, sonst die von ${room.buildingName}.`}
               </p>
-            )}
-          </div>
-        </div>
-      </InfoSection>
+              <OpeningHoursRows week={week} now={now} />
+            </>
+          )}
+          {weekState === 'pending' && (
+            <div aria-hidden="true" className="flex flex-col gap-3">
+              <Skeleton className="h-5 w-full" />
+              <Skeleton className="h-5 w-full" />
+              <Skeleton className="h-5 w-full" />
+            </div>
+          )}
+          {weekState === 'error' && (
+            <div className="flex flex-col items-start gap-2">
+              <p className="text-ink-2">Die Öffnungszeiten lassen sich gerade nicht laden.</p>
+              <Button variant="ghost" size="sm" onClick={onRetryWeek}>
+                Erneut laden
+              </Button>
+            </div>
+          )}
+        </InfoSection>
 
-      <InfoSection title="Öffnungszeiten">
-        {weekState === 'ready' && week && (
-          <>
-            <p className="text-meta text-ink-2">
-              {ownDays === 0
-                ? `Wie im Gebäude ${room.buildingName}.`
-                : ownDays === WEEK.length
-                  ? 'Für diesen Raum gelten eigene Zeiten.'
-                  : `Für diesen Raum gelten teils eigene Zeiten, sonst die von ${room.buildingName}.`}
-            </p>
-            <OpeningHoursRows week={week} now={now} />
-          </>
-        )}
-        {weekState === 'pending' && (
-          <div aria-hidden="true" className="flex flex-col gap-3">
-            <Skeleton className="h-5 w-full" />
-            <Skeleton className="h-5 w-full" />
-            <Skeleton className="h-5 w-full" />
-          </div>
-        )}
-        {weekState === 'error' && (
-          <div className="flex flex-col items-start gap-2">
-            <p className="text-ink-2">Die Öffnungszeiten lassen sich gerade nicht laden.</p>
-            <Button variant="ghost" size="sm" onClick={onRetryWeek}>
-              Erneut laden
-            </Button>
-          </div>
-        )}
-      </InfoSection>
-
-      <InfoSection title="Weitere Angaben">
-        <Rows
-          rows={[
-            { term: 'Fenster', value: orientationLabel(room.orientation) },
-            { term: 'Türen', value: String(room.doors) },
-            { term: 'Lüftung', value: yesNo(room.hasVentilation) },
-            { term: 'Beschattung', value: yesNo(room.hasShading) },
-            { term: 'Buchbar für', value: bookableByLabel(room.studentBookable) },
-          ]}
-        />
-      </InfoSection>
-    </div>
+        <InfoSection title="Weitere Angaben">
+          <Rows
+            rows={[
+              { term: 'Fenster', value: orientationLabel(room.orientation) },
+              { term: 'Türen', value: String(room.doors) },
+              { term: 'Lüftung', value: yesNo(room.hasVentilation) },
+              { term: 'Beschattung', value: yesNo(room.hasShading) },
+              { term: 'Buchbar für', value: bookableByLabel(room.studentBookable) },
+            ]}
+          />
+        </InfoSection>
+      </div>
+    </section>
   );
 }

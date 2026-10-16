@@ -134,14 +134,17 @@ export function RoomBookPanel({
         )}
         <div className="flex flex-col gap-2">
           {/* aria-disabled statt disabled: Ändert sich der Status beim Neuladen, während der Fokus
-              hier liegt, bliebe er sonst nicht auf der Schaltfläche. Im Kontrastmodus ersetzt der
-              Browser die Farben; dort zeigt GrayText, dass sie gerade nicht geht. */}
+              hier liegt, bliebe er sonst nicht auf der Schaltfläche. Geht „Jetzt buchen“ nicht,
+              tritt sie zurück (umrandet, gedämpft) und „Zeit wählen“ wird die Hauptaktion; ein
+              großer grauer Block hätte das Feld beherrscht, obwohl dort nichts zu tun ist. Im
+              Kontrastmodus zeigt GrayText, dass sie gerade nicht geht. */}
           <Button
-            size="lg"
+            size={ready ? 'lg' : 'md'}
+            variant={ready ? 'primary' : 'secondary'}
             fullWidth
             aria-disabled={!ready || undefined}
             aria-describedby={hint ? `${textId} ${hintId}` : textId}
-            className="aria-disabled:border-transparent aria-disabled:bg-surface-2 aria-disabled:text-ink-3 aria-disabled:hover:border-transparent aria-disabled:hover:bg-surface-2 aria-disabled:active:border-transparent aria-disabled:active:bg-surface-2 forced-colors:aria-disabled:forced-color-adjust-none forced-colors:aria-disabled:border-[color:GrayText] forced-colors:aria-disabled:bg-[color:Canvas] forced-colors:aria-disabled:text-[color:GrayText]"
+            className="aria-disabled:border-line aria-disabled:bg-surface aria-disabled:text-ink-3 aria-disabled:hover:border-line aria-disabled:hover:bg-surface aria-disabled:active:border-line aria-disabled:active:bg-surface forced-colors:aria-disabled:forced-color-adjust-none forced-colors:aria-disabled:border-[color:GrayText] forced-colors:aria-disabled:bg-[color:Canvas] forced-colors:aria-disabled:text-[color:GrayText]"
             onClick={bookNow}
           >
             Jetzt buchen
@@ -152,7 +155,12 @@ export function RoomBookPanel({
             </p>
           )}
         </div>
-        <Button variant="secondary" fullWidth onClick={onChooseTime}>
+        <Button
+          variant={ready ? 'secondary' : 'primary'}
+          size={ready ? 'md' : 'lg'}
+          fullWidth
+          onClick={onChooseTime}
+        >
           Zeit wählen
         </Button>
       </Surface>

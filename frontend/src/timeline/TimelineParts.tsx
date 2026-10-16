@@ -64,43 +64,61 @@ const legendKinds: BlockKind[] = ['reserved', 'occupied', 'mine', 'past'];
 /**
  * Sichtbare Legende zum Raster: was Fläche, Schraffur, Farbe, Zeichen und Linie bedeuten. Die
  * Muster sind kleine Blöcke mit demselben Zeichen wie im Raster; ein schmaler Block zeigt nur das
- * Zeichen, und erst die Legende sagt, welches Wort dazu gehört.
+ * Zeichen, und erst die Legende sagt, welches Wort dazu gehört. Nur, was im Raster vorkommt: eine
+ * Legende mit sieben Einträgen brauchte am Handy drei Zeilen.
  */
-export function TimelineLegend({ showNow, showClosed }: { showNow: boolean; showClosed: boolean }) {
+export function TimelineLegend({
+  kinds,
+  showFree,
+  showNow,
+  showClosed,
+}: {
+  /** Arten von Blöcken, die im Raster vorkommen. */
+  kinds: ReadonlySet<BlockKind>;
+  showFree: boolean;
+  showNow: boolean;
+  showClosed: boolean;
+}) {
   return (
     <ul
       aria-label="Legende"
       className="flex flex-wrap items-center gap-x-5 gap-y-2 text-meta text-ink-2"
     >
-      <li className="flex items-center gap-2">
-        <span
-          aria-hidden="true"
-          className="h-4 w-7 rounded-block border border-line bg-surface-2 forced-color-adjust-none"
-        />
-        {kindWord.free}
-      </li>
-      {legendKinds.map((kind) => (
-        <li key={kind} className="flex items-center gap-2">
+      {/* Rahmen in `line-strong` (3:1): mit der Haarlinie (1,3:1) war das helle Muster unsichtbar */}
+      {showFree && (
+        <li className="flex items-center gap-2">
           <span
             aria-hidden="true"
-            data-kind={kind}
-            className={cn(
-              'flex h-4 w-7 items-center rounded-block px-0.5 forced-color-adjust-none',
-              blockClasses[kind],
-            )}
-          >
-            <span className={cn('flex rounded-block', blockTextClasses[kind])}>
-              <KindGlyph kind={kind} />
-            </span>
-          </span>
-          {kindWord[kind]}
+            className="h-4 w-7 rounded-block border border-line-strong bg-surface-2 forced-color-adjust-none"
+          />
+          {kindWord.free}
         </li>
-      ))}
+      )}
+      {legendKinds
+        .filter((kind) => kinds.has(kind))
+        .map((kind) => (
+          <li key={kind} className="flex items-center gap-2">
+            <span
+              aria-hidden="true"
+              data-kind={kind}
+              className={cn(
+                'flex h-4 w-7 items-center rounded-block px-0.5 forced-color-adjust-none',
+                blockClasses[kind],
+              )}
+            >
+              <span className={cn('flex rounded-block', blockTextClasses[kind])}>
+                <KindGlyph kind={kind} />
+              </span>
+            </span>
+            {kindWord[kind]}
+          </li>
+        ))}
+      {/* Gestrichelt: so unterscheidet sich „geschlossen“ (weiß) auch vom hellen „frei“ */}
       {showClosed && (
         <li className="flex items-center gap-2">
           <span
             aria-hidden="true"
-            className="h-4 w-7 rounded-block border border-line bg-surface"
+            className="h-4 w-7 rounded-block border border-dashed border-line-strong bg-surface"
           />
           Geschlossen
         </li>

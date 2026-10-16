@@ -94,8 +94,8 @@ function LoadingRoom({ back }: { back: { to: string; label: string; viaHistory: 
 
 /**
  * Raumdetails (`/raeume/:roomId`): Raumcode als großes Schild, der Status jetzt mit Zeiten, die
- * Angaben des Raums, Zugang mit Erklärung, Öffnungszeiten, „Jetzt buchen“ und „Zeit wählen“ und
- * darunter die Woche als Timeline. „Zurück zur Raumliste“ führt zu den Filtern, von denen man kam
+ * Angaben des Raums, darunter die Woche ab heute als Timeline mit „Jetzt buchen“ und „Zeit wählen“
+ * daneben, dann Zugang mit Erklärung, Öffnungszeiten und weitere Angaben. „Zurück zur Raumliste“ führt zu den Filtern, von denen man kam
  * (Router-State der Raumkarte); Zurück im Browser behält sie ohnehin, sie stehen in der URL.
  */
 export function RoomDetailPage() {
@@ -129,10 +129,10 @@ export function RoomDetailPage() {
     staleTime: MASTER_DATA_STALE_MS,
     enabled: valid,
   });
-  // Eigener Schlüssel: der Zeitplan darunter speichert seine Tage in anderer Form und beginnt am
-  // Montag. Lädt neben dem Raum statt danach; gibt es den Raum nicht, zählt nur dessen 404.
+  // Derselbe Schlüssel wie die erste Woche des Zeitplans (sieben Tage ab heute): eine Abfrage für
+  // beide. Lädt neben dem Raum statt danach; gibt es den Raum nicht, zählt nur dessen 404.
   const ahead = useQuery({
-    queryKey: ['timeline', 'room-now', id, todayIso, AHEAD_DAYS],
+    queryKey: ['timeline', 'room', id, todayIso, AHEAD_DAYS],
     queryFn: () => fetchRoomTimeline(id, todayIso, AHEAD_DAYS),
     enabled: valid,
     refetchInterval: POLL_INTERVAL_MS,
@@ -241,8 +241,9 @@ export function RoomDetailPage() {
         <RoomFactList room={data} />
       </div>
 
-      {/* Am Handy und Tablet steht „Buchen“ vor den übrigen Angaben (es trägt die Hauptaktion),
-          ab 1024 px rechts daneben */}
+      {/* Plan und Buchen gehören zusammen (Zeichenfläche „Raum“): ab 1024 px der Plan links, „Buchen“
+          rechts daneben; am Handy und Tablet steht „Buchen“ davor (es trägt die Hauptaktion). Die
+          übrigen Angaben folgen darunter. */}
       <div className="grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_22.5rem]">
         <RoomBookPanel
           className="lg:col-start-2 lg:row-start-1 lg:self-start"
@@ -253,22 +254,21 @@ export function RoomDetailPage() {
           now={now}
           onChooseTime={chooseTime}
         />
-        <RoomInfo
-          className="lg:col-start-1 lg:row-start-1"
-          room={data}
-          week={week}
-          weekState={weekState}
-          onRetryWeek={() => buildings.refetch()}
-          now={now}
-        />
+        {/* Die Seite selbst lädt schon nach (App.tsx); die Timeline kommt im selben Schritt mit,
+            so hat „Zeit wählen“ sofort ein Ziel. Anderer Raum, neue Timeline: Zeitraum und Woche
+            beginnen wieder bei heute. */}
+        <div ref={scheduleArea} className="min-w-0 lg:col-start-1 lg:row-start-1">
+          <RoomSchedule key={id} roomId={id} headingRef={scheduleHeading} />
+        </div>
       </div>
 
-      {/* Die Seite selbst lädt schon nach (App.tsx); die Timeline kommt im selben Schritt mit, so
-          hat „Zeit wählen“ sofort ein Ziel. Anderer Raum, neue Timeline: Zeitraum und Woche
-          beginnen wieder bei heute. */}
-      <div ref={scheduleArea}>
-        <RoomSchedule key={id} roomId={id} headingRef={scheduleHeading} />
-      </div>
+      <RoomInfo
+        room={data}
+        week={week}
+        weekState={weekState}
+        onRetryWeek={() => buildings.refetch()}
+        now={now}
+      />
 
       {/* Die Türanzeige läuft ohne Anmeldung und ohne Rahmen der App, deshalb in einem neuen Tab */}
       {isAdmin && (

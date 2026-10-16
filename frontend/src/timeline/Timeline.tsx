@@ -53,6 +53,13 @@ export function Timeline({
     model?.rows.some((rowModel) => rowModel.slots.some((slot) => slot.state === 'closed')),
   );
   const hasNow = Boolean(model?.rows.some((rowModel) => rowModel.now !== null));
+  const hasFree = Boolean(
+    model?.rows.some((rowModel) => rowModel.slots.some((slot) => slot.state === 'free')),
+  );
+  const kinds = useMemo(
+    () => new Set(model?.rows.flatMap((rowModel) => rowModel.blocks.map((block) => block.kind))),
+    [model],
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -72,7 +79,14 @@ export function Timeline({
             </ToggleButton>
           </div>
         </div>
-        {model && view === 'grid' && <TimelineLegend showNow={hasNow} showClosed={hasClosed} />}
+        {model && view === 'grid' && (
+          <TimelineLegend
+            kinds={kinds}
+            showFree={hasFree}
+            showNow={hasNow}
+            showClosed={hasClosed}
+          />
+        )}
       </div>
 
       {!model ? (

@@ -111,18 +111,26 @@ describe('RoomDetailPage', () => {
     expect(fact('Zugang')).toBe('Zutritt per PIN');
     expect(fact('Barrierefrei')).toBe('Ja');
 
-    const more = screen.getByRole('region', { name: 'Weitere Angaben' });
+    const more = screen.getByRole('group', { name: 'Weitere Angaben' });
     expect(fact('Fenster', more)).toBe('nach Süden');
     expect(fact('Türen', more)).toBe('1');
     expect(fact('Lüftung', more)).toBe('Ja');
     expect(fact('Beschattung', more)).toBe('Ja');
     expect(fact('Buchbar für', more)).toBe('Alle, auch Studierende');
 
-    // Die Woche als Timeline darunter. Den Raum im Titel setzt der Rahmen (RouteAnnouncer): geprüft
-    // in App.test.tsx und RouteAnnouncer.test.tsx
+    // Die Woche ab heute als Timeline neben „Buchen“ (nicht ab Montag: keine Zeilen „Vorbei“), aus
+    // derselben Abfrage wie Status und „Jetzt buchen“. Den Raum im Titel setzt der Rahmen
+    // (RouteAnnouncer): geprüft in App.test.tsx und RouteAnnouncer.test.tsx
     expect(
-      await screen.findByRole('grid', { name: 'Wochenplan I-1.04 Meeting, 12. bis 18. Oktober' }),
+      await screen.findByRole('grid', { name: 'Wochenplan I-1.04 Meeting, 14. bis 20. Oktober' }),
     ).toBeInTheDocument();
+    const timelineCalls = vi
+      .mocked(fetch)
+      .mock.calls.map(([url]) => String(url))
+      .filter((url) => url.includes('/rooms/11/timeline'));
+    expect(new Set(timelineCalls)).toEqual(
+      new Set(['/api/v1/rooms/11/timeline?date=2026-10-14&days=7']),
+    );
   });
 
   it.each([
@@ -145,7 +153,7 @@ describe('RoomDetailPage', () => {
     installFakeApi(roomWith(11, { accessType }));
     renderAt('/raeume/11');
 
-    const access = await screen.findByRole('region', { name: 'Zugang' });
+    const access = await screen.findByRole('group', { name: 'Zugang' });
     expect(within(access).getByText(title)).toBeInTheDocument();
     expect(within(access).getByText(sentence)).toBeInTheDocument();
   });
@@ -155,7 +163,7 @@ describe('RoomDetailPage', () => {
     installFakeApi(roomWith(41, { keyboxPin: '4711' }));
     renderAt('/raeume/41');
 
-    const access = await screen.findByRole('region', { name: 'Zugang' });
+    const access = await screen.findByRole('group', { name: 'Zugang' });
     expect(within(access).getByText('Schlüssel in der Box')).toBeInTheDocument();
     expect(access).toHaveTextContent(
       'Hinweis: Schlüsselbox neben der Tür, Code steht in der Buchung',
@@ -166,7 +174,7 @@ describe('RoomDetailPage', () => {
   it('schreibt die Öffnungszeiten der Woche aus und markiert heute', async () => {
     renderAt('/raeume/11');
 
-    const hours = await screen.findByRole('region', { name: 'Öffnungszeiten' });
+    const hours = await screen.findByRole('group', { name: 'Öffnungszeiten' });
     expect(await within(hours).findByText('Wie im Gebäude MCI I.')).toBeInTheDocument();
     const rows = within(hours)
       .getAllByRole('term')
@@ -181,7 +189,7 @@ describe('RoomDetailPage', () => {
   it('nimmt eigene Zeiten des Raums vor die des Gebäudes', async () => {
     renderAt('/raeume/41');
 
-    const hours = await screen.findByRole('region', { name: 'Öffnungszeiten' });
+    const hours = await screen.findByRole('group', { name: 'Öffnungszeiten' });
     expect(
       await within(hours).findByText(
         'Für diesen Raum gelten teils eigene Zeiten, sonst die von MCI IV.',
@@ -359,7 +367,7 @@ describe('RoomDetailPage', () => {
   it('sagt es, wenn die Belegung ab heute nicht lädt, und lädt sie erneut', async () => {
     const actor = user();
     let fail = true;
-    // Nur die Abfrage ab heute; der Wochenplan darunter beginnt am Montag
+    // Die Abfrage ab heute (der Zeitplan daneben teilt sie sich, er zeigt dann seinen eigenen Fehler)
     installFakeApi({
       other: ({ url }) =>
         fail && url.pathname.endsWith('/timeline') && url.searchParams.get('date') === '2026-10-14'
@@ -381,7 +389,11 @@ describe('RoomDetailPage', () => {
     ).toHaveTextContent(/^Frei$/);
 
     fail = false;
-    await actor.click(screen.getByRole('button', { name: 'Erneut laden' }));
+    await actor.click(
+      within(screen.getByRole('region', { name: 'Buchen' })).getByRole('button', {
+        name: 'Erneut laden',
+      }),
+    );
     await waitFor(() => expect(bookNow).toHaveAccessibleDescription(/^Jetzt frei bis 13:00\./));
   });
 
