@@ -74,6 +74,16 @@ Erklärung, Öffnungszeiten, „Jetzt buchen“ (Buchungsdialog ab der nächsten
 „Zurück zur Raumliste“ und Zurück im Browser führen zur Liste mit denselben Filtern; wer den Link
 eines Raums geteilt bekommt, landet über „Zurück“ in der Liste ohne Filter.
 
+## Türanzeige am Tablet
+
+`/display/{id}` (z. B. http://localhost:5173/display/1) zeigt einen Raum als Türschild für ein Tablet
+an der Tür: Raum, Status als Ampel über den ganzen Bildschirm, bis wann er gilt, die nächste Buchung
+und den Tag. Die Seite braucht **keine Anmeldung** und zeigt keine Personendaten; sie fragt alle
+15 Sekunden `GET /api/v1/display/rooms/{id}` ab, den einzigen öffentlichen Endpunkt der API neben
+Login, Health und API-Doku. Admins finden den Link unten auf der Raumseite („Türanzeige öffnen“).
+Einrichtung eines Tablets im Kiosk-Modus (Android, iPad), Datenschutz und Netz:
+[docs/manual/tuerranzeige.md](docs/manual/tuerranzeige.md).
+
 ## Lokale Entwicklung
 
 Voraussetzungen: Java 21 (oder neuer), Node 22, Docker Desktop (für die Datenbank und die Tests).

@@ -27,4 +27,17 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
             @Param("rangeStart") Instant rangeStart, @Param("rangeEnd") Instant rangeEnd,
             @Param("visible") Collection<BookingStatus> visible, @Param("reserved") BookingStatus reserved,
             @Param("now") Instant now);
+
+    /**
+     * Check-in-Frist der Reservierung, die gerade läuft und deren Frist noch nicht abgelaufen ist (Türanzeige).
+     * Höchstens ein Eintrag, weil sich aktive Buchungen eines Raums nicht überschneiden ({@code ex_booking_no_overlap}).
+     */
+    @Query("""
+            select b.checkinDeadline from Booking b
+            where b.room.id = :roomId and b.status = :reserved
+              and b.start <= :now and b.end > :now and b.checkinDeadline > :now
+            order by b.start
+            """)
+    List<Instant> findRunningCheckinDeadlines(@Param("roomId") Long roomId,
+            @Param("reserved") BookingStatus reserved, @Param("now") Instant now);
 }

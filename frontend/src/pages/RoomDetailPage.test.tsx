@@ -9,9 +9,18 @@ import {
   useNavigate,
   type InitialEntry,
 } from 'react-router-dom';
+import type { Role } from '@/auth/types';
+import { AuthContext, type AuthContextValue } from '@/auth/useAuth';
 import { RoomDetailPage } from '@/pages/RoomDetailPage';
 import { RoomsPage } from '@/pages/RoomsPage';
-import { installFakeApi, json, rooms, roomTimeline, type FakeApiOverrides } from '@/test/fakeApi';
+import {
+  installFakeApi,
+  json,
+  rooms,
+  roomTimeline,
+  users,
+  type FakeApiOverrides,
+} from '@/test/fakeApi';
 
 /** Wo der Router gerade steht, und „Zurück“ wie im Browser. */
 function RouterProbe() {
@@ -427,6 +436,44 @@ describe('RoomDetailPage', () => {
     );
     expect(screen.queryByRole('grid')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Jetzt buchen' })).not.toBeInTheDocument();
+  });
+
+  it.each<[Role, boolean]>([
+    ['ADMIN', true],
+    ['USER', false],
+    ['STUDENT', false],
+  ])('bietet die Türanzeige des Raums nur Admins an (%s)', async (role, shown) => {
+    const user = users[role];
+    const auth = {
+      status: 'authenticated',
+      user,
+      sessionEnd: null,
+      login: async () => user,
+      logout: () => {},
+      retry: () => {},
+      hasRole: (...roles: Role[]) => roles.includes(role),
+    } satisfies AuthContextValue;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <AuthContext.Provider value={auth}>
+        <QueryClientProvider client={client}>
+          <MemoryRouter initialEntries={['/raeume/11']}>
+            <Routes>
+              <Route path="raeume/:roomId" element={<RoomDetailPage />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      </AuthContext.Provider>,
+    );
+    await screen.findByRole('heading', { level: 1, name: 'I-1.04 Meeting' });
+
+    const link = screen.queryByRole('link', { name: 'Türanzeige öffnen (neuer Tab)' });
+    if (shown) {
+      expect(link).toHaveAttribute('href', '/display/11');
+      expect(link).toHaveAttribute('target', '_blank');
+    } else {
+      expect(link).not.toBeInTheDocument();
+    }
   });
 
   it('erkennt einen unvollständigen Link', () => {

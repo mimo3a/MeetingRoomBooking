@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { CloudOff, DoorClosed } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
-import { useEffect, useRef } from 'react';
+import { useContext, useEffect, useRef } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { ApiError } from '@/api/client';
+import { AuthContext } from '@/auth/useAuth';
 import { fetchBuildings, fetchRoom } from '@/api/rooms';
 import { fetchRoomTimeline } from '@/api/timeline';
 import { PageTitle } from '@/components/PageTitle';
@@ -96,6 +97,8 @@ export function RoomDetailPage() {
   const reduceMotion = useReducedMotion();
   const scheduleHeading = useRef<HTMLHeadingElement>(null);
   const scheduleArea = useRef<HTMLDivElement>(null);
+  // Nur Admins richten Tablets an der Tür ein. Ohne AuthProvider (Tests der Seite allein) kein Admin
+  const isAdmin = useContext(AuthContext)?.user?.role === 'ADMIN';
 
   const room = useQuery({
     queryKey: ['room', id],
@@ -244,6 +247,16 @@ export function RoomDetailPage() {
       <div ref={scheduleArea}>
         <RoomSchedule key={id} roomId={id} headingRef={scheduleHeading} />
       </div>
+
+      {/* Die Türanzeige läuft ohne Anmeldung und ohne Rahmen der App, deshalb in einem neuen Tab */}
+      {isAdmin && (
+        <p className="text-label text-ink-2">
+          Für ein Tablet an der Tür:{' '}
+          <a href={`/display/${id}`} target="_blank" rel="noreferrer">
+            Türanzeige öffnen (neuer Tab)
+          </a>
+        </p>
+      )}
     </section>
   );
 }

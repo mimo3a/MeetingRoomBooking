@@ -1222,3 +1222,76 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Julian: Commit-Schlüsselwort von 677cb4a klären, Token-Scope des Spiegels prüfen lassen (Maksym), nach dem Neustart gegen Docker Compose laufen lassen, dann pushen und PR.
+
+---
+
+## 2026-10-15 · Julian · INT-43 (Kiosk-Seite „Türanzeige“ pro Raum)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-43-kiosk-seite-turanzeige-pro-raum · **Commits/PR:** Commit „Fixes INT-43: Türanzeige für ein Tablet an der Tür, ohne Login“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** `/display/{roomId}` als Türschild für ein beliebiges Tablet: ohne Login, nur Raum, Status, Zeiten und nächste Buchung, Ampel als Fläche, aktualisiert sich selbst; dazu ein öffentlicher Endpunkt ohne Personendaten und ein Hinweis fürs Manual.
+
+**Gemacht:**
+- Backend: `GET /api/v1/display/rooms/{id}` (`booking/DisplayController`, `DisplayService`, `DisplayRoomResponse`), in `SecurityConfig` nur GET unter `/api/v1/display/**` ohne Login. Status und nächste Buchung aus `RoomService.getVisible` (Statusberechnung der Raumsuche), Öffnungszeiten und Buchungen aus `TimelineService.roomTimeline` (sieben Tage ab heute, ohne Nutzer), neu nur `BookingRepository.findRunningCheckinDeadlines`. Antwort ohne Nutzer, IDs, `mine`, PIN, Boxcode, Schlüsselhinweis; 404 als Problem Details für unbekannte und deaktivierte Räume.
+- Backend-Tests: `booking/DisplayServiceTest` (7, ohne Datenbank), `DisplaySecurityTest` (4, Web-Schicht mit echter Sicherheitskonfiguration), `DisplayIntegrationTest` (7, Testcontainers).
+- Frontend: Route `display/*` außerhalb von `RequireAuth` und `Layout` (lazy), `api/display.ts` ohne Token, `pages/DisplayPage.tsx` (Ampel über die ganze Breite, Raumcode und Uhr, Status groß mit Zeit und Check-in-Frist, „Heute“ mit nächster Buchung, `DayTrack`, Legende, Marke; Vollbild-Meldungen für Laden, unbekannten Raum und fehlende Verbindung), `display/displayNow.ts` (Rechnen ohne React), `display/useWakeLock.ts`. Polling 15 s plus `visibilitychange`/`online`, Hinweis „Stand 10:42, keine Verbindung“ bei gescheiterter Aktualisierung. Titel „Türanzeige“ in `navigation.ts`. Admin-Link „Türanzeige öffnen (neuer Tab)“ auf der Raumseite; `StatusGlyph` exportiert.
+- Frontend-Tests: `display/displayNow.test.ts` (16), `pages/DisplayPage.test.tsx` (20: alle Zustände, falsche Adressen, Polling, veralteter Stand, Fokus und Netz, kein Login in der App, 401 meldet niemanden ab, Titel, Wake Lock), `pages/RoomDetailPage.test.tsx` (+3, Link nur für Admins). `test/fakeApi.ts` kennt die Türanzeige (`displayRoom`).
+- Doku: `docs/manual/tuerranzeige.md` (was sie zeigt, Datenschutz, Adresse, Tablet im Kiosk-Modus für Android und iPad, Bildschirm wach, Netz), README-Abschnitt, `docs/design/README.md` (Farbregel „Ausnahme Türanzeige“, Zeile `DisplayPage`), vier Kontrastpaare in `scripts/contrast.mjs` und `docs/design/tokens.md`. TASKS.md: INT-43 und Notizen bei INT-12, INT-15, INT-22, INT-30, INT-42, INT-53, INT-57.
+
+**Entscheidungen:**
+- Annahmen der KI, im Review bestätigen: öffentlicher Endpunkt unter `/api/v1/display/**` (nur GET) statt eines Tokens pro Tablet; Antwort mit `currentStart`/`currentEnd`, `checkinDeadline`, `openToday`, `nextOpening` und `todayBookings` (`status` statt eines eigenen `kind`, damit das Frontend die Blöcke der Timeline wiederverwendet); „Geschlossen“ auf dunkler Fläche (`ink`), Gelb mit Schraffur-Band; der Status steht in der Mitte der farbigen Fläche; keine Zeile „reserviert ab …“, weil der Server „reserviert“ erst ab Beginn meldet; Link auf der Raumseite nur für Admins, in einem neuen Tab. In CLAUDE.md eingetragen: nein (der öffentliche Endpunkt ist eine API-Entscheidung und wartet aufs Backend-Review, siehe TASKS.md bei INT-43, INT-15, INT-30).
+
+**Probleme / Erkenntnisse:**
+- Alle Raum-Endpunkte verlangen ein Token; ohne eigenen öffentlichen Endpunkt ginge die Türanzeige nicht. Ein ungültiges Token lehnt der Resource Server auch auf dem öffentlichen Pfad ab, deshalb fragt das Frontend ausdrücklich ohne Token.
+- „Geschlossen“ in Schildgröße passte am Tablet hoch und am Handy nicht in die Breite; das Statuswort ist jetzt zusätzlich auf 14 vw begrenzt. In der ersten Fassung scrollte „Reserviert“ mit Check-in-Satz bei 1024 × 768 um 28 px; Legende und Marke teilen sich seitdem eine Zeile.
+- Im Ersatz-Backend endet der Pfad der Türanzeige wie `/rooms/{id}`; die Route muss davor stehen.
+- TanStack Query pausiert Abfragen ohne Netz still; mit `networkMode: 'always'` scheitern sie und der Hinweis erscheint. Ein `online`-Ereignis löst nur nach einem `offline` einen Abruf aus.
+
+**KI-Einsatz:**
+- Wofür: Umsetzung Backend und Frontend, Tests, Sichtprüfung mit Playwright (installiertes Chrome, lokaler Ersatz für den Endpunkt, feste Uhr) bei sieben Bildschirmgrößen, Doku und Manual-Entwurf.
+- Selbst geprüft/angepasst: Gegenproben, dass die Tests etwas prüfen (ohne `permitAll` scheitern 2 von 4 Sicherheitstests, ohne `auth: false` 2 Seitentests); nach der Sichtprüfung Größen und Abstände für 1024 × 768 und 768 × 1024 nachgezogen, Status mittig gesetzt, Meldung für „Server antwortet nicht“ von „keine Verbindung“ getrennt.
+
+**Getestet:** Frontend `npm run lint`, `npx tsc -b`, `npm test` (430 grün in 28 Dateien), `npm run build`, `npm run check:contrast`; im Browser (Chrome, Playwright, gegen einen lokalen Ersatz) bei 1024 × 768, 768 × 1024, 1366 × 1024, 1280 × 800, 1024 × 600, 375 × 667 und 320 × 568 alle Zustände ohne Scrollen, veralteter Stand, Anfragen ohne Token, Kontrastmodus und reduzierte Bewegung per Emulation. Backend mit JDK 21: Kompilieren von Code und Tests, `DisplayServiceTest` und `DisplaySecurityTest` grün. Nicht getestet: `DisplayIntegrationTest` und das übrige `./mvnw verify` (Testcontainers, Docker auf dem Rechner nicht verfügbar), echtes Backend und Docker-Stack, Swagger, echte Tablets (Bildschirmfixierung, Kiosk-Browser, Geführter Zugriff, Wake Lock über HTTPS), Safari/iOS, Firefox, Screenreader, Geräte außerhalb von Europe/Vienna, Lesbarkeit aus drei Metern an einem echten Gerät.
+
+**Nächste Schritte:**
+- Julian: Code und diesen Eintrag gegenlesen; `./mvnw verify` mit Docker laufen lassen (`DisplayIntegrationTest`); die Seite an einem echten Tablet einrichten und die Anleitung im Manual danach anpassen; pushen und PR anlegen (nach INT-22).
+- Backend-Review (Patrick, Oleksandr): öffentlichen Endpunkt bestätigen oder ändern, danach in CLAUDE.md unter „Getroffene Entscheidungen“ eintragen.
+- INT-53 übernimmt `docs/manual/tuerranzeige.md` mit Screenshots.
+
+---
+
+## 2026-10-15 · Julian · INT-43 (Prüfung der Türanzeige und Nacharbeit)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-43-kiosk-seite-turanzeige-pro-raum · **Commits/PR:** Commit „Part of INT-43: Nacharbeit aus der Prüfung“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die frisch umgesetzte Türanzeige kritisch prüfen (Kriterien aus Linear, API gegen Backend, Polling, Barrierefreiheit, Gestaltung, Datenschutz, Tests) und alles Wesentliche gleich beheben.
+
+**Gemacht:**
+- Prüfung von `git diff aj8725/int-22-…..HEAD` (Backend, Frontend, Doku) und Sichtprüfung im Browser gegen einen lokalen Ersatz mit dem Endpunkt (Chrome per Playwright, feste Uhr Montag 10:42, Europe/Vienna, sieben Bildschirmgrößen, Kontrastmodus, Token im Tab, Hintergrund, hängende Antwort, 503 über Minuten).
+- Behoben: Ohne Verbindung stand der letzte Stand beliebig lange da („Frei bis 13:00“ auch um 15:00). Neu `validUntil` je Anzeige und `withoutConnection` in `display/displayNow.ts`: Ist die angezeigte Zeit vorbei oder der Stand älter als fünf Minuten, steht „Unbekannt seit 10:42“ (durchgestrichene Wolke, `ink` auf `surface-2`), ohne nächste Buchung und ohne Tagesleiste.
+- Behoben: Ein hängender Abruf hielt alle weiteren auf (im Browser 2 Abrufe in 96 s); `api/display.ts` bricht nach 10 s ab (`AbortSignal.timeout`), danach 7 Abrufe in derselben Zeit.
+- Behoben: `SecurityConfig` erlaubt ohne Login nur noch `GET /api/v1/display/rooms/*` statt `/api/v1/display/**`; neuer Test in `DisplaySecurityTest`.
+- Behoben: Gegen Einbrennen rückt der Inhalt der beiden Flächen jede Minute um 2 px (`screenShift`, CSS-Variable `--display-shift`); die Flächen selbst stehen still, kein seitliches Scrollen.
+- Behoben: Der Titel mit dem Raum wird nach jedem Abruf neu gesetzt (vorher überschrieb `RouteAnnouncer` ihn, wenn `/me` erst nach den Daten antwortete). `laterDay` nutzt vorhandene Helfer statt eigener `Intl`-Formate.
+- Tests: `displayNow.test.ts` +11, `DisplayPage.test.tsx` +4 (Unbekannt, Zeitlimit, Pause im Hintergrund, Titel), `DisplaySecurityTest` +1. Manual (`docs/manual/tuerranzeige.md`: „Unbekannt“, Zeitlimit, Einbrennen/OLED), `docs/design/README.md`, TASKS.md (INT-43, Notiz bei INT-12) nachgezogen.
+
+**Entscheidungen:**
+- Annahmen der KI, im Review bestätigen: „Unbekannt“ nach fünf Minuten ohne Verbindung oder sobald die angezeigte Zeit abgelaufen ist; Zeitlimit 10 s pro Abruf; Pixelverschiebung 2 px pro Minute. In CLAUDE.md eingetragen: nein (keine Architektur- oder API-Entscheidung; der Matcher ist nur enger).
+- Nicht geändert, sondern als „Achtung“ in TASKS.md: Das Kriterium nennt „nur Raumname, Status, nächste Buchung“, die Seite zeigt zusätzlich Gebäude, Stockwerk und die Tagesleiste (ohne Personen). Bei der Abnahme bestätigen oder Tagesleiste und `todayBookings` entfernen.
+
+**Probleme / Erkenntnisse:**
+- TanStack Query startet keinen neuen Abruf, solange einer läuft; ohne Zeitlimit blockiert eine tote Verbindung die Anzeige, bis der Browser selbst aufgibt.
+- „Unbekannt“ kommt erst mit dem nächsten Minutentakt der Uhr, also nach fünf bis sechs Minuten.
+- Die Node-Prozesse dieses Rechners laufen in America/Los_Angeles; der Ersatz für den Endpunkt setzt `process.env.TZ` deshalb selbst auf Europe/Vienna (die Umgebungsvariable von außen greift unter Windows hier nicht).
+
+**KI-Einsatz:**
+- Wofür: Prüfung von Code und Doku, Ersatz-Endpunkt und Playwright-Skripte (außerhalb des Repos), Nacharbeit in Backend und Frontend, Tests, Doku.
+- Selbst geprüft/angepasst: Jede neue Prüfung mit einer Gegenprobe (Fehler absichtlich wieder eingebaut, Test scheitert): Titel, „Unbekannt“, Zeitlimit, Pause im Hintergrund, Matcher (404 statt 401). Den Hänger und die Pause im Hintergrund vor und nach der Änderung im Browser gezählt.
+
+**Getestet:** Frontend `npm run lint`, `npx tsc -b`, `npm test` (445 grün in 28 Dateien), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Dateien. Backend mit JDK 21: `DisplaySecurityTest` (5) und `DisplayServiceTest` (7) grün. Browser (Chrome, Playwright, lokaler Ersatz): alle Zustände bei 768×1024, 1280×800, 1024×768, 1024×600, 800×1280, 375×667, 320×568 ohne seitliches Scrollen (auch in allen Ecken der Pixelverschiebung), Kontrast aller Texte auf den Flächen ≥ 5,02:1, Statuswort 108 px hoch bzw. 128 px quer, keine Anfrage mit `Authorization`, keine Weiterleitung zum Login, keine Abrufe im Hintergrund, „Unbekannt“ auch im Kontrastmodus. Nicht getestet: `DisplayIntegrationTest` und das übrige `./mvnw verify` (Testcontainers, Docker hier nicht verfügbar), echtes Backend, echte Tablets (Kiosk-Modus, Wake Lock, OLED-Einbrennen), Safari/iOS und Firefox, Browser ohne `AbortSignal.timeout`, Screenreader (Ansage von „Unbekannt“ in der Live-Region).
+
+**Nächste Schritte:**
+- Julian: Änderungen gegenlesen; mit Docker `./mvnw verify` laufen lassen (`DisplayIntegrationTest`); an einem echten Tablet einrichten.
+- Bei der Abnahme klären, ob die Tagesleiste über das Kriterium „nur Raumname, Status, nächste Buchung“ hinaus bleiben darf; Backend-Review zum öffentlichen Endpunkt (Ratenbegrenzung, fortlaufende IDs).
