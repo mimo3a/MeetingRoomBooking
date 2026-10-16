@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { RoomsPage } from '@/pages/RoomsPage';
@@ -155,6 +155,27 @@ describe('RoomsPage, Belegung', () => {
     expect(
       screen.getAllByRole('rowheader').map((header) => header.getAttribute('aria-label')),
     ).toEqual(['I-1.04 Meeting', 'I-2.01 Konferenz']);
+  });
+
+  it('sagt bei 404, dass es das Gebäude nicht mehr gibt, und lädt die Gebäude neu', async () => {
+    fetchMock = installFakeApi({
+      other: ({ url }) =>
+        /\/buildings\/\d+\/timeline$/.test(url.pathname)
+          ? json(404, { detail: 'Gebäude nicht gefunden.' })
+          : undefined,
+    });
+    renderAt('/?ansicht=belegung');
+
+    expect(
+      await screen.findByRole('heading', { level: 3, name: 'Dieses Gebäude gibt es nicht mehr' }),
+    ).toBeInTheDocument();
+    // Nicht die Meldung für einen Server, der nicht antwortet
+    expect(screen.queryByText(/Der Server antwortet nicht/)).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/buildings')).length,
+      ).toBeGreaterThan(1),
+    );
   });
 
   it('zeigt in der Belegung nur Räume, die zu den übrigen Filtern passen', async () => {

@@ -1,6 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
-import { CloudOff, SearchX } from 'lucide-react';
-import { useId, useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Building2, CloudOff, SearchX } from 'lucide-react';
+import { useEffect, useId, useMemo, useState } from 'react';
+import { ApiError } from '@/api/client';
 import { fetchBuildingTimeline } from '@/api/timeline';
 import { BookingSheet, type BookingDraft } from '@/booking/BookingSheet';
 import { Button } from '@/components/ui/Button';
@@ -15,6 +16,11 @@ import { Timeline, type TimelineView } from '@/timeline/Timeline';
 
 /** Wie die Raumliste: alle 15 s neu laden (CLAUDE.md: Polling 10–30 s), zusätzlich bei Fokus. */
 const POLL_INTERVAL_MS = 15_000;
+
+/** 404: Das Gebäude gibt es nicht mehr oder es ist deaktiviert (`TimelineService.buildingTimeline`). */
+function isGone(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404;
+}
 
 export interface BuildingScheduleProps {
   building: { id: number; name: string };
@@ -60,12 +66,21 @@ export function BuildingSchedule({
   // Hier statt in der Timeline: die verschwindet beim Laden eines anderen Gebäudes oder Filters
   // kurz, und wer die Liste gewählt hat (Screenreader, kleiner Bildschirm), soll sie behalten
   const [view, setView] = useState<TimelineView>('grid');
+  const queryClient = useQueryClient();
   const timeline = useQuery({
     queryKey: ['timeline', 'building', building.id, date],
     queryFn: () => fetchBuildingTimeline(building.id, date),
-    refetchInterval: POLL_INTERVAL_MS,
+    // Ein Gebäude, das es nicht mehr gibt, kommt durch Nachfragen nicht wieder
+    refetchInterval: (query) => (isGone(query.state.error) ? false : POLL_INTERVAL_MS),
     refetchOnWindowFocus: 'always',
   });
+  const gone = !timeline.data && isGone(timeline.error);
+
+  // Die Umschalter der Gebäude kommen aus `['buildings']`: neu laden, dann verschwindet es dort, und
+  // die Belegung nimmt das erste verbliebene (RoomsPage)
+  useEffect(() => {
+    if (gone) void queryClient.invalidateQueries({ queryKey: ['buildings'] });
+  }, [gone, queryClient]);
 
   const rows = useMemo(() => {
     if (!timeline.data) return [];
@@ -101,7 +116,16 @@ export function BuildingSchedule({
 
       {(timeline.isPending || (waiting && timeline.data)) && <ScheduleSkeleton />}
 
-      {timeline.isError && !timeline.data && (
+      {gone && (
+        <EmptyState
+          headingLevel={3}
+          icon={<Building2 className="size-6" />}
+          title="Dieses Gebäude gibt es nicht mehr"
+          description={`${building.name} ist deaktiviert oder wurde entfernt. Die Liste der Gebäude wird neu geladen; wähle oben ein anderes.`}
+        />
+      )}
+
+      {timeline.isError && !timeline.data && !gone && (
         <EmptyState
           headingLevel={3}
           icon={<CloudOff className="size-6" />}

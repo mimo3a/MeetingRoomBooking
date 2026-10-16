@@ -149,6 +149,18 @@ describe('Timeline als Raster', () => {
     expect(occupied.querySelector('[data-glyph="full"]')).toBeInTheDocument();
   });
 
+  it('lässt die Beschriftung eines Blocks beim Scrollen neben den Zeilenköpfen kleben', () => {
+    renderTimeline();
+    const block = rowOf('I-1.04 Meeting').querySelector('[data-kind="reserved"]')!;
+
+    // `overflow-hidden` machte den Block zum Scrollbereich, `sticky` klebte dann am Block selbst
+    // und Wort und Zeit rutschten am Handy unter die Zeilenköpfe (Rauchtest, ohne Layout; im
+    // Browser prüft es e2e/timeline-phone.spec.ts)
+    expect(block).toHaveClass('overflow-clip');
+    expect(block).not.toHaveClass('overflow-hidden');
+    expect(block.firstElementChild).toHaveClass('sticky', 'left-(--head)');
+  });
+
   it('zeichnet die Jetzt-Linie und erklärt alles in einer Legende', () => {
     renderTimeline();
 

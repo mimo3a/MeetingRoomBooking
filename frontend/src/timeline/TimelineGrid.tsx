@@ -143,12 +143,16 @@ function RowTrack({
         />
       )}
       <span className="absolute inset-x-0 inset-y-1.5" style={{ backgroundImage: ticks }} />
+      {/* Scrollt das Raster am Handy in sich, klebt die Beschriftung eines Blocks wie die
+          Stundenzahlen am Rand neben den Zeilenköpfen, solange vom Block etwas zu sehen ist: sonst
+          rutschten Wort und Zeit unter die Zeilenköpfe. `overflow-clip` statt `overflow-hidden`,
+          weil `hidden` den Block zum Scrollbereich macht und `sticky` dann am Block klebte. */}
       {rowModel.blocks.map((block) => (
         <span
           key={`${block.kind}-${block.from}`}
           data-kind={block.kind}
           className={cn(
-            '@container absolute inset-y-[11px] flex items-center overflow-hidden rounded-block',
+            '@container absolute inset-y-[11px] flex items-center overflow-clip rounded-block',
             blockClasses[block.kind],
           )}
           style={{
@@ -158,7 +162,7 @@ function RowTrack({
         >
           <span
             className={cn(
-              'flex min-w-0 items-center gap-1 rounded-block px-1 text-meta leading-none font-semibold whitespace-nowrap',
+              'sticky left-(--head) flex min-w-0 items-center gap-1 rounded-block px-1 text-meta leading-none font-semibold whitespace-nowrap',
               blockTextClasses[block.kind],
             )}
           >
