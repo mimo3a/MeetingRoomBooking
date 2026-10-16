@@ -23,6 +23,7 @@ describe('Zone der Tests', () => {
     const zone: unknown = import.meta.env.TZ;
     expect(zone).toBeTruthy();
     expect(zone).not.toBe(ZONE);
+    // eslint-disable-next-line no-restricted-syntax -- liest absichtlich die Zone des Geräts
     expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(zone);
     // 12:00 UTC ist in Wien 14:00; ein Gerät in Los Angeles oder Tokio zeigt etwas anderes
     // eslint-disable-next-line no-restricted-properties -- prüft absichtlich die Uhr des Geräts

@@ -49,10 +49,18 @@ export default tseslint.config(
           'setFullYear',
           'toLocaleDateString',
           'toLocaleTimeString',
+          'toDateString',
+          'toTimeString',
         ].map((property) => ({
           property,
           message: 'Ortszeit des Geräts: wallClock() aus lib/zone.ts nutzen (Wiener Zeit).',
         })),
+        {
+          // Am Datum ohne `timeZone` die Zone des Geräts; gilt auch für Zahlen, daher beide Wege
+          property: 'toLocaleString',
+          message:
+            'Datum: Formate in Wiener Zeit nur über zonedFormat() aus lib/time.ts; Zahl: Intl.NumberFormat.',
+        },
       ],
       'no-restricted-syntax': [
         'error',
@@ -62,13 +70,26 @@ export default tseslint.config(
         },
         {
           selector:
-            "NewExpression[callee.name='Date'] > Literal[value=/^\\d{4}-\\d{2}-\\d{2}(T[\\d:.]*)?$/]",
+            "NewExpression[callee.name='Date'] > Literal[value=/^\\d{4}-\\d{2}-\\d{2}([T ][\\d:.]*)?$/]",
           message:
             'Ohne Zone heißt das UTC (nur Datum) oder Ortszeit des Geräts: parseIsoDate() bzw. viennaTime() aus lib/zone.ts nutzen.',
         },
         {
+          // `new Date(`${datum}T${uhrzeit}`)` rechnete die Uhrzeit in der Zone des Geräts (Bug INT-58)
+          selector: "NewExpression[callee.name='Date'] > TemplateLiteral",
+          message:
+            'Zusammengesetzter Text ohne Zone heißt Ortszeit des Geräts: atClockTime(), parseIsoDate() bzw. viennaTime() aus lib/zone.ts nutzen.',
+        },
+        {
           selector:
-            "NewExpression[callee.object.name='Intl'][callee.property.name='DateTimeFormat']",
+            "CallExpression[callee.object.name='Date'][callee.property.name='parse'] > :matches(TemplateLiteral, Literal[value=/^\\d{4}-\\d{2}-\\d{2}([T ][\\d:.]*)?$/])",
+          message:
+            'Ohne Zone heißt das UTC (nur Datum) oder Ortszeit des Geräts: parseIsoDate() bzw. viennaTime() aus lib/zone.ts nutzen.',
+        },
+        {
+          // Mit und ohne `new`: Intl.DateTimeFormat(…) ohne `timeZone` formatiert in Ortszeit
+          selector:
+            ":matches(NewExpression, CallExpression)[callee.object.name='Intl'][callee.property.name='DateTimeFormat']",
           message: 'Formate in Wiener Zeit nur über zonedFormat() aus lib/time.ts.',
         },
       ],
