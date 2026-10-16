@@ -287,6 +287,20 @@ describe('TagsPage', () => {
   });
 
   describe('Umbenennen', () => {
+    it('zeigt den bisherigen Namen über dem Feld und eine kurze Beschriftung, die nicht umbricht', async () => {
+      const user = userEvent.setup();
+      renderTags();
+
+      await user.click(await screen.findByRole('button', { name: 'Flipchart umbenennen' }));
+      const form = screen.getByRole('form', { name: 'Flipchart umbenennen' });
+      const label = form.querySelector('label')!;
+      // Sichtbar nur „Neuer Name“, der Name selbst steht darüber; vorgelesen wird beides
+      expect(label.querySelector('.sr-only')).toHaveTextContent('für „Flipchart“');
+      expect(label.firstChild).toHaveTextContent(/^Neuer Name$/);
+      expect(within(form).getByText('Flipchart', { selector: 'p' })).toHaveClass('wrap-anywhere');
+      expect(within(form).getByLabelText('Neuer Name für „Flipchart“')).toHaveFocus();
+    });
+
     it('benennt in der Zeile um, meldet es und gibt den Fokus an „Umbenennen“ zurück', async () => {
       const user = userEvent.setup();
       const { admin } = renderTags();

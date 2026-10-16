@@ -25,7 +25,8 @@ export function Toaster() {
       }}
       toastOptions={{
         classNames: {
-          toast: 'font-sans! rounded-card! border-line! shadow-float! text-base!',
+          // Toasts nennen Namen („Raum „…“ angelegt“): lange ohne Leerzeichen brechen um
+          toast: 'font-sans! rounded-card! border-line! shadow-float! text-base! wrap-anywhere',
           title: 'font-semibold!',
           description: 'text-ink-2!',
         },

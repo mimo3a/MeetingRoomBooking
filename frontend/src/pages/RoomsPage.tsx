@@ -239,6 +239,7 @@ export function RoomsPage() {
                 {sortedBuildings.map((building) => (
                   <ToggleButton
                     key={building.id}
+                    wrap
                     pressed={building.id === scheduleBuilding?.id}
                     onClick={() =>
                       setFilters((current) => ({ ...current, buildingId: building.id }))

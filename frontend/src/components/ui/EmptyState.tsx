@@ -25,7 +25,8 @@ export function EmptyState({
           {icon}
         </div>
       )}
-      <div className="max-w-md">
+      {/* Der Text nennt manchmal einen Namen (Gebäude): lange brechen um */}
+      <div className="max-w-md wrap-anywhere">
         <h2 className="text-lg font-semibold text-ink">{title}</h2>
         {description && <p className="mt-1 text-ink-2">{description}</p>}
       </div>

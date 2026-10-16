@@ -44,7 +44,7 @@ function RoomHeading({ name }: { name: string }) {
     <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1 md:gap-x-4">
       <span>{code}</span>
       {label && (
-        <span className="text-xl leading-none font-medium font-stretch-normal md:text-2xl">
+        <span className="text-xl leading-none font-medium font-stretch-normal wrap-anywhere md:text-2xl">
           {label}
         </span>
       )}
@@ -196,7 +196,11 @@ export function RoomDetailPage() {
   }
 
   return (
-    <section aria-labelledby="room-heading" className="flex flex-col gap-8 pb-4 md:gap-10">
+    // Gebäude- und Raumnamen stehen in mehreren Sätzen (Öffnungszeiten, Zugang): lange brechen um
+    <section
+      aria-labelledby="room-heading"
+      className="flex flex-col gap-8 pb-4 wrap-anywhere md:gap-10"
+    >
       <div>
         <PageTitle
           id="room-heading"

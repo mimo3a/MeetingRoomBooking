@@ -186,6 +186,12 @@ Dazu gilt auf jeder Breite:
   Hauptaktion am Handy 56 px. Was
   kleiner als 44 px ist, bekommt mit der Klasse `hit-44` auf Touch-Geräten eine unsichtbare, größere
   Trefferfläche. Zwischen kleinen Schaltflächen mindestens 8 px Abstand.
+- Namen aus Daten (Gebäude, Stockwerk, Raum, Tag) können lang und ohne Leerzeichen sein
+  (Komposita, bis 100 Zeichen): wo sie stehen, bricht der Text mit `wrap-anywhere` um, statt die
+  Seite seitlich scrollen zu lassen oder abgeschnitten zu werden. `wrap-anywhere` statt
+  `wrap-break-word`, weil es auch in Flex- und Grid-Zellen wirkt. `Dialog`, `Sheet` (Titel und
+  Beschreibung), `Notice`, `EmptyState`, Toasts und `PageTitle` erledigen das selbst; ein
+  `ToggleButton` mit Namen bekommt `wrap`. Geprüft bei 320 px mit `e2e/long-names.spec.ts`.
 
 ## Komponenten
 

@@ -93,7 +93,7 @@ export function BuildingSchedule({
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
       <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1">
-        <h2 id={headingId} className="schild text-2xl">
+        <h2 id={headingId} className="schild text-2xl wrap-anywhere">
           {building.name}
         </h2>
         <p className="text-sm text-ink-2">{isSameDay(day, now) ? `Heute, ${dayText}` : dayText}</p>

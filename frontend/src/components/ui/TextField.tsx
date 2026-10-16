@@ -3,7 +3,8 @@ import { forwardRef, useId, type InputHTMLAttributes, type ReactNode } from 'rea
 import { cn } from '@/lib/cn';
 
 export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> {
-  label: string;
+  /** Sichtbare Beschriftung; darf einen Teil nur für Screenreader enthalten (`sr-only`). */
+  label: ReactNode;
   /** Hängt ein gedämpftes „(optional)“ an die Beschriftung. Pflichtfelder bleiben ohne Zeichen. */
   optional?: boolean;
   /** Erläuterung unter dem Feld, wird per aria-describedby verknüpft. */

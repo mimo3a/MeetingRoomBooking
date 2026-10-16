@@ -131,6 +131,7 @@ Wer kein Chrome hat: einmal `npx playwright install chromium`, dann mit `E2E_BRO
 | `login.spec.ts` | Anmelden über das Formular für Admin, Mitarbeitende und Studierende, Bereiche je Rolle, Abmelden, falsches Passwort |
 | `room-booking.spec.ts` | Raum mit Filtern suchen, Raumseite, „Jetzt buchen“ und „Zeit wählen“ öffnen den Buchungsdialog vorausgefüllt. Buchen, Einchecken und Auschecken stehen als `test.fixme` bereit (in einem eigenen Raum), bis es die Buchungs-API gibt (INT-24, INT-26, INT-27, INT-31, INT-32) |
 | `admin-room.spec.ts` | Admin legt in der Verwaltung einen Raum an, er steht in der Raumliste, danach deaktiviert er ihn |
+| `long-names.spec.ts` | Ein Tag mit 50 Zeichen ohne Leerzeichen: Löschdialog und Umbenennen bei 320 px ohne seitliches Scrollen, „Speichern“ ab 768 px neben dem Feld |
 | `student-rooms.spec.ts` | Studierende sehen nur Räume mit Student-Flag: Liste, Belegung, direkter Link; die Verwaltung ist für sie gesperrt (Oberfläche und API) |
 | `a11y.spec.ts` | axe auf Anmeldung, Räume (Liste und Belegung), Raumseite mit Buchungsdialog, Meine Buchungen, Verwaltung (Gebäude & Räume mit offenem Raumformular, Tags), Statistik, „Seite nicht gefunden“, „Kein Zugriff“ (Studierende in der Verwaltung); Räume zusätzlich bei 768 px, Anmeldung, Räume, Raumseite, Meine Buchungen und Verwaltung zusätzlich bei 375 px |
 
@@ -140,7 +141,7 @@ Gut zu wissen:
   `DemoDataSeeder`, dort nachziehen.
 - Der Admin-Test legt je Lauf einen Raum `E2E-… Testraum` im MCI I an und deaktiviert ihn am Ende
   (gelöscht wird nie). Deaktivierte Räume sieht nur die Verwaltung; `docker compose down -v` setzt
-  die Datenbank zurück.
+  die Datenbank zurück. `long-names.spec.ts` legt einen Tag `E2E…` an und löscht ihn am Ende wieder.
 - Einige Tests halten die Uhr im Browser auf dem nächsten Werktag um 09:50 an, damit die
   Öffnungszeiten passen und „Jetzt buchen“ zu jeder Tageszeit geht (`e2e/support/clock.ts`).
 - Alle Tests laufen im Projekt `wien` (Browser in Europe/Vienna wie am MCI), der Suchablauf aus

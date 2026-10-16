@@ -325,7 +325,8 @@ export function DisplayPage() {
           )}
         >
           <div className="flex items-start justify-between gap-x-[4vmin]">
-            <div className="flex min-w-0 flex-col gap-[1.5vmin]">
+            {/* Lange Namen ohne Leerzeichen brechen um, statt seitlich hinauszuragen */}
+            <div className="flex min-w-0 flex-col gap-[1.5vmin] wrap-anywhere">
               <p className={cn('font-medium', scale.meta)}>
                 {data.buildingName}, {data.floorName}
               </p>
@@ -333,7 +334,7 @@ export function DisplayPage() {
                   Hinterlegungen übereinander */}
               <h1
                 id="display-room"
-                className={cn('schild wrap-break-word forced-colors:leading-[1.2]', scale.room)}
+                className={cn('schild wrap-anywhere forced-colors:leading-[1.2]', scale.room)}
               >
                 <span className="sr-only">{data.roomName}</span>
                 <span aria-hidden="true">

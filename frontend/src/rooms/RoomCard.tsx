@@ -18,7 +18,8 @@ export function RoomCard({ room }: { room: Room }) {
   return (
     <article
       aria-labelledby={headingId}
-      className="relative flex h-full flex-col gap-4 rounded-card border border-line bg-surface p-4 transition-[border-color] duration-fast ease-out-strong hover:border-line-strong"
+      // Lange Namen ohne Leerzeichen (Raum, Gebäude, Tags) brechen um, statt die Karte zu sprengen
+      className="relative flex h-full flex-col gap-4 rounded-card border border-line bg-surface p-4 wrap-anywhere transition-[border-color] duration-fast ease-out-strong hover:border-line-strong"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">

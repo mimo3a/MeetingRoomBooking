@@ -84,7 +84,10 @@ interface TagEditRowProps {
 }
 
 /**
- * Dieselbe Zeile im Bearbeiten: das Feld mit dem bisherigen Namen, „Speichern“ und „Abbrechen“.
+ * Dieselbe Zeile im Bearbeiten: oben der bisherige Name wie in der Zeile, darunter das Feld „Neuer
+ * Name“ mit „Speichern“ und „Abbrechen“. Der Name steht nicht in der sichtbaren Beschriftung (dort
+ * nur für Screenreader): ein langer Name bräche sie in zwei Zeilen, und die Schaltflächen ab 768 px
+ * stünden nicht mehr neben dem Feld.
  * Escape bricht ab (im Feld und auf beiden Schaltflächen). Der Fokus springt beim Öffnen ins Feld und danach zurück
  * auf „Umbenennen“. Ein unveränderter Name schließt ohne Anfrage. Läuft das Speichern, lässt sich
  * nicht mehr abbrechen: der Name wäre trotzdem geändert.
@@ -163,10 +166,16 @@ export function TagEditRow({ tag, onDone }: TagEditRowProps) {
         aria-label={`${tag.name} umbenennen`}
         className="flex flex-col gap-3"
       >
+        <p className="text-base font-semibold wrap-anywhere text-ink">{tag.name}</p>
         <div className="flex flex-col gap-3 md:flex-row md:items-start">
           <TextField
             ref={inputRef}
-            label={`Neuer Name für „${tag.name}“`}
+            // Sichtbar kurz, für Screenreader mit dem Namen (2.5.3: der sichtbare Text steht vorn)
+            label={
+              <>
+                Neuer Name<span className="sr-only"> für „{tag.name}“</span>
+              </>
+            }
             error={error.field}
             value={name}
             autoComplete="off"

@@ -14,6 +14,11 @@ export interface ToggleButtonProps extends Omit<
    * `px-0.5` über className gewinnt nicht gegen `px-4`.
    */
   compact?: boolean;
+  /**
+   * Für Beschriftungen aus Daten (Gebäudenamen): bricht in mehrere Zeilen um, statt über den Rand
+   * zu ragen; mindestens 44 px hoch und nie breiter als die Reihe.
+   */
+  wrap?: boolean;
 }
 
 /**
@@ -25,7 +30,7 @@ export interface ToggleButtonProps extends Omit<
  * und vorlesbar, ist durchgestrichen und reagiert nicht; den Klick fängt die aufrufende Stelle ab.
  */
 export const ToggleButton = forwardRef<HTMLButtonElement, ToggleButtonProps>(function ToggleButton(
-  { pressed, fullWidth = false, compact = false, className, type, children, ...rest },
+  { pressed, fullWidth = false, compact = false, wrap = false, className, type, children, ...rest },
   ref,
 ) {
   return (
@@ -34,7 +39,10 @@ export const ToggleButton = forwardRef<HTMLButtonElement, ToggleButtonProps>(fun
       type={type ?? 'button'}
       aria-pressed={pressed}
       className={cn(
-        'pressable inline-flex h-11 shrink-0 cursor-pointer items-center justify-center rounded-control border text-label font-semibold whitespace-nowrap tnum select-none',
+        'pressable inline-flex cursor-pointer items-center justify-center rounded-control border text-label font-semibold tnum select-none',
+        wrap
+          ? 'min-h-11 max-w-full py-2 text-left wrap-anywhere'
+          : 'h-11 shrink-0 whitespace-nowrap',
         compact ? 'min-w-0 px-0.5' : 'min-w-11 px-4',
         // Im Kontrastmodus (forced-colors) ersetzt der Browser Füllung und Schrift: gewählt und
         // nicht gewählt sähen gleich aus. Die gewählte Fläche nimmt deshalb die Auswahlfarben des

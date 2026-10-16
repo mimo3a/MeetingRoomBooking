@@ -67,7 +67,13 @@ export function PageTitle({
         )}
       >
         {/* Abstand über `gap` statt Außenabstand an der Überschrift: `md:not-sr-only` setzt margin auf 0 */}
-        <div className={cn('flex min-w-0 flex-col md:gap-2 lg:gap-1.5', showOnPhone && 'gap-1.5')}>
+        {/* Die Kontextzeile nennt oft einen Namen (Gebäude): lange brechen um */}
+        <div
+          className={cn(
+            'flex min-w-0 flex-col wrap-anywhere md:gap-2 lg:gap-1.5',
+            showOnPhone && 'gap-1.5',
+          )}
+        >
           {context && <p className="text-label text-ink-2">{context}</p>}
           {/* Im Kontrastmodus hinterlegt der Browser Text deckend: bei Zeilenhöhe 1 läge die
               Hinterlegung der Überschrift über den Unterlängen der Kontextzeile */}

@@ -51,8 +51,10 @@ export function Dialog({
                 <motion.div
                   role="alertdialog"
                   className={cn(
-                    // Höher als der Bildschirm (Zoom, Querformat): der Dialog scrollt in sich
-                    'pointer-events-auto max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto overscroll-contain rounded-sheet bg-surface p-5 text-ink shadow-float outline-none',
+                    // Höher als der Bildschirm (Zoom, Querformat): der Dialog scrollt in sich.
+                    // Lange Namen ohne Leerzeichen („Stockwerk „…“ löschen?“) brechen um, statt
+                    // seitlich abgeschnitten zu werden (`wrap-anywhere` erbt jeder Text darin).
+                    'pointer-events-auto max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto overscroll-contain rounded-sheet bg-surface p-5 text-ink shadow-float outline-none wrap-anywhere',
                     className,
                   )}
                   initial={hidden}

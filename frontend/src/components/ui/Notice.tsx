@@ -27,7 +27,8 @@ export function Notice({ variant = 'info', icon, className, children, ...rest }:
   return (
     <p
       className={cn(
-        'flex items-start gap-2.5 rounded-card p-3.5 text-label text-ink',
+        // Hinweise nennen oft Namen (Gebäude, Raum): lange ohne Leerzeichen brechen um
+        'flex items-start gap-2.5 rounded-card p-3.5 text-label text-ink wrap-anywhere',
         classes.panel,
         className,
       )}

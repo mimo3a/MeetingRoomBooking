@@ -18,6 +18,22 @@ describe('ToggleButton', () => {
     expect(screen.getByRole('button', { name: 'MCI II' })).toHaveAttribute('aria-pressed', 'false');
   });
 
+  it('bricht mit wrap lange Beschriftungen um, statt über den Rand zu ragen', () => {
+    render(
+      <>
+        <ToggleButton pressed={false} wrap>
+          Managementcenterinnsbruckerweiterungsbau
+        </ToggleButton>
+        <ToggleButton pressed={false}>Tag</ToggleButton>
+      </>,
+    );
+
+    const long = screen.getByRole('button', { name: 'Managementcenterinnsbruckerweiterungsbau' });
+    expect(long).toHaveClass('min-h-11', 'max-w-full', 'wrap-anywhere');
+    expect(long).not.toHaveClass('whitespace-nowrap', 'h-11', 'shrink-0');
+    expect(screen.getByRole('button', { name: 'Tag' })).toHaveClass('h-11', 'whitespace-nowrap');
+  });
+
   it('ist gewählt in ink gefüllt und sonst wie eine sekundäre Schaltfläche', () => {
     render(
       <>

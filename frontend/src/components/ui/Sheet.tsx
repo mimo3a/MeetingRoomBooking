@@ -106,7 +106,8 @@ export function Sheet({
                     </div>
                   )}
                   <header className="flex shrink-0 items-start justify-between gap-4 px-5 pt-3 pb-2 md:pt-5">
-                    <div className="min-w-0">
+                    {/* Die Beschreibung trägt oft einen Namen (Raum, Gebäude): lange brechen um */}
+                    <div className="min-w-0 wrap-anywhere">
                       <DialogPrimitive.Title className="text-xl font-semibold text-ink">
                         {title}
                       </DialogPrimitive.Title>
