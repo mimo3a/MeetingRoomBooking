@@ -112,6 +112,16 @@ describe('DisplayPage', () => {
     expect(screen.getByText('MCI IV', { exact: true })).toBeInTheDocument();
   });
 
+  it('nennt nach Schluss in der Legende kein „Jetzt“, die Linie liegt nicht mehr auf der Leiste', async () => {
+    // Mittwoch 23:30: Die Leiste zeigt den Tag bis 22 Uhr, die Jetzt-Linie fehlt
+    vi.setSystemTime(viennaTime(2026, 10, 14, 23, 30));
+    renderDisplay('/display/11');
+
+    expect(await statusBlock()).toHaveTextContent('Geschlossen');
+    expect(screen.getByRole('group', { name: 'Belegung heute' })).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Legende' })).not.toHaveTextContent('Jetzt');
+  });
+
   it('zeigt einen freien Raum groß mit Zeit, nächster Buchung und dem Tag', async () => {
     renderDisplay('/display/11');
 

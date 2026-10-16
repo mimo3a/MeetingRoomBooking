@@ -1498,7 +1498,7 @@ und Installation als PWA in einem echten Browser.
 
 ## 2026-10-16 · Julian · INT-76 (Gegenprüfung des Feinschliffs)
 
-**Dauer:** ca. 2 h · **Branch:** aj8725/int-76-frontend-feinschliff-nach-gesamtprufung-gestaltung · **Commits/PR:** af35c79 (Nacharbeit Bug INT-84), „Part of INT-76: Nacharbeit aus der Prüfung“; noch kein PR
+**Dauer:** ca. 2 h · **Branch:** aj8725/int-76-frontend-feinschliff-nach-gesamtprufung-gestaltung · **Commits/PR:** af35c79 (Nacharbeit Bug INT-84), 8bd5c7f (Nacharbeit INT-76), 923d222 (Nacharbeit Bug INT-80), „Part of INT-76: Nacharbeit aus der Prüfung (Türanzeige, Doku)“; noch kein PR
 **KI:** Claude Code (Opus 5.5)
 
 **Ziel:** Die Behebungen von INT-76 (Diff `ce31ae3..HEAD`, Bugs INT-77 bis INT-88 und der Feinschliff) wie ein Kritiker nachprüfen: Ist jeder Fund wirklich behoben, hat die Änderung Nachbarn beschädigt (andere Seiten, Tastatur, Kontrastmodus, 320 px, Wiener Zeit), prüfen die Tests das Richtige, tragen die Ablehnungen; Gefundenes beheben.
@@ -1508,12 +1508,14 @@ und Installation als PWA in einem echten Browser.
 - Durchlauf mit Grenzfalldaten über alle 26 Raumseiten und Türanzeigen bei fünf Breiten: Die Angaben der Raumseite sprengten ab 1024 px die Seite, wenn „Ausstattung“ lang ist (bis 644 px seitlich). Der Durchlauf der Behebung hatte nur `/raeume/1` und `/raeume/3` angesehen. Behoben (drei Spalten bis 1279 px, ab 1280 px ein Raster, das umbricht), E2E neu.
 - Kontrastmodus emuliert: Der gewählte Tag-Chip war unlesbar (Fläche des Browsers hinter `HighlightText`), Folge des Wechsels auf `ink`. Behoben wie beim `ToggleButton`, E2E neu. „Vorige Woche“ und „Heute“ zeigen dort jetzt `GrayText`, wenn sie nicht gehen.
 - Raumliste ohne Belegung von heute (Timeline 500 oder noch beim Laden): „frei“ nannte die Buchung von morgen als Ende; jetzt höchstens der Schluss heute (Nacharbeit Bug INT-84, eigener Commit). Nach Schluss nennt die Legende kein „Jetzt“ mehr ohne Linie; ein umbrochener Raumname am Handy steht nicht mehr eingerückt.
+- Hängende Anfrage im Browser nachgemessen: Die Fehlermeldung kam nach 41 s, nicht nach 20 s, weil TanStack Query einmal wiederholt (zwei Anfragen). Nach dem Zeitlimit wird jetzt nicht wiederholt (Nacharbeit Bug INT-80, eigener Commit): 21 s, eine Anfrage.
+- Türanzeige: Nach Schluss stand „Jetzt“ in der Legende ohne Linie (wie in der Liste); jetzt nur, solange die Linie zu sehen ist.
 - Gegenprobe der Bug-Tests durch Rückbau im Code (INT-79 bis INT-88, „Heute“ nach Mitternacht): alle rot. Fehlerfälle mit Ersatz der API (500, hängende Anfrage), Nachladefehler der Raumseite, 135 Räume, Textabstände, Raumliste um 10:42 und nach Schluss angesehen.
 - Linear: INT-77 bis INT-88 je einmal, passend zu ihren Commits; die abgelehnten Funde nachgelesen.
-- TASKS.md bei INT-76 (Gegenprüfung) und Notizen bei INT-21, INT-22, INT-23, INT-57; `docs/design/README.md` (Angaben der Raumseite, Chip im Kontrastmodus, Legende).
+- TASKS.md bei INT-76 (Gegenprüfung) und Notizen bei INT-13, INT-21, INT-22, INT-23, INT-43, INT-57; `docs/design/README.md` (Angaben der Raumseite, Chip im Kontrastmodus, Legende).
 
 **Entscheidungen:**
-- Annahmen der KI, im Review bestätigen: Die Angaben der Raumseite stehen von 1024 bis 1279 px in drei Spalten wie am Tablet (wie die Raumzeilen), erst ab 1280 px in einer Zeile. Die neuen Fehler stammen alle aus Commits dieses Branches und sind deshalb Nacharbeit unter INT-76 bzw. INT-84, keine eigenen Bug-Issues. In CLAUDE.md eingetragen: nein.
+- Annahmen der KI, im Review bestätigen: Die Angaben der Raumseite stehen von 1024 bis 1279 px in drei Spalten wie am Tablet (wie die Raumzeilen), erst ab 1280 px in einer Zeile. Abfragen werden nach dem Zeitlimit nicht wiederholt (ein zweiter Versuch hätte den Fehler um weitere 20 s verzögert; „Erneut laden“ und das Polling versuchen es wieder). Die neuen Fehler stammen alle aus Commits dieses Branches und sind deshalb Nacharbeit unter INT-76 bzw. INT-84, keine eigenen Bug-Issues. In CLAUDE.md eingetragen: nein.
 
 **Probleme / Erkenntnisse:**
 - Ein Durchlauf „alle Routen“ ist nur so gut wie die Daten der gewählten Räume: Der Grenzfallraum mit zehn Tags lag nicht unter den geprüften Adressen.
@@ -1525,7 +1527,7 @@ und Installation als PWA in einem echten Browser.
 - Wofür: Code lesen, Prüfskripte mit Playwright außerhalb des Repos (Durchlauf, Kontrastmodus, Fehlerfälle, Textabstände), Gegenproben durch Rückbau, Umsetzung, Tests, Doku.
 - Selbst geprüft/angepasst: Jeder neue Test gegen den alten Stand (scheitert) und den neuen (grün). Die erste Fassung der Angaben (sechs `auto`-Spalten schon ab 1024 px) ließ bei 1024 px jede Angabe umbrechen; nach dem Bild auf drei Spalten bis 1279 px umgestellt.
 
-**Getestet:** Vor jedem Commit Prettier, `npm run lint`, `npx tsc -b`, `npm test` (zuletzt 1366 grün), `npm run build`, `npm run check:contrast` und E2E gegen den Ersatz der API (8196) und Vite (5196) mit Chrome (zuletzt 43 grün, 3 `fixme`). Nicht getestet: echtes Backend und Docker-Stack, Screenreader, echte Geräte, Safari/iOS und Firefox, ein echtes Windows-Kontrastdesign (nur in Chrome emuliert), die Aufteilung der Angaben zwischen 1024 und 1279 px außerhalb von Chrome.
+**Getestet:** Vor jedem Commit Prettier, `npm run lint`, `npx tsc -b`, `npm test` (zuletzt 1370 grün), `npm run build`, `npm run check:contrast` und E2E gegen den Ersatz der API (8196) und Vite (5196) mit Chrome (zuletzt 43 grün, 3 `fixme`). Nicht getestet: echtes Backend und Docker-Stack, Screenreader, echte Geräte, Safari/iOS und Firefox, ein echtes Windows-Kontrastdesign (nur in Chrome emuliert), die Aufteilung der Angaben zwischen 1024 und 1279 px außerhalb von Chrome.
 
 **Nächste Schritte:**
 - Julian: die beiden Commits der Gegenprüfung mitlesen, besonders die Angaben der Raumseite ab 1024 px; danach weiter wie im Eintrag davor (Commits gegenlesen, Handy, Screenreader-Checkliste).

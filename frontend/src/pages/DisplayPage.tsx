@@ -170,8 +170,12 @@ function DisplayDayTrack({ day }: { day: DisplayDay }) {
   );
 }
 
-/** Legende der Tagesleiste: nur die Arten, die heute vorkommen, dazu die Jetzt-Linie. */
-function DisplayLegend({ kinds }: { kinds: DayTrackBlockKind[] }) {
+/**
+ * Legende der Tagesleiste: nur die Arten, die heute vorkommen, dazu die Jetzt-Linie, solange sie zu
+ * sehen ist (nach Schluss liegt sie nicht mehr auf der Leiste).
+ */
+function DisplayLegend({ kinds, showNow }: { kinds: DayTrackBlockKind[]; showNow: boolean }) {
+  if (kinds.length === 0 && !showNow) return null;
   return (
     <ul
       aria-label="Legende"
@@ -189,13 +193,15 @@ function DisplayLegend({ kinds }: { kinds: DayTrackBlockKind[] }) {
           {kindWord[kind]}
         </li>
       ))}
-      <li className="flex items-center gap-2">
-        <span
-          aria-hidden="true"
-          className="inline-block h-[1.1em] w-0.5 bg-accent forced-color-adjust-none"
-        />
-        Jetzt
-      </li>
+      {showNow && (
+        <li className="flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="inline-block h-[1.1em] w-0.5 bg-accent forced-color-adjust-none"
+          />
+          Jetzt
+        </li>
+      )}
     </ul>
   );
 }
@@ -421,7 +427,12 @@ export function DisplayPage() {
           )}
           {/* Legende und Marke teilen sich eine Zeile: am Tablet quer zählt jede Zeile */}
           <div className="flex flex-wrap items-center justify-between gap-x-[4vmin] gap-y-3">
-            {view.day && <DisplayLegend kinds={view.day.kinds} />}
+            {view.day && (
+              <DisplayLegend
+                kinds={view.day.kinds}
+                showNow={view.day.now >= view.day.dayStart && view.day.now <= view.day.dayEnd}
+              />
+            )}
             <Brand className="ml-auto" />
           </div>
         </section>
