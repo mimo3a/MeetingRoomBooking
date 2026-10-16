@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { apiToken, authHeaders, signIn } from './support/auth';
 import { seedUsers } from './support/seed';
 
@@ -99,6 +99,50 @@ test.describe('Lange Namen', () => {
     }
   });
 
+  test('Türanzeige: Raumname mit 99 Zeichen, „Heute“ bleibt quer und hoch ohne Scrollen sichtbar', async ({
+    page,
+    request,
+  }) => {
+    // Ein Raum nur für diesen Test, mit Leerzeichen und ohne Code am Anfang: der ganze Name steht
+    // in der Schildstimme
+    const token = await apiToken(request, seedUsers.admin);
+    const longName =
+      `Seminarraum für interdisziplinäre Projektarbeit und Präsentationen mit Videokonferenz ${unique}`.slice(
+        0,
+        99,
+      );
+    const created = await request.put(`/api/v1/admin/rooms/${roomId}`, {
+      headers: authHeaders(token),
+      data: { ...(await roomRequest(request, token, roomId!)), name: longName },
+    });
+    expect(created.status(), 'Raum umbenennen').toBe(200);
+    try {
+      for (const viewport of [
+        { width: 1280, height: 800 },
+        { width: 800, height: 1280 },
+        { width: 1024, height: 768 },
+      ]) {
+        await page.setViewportSize(viewport);
+        await page.goto(`/display/${roomId}`);
+        await expect(page.getByRole('heading', { level: 1, name: longName })).toBeAttached();
+        const today = page.getByRole('heading', { level: 2, name: 'Heute' });
+        await expect(today).toBeInViewport({ ratio: 1 });
+        const height = await page.evaluate(() => ({
+          content: document.documentElement.scrollHeight,
+          viewport: window.innerHeight,
+        }));
+        expect(height.content, `kein Scrollen bei ${viewport.width} × ${viewport.height}`).toBe(
+          height.viewport,
+        );
+      }
+    } finally {
+      await request.put(`/api/v1/admin/rooms/${roomId}`, {
+        headers: authHeaders(token),
+        data: { ...(await roomRequest(request, token, roomId!)), name: roomName },
+      });
+    }
+  });
+
   test('Tag mit 50 Zeichen: Chip bleibt in der Filterspalte am Desktop', async ({ page }) => {
     await signIn(page, seedUsers.admin);
     await page.goto('/');
@@ -158,6 +202,24 @@ async function expectNoSideScroll(page: Page) {
     viewport: window.innerWidth,
   }));
   expect(widths.content, 'Seite scrollt nicht seitlich').toBeLessThanOrEqual(widths.viewport);
+}
+
+/** Der Raum als vollständige Anfrage für `PUT /admin/rooms/{id}` (PUT ersetzt alles). */
+async function roomRequest(
+  request: APIRequestContext,
+  token: string,
+  id: number,
+): Promise<Record<string, unknown>> {
+  const response = await request.get('/api/v1/admin/rooms', { headers: authHeaders(token) });
+  const rooms = (await response.json()) as ({
+    id: number;
+    tags: { id: number }[];
+    keyboxPin?: string;
+  } & Record<string, unknown>)[];
+  const room = rooms.find((candidate) => candidate.id === id);
+  expect(room, `Raum ${id} in der Verwaltung`).toBeDefined();
+  const { tags, keyboxPin, ...rest } = room!;
+  return { ...rest, keyboxPin: keyboxPin ?? null, tagIds: tags.map((tag) => tag.id) };
 }
 
 /** ID eines Gebäudes aus Sicht der angemeldeten Seite (`GET /api/v1/buildings`). */

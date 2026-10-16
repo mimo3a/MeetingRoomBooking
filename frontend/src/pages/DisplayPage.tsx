@@ -45,6 +45,8 @@ const scale = {
   status: 'text-[length:clamp(2.75rem,min(16vmin,14vw),12rem)]',
   detail: 'text-[length:clamp(2.25rem,7.5vmin,5.5rem)]',
   room: 'text-[length:clamp(3rem,11vmin,8rem)]',
+  // Lange Namen eine Stufe kleiner, sonst schieben sie „Heute“ unter den Rand
+  roomLong: 'text-[length:clamp(2.25rem,7vmin,5rem)]',
   clock: 'text-[length:clamp(2.5rem,8vmin,6rem)]',
   heading: 'text-[length:clamp(1.5rem,4.5vmin,3rem)]',
   lead: 'text-[length:clamp(1.125rem,3.2vmin,2.25rem)]',
@@ -96,14 +98,32 @@ function ToneGlyph({ tone }: { tone: DisplayTone }) {
   return <StatusGlyph glyph={toneGlyph[tone]} size={14} className="size-[0.62em]" />;
 }
 
-/** Raumcode in der Schildstimme, der Name daneben in der Lesestimme (wie auf der Raumseite). */
+/** Ab dieser Länge steht der Raumname kleiner (`scale.roomLong`) und höchstens zweizeilig. */
+const LONG_ROOM_NAME = 24;
+
+/**
+ * Raumcode in der Schildstimme, der Name daneben in der Lesestimme (wie auf der Raumseite). Ein
+ * langer Name steht kleiner und jeder Teil höchstens auf zwei Zeilen: An der Tür scrollt niemand,
+ * und „Heute“ muss sichtbar bleiben. Der volle Name steht für Screenreader in der Überschrift.
+ */
 function RoomName({ name }: { name: string }) {
   const { code, label } = splitRoomName(name);
-  if (!code) return <>{name}</>;
+  // Zeilenhöhe über 1: `line-clamp` schneidet am Rand der Zeilen, sonst fehlten die Unterlängen
+  const clamp = name.length > LONG_ROOM_NAME && 'line-clamp-2 leading-[1.15]';
+  if (!code) return <span className={cn(clamp)}>{name}</span>;
   return (
     <span className="flex flex-wrap items-baseline gap-x-[0.3em] gap-y-[0.1em]">
-      <span>{code}</span>
-      {label && <span className="text-[0.42em] font-medium font-stretch-normal">{label}</span>}
+      <span className={cn('min-w-0 wrap-anywhere', clamp)}>{code}</span>
+      {label && (
+        <span
+          className={cn(
+            'min-w-0 text-[0.42em] font-medium font-stretch-normal',
+            clamp && 'line-clamp-2 leading-[1.25]',
+          )}
+        >
+          {label}
+        </span>
+      )}
     </span>
   );
 }
@@ -324,14 +344,17 @@ export function DisplayPage() {
           <div className="flex items-start justify-between gap-x-[4vmin]">
             {/* Lange Namen ohne Leerzeichen brechen um, statt seitlich hinauszuragen */}
             <div className="flex min-w-0 flex-col gap-[1.5vmin] wrap-anywhere">
-              <p className={cn('font-medium', scale.meta)}>
+              <p className={cn('line-clamp-2 font-medium', scale.meta)}>
                 {data.buildingName}, {data.floorName}
               </p>
               {/* Im Kontrastmodus hinterlegt der Browser Text deckend; bei Zeilenhöhe 1 lägen die
                   Hinterlegungen übereinander */}
               <h1
                 id="display-room"
-                className={cn('schild wrap-anywhere forced-colors:leading-[1.2]', scale.room)}
+                className={cn(
+                  'schild wrap-anywhere forced-colors:leading-[1.2]',
+                  data.roomName.length > LONG_ROOM_NAME ? scale.roomLong : scale.room,
+                )}
               >
                 <span className="sr-only">{data.roomName}</span>
                 <span aria-hidden="true">
