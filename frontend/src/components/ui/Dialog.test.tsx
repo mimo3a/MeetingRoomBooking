@@ -33,3 +33,31 @@ describe('Dialog und Sheet mit langen Namen', () => {
     expect(screen.getByText(longName).parentElement).toHaveClass('min-w-0', 'wrap-anywhere');
   });
 });
+
+describe('Dialog und Sheet im Kontrastmodus', () => {
+  // Im Kontrastmodus (forced-colors) fällt der Schatten weg und die Fläche hat die Farbe der Seite;
+  // ohne Rahmen war ein Dialog nicht vom Sheet darunter zu trennen (Bug INT-71). Im Browser prüft
+  // es e2e/forced-colors.spec.ts.
+  it('gibt dem Dialog dort einen Rahmen', () => {
+    render(
+      <Dialog
+        open
+        onOpenChange={() => {}}
+        title="Änderungen verwerfen?"
+        actions={<Button>Ok</Button>}
+      />,
+    );
+
+    expect(screen.getByRole('alertdialog')).toHaveClass('forced-colors:border');
+  });
+
+  it('gibt dem Sheet dort einen Rahmen', () => {
+    render(
+      <Sheet open onOpenChange={() => {}} title="Raum buchen">
+        <p>Inhalt</p>
+      </Sheet>,
+    );
+
+    expect(screen.getByRole('dialog', { name: 'Raum buchen' })).toHaveClass('forced-colors:border');
+  });
+});

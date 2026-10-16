@@ -55,6 +55,9 @@ export function Dialog({
                     // Lange Namen ohne Leerzeichen („Stockwerk „…“ löschen?“) brechen um, statt
                     // seitlich abgeschnitten zu werden (`wrap-anywhere` erbt jeder Text darin).
                     'pointer-events-auto max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto overscroll-contain rounded-sheet bg-surface p-5 text-ink shadow-float outline-none wrap-anywhere',
+                    // Im Kontrastmodus ohne Schatten: der Rahmen trennt den Dialog vom Sheet oder
+                    // der Seite darunter (Bug INT-71)
+                    'forced-colors:border',
                     className,
                   )}
                   initial={hidden}

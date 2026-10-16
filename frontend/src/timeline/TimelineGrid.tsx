@@ -398,6 +398,10 @@ export function TimelineGrid({ model, label, rowKind, onSelectSlot }: TimelineGr
                       // der Fokusrahmen ganz zu sehen ist
                       'relative z-10 min-h-11 focus-visible:z-30',
                       'before:absolute before:inset-x-0 before:inset-y-1.5 before:rounded-block before:border before:border-dashed before:border-transparent',
+                      // Im Kontrastmodus färbt der Browser auch durchsichtige Rahmen ein: jede
+                      // Viertelstunde trug dann eine gestrichelte Linie quer über Blöcke und
+                      // Beschriftung (Bug INT-71). Den Fokus zeigt dort der Fokusrahmen der Zelle.
+                      'forced-colors:before:hidden',
                       // Frei: unter dem Mauszeiger und mit Fokus wie „Deine Auswahl“ auf den
                       // Zeichenflächen, gestrichelt in MCI-Blau
                       free

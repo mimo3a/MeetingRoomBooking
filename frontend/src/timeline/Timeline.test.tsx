@@ -161,6 +161,16 @@ describe('Timeline als Raster', () => {
     expect(block.firstElementChild).toHaveClass('sticky', 'left-(--head)');
   });
 
+  it('zeichnet im Kontrastmodus keine Strichellinien über die Viertelstunden', () => {
+    renderTimeline();
+
+    // Der durchsichtige gestrichelte Rahmen jeder Zelle wurde im Kontrastmodus sichtbar und lag
+    // über Blöcken und Beschriftung (Rauchtest; im Browser prüft es e2e/forced-colors.spec.ts)
+    for (const cell of within(rowOf('I-1.04 Meeting')).getAllByRole('gridcell')) {
+      expect(cell).toHaveClass('forced-colors:before:hidden');
+    }
+  });
+
   it('zeichnet die Jetzt-Linie und erklärt alles in einer Legende', () => {
     renderTimeline();
 

@@ -80,6 +80,9 @@ export function Sheet({
                 <motion.div
                   className={cn(
                     'pointer-events-auto flex max-h-[min(90dvh,48rem)] w-full flex-col bg-surface text-ink shadow-float outline-none',
+                    // Im Kontrastmodus (forced-colors) fällt der Schatten weg und die Fläche hat die
+                    // Farbe der Seite: ohne Rahmen war das Sheet nicht von ihr zu trennen (Bug INT-71)
+                    'forced-colors:border',
                     'rounded-t-sheet pb-[var(--safe-bottom)] md:max-w-md md:rounded-sheet md:pb-0',
                     className,
                   )}
