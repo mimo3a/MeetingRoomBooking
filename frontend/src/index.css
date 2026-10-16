@@ -435,6 +435,17 @@
 }
 
 /*
+ * Hinweise (Sonner): Alt+T fokussiert die Liste der Toasts. Die Liste selbst ist nur ein flacher
+ * Streifen, die Toasts liegen absolut darüber; den Fokusrahmen bekommen deshalb die Toasts. Sonner
+ * setzt `outline: 0` in Regeln ohne Layer, darum steht diese Regel ebenfalls außerhalb von @layer
+ * (Bug INT-70).
+ */
+[data-sonner-toaster]:focus-visible [data-sonner-toast] {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/*
  * Reduzierte Bewegung. Muss außerhalb von @layer und am Dateiende bleiben: Regeln ohne Layer
  * schlagen jede Utility, in @layer base würden die Utilities gewinnen.
  * Weniger Bewegung heißt nicht keine Rückmeldung: der Farbwechsel beim Drücken bleibt, die

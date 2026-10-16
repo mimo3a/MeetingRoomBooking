@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { signIn } from './support/auth';
+import { apiToken, authHeaders, signIn } from './support/auth';
 import { pinClockToNextWeekday } from './support/clock';
 import { expectFocusVisible, focusedName } from './support/focus';
 import { bookingRoom, seedRoom, seedUsers } from './support/seed';
@@ -158,6 +158,83 @@ test.describe('Bedienung ohne Maus', () => {
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
     await expect(row).toBeFocused();
+  });
+});
+
+test.describe('Tags ohne Maus', () => {
+  // Eindeutig je Lauf; ohne Leerzeichen sortiert er hinter „Beamer“ und vor „Videokonferenz“
+  const name = `E2E${Date.now().toString(36)}Flipchart`;
+  const renamed = `${name}Mobil`;
+
+  test.afterAll(async ({ request }) => {
+    // Bricht der Test vor dem Löschen ab, räumt die API auf
+    const token = await apiToken(request, seedUsers.admin);
+    const response = await request.get('/api/v1/tags', { headers: authHeaders(token) });
+    const tags = (await response.json()) as { id: number; name: string }[];
+    for (const tag of tags.filter((entry) => entry.name === name || entry.name === renamed)) {
+      await request.delete(`/api/v1/admin/tags/${tag.id}`, { headers: authHeaders(token) });
+    }
+  });
+
+  test('anlegen, umbenennen, löschen; der Hinweis danach fängt den Fokus nicht', async ({
+    page,
+  }) => {
+    await signIn(page, seedUsers.admin);
+    await page.goto('/verwaltung/tags');
+    const input = page.getByLabel('Neuer Tag', { exact: true });
+    await tabUntil(page, isFocused(input));
+    await page.keyboard.type(name);
+    await page.keyboard.press('Enter');
+    await expect(page.getByText(`Tag „${name}“ angelegt`)).toBeVisible();
+    await expect(input).toBeFocused();
+
+    // Tab bis ans Ende der Seite, solange der Hinweis steht: Er liegt nicht in der Tab-Reihenfolge.
+    // Vorher lief Tab zwischen letzter Schaltfläche und Hinweis im Kreis (Bug INT-70)
+    const toasts = page.locator('[data-sonner-toast]');
+    await page.getByRole('main').getByRole('button').last().focus();
+    await expect(toasts).not.toHaveCount(0);
+    for (let step = 0; step < 4; step++) {
+      await page.keyboard.press('Tab');
+      const inToaster = await page.evaluate(
+        () => document.activeElement?.closest('[data-sonner-toaster]') !== null,
+      );
+      expect(
+        inToaster,
+        `Tab ${step + 1} nach der letzten Schaltfläche: ${await focusedName(page)}`,
+      ).toBe(false);
+    }
+    // Der Hinweis stand die ganze Zeit (4 s), sonst bewiese die Schleife nichts
+    await expect(toasts).not.toHaveCount(0);
+
+    // Umbenennen: Enter öffnet das Feld, Enter speichert, der Fokus steht wieder auf „Umbenennen“
+    const renameButton = page.getByRole('button', { name: `${name} umbenennen` });
+    await renameButton.focus();
+    await page.keyboard.press('Enter');
+    const field = page.getByRole('textbox', { name: `Neuer Name für „${name}“` });
+    await expect(field).toBeFocused();
+    await page.keyboard.press('End');
+    await page.keyboard.type('Mobil');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: `${renamed} umbenennen` })).toBeFocused();
+
+    // Löschen: Rückfrage mit Fokus auf „Behalten“, Escape zurück, dann Tab auf „Löschen“
+    await page.keyboard.press('Tab');
+    const remove = page.getByRole('button', { name: `${renamed} löschen` });
+    await expect(remove).toBeFocused();
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('alertdialog', { name: `Tag „${renamed}“ löschen?` });
+    await expect(dialog.getByRole('button', { name: 'Behalten' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(remove).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(dialog.getByRole('button', { name: 'Behalten' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(dialog.getByRole('button', { name: 'Löschen', exact: true })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText(renamed, { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 2, name: 'Alle Tags' })).toBeFocused();
   });
 });
 
