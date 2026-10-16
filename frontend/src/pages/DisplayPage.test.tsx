@@ -17,6 +17,7 @@ import {
   type FakeApiOverrides,
 } from '@/test/fakeApi';
 import { viennaTime } from '@/lib/zone';
+import { wholeText } from '@/test/text';
 
 type FetchMock = Mock<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>;
 
@@ -117,7 +118,7 @@ describe('DisplayPage', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'I-1.04 Meeting' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('MCI I, 1. Obergeschoss')).toBeInTheDocument();
+    expect(screen.getByText(wholeText('MCI I, 1. Obergeschoss'))).toBeInTheDocument();
     const status = await statusBlock();
     expect(status).toHaveTextContent('Frei');
     expect(status).toHaveTextContent('bis 13:00');

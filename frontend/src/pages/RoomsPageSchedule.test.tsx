@@ -5,6 +5,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { RoomsPage } from '@/pages/RoomsPage';
 import { installFakeApi, json } from '@/test/fakeApi';
 import { viennaTime } from '@/lib/zone';
+import { wholeText } from '@/test/text';
 
 // Belegung der Raumliste (INT-23). Die Tests der Liste selbst stehen in RoomsPage.test.tsx.
 
@@ -250,7 +251,7 @@ describe('RoomsPage, Belegung', () => {
 
     const dialog = within(await screen.findByRole('dialog', { name: 'Raum buchen' }));
     expect(dialog.getByText('I-2.01 Konferenz')).toBeInTheDocument();
-    expect(dialog.getByText(', MCI I')).toBeInTheDocument();
+    expect(dialog.getByText(wholeText(', MCI I'))).toBeInTheDocument();
     expect(dialog.getByText('Mittwoch, 14. Oktober')).toBeInTheDocument();
     expect(dialog.getByLabelText('Von')).toHaveValue('15:00');
     expect(dialog.getByLabelText('Bis')).toHaveValue('16:00');

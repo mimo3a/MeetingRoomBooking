@@ -22,6 +22,7 @@ import {
   type FakeApiOverrides,
 } from '@/test/fakeApi';
 import { viennaTime } from '@/lib/zone';
+import { wholeText } from '@/test/text';
 
 /** Wo der Router gerade steht, und „Zurück“ wie im Browser. */
 function RouterProbe() {
@@ -97,7 +98,7 @@ describe('RoomDetailPage', () => {
       await screen.findByRole('heading', { level: 1, name: 'I-1.04 Meeting' }),
     ).toBeInTheDocument();
     expect(
-      await screen.findByText('MCI I, 1. Obergeschoss, Universitätsstraße 15'),
+      await screen.findByText(wholeText('MCI I, 1. Obergeschoss, Universitätsstraße 15')),
     ).toBeInTheDocument();
     // Status groß: Zeichen, Wort und Zeit aus der Belegung von heute (frei bis zur eigenen Buchung)
     const status = (await screen.findByText('bis 13:00')).closest<HTMLElement>('[role="status"]')!;
@@ -206,7 +207,7 @@ describe('RoomDetailPage', () => {
     await actor.click(bookNow);
     const dialog = within(await screen.findByRole('dialog', { name: 'Raum buchen' }));
     expect(dialog.getByText('I-1.04 Meeting')).toBeInTheDocument();
-    expect(dialog.getByText(', MCI I')).toBeInTheDocument();
+    expect(dialog.getByText(wholeText(', MCI I'))).toBeInTheDocument();
     expect(dialog.getByLabelText('Von')).toHaveValue('10:45');
     expect(dialog.getByLabelText('Bis')).toHaveValue('11:45');
     expect(dialog.getByLabelText('Bis')).toHaveAccessibleDescription('Frei bis 13:00');

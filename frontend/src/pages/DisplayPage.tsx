@@ -7,6 +7,7 @@ import { fetchDisplayRoom } from '@/api/display';
 import { Brand, BrandLine } from '@/components/Brand';
 import { Clock } from '@/components/Clock';
 import { useOwnDocumentTitle } from '@/components/documentTitle';
+import { JoinedValues } from '@/components/JoinedValues';
 import type { DayTrackBlockKind } from '@/components/ui/DayTrack';
 import { DayTrack } from '@/components/ui/DayTrack';
 import { dayTrackKindClass } from '@/components/ui/dayTrackKinds';
@@ -339,7 +340,7 @@ export function DisplayPage() {
             {/* Lange Namen ohne Leerzeichen brechen um, statt seitlich hinauszuragen */}
             <div className="flex min-w-0 flex-col gap-[1.5vmin] wrap-anywhere">
               <p className={cn('line-clamp-2 font-medium', scale.meta)}>
-                {[data.buildingName, data.floorName].filter(Boolean).join(', ')}
+                <JoinedValues values={[data.buildingName, data.floorName]} />
               </p>
               {/* Im Kontrastmodus hinterlegt der Browser Text deckend; bei Zeilenhöhe 1 lägen die
                   Hinterlegungen übereinander */}

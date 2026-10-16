@@ -43,7 +43,8 @@ function MetaLine({ room }: { room: Room }) {
       {parts.map((part, index) => (
         <span key={part.text} className={cn(!part.phone && 'max-md:hidden')}>
           {index > 0 && ' · '}
-          {part.text}
+          {/* Isoliert: ein Stockwerk oder Tag in arabischer Schrift zöge sonst die Nachbarn mit */}
+          <bdi>{part.text}</bdi>
         </span>
       ))}
     </p>

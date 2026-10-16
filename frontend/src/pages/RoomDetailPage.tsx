@@ -8,6 +8,7 @@ import { AuthContext } from '@/auth/useAuth';
 import { fetchBuildings, fetchRoom } from '@/api/rooms';
 import { fetchRoomTimeline } from '@/api/timeline';
 import { useOwnDocumentTitle } from '@/components/documentTitle';
+import { JoinedValues } from '@/components/JoinedValues';
 import { PageTitle } from '@/components/PageTitle';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -221,13 +222,15 @@ export function RoomDetailPage() {
           heading={<RoomHeading name={data.name} />}
           showOnPhone
           back={back}
-          context={[
-            data.buildingName,
-            floorLabel(data.floorLevel, data.floorName),
-            building?.address,
-          ]
-            .filter(Boolean)
-            .join(', ')}
+          context={
+            <JoinedValues
+              values={[
+                data.buildingName,
+                floorLabel(data.floorLevel, data.floorName),
+                building?.address,
+              ]}
+            />
+          }
           aside={<RoomStatusNow status={data.status} state={state} now={now} />}
         />
         {room.isError && (

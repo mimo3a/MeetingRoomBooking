@@ -65,9 +65,11 @@ function BookingForm({ draft }: { draft: BookingDraft }) {
       <dl className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5">
         <dt className="text-meta text-ink-2">Raum</dt>
         <dd className="min-w-0 font-semibold wrap-anywhere">
-          {draft.roomName}
+          <bdi>{draft.roomName}</bdi>
           {draft.buildingName && (
-            <span className="font-normal text-ink-2">, {draft.buildingName}</span>
+            <span className="font-normal text-ink-2">
+              , <bdi>{draft.buildingName}</bdi>
+            </span>
           )}
         </dd>
         <dt className="text-meta text-ink-2">Tag</dt>

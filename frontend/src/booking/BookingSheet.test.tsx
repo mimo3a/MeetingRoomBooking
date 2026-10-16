@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BookingSheet, type BookingDraft } from '@/booking/BookingSheet';
 import { viennaTime } from '@/lib/zone';
+import { wholeText } from '@/test/text';
 
 function at(hours: number, minutes = 0): Date {
   return viennaTime(2026, 10, 14, hours, minutes);
@@ -27,7 +28,7 @@ describe('BookingSheet', () => {
     const { dialog } = renderSheet();
 
     expect(dialog.getByText('I-1.04 Meeting')).toBeInTheDocument();
-    expect(dialog.getByText(', MCI I')).toBeInTheDocument();
+    expect(dialog.getByText(wholeText(', MCI I'))).toBeInTheDocument();
     expect(dialog.getByText('Mittwoch, 14. Oktober')).toBeInTheDocument();
     expect(dialog.getByLabelText('Von')).toHaveValue('10:45');
     expect(dialog.getByLabelText('Von')).toHaveAttribute('step', '900');
