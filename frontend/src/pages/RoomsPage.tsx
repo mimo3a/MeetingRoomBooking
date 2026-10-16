@@ -8,6 +8,7 @@ import { PageTitle, Today } from '@/components/PageTitle';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Sheet } from '@/components/ui/Sheet';
+import { SelectField } from '@/components/ui/SelectField';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ToggleButton } from '@/components/ui/ToggleButton';
 import { cn } from '@/lib/cn';
@@ -93,6 +94,7 @@ export function RoomsPage() {
   const view = viewOf(searchParams);
   // Filterspalte erst ab 1024 px; am Tablet wie am Handy „Filter“ mit Sheet (eine Spalte)
   const isDesktop = useMediaQuery('(min-width: 1024px)');
+  const isPhone = !useMediaQuery('(min-width: 768px)');
   const [sheetOpen, setSheetOpen] = useState(false);
 
   const now = useMinuteClock();
@@ -267,6 +269,7 @@ export function RoomsPage() {
       buildings={buildings.data ?? []}
       tags={tags.data ?? []}
       firstFieldRef={firstFilterField}
+      shownBuildingId={view === 'schedule' ? scheduleBuilding?.id : undefined}
     />
   );
   const resetButton = activeCount > 0 && (
@@ -353,24 +356,51 @@ export function RoomsPage() {
             </div>
             {filterButton_}
           </div>
-          {view === 'schedule' && sortedBuildings.length > 1 && (
-            <div
-              role="group"
-              aria-label="Gebäude der Belegung"
-              className="mb-5 flex flex-wrap gap-2"
-            >
-              {sortedBuildings.map((building) => (
-                <ToggleButton
-                  key={building.id}
-                  wrap
-                  pressed={building.id === scheduleBuilding?.id}
-                  onClick={() => setFilters((current) => ({ ...current, buildingId: building.id }))}
+          {/* Gebäude der Belegung: ab 768 px als Umschalter mit sichtbarer Beschriftung, am Handy
+              als Auswahl (viele oder lange Namen füllten dort sonst den ersten Bildschirm) */}
+          {view === 'schedule' &&
+            sortedBuildings.length > 1 &&
+            (isPhone ? (
+              <SelectField
+                className="mb-5"
+                label="Gebäude"
+                value={scheduleBuilding?.id ?? ''}
+                onChange={(event) => {
+                  const buildingId = Number(event.target.value);
+                  setFilters((current) => ({ ...current, buildingId }));
+                }}
+              >
+                {sortedBuildings.map((building) => (
+                  <option key={building.id} value={building.id}>
+                    {building.name}
+                  </option>
+                ))}
+              </SelectField>
+            ) : (
+              <div className="mb-5 flex items-start gap-3">
+                <span aria-hidden="true" className="mt-3 text-sm font-medium text-ink">
+                  Gebäude
+                </span>
+                <div
+                  role="group"
+                  aria-label="Gebäude der Belegung"
+                  className="flex flex-wrap gap-2"
                 >
-                  {building.name}
-                </ToggleButton>
-              ))}
-            </div>
-          )}
+                  {sortedBuildings.map((building) => (
+                    <ToggleButton
+                      key={building.id}
+                      wrap
+                      pressed={building.id === scheduleBuilding?.id}
+                      onClick={() =>
+                        setFilters((current) => ({ ...current, buildingId: building.id }))
+                      }
+                    >
+                      {building.name}
+                    </ToggleButton>
+                  ))}
+                </div>
+              </div>
+            ))}
 
           {view === 'schedule' && (
             <>

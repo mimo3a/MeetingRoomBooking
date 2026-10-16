@@ -20,12 +20,18 @@ export function RoomFilterForm({
   buildings,
   tags,
   firstFieldRef,
+  shownBuildingId,
 }: {
   filters: RoomFilters;
   onChange: (update: (current: RoomFilters) => RoomFilters) => void;
   buildings: Building[];
   tags: Tag[];
   firstFieldRef?: Ref<HTMLSelectElement>;
+  /**
+   * Die Belegung zeigt immer genau ein Gebäude: dann steht es hier, ohne „Alle Gebäude“. Sonst
+   * stünde im Filter „Alle Gebäude“, während darüber ein Gebäude gewählt ist.
+   */
+  shownBuildingId?: number;
 }) {
   const window = timeWindow(filters);
   const windowError =
@@ -45,13 +51,13 @@ export function RoomFilterForm({
       <SelectField
         ref={firstFieldRef}
         label="Gebäude"
-        value={filters.buildingId ?? ''}
+        value={shownBuildingId ?? filters.buildingId ?? ''}
         onChange={(event) => {
           const buildingId = event.target.value ? Number(event.target.value) : null;
           onChange((current) => ({ ...current, buildingId }));
         }}
       >
-        <option value="">Alle Gebäude</option>
+        {shownBuildingId === undefined && <option value="">Alle Gebäude</option>}
         {buildings.map((building) => (
           <option key={building.id} value={building.id}>
             {building.name}

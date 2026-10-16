@@ -111,6 +111,42 @@ describe('RoomsPage, Belegung', () => {
     expect(screen.getByRole('combobox', { name: 'Gebäude' })).toHaveValue('4');
   });
 
+  it('zeigt im Filter das Gebäude der Belegung, nicht „Alle Gebäude“', async () => {
+    renderAt('/?ansicht=belegung');
+
+    await screen.findByRole('grid', { name: 'Zeitplan MCI I, Mittwoch, 14. Oktober' });
+    // Vorher stand im Filter „Alle Gebäude“, während darüber „MCI I“ gewählt war
+    const select = screen.getByRole('combobox', { name: 'Gebäude' });
+    expect(select).toHaveValue('1');
+    expect(within(select).queryByRole('option', { name: 'Alle Gebäude' })).not.toBeInTheDocument();
+
+    fireEvent.change(select, { target: { value: '4' } });
+    expect(
+      await screen.findByRole('grid', { name: 'Zeitplan MCI IV, Mittwoch, 14. Oktober' }),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('group', { name: 'Gebäude der Belegung' })).getByRole('button', {
+        name: 'MCI IV',
+      }),
+    ).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('wählt das Gebäude am Handy aus einer Auswahl statt aus Umschaltern', async () => {
+    setViewport(false);
+    renderAt('/?ansicht=belegung');
+
+    await screen.findByRole('grid', { name: 'Zeitplan MCI I, Mittwoch, 14. Oktober' });
+    expect(screen.queryByRole('group', { name: 'Gebäude der Belegung' })).not.toBeInTheDocument();
+    const select = screen.getByRole('combobox', { name: 'Gebäude' });
+    expect(select).toHaveValue('1');
+
+    fireEvent.change(select, { target: { value: '4' } });
+    expect(screen.getByTestId('search')).toHaveTextContent('?gebaeude=4&ansicht=belegung');
+    expect(
+      await screen.findByRole('grid', { name: 'Zeitplan MCI IV, Mittwoch, 14. Oktober' }),
+    ).toBeInTheDocument();
+  });
+
   it('behält die Liste, wenn Gebäude oder Filter wechseln', async () => {
     // Wer die Liste gewählt hat (Screenreader, kleiner Bildschirm), bekommt nicht wieder das Raster
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
