@@ -59,6 +59,16 @@ describe('RoomsPage', () => {
     vi.unstubAllGlobals();
   });
 
+  it('nennt ein Stockwerk ohne Namen nach seiner Ebene, ohne leere Überschrift und hängendes Komma', async () => {
+    renderAt('/');
+
+    await expandAll();
+    // IV-0.01 liegt in einem Stockwerk ohne Namen (`floorName: null`, wie das Backend es liefert)
+    const card = await screen.findByRole('article', { name: 'IV-0.01 Altbau Salon' });
+    expect(within(card).getByText('MCI IV, Erdgeschoss')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Erdgeschoss 1 Raum' })).toBeInTheDocument();
+  });
+
   it('zeigt Raumkarten mit Lage, Sitzplätzen, Gehzeit, Tags und Status als Text', async () => {
     renderAt('/');
 

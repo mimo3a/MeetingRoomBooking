@@ -88,7 +88,8 @@ export const rooms: RoomDetails[] = [
     buildingName: 'MCI IV',
     floorId: 400,
     floorLevel: 0,
-    floorName: 'Erdgeschoss',
+    // Stockwerk ohne Namen: das Backend liefert dann `null` (FloorService.blankToNull)
+    floorName: null,
     seats: 10,
     accessible: false,
     walkMinutes: 9,

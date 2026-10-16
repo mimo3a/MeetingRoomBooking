@@ -102,6 +102,15 @@ describe('DisplayPage', () => {
     tokenStore.clear();
   });
 
+  it('nennt bei einem Stockwerk ohne Namen nur das Gebäude, ohne hängendes Komma', async () => {
+    renderDisplay('/display/41');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'IV-0.01 Altbau Salon' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('MCI IV', { exact: true })).toBeInTheDocument();
+  });
+
   it('zeigt einen freien Raum groß mit Zeit, nächster Buchung und dem Tag', async () => {
     renderDisplay('/display/11');
 

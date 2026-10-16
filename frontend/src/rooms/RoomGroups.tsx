@@ -4,7 +4,7 @@ import type { Room } from '@/api/rooms';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
 import { RoomCard } from '@/rooms/RoomCard';
-import { roomCountLabel } from '@/rooms/roomFacts';
+import { floorLabel, roomCountLabel } from '@/rooms/roomFacts';
 
 interface FloorGroup {
   id: number;
@@ -41,7 +41,12 @@ function groupRooms(rooms: Room[]): BuildingGroup[] {
     }
     let floor = building.floors.find((candidate) => candidate.id === room.floorId);
     if (!floor) {
-      floor = { id: room.floorId, name: room.floorName, level: room.floorLevel, rooms: [] };
+      floor = {
+        id: room.floorId,
+        name: floorLabel(room.floorLevel, room.floorName),
+        level: room.floorLevel,
+        rooms: [],
+      };
       building.floors.push(floor);
     }
     floor.rooms.push(room);

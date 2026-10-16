@@ -48,6 +48,17 @@ export function orientationLabel(orientation: Orientation | null | undefined): s
   return orientation ? `nach ${orientationWord[orientation]}` : 'Keine Angabe';
 }
 
+/**
+ * Name eines Stockwerks: der eingetragene, sonst aus der Ebene („Erdgeschoss“, „2. Obergeschoss“,
+ * „1. Untergeschoss“). Der Name ist im Backend optional und kommt dann als `null` (Bug INT-83).
+ */
+export function floorLabel(level: number, name: string | null | undefined): string {
+  const trimmed = name?.trim();
+  if (trimmed) return trimmed;
+  if (level === 0) return 'Erdgeschoss';
+  return level > 0 ? `${level}. Obergeschoss` : `${-level}. Untergeschoss`;
+}
+
 /** „1 Raum“, „3 Räume“: in Raumliste, Belegung und Verwaltung dieselben Wörter. */
 export function roomCountLabel(count: number): string {
   return count === 1 ? '1 Raum' : `${count} Räume`;

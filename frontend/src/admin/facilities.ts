@@ -8,6 +8,7 @@ import type {
   Orientation,
 } from '@/api/admin';
 import { adminRoomsKey, roomsKey, tagsKey } from '@/admin/tags';
+import { floorLabel } from '@/rooms/roomFacts';
 
 /** Gebäude der Verwaltung (auch deaktivierte, mit Stockwerken). */
 export const adminBuildingsKey = ['admin', 'buildings'] as const;
@@ -74,12 +75,9 @@ function upsert<T extends { id: number }>(list: readonly T[], item: T): T[] {
     : [...list, item];
 }
 
-/** Name eines Stockwerks: der eingetragene, sonst aus der Ebene („Erdgeschoss“, „2. Obergeschoss“). */
+/** Name eines Stockwerks: der eingetragene, sonst aus der Ebene (wie in der Raumliste). */
 export function floorTitle(floor: Pick<AdminFloor, 'level' | 'name'>): string {
-  const name = floor.name?.trim();
-  if (name) return name;
-  if (floor.level === 0) return 'Erdgeschoss';
-  return floor.level > 0 ? `${floor.level}. Obergeschoss` : `${-floor.level}. Untergeschoss`;
+  return floorLabel(floor.level, floor.name);
 }
 
 /** „Ebene 2“, für Screenreader und Angaben; „Ebene -1“ für das erste Untergeschoss. */

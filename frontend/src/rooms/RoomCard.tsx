@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import type { Room } from '@/api/rooms';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import { walkShortLabel } from '@/rooms/roomFacts';
+import { floorLabel, walkShortLabel } from '@/rooms/roomFacts';
 import type { RoomsListState } from '@/rooms/roomFilters';
 import { availabilityText } from '@/rooms/roomTime';
 
@@ -34,7 +34,7 @@ export function RoomCard({ room }: { room: Room }) {
             </Link>
           </h4>
           <p className="text-sm text-ink-2">
-            {room.buildingName}, {room.floorName}
+            {room.buildingName}, {floorLabel(room.floorLevel, room.floorName)}
           </p>
         </div>
         <StatusBadge status={room.status} className="shrink-0" />

@@ -19,7 +19,8 @@ export interface DisplayRoom {
   roomId: number;
   roomName: string;
   buildingName: string;
-  floorName: string;
+  /** Ohne Namen `null`; die Ebene liefert die Türanzeige nicht, dann steht nur das Gebäude da. */
+  floorName: string | null;
   /** Status jetzt, gerechnet wie in der Raumsuche. */
   status: RoomStatus;
   /** Laufende Buchung (reserviert oder belegt); `null`, wenn der Raum frei ist. */

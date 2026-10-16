@@ -17,6 +17,7 @@ import { useMinuteClock } from '@/lib/useMinuteClock';
 import { isoDate } from '@/lib/zone';
 import { weekHours } from '@/rooms/openingHours';
 import { RoomBookPanel } from '@/rooms/RoomBookPanel';
+import { floorLabel } from '@/rooms/roomFacts';
 import { RoomFactList, RoomInfo } from '@/rooms/RoomInfo';
 import { cameFromRoomsList, roomsListPath } from '@/rooms/roomFilters';
 import { RoomStatusNow } from '@/rooms/RoomStatusNow';
@@ -220,7 +221,11 @@ export function RoomDetailPage() {
           heading={<RoomHeading name={data.name} />}
           showOnPhone
           back={back}
-          context={[data.buildingName, data.floorName, building?.address]
+          context={[
+            data.buildingName,
+            floorLabel(data.floorLevel, data.floorName),
+            building?.address,
+          ]
             .filter(Boolean)
             .join(', ')}
           aside={<RoomStatusNow status={data.status} state={state} now={now} />}

@@ -345,7 +345,7 @@ export function DisplayPage() {
             {/* Lange Namen ohne Leerzeichen brechen um, statt seitlich hinauszuragen */}
             <div className="flex min-w-0 flex-col gap-[1.5vmin] wrap-anywhere">
               <p className={cn('line-clamp-2 font-medium', scale.meta)}>
-                {data.buildingName}, {data.floorName}
+                {[data.buildingName, data.floorName].filter(Boolean).join(', ')}
               </p>
               {/* Im Kontrastmodus hinterlegt der Browser Text deckend; bei Zeilenhöhe 1 lägen die
                   Hinterlegungen übereinander */}

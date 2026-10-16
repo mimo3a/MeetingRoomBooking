@@ -43,7 +43,8 @@ export interface Room {
   buildingName: string;
   floorId: number;
   floorLevel: number;
-  floorName: string;
+  /** Optional im Backend: ohne Namen `null`, angezeigt wird dann `floorLabel` aus der Ebene. */
+  floorName: string | null;
   seats: number;
   accessible: boolean;
   walkMinutes: number;
