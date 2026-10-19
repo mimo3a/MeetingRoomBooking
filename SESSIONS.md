@@ -812,7 +812,7 @@ und Installation als PWA in einem echten Browser.
 - Wofür: Umbau der Limit-Prüfung, Tests, Doku.
 - Selbst geprüft/angepasst: Regel von Josef präzisiert.
 
-**Getestet:** `./mvnw verify` grün (83 Tests). Nicht getestet: Docker-Stack/Swagger mit dem neuen Stand (Backend-Container muss neu gebaut werden).
+**Getestet:** `./mvnw verify` grün (83 Tests). Danach von Josef manuell im Docker-Stack per Swagger-UI (Stand bebe69d, Demo-Daten): laut Josef alle Fälle erfolgreich, inkl. Limit pro Zeitpunkt, Doppelbuchung, Netzwerk-Regel und Student-Flag (Liste in TASKS.md bei INT-24). Parallele Zugriffe nur über die Race-Tests.
 
 **Nächste Schritte:**
-- `docker compose up --build backend`, Limit per Swagger nachprüfen; committen, pushen, PR anlegen.
+- Pushen, PR anlegen; Annahmen (Statuscodes, Raster nur Beginn, Zählung gleichzeitiger Buchungen) im Review klären.
