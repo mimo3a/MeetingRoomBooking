@@ -27,4 +27,16 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
             @Param("rangeStart") Instant rangeStart, @Param("rangeEnd") Instant rangeEnd,
             @Param("visible") Collection<BookingStatus> visible, @Param("reserved") BookingStatus reserved,
             @Param("now") Instant now);
+
+    /**
+     * Aktive Buchungen einer Person für das parallele Limit: CHECKED_IN bis zum Ende und RESERVED, solange
+     * die Check-in-Frist läuft (abgelaufene Reservierungen gelten wie in der Statusberechnung als frei).
+     */
+    @Query("""
+            select count(b) from Booking b
+            where b.user.id = :userId
+              and ((b.status = :checkedIn and b.end > :now) or (b.status = :reserved and b.checkinDeadline > :now))
+            """)
+    long countActiveByUser(@Param("userId") Long userId, @Param("now") Instant now,
+            @Param("reserved") BookingStatus reserved, @Param("checkedIn") BookingStatus checkedIn);
 }

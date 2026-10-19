@@ -284,12 +284,25 @@ Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprin
 ## 05 Buchungslogik
 
 ### INT-24 · Backend: Buchung anlegen mit Regelprüfung, Limits und Doppelbuchungsschutz
-Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 3
-- (noch keine Notizen)
+Status: 🟡 In Arbeit · Zuständig: Josef · Branch: wj5336/int-24-backend-buchung-anlegen-mit-regelprüfung-limits-und-doppelbuchungsschutz · Backend · Must · Sprint 3
+- Erledigt (19.10.): `POST /api/v1/bookings` (`BookingController`) mit `CreateBookingRequest` {`roomId`, `start`, `end`, `networkBuildingId`} → 201 + `BookingResponse` (`id`, `roomId`, `roomName`, `start`, `end`, `status` RESERVED, `checkinDeadline`). Logik in `BookingService.create`.
+- Erledigt: Prüfungen im Service: Ende > Beginn, Beginn auf 15-Minuten-Raster (volle Viertelstunde, keine Sekunden), Dauer ≤ `max-duration-minutes`, Beginn ≤ jetzt + `max-advance-days`, Raum aktiv in aktivem Gebäude, Student nur bei `student_bookable` (Rolle aus der DB, nicht aus dem Token), Mindestvorlauf laut Netzwerk-Regel, Öffnungszeiten (Raum-Eintrag überschreibt Gebäude, Buchung muss am selben Tag in einem Intervall liegen, kein Eintrag = geschlossen).
+- Erledigt: Netzwerk-Regel (Vorgabe Josef, 19.10.): Im Pop-up wählt man das Gebäude, in dessen Netz man ist; das Frontend schickt es als `networkBuildingId`. Liegt der Raum in genau diesem Gebäude, gilt die Gehzeit (`walk_minutes`) als Vorlauf; sonst (anderes Gebäude oder leer) `min-lead-minutes-remote`. Spontanbuchung geht damit nur im eigenen Gebäude.
+- Erledigt: Paralleles Limit: `UserRepository.findByIdForUpdate` (`@Lock(PESSIMISTIC_WRITE)`, `SELECT … FOR UPDATE`) zu Beginn der Transaktion, dann `BookingRepository.countActiveByUser` (CHECKED_IN bis Ende, RESERVED solange die Frist läuft; abgelaufene Reservierungen zählen wie in der Statusberechnung nicht).
+- Erledigt: Doppelbuchung: `saveAndFlush` fängt `DataIntegrityViolationException` mit Constraint `ex_booking_no_overlap` ab → `BookingConflictException` → 409 Problem Details mit `code: ROOM_TAKEN` (`BookingExceptionHandler`). Limit → 409 mit `code: LIMIT_REACHED`. Andere Integritätsfehler gehen weiter an `ApiExceptionHandler`.
+- Erledigt: `checkin_deadline = start + checkin-window-minutes`; Event `BookingCreated` (`bookingId`, `roomId`, `userId`, `start`, `end`, `checkinDeadline`) per `ApplicationEventPublisher`, innerhalb der Transaktion.
+- Erledigt: `config/ClockConfig` stellt einen `Clock`-Bean bereit (UTC); `BookingService` nutzt ihn, Tests setzen damit eine feste Uhrzeit.
+- Getestet (19.10.): `BookingIntegrationTest` (13 Tests, Testcontainers, feste Uhr Montag 08:00 Wien): Happy Path inkl. DB-Zeile und Event; jede Regel einzeln (inaktiver Raum/Gebäude/unbekannt 404, Student-Flag, Öffnungszeiten inkl. Raum-Überschreibung und Samstag, Dauer 240 ok/255 nicht, Ende ≤ Beginn, Raster Minute und Sekunde, Vorlauf 30 Tage, Netzwerk-Regel mit eigenem/anderem/keinem Gebäude, Limit mit nicht zählenden Status, Überschneidung 409 und angrenzend ok, fehlende Felder 400, ohne Token 401); zwei Race-Tests mit 6 parallelen Threads gegen PostgreSQL (gleicher Raum → genau 1 Gewinner, 5× ROOM_TAKEN; gleiche Person in 6 Räumen → genau 2, 4× LIMIT_REACHED). Gegenprobe: ohne `FOR UPDATE` schlägt der Limit-Race-Test fehl (6 statt 2 Buchungen). `./mvnw verify` grün (81 Tests).
+- Nicht getestet: im laufenden Docker-Stack und per Swagger-UI.
+- Offen: PR anlegen, Review; Annahmen unten bestätigen lassen.
+- Achtung: Annahmen der KI, **im Review bestätigen** (Fragen dazu blieben in der Sitzung offen): (1) Zeitregeln → 400 mit `errors` (Feld `start` bzw. `end`), Raum inaktiv/für Students gesperrt → 404 wie `GET /rooms/{id}`, Limit und Doppelbuchung → 409 mit `code`; (2) Raster nur für den **Beginn** (wie in der Story), das Ende ist frei; (3) Admins unterliegen denselben Limits; (4) kein `Location`-Header, weil es `GET /bookings/{id}` erst mit INT-26 gibt; (5) deaktiviertes Konto mit gültigem Token → 401.
+- Achtung: Mit Raster und Vorlauf kann eine Spontanbuchung „jetzt“ erst zur nächsten Viertelstunde beginnen, die mindestens die Gehzeit entfernt ist. Das Frontend (INT-27) muss den Beginn entsprechend aufrunden.
+- Achtung: `BookingCreated` wird vor dem Commit publiziert; Listener für Push/Geräte (INT-33/37) sollten `@TransactionalEventListener(phase = AFTER_COMMIT)` verwenden.
+- KI: Claude Code (Opus 5.5): Implementierung, Tests, Gegenprobe ohne Sperre, Doku. Netzwerk-Regel von Josef vorgegeben.
 
 ### INT-25 · Backend: Alternativvorschläge bei Konflikt (Zeit, Raum, Größe)
 Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 3
-- (noch keine Notizen)
+- Achtung (Josef, 19.10.): Die 409-Antwort kommt aus `booking/BookingExceptionHandler` (`code: ROOM_TAKEN`, geworfen in `BookingService.create`); die Alternativen dort als zusätzliche Property ergänzen.
 
 ### INT-26 · Backend: Meine Buchungen, Stornieren, vorzeitiges Auschecken, Admin-Buchungsliste
 Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 3
@@ -305,7 +318,7 @@ Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprin
 
 ### INT-29 · Netzwerk-Regel als Pop-up-Simulation: Standortwahl und Mindestvorlauf
 Status: ⬜ Offen · Zuständig: – · Branch: – · Backend/Frontend · Must · Sprint 4
-- (noch keine Notizen)
+- Achtung (Josef, 19.10.): Die Prüfung im Backend gibt es seit INT-24 (`BookingService.checkLeadTime`). Das Pop-up muss nur das gewählte Gebäude als `networkBuildingId` in `POST /api/v1/bookings` mitschicken (leer = nicht im MCI-Netz). Gehzeit gilt nur, wenn der Raum in genau diesem Gebäude liegt.
 
 ## 06 Check-in, Status & Benachrichtigungen
 
