@@ -316,26 +316,67 @@ class BookingIntegrationTest {
                 .isEqualTo(HttpStatus.CREATED);
     }
 
+    private List<Room> extraRooms(int count) {
+        List<Room> result = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            result.add(rooms.save(new Room(floor, "1.%02d Raum".formatted(i), 4, AccessType.OPEN)));
+        }
+        return result;
+    }
+
+    /** Zwei Räume von 10 bis 11: ein dritter nur außerhalb dieses Zeitraums. */
+    @Test
+    void parallelLimitAppliesOnlyWithinOverlappingTime() {
+        Room third = extraRooms(1).get(0);
+        stored(room, uwe, at(MONDAY, 10, 0), Duration.ofHours(1), BookingStatus.RESERVED);
+        stored(staffRoom, uwe, at(MONDAY, 10, 0), Duration.ofHours(1), BookingStatus.RESERVED);
+        String token = tokenFor("uwe@test.local");
+
+        ResponseEntity<JsonNode> conflict = post(token, third, at(MONDAY, 10, 30), Duration.ofHours(1));
+        assertConflict(conflict, "LIMIT_REACHED");
+        assertThat(conflict.getBody().path("title").asText()).isEqualTo("Buchungslimit erreicht");
+        assertConflict(post(token, third, at(MONDAY, 9, 0), Duration.ofMinutes(75)), "LIMIT_REACHED");
+
+        // angrenzend davor und danach, und an einem anderen Tag
+        assertThat(post(token, third, at(MONDAY, 9, 0), Duration.ofHours(1)).getStatusCode())
+                .isEqualTo(HttpStatus.CREATED);
+        assertThat(post(token, third, at(MONDAY, 11, 0), Duration.ofHours(1)).getStatusCode())
+                .isEqualTo(HttpStatus.CREATED);
+        assertThat(post(token, third, at(MONDAY.plusDays(1), 10, 0), Duration.ofHours(1)).getStatusCode())
+                .isEqualTo(HttpStatus.CREATED);
+    }
+
+    /** Zählt, wie viele Buchungen gleichzeitig laufen, nicht wie viele den Zeitraum irgendwo berühren. */
+    @Test
+    void backToBackBookingsDoNotRunInParallel() {
+        List<Room> extra = extraRooms(2);
+        stored(room, uwe, at(MONDAY, 10, 0), Duration.ofMinutes(30), BookingStatus.RESERVED);
+        stored(staffRoom, uwe, at(MONDAY, 10, 30), Duration.ofMinutes(30), BookingStatus.RESERVED);
+        String token = tokenFor("uwe@test.local");
+
+        assertThat(post(token, extra.get(0), at(MONDAY, 10, 0), Duration.ofHours(1)).getStatusCode())
+                .isEqualTo(HttpStatus.CREATED);
+        assertConflict(post(token, extra.get(1), at(MONDAY, 10, 15), Duration.ofMinutes(30)), "LIMIT_REACHED");
+    }
+
     @Test
     void parallelLimitCountsOnlyActiveBookings() {
-        Booking future = stored(room, uwe, at(MONDAY, 12, 0), Duration.ofHours(1), BookingStatus.RESERVED);
+        List<Room> extra = extraRooms(4);
         Booking checkedIn = new Booking(staffRoom, uwe, NOW.minus(Duration.ofMinutes(15)),
-                NOW.plus(Duration.ofMinutes(45)), NOW.minus(Duration.ofMinutes(10)));
+                at(MONDAY, 10, 0), NOW.minus(Duration.ofMinutes(10)));
         checkedIn.checkIn(NOW.minus(Duration.ofMinutes(14)), CheckinSource.APP);
         bookings.save(checkedIn);
         // zählen nicht: Frist abgelaufen (Job noch nicht gelaufen), storniert, freigegeben, abgeschlossen
-        stored(room, uwe, NOW.minus(Duration.ofMinutes(30)), Duration.ofHours(1), BookingStatus.RESERVED);
-        stored(room, uwe, at(MONDAY, 13, 0), Duration.ofHours(1), BookingStatus.CANCELLED);
-        stored(room, uwe, at(MONDAY, 13, 0), Duration.ofHours(1), BookingStatus.RELEASED);
-        stored(room, uwe, at(MONDAY, 7, 0), Duration.ofMinutes(15), BookingStatus.COMPLETED);
+        stored(room, uwe, NOW.minus(Duration.ofMinutes(30)), Duration.ofHours(3), BookingStatus.RESERVED);
+        stored(extra.get(0), uwe, at(MONDAY, 9, 0), Duration.ofHours(1), BookingStatus.CANCELLED);
+        stored(extra.get(0), uwe, at(MONDAY, 9, 0), Duration.ofHours(1), BookingStatus.RELEASED);
+        stored(extra.get(1), uwe, at(MONDAY, 9, 0), Duration.ofHours(1), BookingStatus.COMPLETED);
         String token = tokenFor("uwe@test.local");
 
-        assertConflict(post(token, room, at(MONDAY, 15, 0), Duration.ofHours(1)), "LIMIT_REACHED");
-
-        future.setStatus(BookingStatus.CANCELLED);
-        bookings.save(future);
-        assertThat(post(token, room, at(MONDAY, 15, 0), Duration.ofHours(1)).getStatusCode())
+        assertThat(post(token, extra.get(2), at(MONDAY, 9, 0), Duration.ofHours(1)).getStatusCode())
                 .isEqualTo(HttpStatus.CREATED);
+        // jetzt laufen die eingecheckte und die neue Buchung gleichzeitig
+        assertConflict(post(token, extra.get(3), at(MONDAY, 9, 0), Duration.ofHours(1)), "LIMIT_REACHED");
     }
 
     @Test
@@ -389,9 +430,7 @@ class BookingIntegrationTest {
     @Test
     void parallelBookingsOfSameUserRespectLimit() throws Exception {
         List<Room> manyRooms = new ArrayList<>(List.of(room, staffRoom));
-        for (int i = 0; i < 4; i++) {
-            manyRooms.add(rooms.save(new Room(floor, "1.%02d Raum".formatted(i), 4, AccessType.OPEN)));
-        }
+        manyRooms.addAll(extraRooms(4));
 
         List<Object> results = race(manyRooms.stream().map(r -> (Attempt) () -> bookingService.create(uwe.getId(),
                 new CreateBookingRequest(r.getId(), at(MONDAY, 10, 0), at(MONDAY, 11, 0), null))).toList());

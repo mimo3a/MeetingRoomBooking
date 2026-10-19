@@ -786,3 +786,33 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - `git pull`, committen, pushen, PR anlegen; Annahmen (Statuscodes, Raster) im Review klären.
 - INT-25 hängt die Alternativen an die 409-Antwort, INT-27 baut den Buchungsdialog darauf auf.
+
+---
+
+## 2026-10-19 · Josef · INT-24 (Nacharbeit: paralleles Limit pro Zeitpunkt)
+
+**Dauer:** ca. 0,5 h · **Branch:** wj5336/int-24-backend-buchung-anlegen-mit-regelprüfung-limits-und-doppelbuchungsschutz · **Commits/PR:** Folge-Commit zu 6930856, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** `max-parallel-per-user` so umsetzen, wie es gemeint ist: höchstens 2 Buchungen gleichzeitig, nicht 2 künftige insgesamt.
+
+**Gemacht:**
+- `BookingRepository.findActiveSlotsOfUser` (nur überschneidende aktive Buchungen) statt `countActiveByUser`; neuer Record `booking/TimeSlot` mit `maxConcurrent`; Prüfung in `BookingService.create` umgestellt, Sperre `FOR UPDATE` unverändert.
+- `BookingIntegrationTest`: alter Limit-Test ersetzt durch drei Tests (Überschneidung vs. außerhalb, direkt hintereinander, nur aktive Status).
+- CLAUDE.md: Parameterbeschreibung und neue Entscheidung; TASKS.md bei INT-24.
+
+**Entscheidungen:**
+- Limit gilt pro Zeitpunkt, außerhalb des Zeitraums bestehender Buchungen darf weiter gebucht werden – Josef. In CLAUDE.md eingetragen: ja.
+- Gezählt wird die höchste Zahl **gleichzeitig** laufender Buchungen im Zeitraum; zwei Buchungen direkt hintereinander zählen damit nicht doppelt – Annahme der KI (folgt aus „parallel“), im Review bestätigen.
+
+**Probleme / Erkenntnisse:**
+- Der erste Stand zählte alle aktiven künftigen Buchungen; das hat Josef beim Testen per Swagger bemerkt.
+
+**KI-Einsatz:**
+- Wofür: Umbau der Limit-Prüfung, Tests, Doku.
+- Selbst geprüft/angepasst: Regel von Josef präzisiert.
+
+**Getestet:** `./mvnw verify` grün (83 Tests). Nicht getestet: Docker-Stack/Swagger mit dem neuen Stand (Backend-Container muss neu gebaut werden).
+
+**Nächste Schritte:**
+- `docker compose up --build backend`, Limit per Swagger nachprüfen; committen, pushen, PR anlegen.

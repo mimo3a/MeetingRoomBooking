@@ -75,10 +75,12 @@ public class BookingService {
         checkLeadTime(room, request.networkBuildingId(), start, now);
         checkOpeningHours(room, start, end);
 
-        long active = bookings.countActiveByUser(userId, now, BookingStatus.RESERVED, BookingStatus.CHECKED_IN);
-        if (active >= properties.maxParallelPerUser()) {
-            throw new BookingConflictException(Code.LIMIT_REACHED,
-                    "Höchstens " + properties.maxParallelPerUser() + " aktive Buchungen gleichzeitig.");
+        // Limit gilt pro Zeitpunkt: außerhalb des Zeitraums bestehender Buchungen darf weiter gebucht werden
+        List<TimeSlot> overlapping = bookings.findActiveSlotsOfUser(userId, start, end, now,
+                BookingStatus.RESERVED, BookingStatus.CHECKED_IN);
+        if (TimeSlot.maxConcurrent(overlapping, new TimeSlot(start, end)) >= properties.maxParallelPerUser()) {
+            throw new BookingConflictException(Code.LIMIT_REACHED, "In diesem Zeitraum sind höchstens "
+                    + properties.maxParallelPerUser() + " Buchungen gleichzeitig möglich.");
         }
 
         Instant deadline = start.plus(Duration.ofMinutes(properties.checkinWindowMinutes()));
