@@ -284,7 +284,7 @@ Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprin
 ## 05 Buchungslogik
 
 ### INT-24 · Backend: Buchung anlegen mit Regelprüfung, Limits und Doppelbuchungsschutz
-Status: 🟡 In Arbeit · Zuständig: Josef · Branch: wj5336/int-24-backend-buchung-anlegen-mit-regelprüfung-limits-und-doppelbuchungsschutz · Backend · Must · Sprint 3
+Status: 🔵 Review · Zuständig: Josef · Branch: wj5336/int-24-backend-buchung-anlegen-mit-regelprüfung-limits-und-doppelbuchungsschutz · Backend · Must · Sprint 3
 - Erledigt (19.10.): `POST /api/v1/bookings` (`BookingController`) mit `CreateBookingRequest` {`roomId`, `start`, `end`, `networkBuildingId`} → 201 + `BookingResponse` (`id`, `roomId`, `roomName`, `start`, `end`, `status` RESERVED, `checkinDeadline`). Logik in `BookingService.create`.
 - Erledigt: Prüfungen im Service: Ende > Beginn, Beginn auf 15-Minuten-Raster (volle Viertelstunde, keine Sekunden), Dauer ≤ `max-duration-minutes`, Beginn ≤ jetzt + `max-advance-days`, Raum aktiv in aktivem Gebäude, Student nur bei `student_bookable` (Rolle aus der DB, nicht aus dem Token), Mindestvorlauf laut Netzwerk-Regel, Öffnungszeiten (Raum-Eintrag überschreibt Gebäude, Buchung muss am selben Tag in einem Intervall liegen, kein Eintrag = geschlossen).
 - Erledigt: Netzwerk-Regel (Vorgabe Josef, 19.10.): Im Pop-up wählt man das Gebäude, in dessen Netz man ist; das Frontend schickt es als `networkBuildingId`. Liegt der Raum in genau diesem Gebäude, gilt die Gehzeit (`walk_minutes`) als Vorlauf; sonst (anderes Gebäude oder leer) `min-lead-minutes-remote`. Spontanbuchung geht damit nur im eigenen Gebäude.
