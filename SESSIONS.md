@@ -844,8 +844,8 @@ und Installation als PWA in einem echten Browser.
 - Wofür: Implementierung, Tests, TASKS/SESSIONS/CLAUDE.md.
 - Selbst geprüft/angepasst: API-Details (user-Filter, Storno eingecheckter Buchungen, Sortierung) von Josef vorgegeben; Code und diesen Eintrag liest Josef vor dem Commit gegen.
 
-**Getestet:** `./mvnw verify` grün (95 Tests, 12 neu). Nicht getestet: laufender Docker-Stack, Swagger-UI.
+**Getestet:** `./mvnw verify` grün (95 Tests, 12 neu). Danach von Josef manuell im Docker-Stack per Swagger-UI (Stand 851bfd7, frische Demo-Daten, Boxcode und laufende eingecheckte Buchung per SQL; Anleitung von der KI): laut Josef alle Fälle erfolgreich (Liste inkl. Zugangsinfo und Filter, Storno eigen/fremd/Admin/ungültig, Checkout eigen/fremd/ungültig mit Gegenprobe Raum frei, Admin-Liste mit Filtern, Pagination und Rechteprüfung; Liste in TASKS.md bei INT-26). Parallele Zugriffe nicht manuell getestet.
 
 **Nächste Schritte:**
-- Swagger-Test im Docker-Stack, pushen, PR anlegen; Annahmen im Review klären.
+- Pushen, PR anlegen; Annahmen im Review klären.
 - INT-28 baut das Frontend auf diese Endpoints; INT-30 sperrt im Freigabe-Job ebenfalls die Buchung.
