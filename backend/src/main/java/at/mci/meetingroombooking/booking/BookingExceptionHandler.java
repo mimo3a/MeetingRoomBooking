@@ -12,8 +12,11 @@ class BookingExceptionHandler {
     @ExceptionHandler(BookingConflictException.class)
     ProblemDetail handleConflict(BookingConflictException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
-        problem.setTitle(ex.getCode() == BookingConflictException.Code.ROOM_TAKEN
-                ? "Raum bereits gebucht" : "Buchungslimit erreicht");
+        problem.setTitle(switch (ex.getCode()) {
+            case ROOM_TAKEN -> "Raum bereits gebucht";
+            case LIMIT_REACHED -> "Buchungslimit erreicht";
+            case INVALID_STATUS -> "Im aktuellen Status nicht möglich";
+        });
         problem.setProperty("code", ex.getCode());
         return problem;
     }

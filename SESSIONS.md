@@ -816,3 +816,36 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Pushen, PR anlegen; Annahmen (Statuscodes, Raster nur Beginn, Zählung gleichzeitiger Buchungen) im Review klären.
+
+---
+
+## 2026-10-20 · Josef · INT-26 (Meine Buchungen, Stornieren, vorzeitiges Auschecken, Admin-Buchungsliste)
+
+**Dauer:** ca. 1 h · **Branch:** wj5336/int-26-backend-meine-buchungen-stornieren-vorzeitiges-auschecken-admin-buchungsliste · **Commits/PR:** ein Commit auf dem Branch, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Endpoints für eigene Buchungen, Stornieren, vorzeitiges Auschecken und die Admin-Buchungsliste inkl. Events und Rechteprüfung.
+
+**Gemacht:**
+- `booking/BookingController` um `GET /me`, `DELETE /{id}`, `POST /{id}/checkout` erweitert; neu `AdminBookingController` (`GET /api/v1/admin/bookings`).
+- `BookingService.cancel`/`checkout` mit Zeilensperre (`BookingRepository.findByIdForUpdate`); neu `BookingListService`, `BookingSpecifications`, `MyBookingResponse`, `AdminBookingResponse`, `AdminBookingPageResponse`, Events `BookingCancelled`, `BookingCompleted`; `Booking.isActiveAt`; Konfliktcode `INVALID_STATUS`.
+- `BookingManagementIntegrationTest` mit 12 Tests.
+- TASKS.md: INT-26 eingetragen, Hinweise bei INT-28 und INT-30. CLAUDE.md: Entscheidung zu Storno und Admin-Liste.
+
+**Entscheidungen:**
+- Admin-Filter `user` ist eine Nutzer-ID; Storno auch für eingecheckte Buchungen; Admin-Liste nach Beginn aufsteigend – Josef. In CLAUDE.md eingetragen: ja.
+- Annahmen der KI, noch **nicht** bestätigt: abgelaufene Reservierung nicht stornierbar (409), Boxcode/PIN nur bei aktiver Buchung, Admin darf fremde Buchungen nicht auschecken, `/me` liefert gespeicherten Status, DELETE → 204. Stehen in TASKS.md bei INT-26.
+
+**Probleme / Erkenntnisse:**
+- `git fetch` in der KI-Shell wieder nicht möglich (Gitea fragt nach Zugangsdaten); Branch basiert auf dem INT-24-Stand (24ee7cc), INT-24 ist noch nicht in `main`.
+- Erster Testlauf scheiterte, weil Docker noch nicht bereit war; zweiter Lauf ohne Änderung grün.
+
+**KI-Einsatz:**
+- Wofür: Implementierung, Tests, TASKS/SESSIONS/CLAUDE.md.
+- Selbst geprüft/angepasst: API-Details (user-Filter, Storno eingecheckter Buchungen, Sortierung) von Josef vorgegeben; Code und diesen Eintrag liest Josef vor dem Commit gegen.
+
+**Getestet:** `./mvnw verify` grün (95 Tests, 12 neu). Nicht getestet: laufender Docker-Stack, Swagger-UI.
+
+**Nächste Schritte:**
+- Swagger-Test im Docker-Stack, pushen, PR anlegen; Annahmen im Review klären.
+- INT-28 baut das Frontend auf diese Endpoints; INT-30 sperrt im Freigabe-Job ebenfalls die Buchung.

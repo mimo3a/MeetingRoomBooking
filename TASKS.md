@@ -308,8 +308,20 @@ Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint
 - Achtung (Josef, 19.10.): Die 409-Antwort kommt aus `booking/BookingExceptionHandler` (`code: ROOM_TAKEN`, geworfen in `BookingService.create`); die Alternativen dort als zusätzliche Property ergänzen.
 
 ### INT-26 · Backend: Meine Buchungen, Stornieren, vorzeitiges Auschecken, Admin-Buchungsliste
-Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 3
-- (noch keine Notizen)
+Status: 🟡 In Arbeit · Zuständig: Josef · Branch: wj5336/int-26-backend-meine-buchungen-stornieren-vorzeitiges-auschecken-admin-buchungsliste · Backend · Must · Sprint 3
+- Erledigt (20.10.): `GET /api/v1/bookings/me?from=&to=` (`BookingController.mine` → `BookingListService.mine`): alle eigenen Buchungen in allen Status, chronologisch; `from`/`to` optional (UTC), Filter nach Überschneidung (`end > from`, `start < to`), `to <= from` → 400. Antwort `MyBookingResponse` mit Raum, Stockwerk, Gebäude, Gehzeit, Status, Frist, `checkedInAt` und `access` {`type`, `code`, `keyPickupInfo`}.
+- Erledigt: `DELETE /api/v1/bookings/{id}` → 204, Status CANCELLED (`BookingService.cancel`). Stornierbar sind aktive Buchungen vor ihrem Ende: RESERVED mit laufender Frist und CHECKED_IN (Vorgabe Josef). Eigene Buchung oder Admin (Rolle aus der DB); fremd → 403, unbekannt → 404, sonst 409 `code: INVALID_STATUS`.
+- Erledigt: `POST /api/v1/bookings/{id}/checkout` → 200 + `BookingResponse` (`BookingService.checkout`): nur eigene CHECKED_IN-Buchung vor dem Ende; `end_ts` = jetzt (auf Sekunden gekürzt), Status COMPLETED, Raum sofort frei (Constraint greift nicht mehr). Fremd → 403 (auch für Admins), nicht eingecheckt/beendet → 409 `INVALID_STATUS`.
+- Erledigt: Events `BookingCancelled` (`bookingId`, `roomId`, `userId`, `start`, `end`, `cancelledBy`) und `BookingCompleted` (`bookingId`, `roomId`, `userId`, `start`, `end`), wie `BookingCreated` innerhalb der Transaktion publiziert.
+- Erledigt: `GET /api/v1/admin/bookings?room=&user=&from=&to=&page=&size=` (`AdminBookingController` → `BookingListService.forAdmin`) → `AdminBookingPageResponse` (wie `RoomPageResponse`), Einträge `AdminBookingResponse` mit Nutzername/E-Mail, ohne PIN/Boxcode. `room`/`user` sind IDs (Vorgabe Josef), Sortierung Beginn aufsteigend, dann ID (Vorgabe Josef); `size` 1–100, sonst 400.
+- Erledigt: `BookingRepository` erweitert um `JpaSpecificationExecutor` + `@EntityGraph` (Raum, Stockwerk, Gebäude, Nutzer in einer Abfrage), `findByIdForUpdate` (`SELECT … FOR UPDATE` auf der Buchung, damit Storno/Checkout/Freigabe-Job nicht gleichzeitig den Status ändern). Filter in `BookingSpecifications`. `Booking.isActiveAt(now)` bündelt die Regel „blockiert den Raum“.
+- Getestet (20.10.): `BookingManagementIntegrationTest` (12 Tests: Liste inkl. Zugangsinfo und Zeitfilter, Storno eigen/eingecheckt/fremd 403/Admin, Storno nur aktiv vor Ende, Checkout inkl. Raum frei und Event, Checkout fremd 403 auch als Admin, Admin-Liste Filter/Pagination/403/400). `./mvnw verify` grün (95 Tests).
+- Nicht getestet: im laufenden Docker-Stack per Swagger-UI.
+- Annahmen der KI, im Review bestätigen: (1) RESERVED mit abgelaufener Frist ist nicht mehr stornierbar (409), damit sie als No-Show in der Ghost-Rate bleibt; (2) `access.code` (Boxcode, später Tür-PIN) nur solange die Buchung aktiv ist, `keyPickupInfo` immer (bei KEYBOX); (3) Admins dürfen fremde Buchungen stornieren, aber nicht auschecken; (4) `/me` liefert den gespeicherten Status, keine berechnete Anzeige (kommt mit INT-30); (5) DELETE antwortet 204 ohne Body.
+- Achtung: Tür-PIN für DIGITAL gibt es erst mit INT-35; bis dahin ist `access.code` bei DIGITAL leer. Boxcode wird über den Platzhalter-`SecretCipher` entschlüsselt.
+- Erledigt (20.10.): committet (`Fixes INT-26`), noch nicht gepusht.
+- Offen: Swagger-Test im Docker-Stack, pushen, PR anlegen, Review. Danach 🔵 Review, nach dem Merge ✅.
+- KI: Claude Code (Opus 5.5): Implementierung, Tests, Doku. API-Details (user-Filter, Storno eingecheckter Buchungen, Sortierung) von Josef vorgegeben.
 
 ### INT-27 · Frontend: Buchungsdialog mit Vorschau, Alternativen und Spontanbuchung
 Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprint 4
@@ -317,7 +329,7 @@ Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprin
 
 ### INT-28 · Frontend: Meine Buchungen und Admin-Buchungsübersicht
 Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprint 4
-- (noch keine Notizen)
+- Achtung (Josef, 20.10.): Backend aus INT-26: `GET /api/v1/bookings/me`, `DELETE /api/v1/bookings/{id}`, `POST /api/v1/bookings/{id}/checkout`, `GET /api/v1/admin/bookings` (Details und Fehlercodes bei INT-26 bzw. in Swagger). Admin-Filter `user` ist eine Nutzer-ID; einen Admin-Endpoint für die Nutzerliste gibt es noch nicht.
 
 ### INT-29 · Netzwerk-Regel als Pop-up-Simulation: Standortwahl und Mindestvorlauf
 Status: ⬜ Offen · Zuständig: – · Branch: – · Backend/Frontend · Must · Sprint 4
@@ -327,6 +339,7 @@ Status: ⬜ Offen · Zuständig: – · Branch: – · Backend/Frontend · Must 
 
 ### INT-30 · Backend: Statusberechnung, Status-Events und Freigabe-Job (ShedLock)
 Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 4
+- Achtung (Josef, 20.10.): Seit INT-26 gibt es `BookingRepository.findByIdForUpdate` und `Booking.isActiveAt`; der Freigabe-Job sollte die Buchung ebenfalls sperren, damit er nicht mit Storno/Checkout kollidiert. `BookingCompleted` wird bisher nur beim vorzeitigen Auschecken publiziert; beim regulären Ende (CHECKED_IN → COMPLETED durch den Job) hier ergänzen.
 - Achtung (Josef, 14.10.): Die Raumliste (INT-21) kann bei reservierten/belegten Räumen nicht „Belegt bis …“ anzeigen, weil `RoomResponse` nur `nextBooking` (nächste Buchung **nach** jetzt) liefert. Laut Maksym (PR INT-21, 14.10.) hier mit erledigen: Ende der laufenden Buchung mitliefern, Frontend in `rooms/roomTime.ts` (`availabilityText`) anpassen.
 
 ### INT-31 · Backend: Check-in-Endpoint mit Zeitfenster und Check-in-Quelle

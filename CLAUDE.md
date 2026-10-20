@@ -332,6 +332,10 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   08:00 bis 09:00 gebucht → keine dritte Buchung, die sich mit 08:00–09:00 überschneidet; außerhalb dieses
   Zeitraums (auch direkt angrenzend) sind weitere Buchungen erlaubt. Die Zahl künftiger Buchungen insgesamt
   ist nicht begrenzt.
+- **Stornieren und Admin-Buchungsliste (INT-26, 20.10.2026, Josef).** Stornieren geht für RESERVED und
+  CHECKED_IN bis zum Ende der Buchung (Status CANCELLED); vorzeitiges Auschecken setzt COMPLETED und
+  `end_ts` = jetzt. Die Admin-Liste `GET /api/v1/admin/bookings` filtert `room` und `user` per ID und ist
+  chronologisch nach Beginn aufsteigend sortiert.
 - **Serienbuchungen nicht im MVP.** Hauptquelle für Ghost-Meetings; nur mit automatischer
   Serienstornierung sinnvoll (Could).
 

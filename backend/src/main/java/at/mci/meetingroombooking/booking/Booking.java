@@ -131,6 +131,16 @@ public class Booking {
         this.status = BookingStatus.CHECKED_IN;
     }
 
+    /**
+     * Blockiert den Raum zum Zeitpunkt {@code now}: CHECKED_IN oder RESERVED mit laufender Check-in-Frist, jeweils
+     * vor dem Ende. Abgelaufene Reservierungen gelten wie in der Statusberechnung als frei, auch wenn der
+     * Freigabe-Job noch nicht gelaufen ist.
+     */
+    public boolean isActiveAt(Instant now) {
+        return end.isAfter(now) && (status == BookingStatus.CHECKED_IN
+                || status == BookingStatus.RESERVED && checkinDeadline.isAfter(now));
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }
