@@ -346,7 +346,7 @@ export default function UiShowcasePage() {
               Deine Sitzung ist abgelaufen. Melde dich erneut an.
             </Notice>
             <Notice icon={<MapPin className="size-4.5" />}>
-              Du bist im MCI I. Vor Ort kannst du auch sofort buchen: frei bis 11:00.
+              Im Netz von MCI I (Simulation) reicht die Gehzeit als Vorlauf: frei bis 11:00.
             </Notice>
             <Notice variant="danger">
               Die Buchung hat gerade nicht geklappt. Versuche es gleich noch einmal.

@@ -95,7 +95,13 @@ test.describe('Raum suchen und buchen', () => {
     await expect(bookNow).toBeFocused();
 
     // Die Wahl gilt für den Tab: „Jetzt buchen“ schlägt jetzt ab der Gehzeit vor (09:50 → 10:00)
-    await expect(page.getByText('Vorschlag: 10:00 bis 11:00.', { exact: false })).toBeVisible();
+    // und sagt, dass das an der Simulation liegt
+    await expect(
+      page.getByText(
+        `Vorschlag: 10:00 bis 11:00. Im Netz von ${bookingRoom.building} (Simulation) reicht die Gehzeit als Vorlauf.`,
+        { exact: false },
+      ),
+    ).toBeVisible();
     await bookNow.click();
     await expectBookingSheet(page, '10:00', '11:00');
     await page.keyboard.press('Escape');

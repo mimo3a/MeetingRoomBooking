@@ -15,7 +15,7 @@ import { fetchBuildings, fetchRoom, type RoomDetails } from '@/api/rooms';
 import { fetchRoomTimeline } from '@/api/timeline';
 import { otherTimes, type TimeOption } from '@/booking/alternatives';
 import { BookingAlternatives } from '@/booking/BookingAlternatives';
-import { networkBuildingIdFor, useNetworkChoice } from '@/booking/network';
+import { effectiveNetworkChoice, networkBuildingIdFor, useNetworkChoice } from '@/booking/network';
 import { dayContext, fieldTimes, freeWindow, preview, type Preview } from '@/booking/preview';
 import {
   BOOKING_RULES,
@@ -39,7 +39,7 @@ import { ToggleButton } from '@/components/ui/ToggleButton';
 import { loadErrorText } from '@/lib/loadError';
 import { dateFormat, timeFormat } from '@/lib/time';
 import { useMinuteClock } from '@/lib/useMinuteClock';
-import { addDays, atClockTime, isoDate, wallClock } from '@/lib/zone';
+import { addDays, atClockTime, isoDate, isSameDay, wallClock } from '@/lib/zone';
 import { emptyFilters, toSearchParams } from '@/rooms/roomFilters';
 import { formatWhen } from '@/rooms/roomTime';
 import { timeRange } from '@/timeline/labels';
@@ -122,13 +122,27 @@ function summaryText(result: Preview): string {
  * für den frühesten Beginn heißt (an einem späteren Tag hieß „Frühester Beginn: 20:00“ die Zeit von
  * heute und las sich wie eine Grenze für diesen Tag), und dass im Betrieb das MCI-Intranet den
  * Standort erkennt. Die 60 Minuten kommen aus dem Spiegel der Regeln, nie als zweite Zahl.
+ * `close` ist der Schluss am gewählten Tag: Liegt der früheste Beginn heute am Schluss oder danach,
+ * sagt der Hinweis das, statt „Frühester Beginn: 22:00“ wie eine Möglichkeit klingen zu lassen.
  */
-function leadHint(lead: LeadTime, now: Date, day: Date | null, buildingName: string): string {
+function leadHint(
+  lead: LeadTime,
+  now: Date,
+  day: Date | null,
+  close: Date | undefined,
+  buildingName: string,
+): string {
   const earliest = earliestStart(now, lead);
   const rule =
     remoteLeadText(lead) ??
     `Im Netz von ${buildingName} reicht die Gehzeit als Vorlauf (${lead.minutes} Min), außerhalb des MCI-Netzes gelten ${BOOKING_RULES.minLeadMinutesRemote} Minuten.`;
-  const when = day && earliest < day ? '' : ` Frühester Beginn: ${formatWhen(earliest, now)}.`;
+  const time = formatWhen(earliest, now);
+  const when =
+    day && earliest < day
+      ? ''
+      : day && close && isSameDay(day, now) && earliest >= close
+        ? ` Frühester Beginn wäre ${time}, der Raum ist heute aber nur bis ${timeFormat.format(close)} offen.`
+        : ` Frühester Beginn: ${time}.`;
   return `${rule}${when} Im Betrieb erkennt das MCI-Intranet den Standort selbst.`;
 }
 
@@ -238,14 +252,9 @@ export function BookingForm({
   });
 
   // Simuliertes MCI-Netz; ohne Wahl „nicht im MCI-Netz“ (booking/network.ts). Ein gewähltes
-  // Gebäude, das es nicht mehr gibt (deaktiviert), zählt ebenso: sonst stünde in der Auswahl „Nicht
-  // im MCI-Netz“, gerechnet würde aber mit „anderes Gebäude“
+  // Gebäude, das es nicht mehr gibt (deaktiviert), zählt ebenso, wie auf Raumseite und Raumliste
   const [stored, setChoice] = useNetworkChoice();
-  const gone =
-    typeof stored === 'number' &&
-    buildings.data !== undefined &&
-    !buildings.data.some((building) => building.id === stored);
-  const choice = gone ? null : stored;
+  const choice = effectiveNetworkChoice(stored, buildings.data);
   const networkBuildingId = networkBuildingIdFor(choice);
   const lead = room.data ? leadTime(room.data, networkBuildingId) : null;
   const day = useMemo(() => dayContext(timeline.data, date), [timeline.data, date]);
@@ -569,7 +578,7 @@ export function BookingForm({
             </SelectField>
             {lead && (
               <p id={networkHintId} className="tnum text-meta text-ink-2">
-                {leadHint(lead, now, times.day, room.data.buildingName)}
+                {leadHint(lead, now, times.day, day.opening?.close, room.data.buildingName)}
               </p>
             )}
           </div>

@@ -341,11 +341,11 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   `min-lead-minutes-remote`. Die App nimmt deshalb nie an, dass jemand vor Ort ist: Ohne Angabe gilt
   „nicht im MCI-Netz“ (kein `networkBuildingId`). Im Prototyp bleibt das Netz simuliert (Netzwerk-Regel
   oben); „im Netz von Gebäude X“ ist eine ausdrückliche, als Simulation gekennzeichnete Wahl. Im
-  Betrieb leitet das Backend das Netz aus der Anfrage ab (IP-Bereiche des MCI-Intranets), statt einem
-  Wert des Clients zu trauen.
+  echten Betrieb (Ausblick, nicht umgesetzt) leitet das Backend das Netz aus der Anfrage ab
+  (IP-Bereiche des MCI-Intranets), statt einem Wert des Clients zu trauen.
 - **Admins dürfen Buchungen stornieren, auch fremde eingecheckte (INT-26, INT-28, 21.10.2026,
-  Julian).** Bestätigt die Umsetzung aus INT-26. Fremde Buchungen auschecken dürfen Admins laut
-  INT-26 weiterhin nicht.
+  Julian).** Bestätigt die Umsetzung aus INT-26. Zum Auschecken fremder Buchungen sagt die
+  Entscheidung nichts: INT-26 erlaubt es Admins nicht, ob das so bleibt, ist offen.
 - **`POST /bookings` liefert bewusst keinen Zutritt (INT-24, INT-35, 21.10.2026, Julian).** Wie der
   Zutritt im echten Betrieb funktionieren soll, muss das Team erst noch klären; bis dahin steht der
   Zutritt nur in `GET /bookings/me`. Noch offen, Favorit von Julian: ein PIN-Code für einen

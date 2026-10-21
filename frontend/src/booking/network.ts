@@ -81,6 +81,20 @@ export function useNetworkChoice(): [NetworkChoice | null, (choice: NetworkChoic
 }
 
 /**
+ * Die Wahl, mit der gerechnet wird: Ein gespeichertes Gebäude, das es nicht mehr gibt
+ * (deaktiviert, fehlt in `GET /buildings`), zählt wie keine Wahl, also „nicht im MCI-Netz“.
+ * Sonst stünde in der Auswahl des Dialogs „Nicht im MCI-Netz“, Raumseite und Raumliste rechneten
+ * aber mit „anderes Gebäude“. Solange die Gebäude laden (`undefined`), gilt die gespeicherte Wahl.
+ */
+export function effectiveNetworkChoice(
+  choice: NetworkChoice | null,
+  buildings: readonly { id: number }[] | undefined,
+): NetworkChoice | null {
+  if (typeof choice !== 'number' || buildings === undefined) return choice;
+  return buildings.some((building) => building.id === choice) ? choice : null;
+}
+
+/**
  * `networkBuildingId` für die API: das gewählte Gebäude; `null` für „nicht im MCI-Netz“, auch
  * ohne Wahl (siehe oben: die App nimmt nie an, dass jemand vor Ort ist).
  */

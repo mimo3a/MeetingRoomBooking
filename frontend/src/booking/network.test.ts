@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import {
   clearNetworkChoice,
+  effectiveNetworkChoice,
   networkBuildingIdFor,
   readNetworkChoice,
   saveNetworkChoice,
@@ -19,6 +20,18 @@ describe('Standort für die Netzwerk-Regel (booking/network)', () => {
     expect(networkBuildingIdFor(null)).toBeNull();
     expect(networkBuildingIdFor('none')).toBeNull();
     expect(networkBuildingIdFor(1)).toBe(1);
+  });
+
+  it('zählt ein gespeichertes Gebäude, das es nicht mehr gibt, wie keine Wahl', () => {
+    const buildings = [{ id: 1 }, { id: 4 }];
+    expect(effectiveNetworkChoice(1, buildings)).toBe(1);
+    expect(effectiveNetworkChoice('none', buildings)).toBe('none');
+    expect(effectiveNetworkChoice(null, buildings)).toBeNull();
+    // Gebäude 9 wurde deaktiviert: „nicht im MCI-Netz“, kein `networkBuildingId`
+    expect(effectiveNetworkChoice(9, buildings)).toBeNull();
+    expect(networkBuildingIdFor(effectiveNetworkChoice(9, buildings))).toBeNull();
+    // Solange die Gebäude laden, gilt die gespeicherte Wahl
+    expect(effectiveNetworkChoice(9, undefined)).toBe(9);
   });
 
   it('merkt sich die Wahl für den Tab, und alle Stellen sehen sie', () => {

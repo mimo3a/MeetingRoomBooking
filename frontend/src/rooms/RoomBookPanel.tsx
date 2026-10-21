@@ -19,17 +19,17 @@ const statusWord: Record<Exclude<RoomStatus, 'FREE'>, string> = {
 /**
  * Was der Bereich über „jetzt“ sagt: `text` beschreibt die Lage, `hint` den nächsten Schritt. Beide
  * hängen per `aria-describedby` an „Jetzt buchen“, damit Screenreader hören, warum es nicht geht.
- * `walkMinutes` ist die Gehzeit des Raums: Mit ihr prüft der Text, ob nur der längere Vorlauf
- * außerhalb des MCI-Netzes „Jetzt buchen“ verhindert.
+ * Mit der Gehzeit des Raums prüft der Text, ob nur der längere Vorlauf außerhalb des MCI-Netzes
+ * „Jetzt buchen“ verhindert; gilt die Gehzeit, sagt er, dass das am simulierten Netz liegt.
  */
 function describeNow(
-  status: RoomStatus,
+  room: Pick<RoomDetails, 'status' | 'walkMinutes' | 'buildingName'>,
   state: RoomNow | null,
   todayState: 'pending' | 'error' | 'ready',
   now: Date,
   lead: LeadTime | null,
-  walkMinutes: number,
 ): { text: string; hint?: string } {
+  const { status, walkMinutes } = room;
   if (!state) {
     return todayState === 'error'
       ? { text: 'Die Belegung von heute lässt sich gerade nicht laden.' }
@@ -40,11 +40,15 @@ function describeNow(
   const remote = lead ? remoteLeadText(lead) : null;
   if (status === 'FREE' && state.spontaneous && state.freeUntil) {
     const { start, end } = state.spontaneous;
+    // Die Gehzeit gilt nur nach der ausdrücklichen Simulation „Im Netz von …“ im Dialog: das sagen,
+    // sonst sähe der kurze Vorlauf aus, als wüsste die App, dass man vor Ort ist
     return {
       text: `Jetzt frei bis ${timeFormat.format(state.freeUntil)}.`,
       hint: remote
         ? `Vorschlag: ${timeRange(start, end)}. ${remote} Im nächsten Schritt kannst du die Zeit ändern und das MCI-Netz simulieren.`
-        : `Vorschlag: ${timeRange(start, end)}. Die Zeit kannst du im nächsten Schritt ändern.`,
+        : lead?.basis === 'walk'
+          ? `Vorschlag: ${timeRange(start, end)}. Im Netz von ${room.buildingName} (Simulation) reicht die Gehzeit als Vorlauf. Die Zeit kannst du im nächsten Schritt ändern.`
+          : `Vorschlag: ${timeRange(start, end)}. Die Zeit kannst du im nächsten Schritt ändern.`,
     };
   }
 
@@ -88,9 +92,16 @@ function describeNow(
     remote &&
     state.freeUntil.getTime() - onSite.getTime() >= SPONTANEOUS_MIN_MINUTES * 60_000
   ) {
+    const earliest = earliestStart(now, lead);
+    const when = formatWhen(earliest, now);
+    // Liegt der früheste Beginn am Schluss oder danach, geht heute nichts mehr: „frühestens ab
+    // 22:00“ hätte bei Schluss um 22:00 wie eine Möglichkeit geklungen
     return {
       text: `Jetzt frei bis ${until}.`,
-      hint: `${remote} Buchungen gehen also frühestens ab ${formatWhen(earliestStart(now, lead), now)}. ${later}`,
+      hint:
+        state.closes && earliest >= state.closes
+          ? `${remote} Frühester Beginn wäre ${when}, der Raum ist heute aber nur bis ${timeFormat.format(state.closes)} offen. Eine freie Zeit an einem anderen Tag wählst du im Wochenplan.`
+          : `${remote} Buchungen gehen also frühestens ab ${when}. ${later}`,
     };
   }
   // Schluss oder die nächste Buchung kommt zu bald
@@ -139,7 +150,7 @@ export function RoomBookPanel({
   const hintId = useId();
   const [draft, setDraft] = useState<BookingDraft | null>(null);
   const ready = room.status === 'FREE' && Boolean(state?.spontaneous);
-  const { text, hint } = describeNow(room.status, state, todayState, now, lead, room.walkMinutes);
+  const { text, hint } = describeNow(room, state, todayState, now, lead);
 
   function bookNow() {
     // Genau der Vorschlag, den der Text nennt (eine Rechnung mit der Uhr der Seite). Neu gerechnet

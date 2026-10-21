@@ -1838,3 +1838,35 @@ und Installation als PWA in einem echten Browser.
 - Julian: Annahmen oben gegenlesen; Branch pushen und PR anlegen.
 - Josef: Bei INT-29 bzw. im Bericht festhalten, dass das Backend im Betrieb das Netz aus der Anfrage ableitet statt `networkBuildingId` zu trauen; Endpunkt für die Regeln (Notiz bei INT-24) weiter offen.
 - Team: Zutrittskonzept (Schlüsselsafe mit PIN pro Buchung oder pro Raum?) vor INT-35 entscheiden.
+
+---
+
+## 2026-10-21 · Julian · INT-27 (Prüfung: Standort nur über das MCI-Netz)
+
+**Dauer:** ca. 1 h · **Branch:** aj8725/int-28-frontend-meine-buchungen-und-admin-buchungsubersicht · **Commits/PR:** „Part of INT-27: Nacharbeit aus der Prüfung“ (dieser Eintrag), geprüft wurden 6d258ee und d633f9f; kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Umsetzung der Entscheidungen vom 21.10. (6d258ee, d633f9f) streng prüfen und Gefundenes beheben: nirgends still „vor Ort“ annehmen, Simulation klar gekennzeichnet und bedienbar, ruhige Texte mit der konkreten frühesten Zeit, 60 nur aus `BOOKING_RULES`, `networkBuildingId` nur nach der Simulation, CLAUDE.md nicht überzogen.
+
+**Gemacht:**
+- Alle Einstiege durchgesehen („Jetzt buchen“, „Buchen“ in der Raumzeile, Zeitplan, Links aus „Meine Buchungen“, gespeicherte Wahl, deaktiviertes Gebäude): keiner nimmt still an, dass jemand vor Ort ist.
+- Behoben: Raumseite und Dialog sagen am Abend nicht mehr „frühestens ab 22:00“ bei Schluss um 22:00, sondern „Frühester Beginn wäre 22:00, der Raum ist heute aber nur bis 22:00 offen.“; nach der Simulation nennt die Raumseite den Grund für den kurzen Vorlauf („Im Netz von MCI I (Simulation) reicht die Gehzeit als Vorlauf.“); ein gespeichertes, inzwischen deaktiviertes Gebäude zählt jetzt auch auf Raumseite und Raumliste als „nicht im MCI-Netz“ (`effectiveNetworkChoice`); Beispielsatz der UI-Übersicht angepasst.
+- Doku: CLAUDE.md (Admin-Entscheidung: zum Auschecken fremder Buchungen nichts entschieden; IP-Ableitung als Ausblick), TASKS.md (INT-26, INT-27, INT-28), `docs/design/README.md`, Screenreader-Checkliste.
+
+**Entscheidungen:**
+- Keine neuen. Korrigiert: Julian hat zu Admins nur das Stornieren beantwortet; „Admins dürfen fremde Buchungen nicht auschecken“ (INT-26) stand als bestätigt da und ist jetzt wieder offen. In CLAUDE.md eingetragen: ja (Wortlaut korrigiert, keine neue Entscheidung).
+- Annahmen der KI, im Review bestätigen: die neuen Sätze (Schluss vor dem frühesten Beginn, Grund „(Simulation)“ auf der Raumseite).
+
+**Probleme / Erkenntnisse:**
+- Der Test zu 21:00 aus d633f9f hielt den irreführenden Satz („frühestens ab 22:00“ bei Schluss 22:00) als erwartet fest; Tests mit fertigen Sätzen prüfen nur, dass sich nichts ändert, nicht, ob der Satz stimmt.
+- Bilder des offenen Dialogs mit `page.clock.install` zeigten bei 1280 px wieder die Seite dahinter (wie schon beobachtet); bei 375 px war der Dialog vollständig.
+
+**KI-Einsatz:**
+- Wofür: Prüfung der beiden Commits gegen die Entscheidung, Korrekturen, Tests mit Gegenprobe, Lauf gegen `dev:fake` per Playwright, Doku.
+- Selbst geprüft/angepasst: Gegenprobe (ohne die drei Korrekturen 6 neue Tests rot); Buchung als Lena ohne und mit Simulation gegen das Ersatz-Backend mit gleich gestellter Uhr, dazu ein direkter API-Aufruf, den der Server mit 400 ablehnt.
+
+**Getestet:** Prettier für die geänderten Dateien unter `frontend/`, `npm run lint`, `npx tsc -b`, `npm test` (1604 grün in 116 Dateien, vorher 1596), `npm run build`, `npm run check:contrast`, `npm run e2e:fake` (53 Tests: 51 grün, 2 `fixme`). Lauf gegen `npm run dev:fake` als Lena (Ergebnisse in TASKS.md bei INT-27). Nicht getestet: echtes Backend und Docker-Stack, Screenreader, echte Geräte, Safari/iOS, Firefox.
+
+**Nächste Schritte:**
+- Julian: neue Sätze gegenlesen; Branch pushen und PR anlegen.
+- Team: Dürfen Admins fremde Buchungen auch auschecken? Zutrittskonzept (Schlüsselsafe mit PIN pro Buchung oder pro Raum?) vor INT-35.

@@ -212,7 +212,7 @@ describe('RoomDetailPage', () => {
     const bookNow = await screen.findByRole('button', { name: 'Jetzt buchen' });
     await waitFor(() =>
       expect(bookNow).toHaveAccessibleDescription(
-        'Jetzt frei bis 13:00. Vorschlag: 11:00 bis 12:00. Die Zeit kannst du im nächsten Schritt ändern.',
+        'Jetzt frei bis 13:00. Vorschlag: 11:00 bis 12:00. Im Netz von MCI I (Simulation) reicht die Gehzeit als Vorlauf. Die Zeit kannst du im nächsten Schritt ändern.',
       ),
     );
     expect(bookNow).not.toHaveAttribute('aria-disabled');
@@ -262,23 +262,49 @@ describe('RoomDetailPage', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await waitFor(() =>
       expect(bookNow).toHaveAccessibleDescription(
-        'Jetzt frei bis 13:00. Vorschlag: 11:00 bis 12:00. Die Zeit kannst du im nächsten Schritt ändern.',
+        'Jetzt frei bis 13:00. Vorschlag: 11:00 bis 12:00. Im Netz von MCI I (Simulation) reicht die Gehzeit als Vorlauf. Die Zeit kannst du im nächsten Schritt ändern.',
       ),
     );
   });
 
-  it('sagt, wenn nur der längere Vorlauf außerhalb des MCI-Netzes „Jetzt buchen“ verhindert', async () => {
-    // 21:00: frei bis zum Schluss um 22:00. Vor Ort ginge es ab 21:15, außerhalb erst ab 22:00
-    vi.setSystemTime(viennaTime(2026, 10, 14, 21, 0));
+  it.each([
+    [
+      // 20:40: frei bis zum Schluss um 22:00. Vor Ort ginge es ab 20:45, außerhalb erst ab 21:45,
+      // und bis 22:00 bleiben keine 30 Minuten
+      '20:40',
+      'Jetzt frei bis 22:00. Außerhalb des MCI-Netzes gilt ein Vorlauf von 60 Minuten. Buchungen gehen also frühestens ab 21:45. Eine freie Zeit wählst du im Wochenplan.',
+    ],
+    [
+      // 21:00: vor Ort ginge es ab 21:15; außerhalb wäre der früheste Beginn 22:00, der Schluss.
+      // „frühestens ab 22:00“ klänge wie eine Möglichkeit, heute geht aber nichts mehr
+      '21:00',
+      'Jetzt frei bis 22:00. Außerhalb des MCI-Netzes gilt ein Vorlauf von 60 Minuten. Frühester Beginn wäre 22:00, der Raum ist heute aber nur bis 22:00 offen. Eine freie Zeit an einem anderen Tag wählst du im Wochenplan.',
+    ],
+  ])(
+    'sagt um %s, wenn nur der längere Vorlauf außerhalb des MCI-Netzes „Jetzt buchen“ verhindert',
+    async (time, description) => {
+      const [hour = 0, minute = 0] = time.split(':').map(Number);
+      vi.setSystemTime(viennaTime(2026, 10, 14, hour, minute));
+      renderAt('/raeume/11');
+
+      const bookNow = await screen.findByRole('button', { name: 'Jetzt buchen' });
+      await waitFor(() => expect(bookNow).toHaveAccessibleDescription(description));
+      expect(bookNow).toHaveAttribute('aria-disabled', 'true');
+    },
+  );
+
+  it('rechnet mit einem gespeicherten Gebäude, das es nicht mehr gibt, wie „nicht im MCI-Netz“', async () => {
+    // Gebäude 9 wurde inzwischen deaktiviert und fehlt in `GET /buildings`: dieselbe Rechnung und
+    // derselbe Satz wie im Dialog, nicht „aus dem Netz eines anderen Gebäudes“
+    saveNetworkChoice(9);
     renderAt('/raeume/11');
 
     const bookNow = await screen.findByRole('button', { name: 'Jetzt buchen' });
     await waitFor(() =>
       expect(bookNow).toHaveAccessibleDescription(
-        'Jetzt frei bis 22:00. Außerhalb des MCI-Netzes gilt ein Vorlauf von 60 Minuten. Buchungen gehen also frühestens ab 22:00. Eine freie Zeit wählst du im Wochenplan.',
+        'Jetzt frei bis 13:00. Vorschlag: 11:45 bis 12:45. Außerhalb des MCI-Netzes gilt ein Vorlauf von 60 Minuten. Im nächsten Schritt kannst du die Zeit ändern und das MCI-Netz simulieren.',
       ),
     );
-    expect(bookNow).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('öffnet mit „Jetzt buchen“ den angezeigten Vorschlag, auch wenn beim Klick die Viertelstunde läuft', async () => {
@@ -292,7 +318,7 @@ describe('RoomDetailPage', () => {
     const bookNow = await screen.findByRole('button', { name: 'Jetzt buchen' });
     await waitFor(() =>
       expect(bookNow).toHaveAccessibleDescription(
-        'Jetzt frei bis 13:00. Vorschlag: 12:30 bis 13:00. Die Zeit kannst du im nächsten Schritt ändern.',
+        'Jetzt frei bis 13:00. Vorschlag: 12:30 bis 13:00. Im Netz von MCI I (Simulation) reicht die Gehzeit als Vorlauf. Die Zeit kannst du im nächsten Schritt ändern.',
       ),
     );
     vi.setSystemTime(new Date(viennaTime(2026, 10, 14, 12, 25).getTime() + 20_000));

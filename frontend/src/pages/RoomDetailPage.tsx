@@ -7,7 +7,7 @@ import { ApiError } from '@/api/client';
 import { AuthContext } from '@/auth/useAuth';
 import { fetchBuildings, fetchRoom } from '@/api/rooms';
 import { fetchRoomTimeline } from '@/api/timeline';
-import { networkBuildingIdFor, useNetworkChoice } from '@/booking/network';
+import { effectiveNetworkChoice, networkBuildingIdFor, useNetworkChoice } from '@/booking/network';
 import { leadTime, proposedStart } from '@/booking/rules';
 import { useOwnDocumentTitle } from '@/components/documentTitle';
 import { JoinedValues } from '@/components/JoinedValues';
@@ -204,7 +204,11 @@ export function RoomDetailPage() {
   const week = building ? weekHours(data.openingHours, building.openingHours) : null;
   const weekState = week ? 'ready' : buildings.isPending ? 'pending' : 'error';
   const [today = null, ...later] = ahead.data ? roomDayRows(ahead.data, todayIso, AHEAD_DAYS) : [];
-  const lead = leadTime(data, networkBuildingIdFor(network));
+  // Ein gespeichertes Gebäude, das es nicht mehr gibt, zählt wie „nicht im MCI-Netz“ (wie im Dialog)
+  const lead = leadTime(
+    data,
+    networkBuildingIdFor(effectiveNetworkChoice(network, buildings.data)),
+  );
   const state = today ? roomNow(today, now, later, proposedStart(now, lead)) : null;
   const todayState = today ? 'ready' : ahead.isError ? 'error' : 'pending';
 

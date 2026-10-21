@@ -666,6 +666,27 @@ describe('BookingSheet', () => {
       });
     });
 
+    it('sagt am Abend, dass der früheste Beginn erst nach dem Schluss läge', async () => {
+      // 21:00 plus 60 Minuten ist 22:00, genau der Schluss: heute geht ohne Simulation nichts mehr
+      vi.setSystemTime(at(21, 0));
+      const actor = user();
+      renderSheet({ ...meeting, start: at(21, 15), end: at(21, 45) });
+      const dialog = await openDialog();
+      const network = dialog.getByLabelText('MCI-Netz (Simulation)');
+
+      expect(network).toHaveAccessibleDescription(
+        'Außerhalb des MCI-Netzes gilt ein Vorlauf von 60 Minuten. Frühester Beginn wäre 22:00, der Raum ist heute aber nur bis 22:00 offen. Im Betrieb erkennt das MCI-Intranet den Standort selbst.',
+      );
+      expect(dialog.getByLabelText('Beginn')).toHaveAttribute('aria-invalid', 'true');
+
+      // Im simulierten Netz des Gebäudes reicht die Gehzeit: 21:15 geht
+      await actor.selectOptions(network, 'Im Netz von MCI I');
+      expect(network).toHaveAccessibleDescription(
+        'Im Netz von MCI I reicht die Gehzeit als Vorlauf (4 Min), außerhalb des MCI-Netzes gelten 60 Minuten. Frühester Beginn: 21:15. Im Betrieb erkennt das MCI-Intranet den Standort selbst.',
+      );
+      expect(dialog.getByLabelText('Beginn')).not.toHaveAttribute('aria-invalid');
+    });
+
     it('zählt ein gespeichertes Gebäude, das es nicht mehr gibt, als „nicht im MCI-Netz“', async () => {
       // Gebäude 9 wurde inzwischen deaktiviert und fehlt in `GET /buildings`
       saveNetworkChoice(9);

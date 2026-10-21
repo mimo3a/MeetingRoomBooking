@@ -313,12 +313,15 @@ darunter „Im Netz von MCI I“ … Der Hinweis darunter nennt den Vorlauf, den
 „Im Betrieb erkennt das MCI-Intranet den Standort selbst.“; die 60 Minuten kommen aus
 `booking/rules.ts`. Eine ausdrückliche Wahl gilt für den Tab (`sessionStorage` `mrb.network`,
 `booking/network.ts`), beim Abmelden ist sie weg; ein gewähltes Gebäude, das es nicht mehr gibt,
-zählt wie „nicht im MCI-Netz“. „Jetzt buchen“ und „Buchen“ in der Liste rechnen mit derselben Wahl
-und einer Minute Luft, damit ein Vorschlag auch eine Minute später beim Klick noch gilt. Die
-Raumseite sagt bei „Jetzt buchen“, wenn der längere Vorlauf gilt („Außerhalb des MCI-Netzes gilt
-ein Vorlauf von 60 Minuten. Im nächsten Schritt kannst du die Zeit ändern und das MCI-Netz
-simulieren.“), und wenn nur er „Jetzt buchen“ verhindert, ab wann gebucht werden kann, statt „reicht
-nicht für 30 Minuten“.
+zählt überall (Dialog, Raumseite, Raumliste) wie „nicht im MCI-Netz“. „Jetzt buchen“ und „Buchen“
+in der Liste rechnen mit derselben Wahl und einer Minute Luft, damit ein Vorschlag auch eine Minute
+später beim Klick noch gilt. Die Raumseite sagt bei „Jetzt buchen“, welcher Vorlauf gilt: ohne Wahl
+„Außerhalb des MCI-Netzes gilt ein Vorlauf von 60 Minuten. Im nächsten Schritt kannst du die Zeit
+ändern und das MCI-Netz simulieren.“, nach der Simulation „Im Netz von MCI I (Simulation) reicht
+die Gehzeit als Vorlauf.“, damit der kurze Vorlauf nie so aussieht, als wüsste die App, dass man vor
+Ort ist. Verhindert nur der längere Vorlauf „Jetzt buchen“, nennt sie den frühesten Beginn statt
+„reicht nicht für 30 Minuten“; liegt er am Schluss oder danach, sagt sie das („Frühester Beginn wäre
+22:00, der Raum ist heute aber nur bis 22:00 offen.“), ebenso der Hinweis im Dialog.
 
 ## Bewegung
 

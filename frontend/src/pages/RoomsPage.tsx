@@ -11,7 +11,7 @@ import {
 } from '@/api/rooms';
 import { fetchBuildingTimeline } from '@/api/timeline';
 import { firstFreeHour } from '@/booking/drafts';
-import { networkBuildingIdFor, useNetworkChoice } from '@/booking/network';
+import { effectiveNetworkChoice, networkBuildingIdFor, useNetworkChoice } from '@/booking/network';
 import { leadTime, proposedStart } from '@/booking/rules';
 import { BookingSheet, type BookingDraft } from '@/booking/BookingSheet';
 import { Clock } from '@/components/Clock';
@@ -217,7 +217,10 @@ export function RoomsPage() {
    */
   function book(room: Room) {
     const clickedAt = new Date();
-    const lead = leadTime(room, networkBuildingIdFor(network));
+    const lead = leadTime(
+      room,
+      networkBuildingIdFor(effectiveNetworkChoice(network, buildings.data)),
+    );
     const proposal =
       span.kind === 'valid'
         ? { start: span.from, end: span.to }
