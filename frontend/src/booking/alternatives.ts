@@ -27,6 +27,8 @@ export interface OtherTimesInput {
   latest: Date;
   /** Höchstens so viele Vorschläge (Standard 3). */
   limit?: number;
+  /** Weitere Bedingung je Vorschlag, etwa das Limit gleichzeitiger Buchungen; Standard: alle. */
+  allowed?: (option: TimeOption) => boolean;
 }
 
 /**
@@ -42,6 +44,7 @@ export function otherTimes({
   earliest,
   latest,
   limit = 3,
+  allowed = () => true,
 }: OtherTimesInput): TimeOption[] {
   if (!opening) return [];
   const duration = wish.end.getTime() - wish.start.getTime();
@@ -58,7 +61,8 @@ export function otherTimes({
     const free = busy.every(
       (block) => block.end.getTime() <= start || end <= block.start.getTime(),
     );
-    if (free) candidates.push({ start: new Date(start), end: new Date(end) });
+    const option = { start: new Date(start), end: new Date(end) };
+    if (free && allowed(option)) candidates.push(option);
   }
 
   const distance = (option: TimeOption) => Math.abs(option.start.getTime() - wish.start.getTime());

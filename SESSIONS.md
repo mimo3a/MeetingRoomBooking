@@ -1701,3 +1701,36 @@ und Installation als PWA in einem echten Browser.
 - Josef: Endpunkt für die Buchungsregeln, Zutritt in der Antwort von `POST /bookings`, Format der Alternativen (INT-25).
 - INT-29 (Pop-up) ersetzt `booking/network.ts`; INT-35 bringt den PIN in die Bestätigung; INT-28 ergänzt den E2E-Test um „Meine Buchungen“.
 - Pushen, PR, Review der Annahmen; „Fixes INT-27“ erst, wenn die drei Gruppen mit Vorschlägen des Servers gefüllt sind.
+
+---
+
+## 2026-10-21 · Julian · INT-27 (Prüfung des Buchungsdialogs und Nacharbeit)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-27-frontend-buchungsdialog-mit-vorschau-alternativen-und · **Commits/PR:** „Part of INT-27: Nacharbeit aus der Prüfung“; kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Den Buchungsdialog als strenger Prüfer gegen Josefs Backend-Code und im Browser wie ein Nutzer prüfen (Tastatur, Handy-Breite, Fehlerfälle) und gefundene Fehler beheben.
+
+**Gemacht:**
+- Gelesen: `BookingService`, `CreateBookingRequest`, `BookingResponse`, `MyBookingResponse`, `BookingListService`, `BookingExceptionHandler`, `ApiExceptionHandler`, `BookingProperties`, `application.yml`, `TimelineService`, Constraint `ex_booking_no_overlap`; dazu der Diff von INT-27 (Dialog, Regeln, Vorschau, Alternativen, Einstiege, Ersatz-Backend).
+- Im Browser (Playwright mit installiertem Chrome gegen `npm run dev:fake`, Ersatz 8202, Vite 5202): „Jetzt buchen“ per Tastatur bei 375 px bis zur Bestätigung, Doppelklick, abgebrochene Antwort nach dem Anlegen, 409 bei veralteter Belegung, Standort außerhalb, belegte Zeit mit Übernehmen per Tastatur, „Buchen“ in der Raumliste mit und ohne Zeitfenster, Kontrastmodus mit reduzierter Bewegung.
+- Behoben: Doppelklick schickte zwei Buchungen (Sperre in `BookingSheet`); eine verlorene Antwort hieß „nicht geklappt“, obwohl gebucht war, und der zweite Versuch zeigte die eigene Buchung als Konflikt (`bookRoom` in `api/bookings.ts` sieht nach; offener Ausgang wird ehrlich gesagt); „andere Zeit“ ohne Zeiten, an denen das Limit greift; „Frühester Beginn“ nur am Tag, an dem er gilt; „Spontan ab jetzt“ fällt nach einer Änderung weg.
+- Tests: 9 neue Tests (je Zone) in `BookingSheet.test.tsx`, `api/bookings.test.ts`, `alternatives.test.ts`. Doku: TASKS.md (INT-27, Notiz bei INT-24), `docs/design/README.md`.
+
+**Entscheidungen:**
+- Nach einem Fehler ohne verwertbare Antwort und nach 409 `ROOM_TAKEN`/`LIMIT_REACHED` sieht das Frontend unter `GET /bookings/me` nach, ob genau diese Buchung steht, statt eine Idempotenz im Backend vorauszusetzen (Frage an Josef bei INT-24). In CLAUDE.md eingetragen: nein (Frontend-Detail).
+
+**Probleme / Erkenntnisse:**
+- `isPending` von TanStack Query kommt erst nach dem nächsten Zeichnen an; `loading` am Button allein schützt nicht vor einem schnellen zweiten Klick.
+- Das Backend prüft das Limit vor der Überschneidung: ein wiederholtes Absenden derselben Buchung kann 409 `LIMIT_REACHED` ergeben, nicht `ROOM_TAKEN`.
+- Offen gelassen (in TASKS.md): Check-in-Text verweist auf die Platzhalterseite „Meine Buchungen“; Text auf der Raumseite nach dem eigenen Buchen; gespeicherter Standort mit deaktiviertem Gebäude; Uhr des Geräts gegen die des Servers.
+
+**KI-Einsatz:**
+- Wofür: Prüfung gegen den Backend-Code, Browser-Skripte zum Durchspielen der Fälle, Korrekturen, Tests, Doku.
+- Selbst geprüft/angepasst: Gegenprobe (ohne Sperre zwei POSTs im Test, mit `createBooking` statt `bookRoom` drei rote Tests); Bildschirmfotos bei 375 und 1280 px angesehen.
+
+**Getestet:** Prettier für die geänderten Dateien, `npm run lint`, `npx tsc -b`, `npm test` (1492 grün in 110 Dateien), `npm run build` (größtes Paket 437 kB), `npm run check:contrast`, `npm run e2e:fake` (47 Tests: 45 grün, 2 `fixme`). Im Browser: Doppelklick 1 POST statt vorher 2, abgebrochene Antwort zeigt „Buchung bestätigt“ statt Fehler. Nicht getestet: echtes Zeitlimit von 20 s und Proxy-5xx gegen das echte Backend, echter Screenreader, echte Handys, Firefox/WebKit, Docker-Stack (Docker fehlt).
+
+**Nächste Schritte:**
+- Josef: Idempotenz von `POST /bookings` oder `GET /bookings/{id}`, Regeln-Endpunkt, Zutritt in der Antwort (INT-24); Alternativen (INT-25).
+- INT-28 im Worktree `mrb-j` (Meine Buchungen, Admin-Übersicht), danach INT-32 (Check-in-Oberfläche); pushen und PRs, sobald der Gitea-Login geht.

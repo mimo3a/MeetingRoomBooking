@@ -54,6 +54,19 @@ describe('Andere Zeit (booking/alternatives)', () => {
     ).toEqual(['19:45 bis 20:45', '20:45 bis 21:45']);
   });
 
+  it('lässt Zeiten weg, die eine weitere Bedingung nicht erfüllen (Limit gleichzeitiger Buchungen)', () => {
+    const options = otherTimes({
+      wish: { start: at(10), end: at(11) },
+      opening,
+      busy: [{ start: at(10), end: at(11) }],
+      earliest: at(7),
+      latest: at(23),
+      // Zwischen 08:00 und 10:00 hat die Person schon zwei Buchungen
+      allowed: (option) => option.end <= at(8) || option.start >= at(10),
+    });
+    expect(texts(options)).toEqual(['07:00 bis 08:00', '11:00 bis 12:00', '12:00 bis 13:00']);
+  });
+
   it('gibt ohne Öffnungszeit oder Dauer nichts', () => {
     const base = { busy: [], earliest: at(7), latest: at(23) };
     expect(otherTimes({ ...base, wish: { start: at(10), end: at(11) }, opening: null })).toEqual(

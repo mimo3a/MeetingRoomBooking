@@ -2,8 +2,10 @@ import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fieldError } from '@/api/admin';
 import {
+  BookingOutcomeUnknown,
   bookingConflictCode,
   bookingKeys,
+  bookRoom,
   cancelBooking,
   checkoutBooking,
   createBooking,
@@ -14,7 +16,14 @@ import {
 import { ApiError } from '@/api/client';
 import { tokenStore } from '@/auth/tokenStore';
 import { viennaTime } from '@/lib/zone';
-import { createFakeBookingApi, installFakeApi, users, type FakeBookingApi } from '@/test/fakeApi';
+import {
+  createFakeBookingApi,
+  installFakeApi,
+  json,
+  networkError,
+  users,
+  type FakeBookingApi,
+} from '@/test/fakeApi';
 
 /** Montag, 26. Oktober 2026 (nach der Zeitumstellung), 08:00 in Wien. */
 const NOW = viennaTime(2026, 10, 26, 8, 0);
@@ -124,6 +133,66 @@ describe('Buchungs-Client (api/bookings)', () => {
     expect(bookingConflictCode(new ApiError(409, { title: 'Konflikt' }))).toBeUndefined();
     expect(bookingConflictCode(new ApiError(400, { code: 'ROOM_TAKEN' }))).toBeUndefined();
     expect(bookingConflictCode(new Error('offline'))).toBeUndefined();
+  });
+
+  it('bookRoom: findet die Buchung, wenn die Antwort verloren ging oder ein zweiter Versuch 409 bekommt', async () => {
+    // Angelegt, aber die Antwort kommt nicht an
+    fetchMock = installFakeApi({
+      bookings: async (request) => {
+        if (request.init?.method !== 'POST') return store.handle(request);
+        await store.handle(request);
+        return networkError();
+      },
+    });
+    const lost = await bookRoom({ roomId: 11, start: at(10), end: at(11), networkBuildingId: 1 });
+    expect(lost).toMatchObject({ roomId: 11, roomName: 'I-1.04 Meeting', status: 'RESERVED' });
+    expect(lost.id).toBe(store.bookings.at(-1)?.id);
+    expect(lastCall()).toMatchObject({
+      method: 'GET',
+      path: expect.stringMatching(/^\/api\/v1\/bookings\/me\?/),
+    });
+
+    // Zweiter Versuch: 409, aber genau diese Buchung ist die eigene
+    fetchMock = installFakeApi({ bookings: store.handle });
+    const again = await bookRoom({ roomId: 11, start: at(10), end: at(11), networkBuildingId: 1 });
+    expect(again.id).toBe(lost.id);
+
+    // 409 durch eine fremde Buchung bleibt ein Konflikt; ebenso eine eigene mit anderer Zeit
+    const foreign = await failure(bookRoom({ roomId: 12, start: at(9), end: at(10) }));
+    expect(bookingConflictCode(foreign)).toBe('ROOM_TAKEN');
+    const shifted = await failure(
+      bookRoom({ roomId: 11, start: at(10, 30), end: at(11, 30), networkBuildingId: 1 }),
+    );
+    expect(bookingConflictCode(shifted)).toBe('ROOM_TAKEN');
+
+    // Läuft noch eine zweite eigene Buchung zur selben Zeit, prüft der Server das Limit zuerst:
+    // 409 LIMIT_REACHED, und doch steht genau diese Buchung schon
+    const first = await createBooking({ roomId: 11, start: at(12), end: at(13) });
+    await createBooking({ roomId: 41, start: at(12), end: at(13) });
+    const limited = await bookRoom({ roomId: 11, start: at(12), end: at(13) });
+    expect(limited.id).toBe(first.id);
+    const third = await failure(bookRoom({ roomId: 12, start: at(12), end: at(13) }));
+    expect(bookingConflictCode(third)).toBe('LIMIT_REACHED');
+  });
+
+  it('bookRoom: Regelfehler ohne Nachsehen; ohne jede Antwort ist der Ausgang offen', async () => {
+    const tooSoon = await failure(bookRoom({ roomId: 11, start: at(8, 45), end: at(9, 45) }));
+    expect(tooSoon.status).toBe(400);
+    expect(lastCall().method).toBe('POST');
+
+    fetchMock = installFakeApi({ bookings: () => networkError() });
+    const unknown = await bookRoom({ roomId: 11, start: at(10), end: at(11) }).catch(
+      (error: unknown) => error,
+    );
+    expect(unknown).toBeInstanceOf(BookingOutcomeUnknown);
+    expect((unknown as BookingOutcomeUnknown).original).toBeInstanceOf(TypeError);
+
+    // 500 und das Nachsehen findet nichts: der Fehler des Servers bleibt
+    fetchMock = installFakeApi({
+      bookings: (request) =>
+        request.init?.method === 'POST' ? json(500, {}) : store.handle(request),
+    });
+    expect((await failure(bookRoom({ roomId: 11, start: at(10), end: at(11) }))).status).toBe(500);
   });
 
   it('lädt eigene Buchungen im Zeitraum, chronologisch, mit Zutritt je Zugangsart', async () => {

@@ -3,13 +3,14 @@ import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type RefOb
 import { Link } from 'react-router-dom';
 import { fieldErrors } from '@/api/admin';
 import {
+  BookingOutcomeUnknown,
   bookingConflictCode,
   bookingKeys,
   fetchMyBookings,
   refreshAfterBookingChange,
   type NewBooking,
 } from '@/api/bookings';
-import { ApiError } from '@/api/client';
+import { ApiError, isTimeoutError } from '@/api/client';
 import { fetchBuildings, fetchRoom, type RoomDetails } from '@/api/rooms';
 import { fetchRoomTimeline } from '@/api/timeline';
 import { otherTimes, type TimeOption } from '@/booking/alternatives';
@@ -22,6 +23,7 @@ import {
   latestStart,
   leadTime,
   limitText,
+  parallelCount,
   proposedStart,
   type BookingField,
   type BusyTime,
@@ -114,12 +116,18 @@ function summaryText(result: Preview): string {
   }
 }
 
-/** Hinweis zum Standort: welcher Vorlauf gilt und was das für den frühesten Beginn heißt. */
-function leadHint(lead: LeadTime, now: Date): string {
-  const earliest = formatWhen(earliestStart(now, lead), now);
-  return lead.basis === 'walk'
-    ? `Vor Ort reicht die Gehzeit als Vorlauf (${lead.minutes} Min). Frühester Beginn: ${earliest}.`
-    : `Von dort aus brauchst du ${lead.minutes} Minuten Vorlauf. Frühester Beginn: ${earliest}.`;
+/**
+ * Hinweis zum Standort: welcher Vorlauf gilt und, wenn er am gewählten Tag zählt, was das für den
+ * frühesten Beginn heißt. An einem späteren Tag hieß „Frühester Beginn: 20:00“ die Zeit von heute
+ * und las sich wie eine Grenze für diesen Tag.
+ */
+function leadHint(lead: LeadTime, now: Date, day: Date | null): string {
+  const earliest = earliestStart(now, lead);
+  const rule =
+    lead.basis === 'walk'
+      ? `Vor Ort reicht die Gehzeit als Vorlauf (${lead.minutes} Min).`
+      : `Von dort aus brauchst du ${lead.minutes} Minuten Vorlauf.`;
+  return day && earliest < day ? rule : `${rule} Frühester Beginn: ${formatWhen(earliest, now)}.`;
 }
 
 /** Was nach dem Buchen gilt, je Zugangsart, und die Frist für den Check-in (Schritt „Bestätigen“). */
@@ -138,6 +146,8 @@ interface SubmitError {
   field?: BookingField;
   /** 409 `LIMIT_REACHED`: dieselbe Meldung wie die Vorschau, mit Link zu „Meine Buchungen“. */
   limit?: boolean;
+  /** Keine Antwort, auch nicht beim Nachsehen: ob die Buchung gilt, ist offen (kein „nicht geklappt“). */
+  unsure?: boolean;
 }
 
 type FocusTarget = BookingField | 'alternatives' | 'submit';
@@ -162,6 +172,7 @@ export function BookingForm({
   pending,
   submitRef,
   onSubmit,
+  onEdit,
   onLeave,
 }: {
   draft: BookingDraft;
@@ -172,6 +183,8 @@ export function BookingForm({
   submitRef: RefObject<HTMLButtonElement | null>;
   /** Sendet die Buchung; `onError` bekommt die Antwort, wenn sie scheitert. */
   onSubmit: (request: NewBooking, onError: (error: unknown) => void) => void;
+  /** Jemand hat Tag, Beginn oder Ende geändert (eingetippt oder eine Alternative übernommen). */
+  onEdit?: () => void;
   /** Ein Link führt aus dem Dialog (Raumsuche, Meine Buchungen): vorher schließen. */
   onLeave: () => void;
 }) {
@@ -270,6 +283,7 @@ export function BookingForm({
   function edited() {
     setSubmitError(null);
     setNotice(null);
+    onEdit?.();
   }
 
   function changeStart(value: string) {
@@ -293,6 +307,7 @@ export function BookingForm({
     setFrom(fieldValue(option.start));
     setTo(fieldValue(option.end));
     setSubmitError(null);
+    onEdit?.();
     say(`Übernommen: ${timeRange(option.start, option.end)}, frei. Mit „Buchen“ bestätigst du.`);
     focus('submit');
   }
@@ -314,6 +329,19 @@ export function BookingForm({
       say(`Buchen hat nicht geklappt: ${limitText()}`);
       return;
     }
+    if (error instanceof BookingOutcomeUnknown) {
+      // Vielleicht ist die Buchung angekommen: neu laden, damit die Vorschau es zeigt, sobald die
+      // Verbindung wieder steht, und nicht „nicht geklappt“ sagen
+      refreshAfterBookingChange(queryClient);
+      const reason = isTimeoutError(error.original)
+        ? 'Der Server hat nicht rechtzeitig geantwortet.'
+        : 'Die Verbindung zum Server ist abgebrochen.';
+      const text = `${reason} Ob die Buchung angekommen ist, ist offen: Zeigt die Vorschau gleich „Deine Buchung“, gilt sie. Sonst versuch es noch einmal.`;
+      setSubmitError({ text, unsure: true });
+      say(text);
+      return;
+    }
+    if (!(error instanceof ApiError)) refreshAfterBookingChange(queryClient);
     const fields = fieldErrors(error);
     const field: BookingField | undefined = fields?.start
       ? 'start'
@@ -399,6 +427,10 @@ export function BookingForm({
           ],
           earliest: proposedStart(now, lead),
           latest: latestStart(now),
+          // Keine Zeit vorschlagen, an der das Limit gleichzeitiger Buchungen greift
+          allowed: (option) =>
+            !own ||
+            parallelCount(own, option.start, option.end, now) < BOOKING_RULES.maxParallelPerUser,
         })
       : [];
   const searchPath = (minSeats: number | null) =>
@@ -523,7 +555,7 @@ export function BookingForm({
             </SelectField>
             {lead && (
               <p id={networkHintId} className="tnum text-meta text-ink-2">
-                {leadHint(lead, now)}
+                {leadHint(lead, now, times.day)}
               </p>
             )}
           </div>
@@ -567,7 +599,8 @@ export function BookingForm({
           </Link>
         </Notice>
       )}
-      {submitError && !submitError.field && !submitError.limit && (
+      {submitError?.unsure && <Notice>{submitError.text}</Notice>}
+      {submitError && !submitError.field && !submitError.limit && !submitError.unsure && (
         <Notice variant="danger">Buchen hat nicht geklappt. {submitError.text}</Notice>
       )}
       {room.isError && !room.data && (

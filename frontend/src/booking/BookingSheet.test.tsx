@@ -432,6 +432,111 @@ describe('BookingSheet', () => {
     expect(dialog.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('findet nach verlorener Antwort die angelegte Buchung und zeigt die Bestätigung', async () => {
+    const actor = user();
+    // Der Server legt an, die Antwort geht unterwegs verloren
+    fetchMock = installFakeApi({
+      bookings: async (request) => {
+        if (request.init?.method !== 'POST') return store.handle(request);
+        await store.handle(request);
+        return networkError();
+      },
+    });
+    renderSheet();
+    const dialog = await openDialog();
+
+    await actor.click(dialog.getByRole('button', { name: 'Buchen' }));
+    const done = within(await screen.findByRole('dialog', { name: 'Buchung bestätigt' }));
+    expect(done.getByText('11:00 bis 12:00')).toBeInTheDocument();
+    expect(bookingPosts()).toHaveLength(1);
+    expect(store.bookings.at(-1)).toMatchObject({ roomId: 11, userId: users.USER.id });
+  });
+
+  it('nimmt beim zweiten Versuch die eigene Buchung statt eines Konflikts', async () => {
+    const actor = user();
+    // Die erste Antwort ging verloren, die Buchung steht schon (genau diese Zeit, eigene); die
+    // Belegung der Seite weiß es noch nicht. Ab 11:30 läuft Lenas Buchung 503 nicht mehr (Limit)
+    store.bookings.push(
+      fakeBooking({
+        id: 902,
+        roomId: 11,
+        userId: users.USER.id,
+        start: at(11, 30),
+        end: at(12, 30),
+      }),
+    );
+    renderSheet({ ...meeting, start: at(11, 30), end: at(12, 30) });
+    const dialog = await openDialog();
+    expect(announced()).toBe('11:30 bis 12:30 frei.');
+
+    await actor.click(dialog.getByRole('button', { name: 'Buchen' }));
+    const done = within(await screen.findByRole('dialog', { name: 'Buchung bestätigt' }));
+    expect(done.getByText('11:30 bis 12:30')).toBeInTheDocument();
+    expect(announced()).toBe(
+      'Buchung bestätigt: I-1.04 Meeting, Mittwoch, 14. Oktober, 11:30 bis 12:30.',
+    );
+    // Keine zweite Buchung
+    expect(
+      store.bookings.filter(
+        (booking) => booking.roomId === 11 && booking.start.getTime() === at(11, 30).getTime(),
+      ),
+    ).toEqual([expect.objectContaining({ id: 902, status: 'RESERVED' })]);
+  });
+
+  it('sagt ehrlich, dass offen ist, ob die Buchung gilt, wenn auch das Nachsehen scheitert', async () => {
+    const actor = user();
+    let offline = false;
+    fetchMock = installFakeApi({
+      bookings: (request) => {
+        if (request.init?.method === 'POST') offline = true;
+        return offline ? networkError() : store.handle(request);
+      },
+    });
+    const { client } = renderSheet();
+    const refresh = vi.spyOn(client, 'invalidateQueries');
+    const dialog = await openDialog();
+
+    await actor.click(dialog.getByRole('button', { name: 'Buchen' }));
+    const text =
+      'Die Verbindung zum Server ist abgebrochen. Ob die Buchung angekommen ist, ist offen: Zeigt die Vorschau gleich „Deine Buchung“, gilt sie. Sonst versuch es noch einmal.';
+    expect(await dialog.findByText(text, { selector: 'span' })).toBeInTheDocument();
+    expect(announced()).toBe(text);
+    expect(dialog.queryByText(/Buchen hat nicht geklappt/)).not.toBeInTheDocument();
+    // Neu laden, damit die Vorschau die Buchung zeigt, falls es sie gibt
+    const keys = refresh.mock.calls.map(([filters]) => JSON.stringify(filters?.queryKey));
+    expect(keys).toContain('["timeline"]');
+    expect(screen.queryByRole('dialog', { name: 'Buchung bestätigt' })).not.toBeInTheDocument();
+  });
+
+  it('schickt bei Doppelklick auf „Buchen“ nur eine Buchung', async () => {
+    fetchMock = installFakeApi({
+      bookings: (request) =>
+        request.init?.method === 'POST'
+          ? new Promise((resolve) => setTimeout(() => resolve(store.handle(request)), 500))
+          : store.handle(request),
+    });
+    renderSheet();
+    const dialog = await openDialog();
+
+    const book = dialog.getByRole('button', { name: 'Buchen' });
+    fireEvent.click(book);
+    fireEvent.click(book);
+    expect(await screen.findByRole('dialog', { name: 'Buchung bestätigt' })).toBeInTheDocument();
+    expect(bookingPosts()).toHaveLength(1);
+  });
+
+  it('nennt den frühesten Beginn nur am Tag, an dem er gilt', async () => {
+    renderSheet();
+    const dialog = await openDialog();
+    const network = dialog.getByLabelText('Wo bist du gerade?');
+    expect(network).toHaveAccessibleDescription(
+      'Vor Ort reicht die Gehzeit als Vorlauf (4 Min). Frühester Beginn: 11:00.',
+    );
+
+    fireEvent.change(dialog.getByLabelText('Datum'), { target: { value: '2026-10-15' } });
+    expect(network).toHaveAccessibleDescription('Vor Ort reicht die Gehzeit als Vorlauf (4 Min).');
+  });
+
   it('schließt nicht, solange die Buchung gesendet wird', async () => {
     const actor = user();
     fetchMock = installFakeApi({
@@ -463,6 +568,15 @@ describe('BookingSheet', () => {
 
     await actor.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('sagt „Spontan ab jetzt“ nur, solange die vorgeschlagene Zeit steht', async () => {
+    renderSheet({ ...meeting, spontaneous: true });
+    const dialog = await openDialog();
+
+    fireEvent.change(dialog.getByLabelText('Datum'), { target: { value: '2026-10-15' } });
+    expect(screen.getByRole('dialog', { name: 'Raum buchen' })).not.toHaveAccessibleDescription();
+    expect(dialog.queryByText(/Spontan ab jetzt/)).not.toBeInTheDocument();
   });
 
   it('ist ohne Entwurf geschlossen', () => {

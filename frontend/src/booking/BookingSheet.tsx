@@ -1,12 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  createBooking,
-  refreshAfterBookingChange,
-  type Booking,
-  type NewBooking,
-} from '@/api/bookings';
+import { bookRoom, refreshAfterBookingChange, type Booking, type NewBooking } from '@/api/bookings';
 import { fetchRoom } from '@/api/rooms';
 import { BookingDone } from '@/booking/BookingDone';
 import { BookingForm } from '@/booking/BookingForm';
@@ -55,6 +50,11 @@ export function BookingSheet({
   if (draft && draft !== shown) setShown(draft);
   const [booked, setBooked] = useState<{ draft: BookingDraft; booking: Booking } | null>(null);
   const [announcement, setAnnouncement] = useState('');
+  // Entwurf, dessen Zeit jemand geändert hat: „Spontan ab jetzt“ stimmt dann nicht mehr
+  const [edited, setEdited] = useState<BookingDraft | null>(null);
+  // Sperre gegen Doppelklick und Enter während des Sendens: `isPending` kommt erst mit dem
+  // nächsten Zeichnen an, ein zweiter Klick davor schickte eine zweite Buchung (Prüfung INT-27)
+  const sending = useRef(false);
 
   const roomId = shown?.roomId;
   const room = useQuery({
@@ -63,8 +63,11 @@ export function BookingSheet({
     enabled: roomId !== undefined,
   });
   const mutation = useMutation({
-    mutationFn: ({ request }: { request: NewBooking; draft: BookingDraft }) =>
-      createBooking(request),
+    // Geht die Antwort verloren, sieht `bookRoom` nach, ob die Buchung trotzdem gilt
+    mutationFn: ({ request }: { request: NewBooking; draft: BookingDraft }) => bookRoom(request),
+    onSettled: () => {
+      sending.current = false;
+    },
     onSuccess: (booking, { draft: from }) => {
       refreshAfterBookingChange(queryClient);
       setBooked({ draft: from, booking });
@@ -94,7 +97,7 @@ export function BookingSheet({
       }}
       title={done ? 'Buchung bestätigt' : 'Raum buchen'}
       description={
-        !done && shown?.spontaneous
+        !done && shown?.spontaneous && edited !== shown
           ? 'Spontan ab jetzt. Prüf die Zeit und bestätige mit „Buchen“.'
           : undefined
       }
@@ -138,7 +141,12 @@ export function BookingSheet({
           formId={formId}
           pending={pending}
           submitRef={submitRef}
-          onSubmit={(request, onError) => mutation.mutate({ request, draft: shown }, { onError })}
+          onSubmit={(request, onError) => {
+            if (sending.current) return;
+            sending.current = true;
+            mutation.mutate({ request, draft: shown }, { onError });
+          }}
+          onEdit={() => setEdited(shown)}
           onLeave={onClose}
         />
       )}

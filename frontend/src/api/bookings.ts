@@ -163,10 +163,87 @@ export function createBooking({
   });
 }
 
+/** Zeitlimit für das Nachsehen nach einem gescheiterten Anlegen (`bookRoom`). */
+const LOOKUP_TIMEOUT_MS = 8_000;
+
+/**
+ * Ob die Buchung gelten kann, obwohl `POST /bookings` scheiterte: Die Antwort fehlt (Zeitlimit,
+ * Verbindung abgebrochen), der Server meldete einen Fehler nach dem Anlegen (5xx, etwa ein Proxy),
+ * oder er sagt bei einem zweiten Versuch 409, weil die erste Buchung schon steht: `ROOM_TAKEN`,
+ * oder `LIMIT_REACHED`, wenn noch eine andere eigene Buchung zur selben Zeit läuft (der Server
+ * prüft das Limit vor der Überschneidung, `BookingService.create`).
+ */
+function mayHaveBooked(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return true;
+  const code = bookingConflictCode(error);
+  return error.status >= 500 || code === 'ROOM_TAKEN' || code === 'LIMIT_REACHED';
+}
+
+/**
+ * Die eigene aktive Buchung genau dieses Raums und dieser Zeit (`GET /bookings/me` für den
+ * Zeitraum), als `BookingResponse`; sonst `null`.
+ */
+async function findOwnBooking({ roomId, start, end }: NewBooking): Promise<Booking | null> {
+  const now = Date.now();
+  // Kürzer als das übliche Zeitlimit: Wer schon 20 s auf das Anlegen gewartet hat, soll nicht
+  // noch einmal so lange warten
+  const signal = AbortSignal.timeout?.(LOOKUP_TIMEOUT_MS);
+  const match = (await fetchMyBookings({ from: start, to: end }, { signal })).find(
+    (booking) =>
+      booking.roomId === roomId &&
+      Date.parse(booking.start) === start.getTime() &&
+      Date.parse(booking.end) === end.getTime() &&
+      (booking.status === 'CHECKED_IN' ||
+        (booking.status === 'RESERVED' && Date.parse(booking.checkinDeadline) > now)),
+  );
+  if (!match) return null;
+  const { id, roomName, status, checkinDeadline } = match;
+  return { id, roomId, roomName, start: match.start, end: match.end, status, checkinDeadline };
+}
+
+/**
+ * `POST /bookings` scheiterte ohne verwertbare Antwort, und auch das Nachsehen ging nicht: Ob die
+ * Buchung angelegt ist, weiß niemand. `original` ist der Fehler des Anlegens.
+ */
+export class BookingOutcomeUnknown extends Error {
+  constructor(readonly original: unknown) {
+    super('Ob die Buchung angelegt wurde, ist unbekannt.');
+    this.name = 'BookingOutcomeUnknown';
+  }
+}
+
+/**
+ * Bucht wie `createBooking` und klärt dabei, was nach einem Fehler gilt. Ging die Antwort verloren
+ * (Zeitlimit, Verbindung, 5xx) oder meldet ein zweiter Versuch 409 (`ROOM_TAKEN`, `LIMIT_REACHED`), kann die Buchung
+ * trotzdem bestehen; dann sieht die Funktion unter `GET /bookings/me` nach und liefert sie, wenn
+ * genau diese Buchung dort steht. Sonst wirft sie den ursprünglichen Fehler, oder
+ * `BookingOutcomeUnknown`, wenn auch das Nachsehen ohne Antwort blieb.
+ */
+export async function bookRoom(request: NewBooking): Promise<Booking> {
+  try {
+    return await createBooking(request);
+  } catch (error) {
+    if (!mayHaveBooked(error)) throw error;
+    let found: Booking | null;
+    try {
+      found = await findOwnBooking(request);
+    } catch {
+      // Ein 409 bleibt ein Konflikt; ohne jede Antwort ist offen, ob die Buchung gilt
+      if (error instanceof ApiError && error.status < 500) throw error;
+      throw new BookingOutcomeUnknown(error);
+    }
+    if (found) return found;
+    throw error;
+  }
+}
+
 /** Eigene Buchungen in allen Status, chronologisch (`GET /bookings/me`). */
-export async function fetchMyBookings({ from, to }: BookingRange = {}): Promise<MyBooking[]> {
+export async function fetchMyBookings(
+  { from, to }: BookingRange = {},
+  { signal }: { signal?: AbortSignal } = {},
+): Promise<MyBooking[]> {
   const path = `/bookings/me${query({ from, to })}`;
-  const list = await apiFetch<unknown>(path);
+  const list = await apiFetch<unknown>(path, signal ? { signal } : {});
   if (!Array.isArray(list)) throw new Error(`GET ${path} lieferte keine Liste.`);
   return list as MyBooking[];
 }
