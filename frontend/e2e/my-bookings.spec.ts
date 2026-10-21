@@ -116,7 +116,10 @@ test.describe('Meine Buchungen', () => {
     });
     await expect(card).toContainText('Eingecheckt');
     await expect(card).toContainText('Der Raum ist offen zugänglich.');
-    await card.getByRole('button', { name: 'Auschecken' }).click();
+    // Der Name nennt den Raum (bis zu zwei Buchungen laufen gleichzeitig)
+    await card
+      .getByRole('button', { name: `Aus ${checkoutRoom.name} auschecken`, exact: true })
+      .click();
 
     const dialog = page.getByRole('alertdialog', { name: 'Jetzt auschecken?' });
     await expect(dialog.getByRole('button', { name: 'Weiter nutzen' })).toBeFocused();
@@ -136,5 +139,33 @@ test.describe('Meine Buchungen', () => {
     // Der Raum ist sofort wieder frei (Status des Servers; die Raumseite zeigt abends „Geschlossen“)
     const room = await page.request.get(`/api/v1/rooms/${roomId}`, { headers: authHeaders(token) });
     expect(((await room.json()) as { status: string }).status).toBe('FREE');
+  });
+});
+
+test.describe('Alle Buchungen (Verwaltung)', () => {
+  test('Person per Tastatur wählen und wieder alle zeigen: der Fokus bleibt auf der Liste', async ({
+    page,
+  }) => {
+    await signIn(page, seedUsers.admin);
+    await page.goto('/verwaltung/buchungen');
+    const list = page.getByRole('region', { name: 'Buchungen' });
+    const heading = list.getByRole('heading', { level: 2, name: 'Buchungen' });
+    const person = list.getByRole('button', { name: /^Nur Buchungen von / }).first();
+    await expect(person).toBeVisible();
+    const name = (await person.textContent())?.trim() ?? '';
+
+    // Die Namen sind danach keine Schaltflächen mehr: Der Fokus darf nicht auf `body` fallen
+    await person.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/[?&]person=\d+/);
+    await expect(heading).toBeFocused();
+    await expect(page.getByRole('search')).toContainText(`Nur Buchungen von ${name}`);
+
+    const all = page.getByRole('button', { name: 'Alle Personen zeigen' });
+    await all.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).not.toHaveURL(/person=/);
+    await expect(heading).toBeFocused();
+    await expect(list.getByRole('button', { name: /^Nur Buchungen von / }).first()).toBeVisible();
   });
 });

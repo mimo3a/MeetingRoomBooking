@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
+import { AuthProvider } from '@/auth/AuthContext';
 import { tokenStore } from '@/auth/tokenStore';
 import { Toaster } from '@/components/ui/Toaster';
 import { viennaTime } from '@/lib/zone';
@@ -25,7 +26,10 @@ function LocationProbe() {
   return <p data-testid="location">{pathname + search}</p>;
 }
 
-/** „Alle Buchungen“ in der Verwaltung als Admin, mit Räumen der Verwaltung und Buchungen im Speicher. */
+/**
+ * „Alle Buchungen“ in der Verwaltung als Admin, mit Räumen der Verwaltung und Buchungen im Speicher.
+ * Mit `AuthProvider` wie in der App: Die Seite erkennt so die eigenen Buchungen des Admins.
+ */
 function renderPage({
   path = '/verwaltung/buchungen',
   store = createFakeBookingApi(),
@@ -36,13 +40,15 @@ function renderPage({
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="verwaltung/*" element={<AdminPage />} />
-        </Routes>
-        <LocationProbe />
-      </MemoryRouter>
-      <Toaster />
+      <AuthProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="verwaltung/*" element={<AdminPage />} />
+          </Routes>
+          <LocationProbe />
+        </MemoryRouter>
+        <Toaster />
+      </AuthProvider>
     </QueryClientProvider>,
   );
   return { store, fetchMock };
@@ -169,6 +175,8 @@ describe('AdminBookingsPage', () => {
       '„Bis“ liegt vor „Von“. Wähle einen Tag ab dem ersten.',
     );
     expect(screen.getByRole('heading', { name: 'Zeitraum passt nicht' })).toBeInTheDocument();
+    // Die Zahl der vorigen Abfrage gilt nicht mehr
+    expect(within(list()).queryByText('4 Buchungen')).not.toBeInTheDocument();
     const listCalls = fetchMock.mock.calls
       .slice(before)
       .filter(([url]) => String(url).includes('/admin/bookings'));
@@ -193,6 +201,9 @@ describe('AdminBookingsPage', () => {
 
     await ui.click(screen.getByRole('button', { name: 'Nur Buchungen von Sara Studentin zeigen' }));
 
+    // Die Schaltfläche ist danach weg: Der Fokus steht auf der Liste, nicht auf `body`
+    const heading = screen.getByRole('heading', { level: 2, name: 'Buchungen' });
+    expect(heading).toHaveFocus();
     await waitFor(() => expect(lastListQuery(fetchMock).user).toBe(String(users.STUDENT.id)));
     expect(await screen.findByText('Sara Studentin', { selector: 'form bdi' })).toBeInTheDocument();
     await waitFor(() => expect(within(list()).getByText('1 Buchung')).toBeInTheDocument());
@@ -200,6 +211,7 @@ describe('AdminBookingsPage', () => {
     expect(screen.queryByRole('button', { name: /^Nur Buchungen von/ })).not.toBeInTheDocument();
 
     await ui.click(screen.getByRole('button', { name: 'Alle Personen zeigen' }));
+    expect(heading).toHaveFocus();
     await waitFor(() => expect(lastListQuery(fetchMock).user).toBeUndefined());
     await waitFor(() => expect(within(list()).getByText('4 Buchungen')).toBeInTheDocument());
   });
@@ -256,7 +268,7 @@ describe('AdminBookingsPage', () => {
     await ui.click(within(sara).getByRole('button', { name: /stornieren$/ }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Buchung stornieren?' });
     expect(dialog).toHaveAccessibleDescription(
-      'I-2.01 Konferenz, Morgen, 16:00 bis 17:00, gebucht von Sara Studentin. Der Raum ist danach sofort wieder frei, und Sara Studentin sieht die Buchung als storniert.',
+      'I-2.01 Konferenz morgen von 16:00 bis 17:00, gebucht von Sara Studentin. Der Raum ist danach sofort wieder frei, und Sara Studentin sieht die Buchung als storniert. Das lässt sich nicht rückgängig machen.',
     );
     expect(within(dialog).getByRole('button', { name: 'Behalten' })).toHaveFocus();
     await ui.click(within(dialog).getByRole('button', { name: 'Stornieren' }));
@@ -278,6 +290,39 @@ describe('AdminBookingsPage', () => {
     ).not.toBeInTheDocument();
     await waitFor(() =>
       expect(screen.getByRole('heading', { level: 2, name: 'Buchungen' })).toHaveFocus(),
+    );
+  });
+
+  it('sagt in der Rückfrage, wenn die Person gerade eingecheckt ist', async () => {
+    const ui = user();
+    renderPage();
+    const [running] = await rows();
+
+    await ui.click(within(running!).getByRole('button', { name: /stornieren$/ }));
+    expect(
+      await screen.findByRole('alertdialog', { name: 'Buchung stornieren?' }),
+    ).toHaveAccessibleDescription(
+      'I-2.01 Konferenz heute von 10:27 bis 11:27, gebucht von Lena Lehrende. Lena Lehrende ist gerade eingecheckt. Der Raum ist danach sofort wieder frei, und Lena Lehrende sieht die Buchung als storniert. Das lässt sich nicht rückgängig machen.',
+    );
+  });
+
+  it('fragt bei der eigenen Buchung des Admins ohne „gebucht von“', async () => {
+    const ui = user();
+    renderPage({
+      store: createFakeBookingApi({
+        bookings: [
+          fakeBooking({ id: 900, roomId: 11, userId: users.ADMIN.id, start: at(15), end: at(16) }),
+        ],
+      }),
+    });
+    // `/me` (AuthProvider) fragt schon beim Start, vor der Liste: Danach kennt die Seite den Admin
+    const [own] = await rows();
+
+    await ui.click(within(own!).getByRole('button', { name: /stornieren$/ }));
+    expect(
+      await screen.findByRole('alertdialog', { name: 'Buchung stornieren?' }),
+    ).toHaveAccessibleDescription(
+      'I-1.04 Meeting heute von 15:00 bis 16:00. Der Raum ist danach sofort wieder für andere frei. Das lässt sich nicht rückgängig machen.',
     );
   });
 });

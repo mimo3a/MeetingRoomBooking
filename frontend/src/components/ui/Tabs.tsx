@@ -73,7 +73,9 @@ export function Tabs<T extends string>({
               role="tab"
               id={ids.tab}
               aria-selected={selected}
-              aria-controls={ids.panel}
+              // Es gibt nur den Bereich des gewählten Reiters (`TabPanel`); ein Verweis auf einen
+              // Bereich, der nicht im Dokument steht, wäre ein ungültiges `aria-controls`
+              aria-controls={selected ? ids.panel : undefined}
               tabIndex={selected ? 0 : -1}
               onClick={() => onChange(item.id)}
               onKeyDown={(event) => onKeyDown(event, index)}

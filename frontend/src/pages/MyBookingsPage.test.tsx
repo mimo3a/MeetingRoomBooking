@@ -134,7 +134,10 @@ describe('MyBookingsPage', () => {
       expect(card).toHaveTextContent('Eingecheckt seit 10:28');
       expect(card).toHaveTextContent('Zutritt per PIN an der Tür.');
       expect(card).toHaveTextContent('noch kein PIN vergeben');
-      expect(within(card).getByRole('button', { name: 'Auschecken' })).toBeInTheDocument();
+      // Bis zu zwei Buchungen laufen gleichzeitig: der Name sagt, welche
+      expect(
+        within(card).getByRole('button', { name: 'Aus I-2.01 Konferenz auschecken' }),
+      ).toHaveTextContent('Auschecken');
       expect(within(card).getByRole('link', { name: 'Zum Raum' })).toHaveAttribute(
         'href',
         '/raeume/12',
@@ -163,6 +166,12 @@ describe('MyBookingsPage', () => {
       // Ein Tab-Stopp: nur der gewählte Reiter ist erreichbar
       expect(aktuell).toHaveAttribute('tabindex', '0');
       expect(screen.getByRole('tab', { name: 'Kommend 2' })).toHaveAttribute('tabindex', '-1');
+      // `aria-controls` nur auf den Bereich, der im Dokument steht (der des gewählten Reiters)
+      expect(aktuell).toHaveAttribute(
+        'aria-controls',
+        screen.getByRole('tabpanel', { name: 'Aktuell 1' }).id,
+      );
+      expect(screen.getByRole('tab', { name: 'Kommend 2' })).not.toHaveAttribute('aria-controls');
 
       aktuell.focus();
       await ui.keyboard('{ArrowRight}');
@@ -312,7 +321,7 @@ describe('MyBookingsPage', () => {
       await ui.click(await screen.findByRole('button', { name: cancelMeeting }));
       const dialog = await screen.findByRole('alertdialog', { name: 'Buchung stornieren?' });
       expect(dialog).toHaveAccessibleDescription(
-        'I-1.04 Meeting, Heute, 13:00 bis 14:00. Der Raum ist danach sofort wieder für andere frei.',
+        'I-1.04 Meeting heute von 13:00 bis 14:00. Der Raum ist danach sofort wieder für andere frei. Das lässt sich nicht rückgängig machen.',
       );
       expect(within(dialog).getByRole('button', { name: 'Behalten' })).toHaveFocus();
 
@@ -391,6 +400,32 @@ describe('MyBookingsPage', () => {
   });
 
   describe('Einchecken und Auschecken', () => {
+    it('bietet bei einer Buchung, die vor dem Beginn eingecheckt ist, Stornieren statt Auschecken', async () => {
+      // Ob ein Check-in vor dem Beginn geht, entscheidet INT-31; Auschecken gäbe dann 409 „noch nicht
+      // begonnen“, das Backend lässt aber Stornieren zu
+      renderPage({
+        store: storeWith({
+          id: 1,
+          roomId: 11,
+          userId: LENA,
+          start: at(10, 45),
+          end: at(11, 45),
+          status: 'CHECKED_IN',
+          checkedInAt: at(10, 40),
+          checkinSource: 'APP',
+        }),
+      });
+
+      const card = await itemOf('I-1.04');
+      expect(card).toHaveTextContent('Eingecheckt seit 10:40');
+      expect(within(card).queryByRole('button', { name: /auschecken/i })).not.toBeInTheDocument();
+      expect(
+        within(card).getByRole('button', {
+          name: 'Buchung I-1.04 Meeting heute von 10:45 bis 11:45 stornieren',
+        }),
+      ).toBeInTheDocument();
+    });
+
     it('sperrt „Einchecken“ im offenen Check-in-Fenster und sagt warum; Stornieren geht', async () => {
       const ui = user();
       const { fetchMock } = renderPage({
@@ -420,10 +455,10 @@ describe('MyBookingsPage', () => {
       const { store, fetchMock } = renderPage();
 
       const card = await itemOf('I-2.01');
-      await ui.click(within(card).getByRole('button', { name: 'Auschecken' }));
+      await ui.click(within(card).getByRole('button', { name: 'Aus I-2.01 Konferenz auschecken' }));
       const dialog = await screen.findByRole('alertdialog', { name: 'Jetzt auschecken?' });
       expect(dialog).toHaveAccessibleDescription(
-        'I-2.01 Konferenz, Heute, 10:27 bis 11:27. Deine Buchung endet jetzt, und der Raum ist sofort wieder frei.',
+        'I-2.01 Konferenz heute von 10:27 bis 11:27. Deine Buchung endet jetzt, und der Raum ist sofort wieder frei.',
       );
       expect(within(dialog).getByRole('button', { name: 'Weiter nutzen' })).toHaveFocus();
       await ui.click(within(dialog).getByRole('button', { name: 'Auschecken' }));

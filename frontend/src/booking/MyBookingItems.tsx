@@ -10,6 +10,7 @@ import {
   cancelButtonLabel,
   canCheckout,
   checkinOpen,
+  checkoutButtonLabel,
   isActive,
   remainingText,
   shownStatus,
@@ -56,7 +57,9 @@ function RoomName({
  * da, wo sie hingehört, ist aber gesperrt (`aria-disabled`, erreichbar) und sagt, warum. Eine
  * eingecheckte Buchung bekommt „Auschecken“; stornieren ließe sie sich laut Backend auch, die
  * Seite bietet dort aber nur Auschecken an (beides gibt den Raum sofort frei, Auschecken verbucht
- * die Nutzung richtig).
+ * die Nutzung richtig). Nur solange Auschecken nicht geht (eingecheckt vor dem Beginn, falls INT-31
+ * das erlaubt: das Backend antwortet dann 409 „noch nicht begonnen“), bleibt „Stornieren“ der Weg
+ * aus der Buchung.
  */
 export function CurrentBookingCard({
   booking,
@@ -75,6 +78,7 @@ export function CurrentBookingCard({
   const status = shownStatus(booking, now);
   const windowOpen = checkinOpen(booking, now);
   const checkout = canCheckout(booking, now);
+  const cancel = isActive(booking, now) && !checkout;
   const checkedInAt = booking.checkedInAt ? new Date(booking.checkedInAt) : null;
 
   return (
@@ -160,6 +164,7 @@ export function CurrentBookingCard({
                 <Button
                   id={bookingActionId(booking.id, 'checkout')}
                   variant="secondary"
+                  aria-label={checkoutButtonLabel(booking)}
                   className="sm:min-w-36"
                   onClick={() => onAction('checkout', booking)}
                 >
@@ -169,7 +174,7 @@ export function CurrentBookingCard({
               <Button variant="secondary" asChild className="sm:min-w-36">
                 <Link to={`/raeume/${booking.roomId}`}>Zum Raum</Link>
               </Button>
-              {booking.status === 'RESERVED' && isActive(booking, now) && (
+              {cancel && (
                 <Button
                   id={bookingActionId(booking.id, 'cancel')}
                   variant="danger"

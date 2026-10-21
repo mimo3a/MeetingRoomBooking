@@ -4,6 +4,7 @@ import {
   bookingDay,
   bookingPhase,
   bookingSummary,
+  checkoutButtonLabel,
   cancelButtonLabel,
   cancelConflictText,
   canCheckout,
@@ -110,7 +111,14 @@ describe('bookingState', () => {
 
     it('fasst eine Buchung in einem Satz zusammen und benennt „Stornieren“ mit Raum, Tag und Zeit', () => {
       const entry = { ...booking(at(9, 0, 16), at(10, 30, 16)), roomName: 'I-0.15 Projektraum' };
-      expect(bookingSummary(entry, NOW)).toBe('I-0.15 Projektraum, Fr., 16. Okt., 09:00 bis 10:30');
+      expect(bookingSummary(entry, NOW)).toBe(
+        'I-0.15 Projektraum am Fr., 16. Okt. von 09:00 bis 10:30',
+      );
+      // Mitten im Satz klein: „heute“, nicht „Heute“
+      expect(bookingSummary({ ...booking(at(13), at(14)), roomName: 'I-1.04 Meeting' }, NOW)).toBe(
+        'I-1.04 Meeting heute von 13:00 bis 14:00',
+      );
+      expect(checkoutButtonLabel(entry)).toBe('Aus I-0.15 Projektraum auschecken');
       expect(cancelButtonLabel(entry, NOW)).toBe(
         'Buchung I-0.15 Projektraum am Fr., 16. Okt. von 09:00 bis 10:30 stornieren',
       );

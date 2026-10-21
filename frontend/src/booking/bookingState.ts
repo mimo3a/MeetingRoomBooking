@@ -135,9 +135,17 @@ export function cancelButtonLabel(
   booking: { roomName: string; start: string; end: string; owner?: string | null },
   now: Date,
 ): string {
-  const start = new Date(booking.start);
   const who = booking.owner ? `von ${booking.owner} in ` : '';
-  return `Buchung ${who}${booking.roomName} ${dayPhrase(start, now)} von ${timeRange(start, new Date(booking.end))} stornieren`;
+  return `Buchung ${who}${bookingSummary(booking, now)} stornieren`;
+}
+
+/**
+ * Name von „Auschecken“ für Screenreader, aus demselben Grund wie bei `cancelButtonLabel`: Bis zu
+ * zwei Buchungen laufen gleichzeitig (`booking.max-parallel-per-user`), beide hätten sonst denselben
+ * Namen. Enthält das sichtbare Wort.
+ */
+export function checkoutButtonLabel(booking: { roomName: string }): string {
+  return `Aus ${booking.roomName} auschecken`;
 }
 
 /**
@@ -152,13 +160,16 @@ export function remainingText(until: Date, now: Date): string {
   return rest === 0 ? `${hours} Std` : `${hours} Std ${rest} Min`;
 }
 
-/** „I-0.15 Projektraum, Do., 15. Okt., 09:00 bis 10:30“: eine Buchung in einem Satz. */
+/**
+ * „I-0.15 Projektraum heute von 09:00 bis 10:30“, „… am Do., 15. Okt. von 09:00 bis 10:30“: eine
+ * Buchung, wie sie mitten im Satz steht (Rückfrage, Toast, Name von „Stornieren“).
+ */
 export function bookingSummary(
   booking: { roomName: string; start: string; end: string },
   now: Date,
 ): string {
   const start = new Date(booking.start);
-  return `${booking.roomName}, ${bookingDay(start, now)}, ${timeRange(start, new Date(booking.end))}`;
+  return `${booking.roomName} ${dayPhrase(start, now)} von ${timeRange(start, new Date(booking.end))}`;
 }
 
 /**

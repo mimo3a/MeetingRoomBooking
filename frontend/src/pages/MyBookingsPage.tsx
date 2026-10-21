@@ -122,6 +122,9 @@ export function MyBookingsPage() {
     queryFn: () => fetchMyBookings({ from }),
     refetchInterval: POLL_INTERVAL_MS,
     refetchOnWindowFocus: 'always',
+    // Um Mitternacht wechselt `from` und damit der Schlüssel: Die Liste bleibt stehen, bis der
+    // neue Stand da ist, statt kurz als Platzhalter zu blinken
+    placeholderData: (previous) => previous,
   });
   const groups = useMemo(
     () => (bookings.data ? groupByPhase(bookings.data, now) : null),

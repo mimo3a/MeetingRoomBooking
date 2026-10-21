@@ -13,6 +13,7 @@ import {
   roomOptionGroups,
 } from '@/admin/adminBookingSearch';
 import { adminRoomsKey } from '@/admin/tags';
+import { useAuth } from '@/auth/useAuth';
 import { BookingActionDialog } from '@/booking/BookingActionDialog';
 import { useBookingActions } from '@/booking/useBookingActions';
 import { Button } from '@/components/ui/Button';
@@ -48,6 +49,7 @@ function bookingCount(count: number): string {
  */
 export function AdminBookingsPage() {
   const now = useMinuteClock();
+  const { user: me } = useAuth();
   const today = isoDate(now);
   const [params, updateParams] = useLatestSearchParams();
   const { state } = useLocation();
@@ -93,6 +95,16 @@ export function AdminBookingsPage() {
     listHeading.current?.scrollIntoView?.({ block: 'start' });
   }
 
+  /**
+   * Person wählen bzw. wieder alle zeigen: Die Schaltfläche verschwindet dabei (gefiltert sind die
+   * Namen keine Schaltflächen mehr, „Alle Personen zeigen“ steht nur im Filter). Der Fokus geht
+   * deshalb wie beim Blättern auf die Überschrift der Liste, statt auf `body` zu fallen.
+   */
+  function choosePerson(chosen: AdminBooking | null) {
+    change({ person: chosen ? String(chosen.userId) : null }, false, chosen?.userName ?? undefined);
+    listHeading.current?.focus({ preventScroll: true });
+  }
+
   const page = bookings.data;
   const list = page?.content ?? [];
   const personName =
@@ -104,8 +116,10 @@ export function AdminBookingsPage() {
     search.room === undefined ||
     groups.some((group) => group.options.some((option) => option.value === search.room));
 
+  // Die eigene Buchung des Admins fragt wie unter „Meine Buchungen“, ohne „gebucht von“ ihm selbst
   function askCancel(booking: AdminBooking) {
-    actions.ask('cancel', { ...booking, owner: booking.userName });
+    const own = me !== null && booking.userId === me.id;
+    actions.ask('cancel', { ...booking, owner: own ? undefined : booking.userName });
   }
 
   return (
@@ -180,7 +194,7 @@ export function AdminBookingsPage() {
                 variant="secondary"
                 size="sm"
                 leadingIcon={<X className="size-4" aria-hidden />}
-                onClick={() => change({ person: null })}
+                onClick={() => choosePerson(null)}
               >
                 Alle Personen zeigen
               </Button>
@@ -198,7 +212,8 @@ export function AdminBookingsPage() {
             <h2 id={LIST_HEADING_ID} ref={listHeading} tabIndex={-1} className="schild text-2xl">
               Buchungen
             </h2>
-            {page && (
+            {/* Ohne gültigen Zeitraum keine Zahl: Sie gehörte zur vorigen Abfrage */}
+            {filter && page && (
               <p className="tnum text-sm text-ink-2" role="status">
                 {bookingCount(page.totalElements)}
               </p>
@@ -276,14 +291,7 @@ export function AdminBookingsPage() {
                   now={now}
                   onCancel={askCancel}
                   onPerson={
-                    search.user === undefined && booking.userId !== null
-                      ? (chosen) =>
-                          change(
-                            { person: String(chosen.userId) },
-                            false,
-                            chosen.userName ?? undefined,
-                          )
-                      : undefined
+                    search.user === undefined && booking.userId !== null ? choosePerson : undefined
                   }
                 />
               ))}

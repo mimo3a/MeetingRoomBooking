@@ -1,5 +1,5 @@
 import type { AccessType } from '@/api/rooms';
-import { bookingSummary, type BookingTimes } from '@/booking/bookingState';
+import { bookingSummary, shownStatus, type BookingTimes } from '@/booking/bookingState';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Notice } from '@/components/ui/Notice';
@@ -11,8 +11,8 @@ export interface ActionBooking extends BookingTimes {
   /** Nur bei eigenen Buchungen bekannt: für den Hinweis auf den Schlüssel beim Auschecken. */
   accessType?: AccessType;
   /**
-   * Wer gebucht hat, wenn es nicht die angemeldete Person ist (Admin-Liste); `null` nach der
-   * Anonymisierung.
+   * Wer gebucht hat, wenn es nicht die angemeldete Person ist (Admin-Liste, fremde Buchung); `null`
+   * nach der Anonymisierung.
    */
   owner?: string | null;
 }
@@ -36,6 +36,9 @@ export interface BookingActionDialogProps {
   now: Date;
 }
 
+/** Stornieren ist endgültig (Status CANCELLED); wer es sich anders überlegt, bucht neu. */
+const FINAL = 'Das lässt sich nicht rückgängig machen.';
+
 function description({ action, booking }: BookingRequest, now: Date): string {
   const summary = bookingSummary(booking, now);
   if (action === 'checkout') {
@@ -44,11 +47,14 @@ function description({ action, booking }: BookingRequest, now: Date): string {
     return `${summary}. Deine Buchung endet jetzt, und der Raum ist sofort wieder frei.${key}`;
   }
   // Admin-Liste: fremde Buchung. Anonymisiert (`null`) sind nur Buchungen nach 12 Monaten, die sich
-  // ohnehin nicht mehr stornieren lassen
+  // ohnehin nicht mehr stornieren lassen. Ist die Person gerade eingecheckt, sitzt sie im Raum: Das
+  // muss die Rückfrage sagen, bevor der Raum für andere frei wird
   if (booking.owner) {
-    return `${summary}, gebucht von ${booking.owner}. Der Raum ist danach sofort wieder frei, und ${booking.owner} sieht die Buchung als storniert.`;
+    const inRoom =
+      shownStatus(booking, now) === 'CHECKED_IN' ? ` ${booking.owner} ist gerade eingecheckt.` : '';
+    return `${summary}, gebucht von ${booking.owner}.${inRoom} Der Raum ist danach sofort wieder frei, und ${booking.owner} sieht die Buchung als storniert. ${FINAL}`;
   }
-  return `${summary}. Der Raum ist danach sofort wieder für andere frei.`;
+  return `${summary}. Der Raum ist danach sofort wieder für andere frei. ${FINAL}`;
 }
 
 /**

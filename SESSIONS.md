@@ -1769,3 +1769,37 @@ und Installation als PWA in einem echten Browser.
 - Julian: Annahmen oben gegenlesen, Screenreader-Abschnitt der Checkliste abarbeiten, Branch pushen und PR anlegen.
 - Josef: Ebene des Stockwerks in `MyBookingResponse`? Lesbare 409-Meldungen?
 - INT-31/INT-32: Einchecken freischalten (Schaltfläche steht bereit), danach `Fixes INT-28`.
+
+---
+
+## 2026-10-21 · Julian · INT-28 (Prüfung: Meine Buchungen und Alle Buchungen)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-28-frontend-meine-buchungen-und-admin-buchungsubersicht · **Commits/PR:** „Part of INT-28: Nacharbeit aus der Prüfung“; kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Den Stand von INT-28 (5f23bd9) streng prüfen: Reiter und Aktionen gegen Josefs Regeln (`Booking.isActiveAt`, `BookingService`, `BookingListService`, Controller, Fehlerbehandlung), Grenzfälle der Zeit, alle 403/409, Filter und Seiten der Admin-Liste, Zutritt (kein fremder Code in der Admin-Liste), Neuladen, Polling, Fokus, Wortlaut der Rückfrage, leere Reiter, 375 px, Tastatur, Namen für Screenreader, Kontrastmodus. Gefundenes beheben.
+
+**Gemacht:**
+- Backend-Code gelesen und gegen `booking/bookingState.ts`, `useBookingActions`, `AdminBookingsPage` und `adminBookingSearch` abgeglichen; Ersatz-Backend auf 8203 mit Vite auf 5203 gestartet, per Skript Grenzfälle angelegt (Boxcode über die Verwaltung, laufend eingecheckt, Check-in-Fenster offen, Beginn in 5 Minuten, Frist abgelaufen, vor 1 Minute geendet, morgen storniert, fremd eingecheckt) und als Lena, Tom und Admin mit Playwright (Chrome) durchgespielt, dazu die Zeichenflächen „Buchungen“, „Phone-Buchungen“ und „Phone-Checkin“.
+- Behoben: Fokus fiel nach der Personenwahl und nach „Alle Personen zeigen“ auf `body` (jetzt Überschrift der Liste); veraltete Trefferzahl bei „Bis“ vor „Von“; Rückfrage nennt eine fremde eingecheckte Buchung als solche und die eigene des Admins ohne „gebucht von“; Stornieren sagt, dass es nicht rückgängig geht; Buchung als Satzteil („… heute von 13:00 bis 14:00“) in Rückfrage, Toast und Namen; „Auschecken“ mit Raum im Namen; „Stornieren“ für eine eingecheckte Buchung vor ihrem Beginn; `aria-controls` nur am gewählten Reiter; keine Platzhalter-Zeilen beim Schlüsselwechsel um Mitternacht.
+- Tests: Vitest in `AdminBookingsPage.test.tsx` (mit `AuthProvider` wie in der App), `MyBookingsPage.test.tsx`, `bookingState.test.ts`; E2E neu „Alle Buchungen: Person per Tastatur“ in `e2e/my-bookings.spec.ts`.
+- Doku: `docs/design/README.md` (Tabs, Rückfrage), `docs/wcag-screenreader-checkliste.md`; TASKS.md bei INT-28 und Notizen bei INT-26, INT-31, INT-39, INT-45.
+
+**Entscheidungen:**
+- Annahme der KI, im Review bestätigen: Eine eingecheckte Buchung vor ihrem Beginn bekommt „Stornieren“ (Auschecken gäbe 409). Die übrigen Annahmen (1) bis (8) bei INT-28 bleiben offen. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Lücke im Backend (Notiz bei INT-26 und INT-39): Admins dürfen eingecheckte Buchungen stornieren, die Person sitzt dann im Raum und wird nicht benachrichtigt; danach steht die Buchung als CANCELLED mit `checked_in_at`, was die Statistik regeln muss.
+- Die Datumsfelder zeigen in Chrome mit englischer Oberfläche „mm/dd/yyyy“; das richtet sich nach der Sprache des Browsers, nicht der Seite.
+- Git Bash wandelt ein Argument mit führendem „/“ in einen Windows-Pfad um; die Prüfskripte bekommen Pfade ohne Schrägstrich.
+
+**KI-Einsatz:**
+- Wofür: Backend lesen, Prüfung im laufenden Ersatz-Backend per Playwright mit Auswertung der Bilder, Korrekturen, Tests, Gegenprobe, Doku.
+- Selbst geprüft/angepasst: Gegenprobe mit sieben Rückbauten (jeder macht Vitest rot) und einem Rückbau gegen den neuen E2E-Test (rot). Ein erster eigener Testfall hatte das Ende vor dem Beginn und wurde berichtigt.
+
+**Getestet:** Prettier für die geänderten Dateien, `npm run lint`, `npx tsc -b`, `npm test` (1474 grün in 104 Dateien), `npm run build` (größtes Paket `vendor` 438 kB), `npm run check:contrast`, `npm run e2e:fake` dreimal (52 Tests, 49 grün, 3 `fixme`). Sichtprüfung bei 375 und 1280 px und im emulierten Kontrastmodus. Nicht getestet: echtes Backend und Docker-Stack, Screenreader, echte Geräte, Safari/iOS, Firefox, echtes Windows-Kontrastdesign, Mitternacht im Browser, 403 beim Stornieren in der Oberfläche.
+
+**Nächste Schritte:**
+- Julian: Annahmen (1) bis (9) bei INT-28 gegenlesen, Screenreader-Abschnitt der Checkliste abarbeiten, Branch pushen und PR anlegen.
+- Josef: Admin-Storno eingecheckter Buchungen gewollt? Wie zählt so eine Buchung in der Statistik (INT-39)? Dazu die offenen Fragen aus der vorigen Sitzung (Ebene des Stockwerks, lesbare 409-Meldungen).
+- INT-31/INT-32: Einchecken freischalten, danach `Fixes INT-28`.
