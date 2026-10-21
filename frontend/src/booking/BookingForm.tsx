@@ -81,7 +81,7 @@ function takenText(result: Extract<Preview, { kind: 'taken' }>): string {
 
 /**
  * Statuswort zur belegten Zeit, wie Timeline und Raumseite es nennen (Zeichen, Wort, Farbe):
- * eingecheckt „Belegt“, die eigene Buchung „Deine Buchung“, sonst „Reserviert“. Kennt nur der
+ * eingecheckt „Belegt“, die eigene Buchung „Meine Buchung“ (wie „Meine Buchungen“), sonst „Reserviert“. Kennt nur der
  * Server die Buchung (409), „Belegt“.
  */
 function TakenWord({ result }: { result: Extract<Preview, { kind: 'taken' }> }) {
@@ -90,7 +90,7 @@ function TakenWord({ result }: { result: Extract<Preview, { kind: 'taken' }> }) 
     result.onlyServer || blocks.some((block) => block.status === 'CHECKED_IN')
       ? { text: 'Belegt', glyph: 'full' as const, tone: 'text-occupied' }
       : blocks.every((block) => block.mine)
-        ? { text: 'Deine Buchung', glyph: 'full' as const, tone: 'text-accent' }
+        ? { text: 'Meine Buchung', glyph: 'full' as const, tone: 'text-accent' }
         : { text: 'Reserviert', glyph: 'half' as const, tone: 'text-reserved' };
   return (
     <span className={`inline-flex items-center gap-1.5 text-label font-semibold ${word.tone}`}>
@@ -336,7 +336,7 @@ export function BookingForm({
       const reason = isTimeoutError(error.original)
         ? 'Der Server hat nicht rechtzeitig geantwortet.'
         : 'Die Verbindung zum Server ist abgebrochen.';
-      const text = `${reason} Ob die Buchung angekommen ist, ist offen: Zeigt die Vorschau gleich „Deine Buchung“, gilt sie. Sonst versuch es noch einmal.`;
+      const text = `${reason} Ob die Buchung angekommen ist, ist offen: Zeigt die Vorschau gleich „Meine Buchung“, gilt sie. Sonst versuch es noch einmal.`;
       setSubmitError({ text, unsure: true });
       say(text);
       return;

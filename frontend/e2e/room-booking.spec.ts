@@ -153,7 +153,7 @@ test.describe.serial('Buchen, Einchecken, Auschecken', () => {
     await done.getByRole('button', { name: 'Fertig' }).click();
     await expect(done).toBeHidden();
     await expect(
-      page.getByRole('gridcell', { name: '10:00 bis 10:15, deine Buchung von 10:00 bis 11:00' }),
+      page.getByRole('gridcell', { name: '10:00 bis 10:15, meine Buchung von 10:00 bis 11:00' }),
     ).toBeVisible();
     // Die Liste „Meine Buchungen“ zeigt sie mit INT-28 (dann hier prüfen)
   });

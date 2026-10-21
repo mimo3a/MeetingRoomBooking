@@ -235,7 +235,7 @@ describe('BookingSheet', () => {
       dialog.getByText('Zu dieser Zeit hast du den Raum schon gebucht: 13:00 bis 14:00.'),
     ).toBeInTheDocument();
     // Statuswort wie in der Timeline: die eigene Buchung, reserviert, belegt
-    expect(dialog.getByText('Deine Buchung')).toBeInTheDocument();
+    expect(dialog.getByText('Meine Buchung')).toBeInTheDocument();
     expect(announced()).toBe(
       'Zu dieser Zeit hast du den Raum schon gebucht: 13:00 bis 14:00. Darunter stehen andere Möglichkeiten.',
     );
@@ -498,7 +498,7 @@ describe('BookingSheet', () => {
 
     await actor.click(dialog.getByRole('button', { name: 'Buchen' }));
     const text =
-      'Die Verbindung zum Server ist abgebrochen. Ob die Buchung angekommen ist, ist offen: Zeigt die Vorschau gleich „Deine Buchung“, gilt sie. Sonst versuch es noch einmal.';
+      'Die Verbindung zum Server ist abgebrochen. Ob die Buchung angekommen ist, ist offen: Zeigt die Vorschau gleich „Meine Buchung“, gilt sie. Sonst versuch es noch einmal.';
     expect(await dialog.findByText(text, { selector: 'span' })).toBeInTheDocument();
     expect(announced()).toBe(text);
     expect(dialog.queryByText(/Buchen hat nicht geklappt/)).not.toBeInTheDocument();
