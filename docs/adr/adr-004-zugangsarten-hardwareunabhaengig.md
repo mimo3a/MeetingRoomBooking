@@ -1,6 +1,7 @@
 # ADR-004: Drei Zugangsarten und Hardware-Unabhängigkeit
 
-- **Status:** Angenommen
+- **Status:** Angenommen (offen, Stand 21.10.: Zutritt im echten Betrieb, Vorschlag
+  [ADR-016](adr-016-schluesselsafe-mit-pin.md))
 - **Datum:** 03.10.2026 (Teamabsprache laut SESSIONS.md; in CLAUDE.md seit 04.10.)
 - **Story:** INT-10, INT-15, INT-17 (Zugangsart pro Raum); INT-35, INT-36, INT-37
 - **Entschieden von:** Team

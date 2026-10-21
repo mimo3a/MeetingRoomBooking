@@ -302,7 +302,11 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   (Ausblick, Bericht): Vergleich der Anfrage-IP mit vom Admin hinterlegten IP-Bereichen pro
   Gebäude. Grenzen: eduroam heißt überall gleich und ist für Web-Apps nicht auslesbar; mobile
   Daten zählen als "außerhalb", VPN als "innerhalb". Wird beim Termin Mitte Oktober
-  angesprochen.
+  angesprochen. Klarstellung (21.10.2026, Julian, ADR-006): Der Standort kommt über das
+  MCI-Intranet, sonst greift der längere Vorlauf. Die App nimmt daher nie an, dass jemand vor Ort
+  ist: In der Simulation gilt ohne Wahl „nicht im MCI-Netz“ (kein `networkBuildingId`), „im Netz von
+  Gebäude X“ ist eine ausdrücklich als Simulation gekennzeichnete Wahl (INT-29). Im echten Betrieb
+  bestimmt das Backend das Netz aus der Anfrage (IP-Bereiche), nie aus einem Wert vom Client.
 - **Check-in-Fenster 5 Minuten, als Parameter.** Vorgabe des Auftraggebers; Marktstandard
   sind 10–15 Minuten. Konfigurierbar, mit Erinnerung vor Beginn und vor Ablauf.
 - **Spring Data JPA mit Hibernate** (statt Spring Data JDBC wie im Bugtracker), mit den
@@ -335,6 +339,9 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
 - Beim Auftraggeber (Termin Mitte Oktober): Netzwerk-Regel in der simulierten Form
   akzeptabel? 5-Minuten-Fenster fix oder 10 Minuten erlaubt?
 - Im Team: Länge des Boxcodes (KEYBOX). Vorläufig genau 4 Ziffern (INT-15, Patrick, 10.10.2026).
+- Im Team: Zutritt im echten Betrieb. `POST /bookings` liefert bewusst noch keine Zutrittsinfo;
+  Julians Favorit (21.10.2026): PIN für einen Schlüsselsafe vor jedem Raum, offen ob pro Raum oder
+  pro Buchung. Kein Teamentscheid (ADR-016, INT-35).
 
 ## Funktionsumfang nach Priorität
 

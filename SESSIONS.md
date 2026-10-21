@@ -1524,3 +1524,45 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Julian: geänderte ADRs gegenlesen, pushen, PR öffnen.
 - Team: Belege für ADR-001, ADR-003, ADR-007, ADR-008 bestätigen oder Status auf „Vorgeschlagen“; Gründe für ADR-007 und ADR-008 nachtragen; ADR-011 bis ADR-015 entscheiden.
+
+---
+
+## 2026-10-21 · Julian · INT-54 (Entscheidungen vom 21.10. in ADR-004/006)
+
+**Dauer:** ca. 1 h · **Branch:** aj8725/int-54-architecture-decision-records-adr-001-bis-adr-010-laufend · **Commits/PR:** ein Commit „Part of INT-54: Entscheidungen vom 21.10. in ADR-004/006“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Julians Antworten vom 21.10. auf offene Fragen ehrlich in die ADRs übernehmen (Netzwerk-Regel, Stornieren durch Admins, Zutrittsinfo), jedes ADR weiter auf einem A4-Blatt.
+
+**Gemacht:**
+- Julians Antwort im Wortlaut (Quelle für ADR-006, ADR-016 und CLAUDE.md): „1 standort sollte über das mci intranet gebucht werden, sonst greift eine längere sperre für das buchen; aber ansich; admin darf stornieren, zuganginfo enthält es nicht, da wir im fall der fälle da noch darüber nachdenken müssen wie das funktioniert, am sinnvollsten wäre ein pin code für einen schlüsselsafe vor dem jeweiligen raum“
+- Code gelesen (nur `git show`, nichts geändert): `BookingService.checkLeadTime` und `CreateBookingRequest.networkBuildingId` auf Josefs Branch INT-24, `BookingService.cancel` und `BookingListService.access` auf INT-26, `frontend/src/booking/network.ts` auf dem Branch INT-27.
+- `docs/adr/adr-006-netzwerk-regel.md`: Klarstellung vom 21.10. als datierter Punkt unter „Entscheidung“ (ohne Wahl „nicht im MCI-Netz“, „im Netz“ nur als gekennzeichnete Simulation, im echten Betrieb bestimmt allein das Backend das Netz); „Umgesetzt“ nachgeführt (Body-Feld `networkBuildingId` statt Header, Branch INT-24, nicht in `main`); gestrafft, damit es auf ein Blatt passt, ohne Aussage zu streichen.
+- Neu `docs/adr/adr-016-schluesselsafe-mit-pin.md` (Vorgeschlagen): Schlüsselsafe mit PIN vor dem jeweiligen Raum, Varianten PIN pro Raum oder pro Buchung, Alternativen, Konsequenzen. ADR-004 verweist in der Statuszeile darauf; ein Nachtrag in ADR-004 selbst hätte das Blatt gesprengt (960 von 971 px).
+- `docs/adr/README.md`: Zeile ADR-016, Absatz zum 21.10., Regel 4 (datierte Klarstellungen und offene Punkte nachführen erlaubt), „Was als Nächstes ein ADR braucht“ um den Zutritt ergänzt.
+- CLAUDE.md: Klarstellung beim Eintrag „Netzwerk-Regel simuliert“, Zutritt als Frage ans Team unter „Offene Fragen“.
+- TASKS.md: INT-54; Notizen bei INT-29 (Frontend-Standard „nicht im MCI-Netz“, Hinweis für Josef zum echten Betrieb), INT-35 (Zutritt offen, ADR-016) und INT-37 (nächste freie Nummer ADR-017).
+
+**Entscheidungen:**
+- Netzwerk-Regel (Julian, 21.10.): Standort über das MCI-Intranet, sonst greift der längere Vorlauf. Daraus abgeleitet (KI, im Review bestätigen): Die App nimmt nie an, dass jemand vor Ort ist; ohne Wahl gilt „nicht im MCI-Netz“; im echten Betrieb leitet das Backend das Netz aus der Anfrage ab (IP-Bereiche) statt `networkBuildingId` vom Client zu glauben. ADR-006 bleibt „Angenommen im Team“; ob der Auftraggeber die Simulation akzeptiert, ist weiter nicht festgehalten. In CLAUDE.md eingetragen: ja.
+- Admins dürfen stornieren (Julian, 21.10.): bestätigt CLAUDE.md („Rollenmodell“) und Josefs INT-26 (jede aktive Buchung, auch fremde eingecheckte). Kein ADR. In CLAUDE.md eingetragen: nein, steht dort schon.
+- Zutritt (Julian, 21.10.): `POST /bookings` enthält bewusst keine Zutrittsinfo, weil das Team erst durchdenken muss, wie der Zutritt im echten Betrieb funktioniert. Julians Favorit: PIN für einen Schlüsselsafe vor dem jeweiligen Raum; pro Raum oder pro Buchung offen. Kein Teamentscheid, daher ADR-016 „Vorgeschlagen“. In CLAUDE.md eingetragen: als offene Frage.
+- Regel 4 im ADR-Index erweitert (Annahme der KI, im Review bestätigen).
+
+**Probleme / Erkenntnisse:**
+- ADR-004 und ADR-006 waren schon fast voll (960 bzw. 957 von 971 px); ADR-006 ließ sich nur durch Straffen ergänzen, für ADR-004 brauchte es ADR-016.
+- ADR-006 nannte den Header `X-Simulated-Location` (Plan aus INT-29); Josef hat das Body-Feld `networkBuildingId` gebaut. Steht jetzt unter „Umgesetzt“, die Entscheidung selbst bleibt unverändert.
+- `GET /bookings/me` (INT-26) gibt den Boxcode schon aus, solange die Buchung aktiv ist; „ohne Zutrittsinfo“ betrifft nur die Antwort von `POST /bookings`.
+- `frontend/src/booking/network.ts` (Branch INT-27) nimmt ohne Wahl das Gebäude des Raums an und widerspricht damit der Klarstellung; nicht hier geändert (anderer Branch), Notiz bei INT-29.
+- In diesem Arbeitsverzeichnis gibt es kein `frontend/node_modules`; Prettier und Playwright aus dem Arbeitsverzeichnis von INT-27 aufgerufen, dort nichts geändert.
+
+**KI-Einsatz:**
+- Wofür: Antworten ausgewertet, Code auf den Branches gelesen, ADR-006 ergänzt und gestrafft, ADR-016 geschrieben, Index, CLAUDE.md, TASKS.md und dieser Eintrag; Seitenlänge in Chrome gemessen.
+- Selbst geprüft/angepasst: noch nicht; Julian liest ADR-006, ADR-016 und den CLAUDE.md-Eintrag vor dem PR gegen, besonders die abgeleiteten Folgerungen.
+
+**Getestet:** Prettier 3.9.9 (`--single-quote --trailing-comma all --print-width 100`) auf `docs/adr/*.md`, alle sauber; Seitenlänge aller ADRs mit dem Skript vom 16.10. in Chrome als A4 (alle 16 je ein Blatt; ADR-004 960 px, ADR-006 957 px, ADR-016 954 px von 971 px); relative Links in `docs/adr/` per Skript (keiner kaputt); genannte Pfade im Arbeitsverzeichnis bzw. per `git show` auf den Branches nachgesehen. Kein Code geändert, daher kein Lint und keine Tests. Nicht getestet: Darstellung in Gitea.
+
+**Nächste Schritte:**
+- Julian: gegenlesen, pushen, PR öffnen.
+- Team: ADR-016 entscheiden (Safe vor jedem Raum, PIN pro Raum oder pro Buchung, wer PINs wechselt), danach INT-35.
+- INT-27/INT-29: `booking/network.ts` auf „nicht im MCI-Netz“ als Standard umstellen; Josef: Feld `networkBuildingId` als reine Simulation kennzeichnen.
