@@ -24,7 +24,10 @@ export const BOOKING_RULES = {
   maxDurationMinutes: 240,
   /** `booking.max-advance-days` */
   maxAdvanceDays: 30,
-  /** `booking.min-lead-minutes-remote`: Vorlauf außerhalb des Gebäudenetzes des Raums */
+  /**
+   * `booking.min-lead-minutes-remote`: Vorlauf außerhalb des Gebäudenetzes des Raums, auch ohne
+   * Wahl des MCI-Netzes (Standard, `booking/network.ts`)
+   */
   minLeadMinutesRemote: 60,
 } as const;
 
@@ -62,6 +65,22 @@ export function leadTime(
     minutes: BOOKING_RULES.minLeadMinutesRemote,
     basis: networkBuildingId === null ? 'remote' : 'otherBuilding',
   };
+}
+
+/**
+ * Der Satz zum längeren Vorlauf außerhalb des Gebäudenetzes (Raumseite, Buchungsdialog); bei der
+ * Gehzeit `null`. Ohne Wahl ist das Gerät „nicht im MCI-Netz“ (Entscheidung 21.10.2026,
+ * `booking/network.ts`), dieser Satz steht also meistens da.
+ */
+export function remoteLeadText(lead: LeadTime): string | null {
+  switch (lead.basis) {
+    case 'walk':
+      return null;
+    case 'otherBuilding':
+      return `Aus dem Netz eines anderen Gebäudes gilt ein Vorlauf von ${lead.minutes} Minuten.`;
+    case 'remote':
+      return `Außerhalb des MCI-Netzes gilt ein Vorlauf von ${lead.minutes} Minuten.`;
+  }
 }
 
 /** Frühester Beginn: jetzt plus Vorlauf, auf die nächste Viertelstunde aufgerundet. */

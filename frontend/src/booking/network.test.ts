@@ -13,12 +13,12 @@ describe('Standort für die Netzwerk-Regel (booking/network)', () => {
     vi.restoreAllMocks();
   });
 
-  it('nimmt ohne Wahl das Gebäude des Raums, sonst die Wahl; „nicht im Netz“ ist leer', () => {
-    const room = { buildingId: 3 };
+  it('gilt ohne Wahl als „nicht im MCI-Netz“ (kein Gebäude); nur eine Wahl schickt ein Gebäude', () => {
+    // Entscheidung 21.10.2026: die App nimmt nie an, dass jemand vor Ort ist
     expect(readNetworkChoice()).toBeNull();
-    expect(networkBuildingIdFor(null, room)).toBe(3);
-    expect(networkBuildingIdFor(1, room)).toBe(1);
-    expect(networkBuildingIdFor('none', room)).toBeNull();
+    expect(networkBuildingIdFor(null)).toBeNull();
+    expect(networkBuildingIdFor('none')).toBeNull();
+    expect(networkBuildingIdFor(1)).toBe(1);
   });
 
   it('merkt sich die Wahl für den Tab, und alle Stellen sehen sie', () => {

@@ -1803,3 +1803,38 @@ und Installation als PWA in einem echten Browser.
 - Julian: Annahmen (1) bis (9) bei INT-28 gegenlesen, Screenreader-Abschnitt der Checkliste abarbeiten, Branch pushen und PR anlegen.
 - Josef: Admin-Storno eingecheckter Buchungen gewollt? Wie zählt so eine Buchung in der Statistik (INT-39)? Dazu die offenen Fragen aus der vorigen Sitzung (Ebene des Stockwerks, lesbare 409-Meldungen).
 - INT-31/INT-32: Einchecken freischalten, danach `Fixes INT-28`.
+
+---
+
+## 2026-10-21 · Julian · INT-27, INT-28 (Entscheidungen vom 21.10.: Standort nur über das MCI-Netz, Admin-Storno, kein Zutritt in POST)
+
+**Dauer:** ca. 1 h · **Branch:** aj8725/int-28-frontend-meine-buchungen-und-admin-buchungsubersicht · **Commits/PR:** 6d258ee „Part of INT-28: Entscheidungen vom 21.10. festgehalten“, „Part of INT-27: Standort nur über das MCI-Netz, sonst längerer Vorlauf“ (dieser Eintrag); kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Julians Antworten vom 21.10. umsetzen und festhalten: (1) Standort über das MCI-Intranet, sonst längere Sperre beim Buchen; (2) Admins dürfen stornieren; (3) `POST /bookings` ohne Zutritt, weil das Zutrittskonzept noch offen ist (Favorit: PIN-Code für einen Schlüsselsafe vor dem jeweiligen Raum).
+
+**Gemacht:**
+- CLAUDE.md „Getroffene Entscheidungen“: drei Einträge (21.10.2026, Julian); der Schlüsselsafe steht als „noch offen, Favorit“ und zusätzlich unter „Offene Fragen“, nicht als Entscheidung. TASKS.md: Fragen bei INT-24, INT-26 und INT-27 als beantwortet markiert, Notizen bei INT-28, INT-35 (Schlüsselsafe, betroffene Texte zu DIGITAL/KEYBOX) und INT-54 (ADR-006 nachziehen).
+- Frontend (INT-27): ohne Wahl „nicht im MCI-Netz“ statt des Gebäudes des Raums (`booking/network.ts`), Feld im Dialog „MCI-Netz (Simulation)“ mit „Nicht im MCI-Netz“ zuerst und vorgewählt, Hinweis mit Vorlauf, frühestem Beginn und „Im Betrieb erkennt das MCI-Intranet den Standort selbst.“ (`booking/BookingForm.tsx`, `remoteLeadText` in `booking/rules.ts`). „Jetzt buchen“ und die Raumzeile schlagen ohne Wahl ab jetzt plus 60 Minuten vor; die Raumseite sagt, wenn nur der längere Vorlauf „Jetzt buchen“ verhindert (`rooms/RoomBookPanel.tsx`). Beschreibung „Spontan, so früh wie möglich …“ statt „Spontan ab jetzt …“.
+- Tests: Vitest (`network`, `rules`, `BookingSheet`, `RoomDetailPage`, `RoomsPage`; Abläufe vor Ort setzen die Simulation jetzt ausdrücklich), E2E (`room-booking.spec.ts`, neuer Helfer `e2e/support/network.ts`, `buildingIdFor` in `support/api.ts`).
+- Doku: `docs/design/README.md`, README, `docs/wcag-screenreader-checkliste.md`, `docs/demo-ohne-maus.md`; TASKS.md bei INT-27, INT-29 (Pop-up ersetzt das Feld; für Josef: im Betrieb Netz aus der Anfrage-IP statt `networkBuildingId` vom Client) und INT-45.
+
+**Entscheidungen:**
+- Von Julian (21.10.): siehe oben, in CLAUDE.md eingetragen: ja (Commit 6d258ee, vor dem Code).
+- Annahmen der KI, im Review bestätigen: „Spontan, so früh wie möglich“ als neue Beschreibung; der Satz zum Vorlauf bei „Jetzt buchen“ und der neue Grund, wenn nur der Vorlauf „Jetzt buchen“ verhindert; ein gespeichertes Gebäude, das es nicht mehr gibt, zählt im Dialog als „nicht im MCI-Netz“; ein Vorschlag aus „Jetzt buchen“ rückt beim Wechsel des Netzes im Dialog nicht von selbst nach (das Pop-up aus INT-29 fragt vorher). In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Mit dem neuen Standard sagte die Raumseite um 21:00 „Der Raum schließt um 22:00, das reicht nicht mehr für 30 Minuten.“, obwohl eine Stunde frei ist; der Grund ist der Vorlauf. Jetzt eigener Satz (siehe oben).
+- Arbeitskopie mit `core.autocrlf=true`: Skripte, die Text ersetzen, müssen CRLF beachten (eine erste Fassung fand ihre Anker deshalb nicht); Prettier stellt die Codedateien wieder auf LF, Git normalisiert beim Commit.
+- Das Bild des offenen Dialogs bei angehaltener Uhr (`page.clock.setFixedTime`) zeigte bei 1280 px einmal noch die Seite dahinter (Einblendung nicht fertig, wie bei INT-28 beobachtet); das Bild nach der Wahl des Netzes war vollständig.
+
+**KI-Einsatz:**
+- Wofür: Entscheidungen einordnen und in CLAUDE.md/TASKS.md eintragen, Umsetzung, Tests mit Gegenprobe, E2E, Sichtprüfung per Playwright mit Auswertung der Bilder, Doku.
+- Selbst geprüft/angepasst: Gegenprobe (Standard „vor Ort“ zurück → 14 Vitest-Fehlschläge und der erste E2E-Test rot; ohne neuen Zweig in `RoomBookPanel` und ohne Rückfall für gelöschte Gebäude je der passende Test rot). Ein erster Text für den Vorlauf-Grund („Ab 11:30 bleiben keine 30 Minuten frei“) stimmte nicht, wenn danach wieder freie Zeit kommt; jetzt „Buchungen gehen also frühestens ab …“.
+
+**Getestet:** Prettier für die geänderten Dateien unter `frontend/`, `npm run lint`, `npx tsc -b`, `npm test` (1596 grün in 116 Dateien), `npm run build` (größtes Paket `vendor` 438 kB), `npm run check:contrast`, `npm run e2e:fake` dreimal (53 Tests: 51 grün, 2 `fixme`); vor dem Commit der Entscheidungen dieselben Prüfungen auf dem unveränderten Code (1582 grün, E2E 51 grün, 2 `fixme`). Sichtprüfung bei 375 und 1280 px gegen `dev:fake` ohne seitliches Scrollen und ohne Konsolenfehler. Nicht getestet: echtes Backend und Docker-Stack, Screenreader, echte Geräte, Safari/iOS, Firefox.
+
+**Nächste Schritte:**
+- Julian: Annahmen oben gegenlesen; Branch pushen und PR anlegen.
+- Josef: Bei INT-29 bzw. im Bericht festhalten, dass das Backend im Betrieb das Netz aus der Anfrage ableitet statt `networkBuildingId` zu trauen; Endpunkt für die Regeln (Notiz bei INT-24) weiter offen.
+- Team: Zutrittskonzept (Schlüsselsafe mit PIN pro Buchung oder pro Raum?) vor INT-35 entscheiden.

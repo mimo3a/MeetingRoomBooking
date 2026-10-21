@@ -3,6 +3,7 @@ import { roomIdFor } from './support/api';
 import { apiToken, authHeaders, signIn, signInWithForm } from './support/auth';
 import { expectNoAxeViolations, waitUntilStill } from './support/axe';
 import { pinClockToNextWeekday } from './support/clock';
+import { simulateMciNetwork } from './support/network';
 import { bookingRoom, flowRoom, seedRoom, seedUsers, type SeedUser } from './support/seed';
 
 /**
@@ -66,17 +67,43 @@ test.describe('Raum suchen und buchen', () => {
     await expect(page).toHaveURL(/\/raeume\/\d+$/);
     await expect(page.getByRole('heading', { level: 1, name: bookingRoom.name })).toBeVisible();
 
-    // „Jetzt buchen“: ab der nächsten Viertelstunde (09:50 → 10:00) eine Stunde
+    // „Jetzt buchen“: Ohne Wahl ist die App nicht im MCI-Netz (Entscheidung 21.10.2026), es gilt
+    // der längere Vorlauf: 09:50 plus 60 Minuten (und eine Minute Luft) → ab 11:00 eine Stunde
     const bookNow = page.getByRole('button', { name: 'Jetzt buchen' });
     await expect(bookNow).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(
+      page.getByText(
+        'Vorschlag: 11:00 bis 12:00. Außerhalb des MCI-Netzes gilt ein Vorlauf von 60 Minuten.',
+        { exact: false },
+      ),
+    ).toBeVisible();
+    await bookNow.click();
+    await expectBookingSheet(page, '11:00', '12:00');
+
+    // Im Dialog ausdrücklich das MCI-Netz des Gebäudes simulieren: dann reicht die Gehzeit
+    const sheet = page.getByRole('dialog', { name: 'Raum buchen' });
+    const network = sheet.getByLabel('MCI-Netz (Simulation)', { exact: true });
+    await expect(network).toHaveValue('none');
+    await network.selectOption({ label: `Im Netz von ${bookingRoom.building}` });
+    await expect(
+      sheet.getByText(`Im Netz von ${bookingRoom.building} reicht die Gehzeit als Vorlauf`, {
+        exact: false,
+      }),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(bookNow).toBeFocused();
+
+    // Die Wahl gilt für den Tab: „Jetzt buchen“ schlägt jetzt ab der Gehzeit vor (09:50 → 10:00)
     await expect(page.getByText('Vorschlag: 10:00 bis 11:00.', { exact: false })).toBeVisible();
     await bookNow.click();
     await expectBookingSheet(page, '10:00', '11:00');
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('dialog', { name: 'Raum buchen' })).toBeHidden();
+    await expect(sheet).toBeHidden();
     await expect(bookNow).toBeFocused();
 
-    // „Zeit wählen“: Fokus auf den Wochenplan, dort eine freie Zeit aus der Liste wählen
+    // „Zeit wählen“: Fokus auf den Wochenplan, dort eine freie Zeit aus der Liste wählen (im
+    // simulierten Netz ist 10:00 erlaubt)
     await page.getByRole('button', { name: 'Zeit wählen' }).click();
     await expect(page.getByRole('heading', { level: 2, name: 'Woche' })).toBeFocused();
     await page
@@ -101,9 +128,10 @@ test.describe('Raum suchen und buchen', () => {
  * nacheinander, in einem eigenen Raum (`flowRoom`): Die anderen Tests (auch a11y.spec.ts) laufen
  * parallel und brauchen „Jetzt buchen“ in `bookingRoom`.
  *
- * Die Uhr im Browser steht wie in den übrigen Tests auf dem nächsten Werktag um 09:50: „Jetzt
- * buchen“ bucht dann den nächsten Werktag ab 10:00, zu jeder Tageszeit des Testlaufs und auch am
- * Wochenende. Der Server rechnet mit seiner echten Uhr; für ihn liegt die Buchung in der Zukunft
+ * Die Uhr im Browser steht wie in den übrigen Tests auf dem nächsten Werktag um 09:50, und die Seite
+ * simuliert das MCI-Netz des Gebäudes (`simulateMciNetwork`; ohne Wahl gälten 60 Minuten Vorlauf):
+ * „Jetzt buchen“ bucht dann den nächsten Werktag ab 10:00, zu jeder Tageszeit des Testlaufs und
+ * auch am Wochenende. Der Server rechnet mit seiner echten Uhr; für ihn liegt die Buchung in der Zukunft
  * (Vorlauf, 30 Tage und Öffnungszeit passen). Lena hat im Seed am nächsten Tag 09:00 bis 10:00 eine
  * Buchung; die grenzt nur an (Limit pro Zeitpunkt, INT-24).
  *
@@ -125,6 +153,8 @@ test.describe.serial('Buchen, Einchecken, Auschecken', () => {
   }) => {
     await pinClockToNextWeekday(page);
     await signIn(page, seedUsers.user);
+    // Vor Ort im Gebäude des Raums (Simulation), damit die Gehzeit als Vorlauf gilt
+    const networkBuildingId = await simulateMciNetwork(page, seedUsers.user, flowRoom.building);
     await openFlowRoom(page);
 
     // 09:50 plus 3 Min Gehzeit (und eine Minute Luft): ab 10:00 für eine Stunde
@@ -135,7 +165,12 @@ test.describe.serial('Buchen, Einchecken, Auschecken', () => {
     await expect(sheet.getByLabel('Beginn', { exact: true })).toHaveValue('10:00');
     await expect(sheet.getByLabel('Ende', { exact: true })).toHaveValue('11:00');
     await expect(sheet.getByText('Deine Auswahl')).toBeVisible();
+    // Die Buchung schickt das simulierte Netz mit; der Server prüft damit den Vorlauf
+    const posted = page.waitForRequest(
+      (request) => request.method() === 'POST' && request.url().endsWith('/api/v1/bookings'),
+    );
     await sheet.getByRole('button', { name: 'Buchen', exact: true }).click();
+    expect((await posted).postDataJSON()).toMatchObject({ networkBuildingId });
 
     const done = page.getByRole('dialog', { name: 'Buchung bestätigt' });
     await expect(done).toContainText('10:00 bis 11:00');
@@ -230,6 +265,8 @@ test.describe('Buchen bei einem Konflikt', () => {
   }) => {
     const { now } = await pinClockToNextWeekday(page);
     await signIn(page, seedUsers.user);
+    // Vor Ort im Gebäude des Raums (Simulation): „Jetzt buchen“ schlägt ab 10:00 vor
+    await simulateMciNetwork(page, seedUsers.user, conflictRoom.building);
     const id = await roomIdFor(page.request, seedUsers.user, conflictRoom.name);
     await page.goto(`/raeume/${id}`);
     await expect(page.getByRole('heading', { level: 1, name: conflictRoom.name })).toBeVisible();

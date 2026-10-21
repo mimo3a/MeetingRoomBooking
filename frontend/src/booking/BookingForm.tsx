@@ -25,6 +25,7 @@ import {
   limitText,
   parallelCount,
   proposedStart,
+  remoteLeadText,
   type BookingField,
   type BusyTime,
   type LeadTime,
@@ -117,17 +118,18 @@ function summaryText(result: Preview): string {
 }
 
 /**
- * Hinweis zum Standort: welcher Vorlauf gilt und, wenn er am gewählten Tag zählt, was das für den
- * frühesten Beginn heißt. An einem späteren Tag hieß „Frühester Beginn: 20:00“ die Zeit von heute
- * und las sich wie eine Grenze für diesen Tag.
+ * Hinweis zum simulierten MCI-Netz: welcher Vorlauf gilt, wenn er am gewählten Tag zählt, was das
+ * für den frühesten Beginn heißt (an einem späteren Tag hieß „Frühester Beginn: 20:00“ die Zeit von
+ * heute und las sich wie eine Grenze für diesen Tag), und dass im Betrieb das MCI-Intranet den
+ * Standort erkennt. Die 60 Minuten kommen aus dem Spiegel der Regeln, nie als zweite Zahl.
  */
-function leadHint(lead: LeadTime, now: Date, day: Date | null): string {
+function leadHint(lead: LeadTime, now: Date, day: Date | null, buildingName: string): string {
   const earliest = earliestStart(now, lead);
   const rule =
-    lead.basis === 'walk'
-      ? `Vor Ort reicht die Gehzeit als Vorlauf (${lead.minutes} Min).`
-      : `Von dort aus brauchst du ${lead.minutes} Minuten Vorlauf.`;
-  return day && earliest < day ? rule : `${rule} Frühester Beginn: ${formatWhen(earliest, now)}.`;
+    remoteLeadText(lead) ??
+    `Im Netz von ${buildingName} reicht die Gehzeit als Vorlauf (${lead.minutes} Min), außerhalb des MCI-Netzes gelten ${BOOKING_RULES.minLeadMinutesRemote} Minuten.`;
+  const when = day && earliest < day ? '' : ` Frühester Beginn: ${formatWhen(earliest, now)}.`;
+  return `${rule}${when} Im Betrieb erkennt das MCI-Intranet den Standort selbst.`;
 }
 
 /** Was nach dem Buchen gilt, je Zugangsart, und die Frist für den Check-in (Schritt „Bestätigen“). */
@@ -154,7 +156,7 @@ type FocusTarget = BookingField | 'alternatives' | 'submit';
 
 /**
  * Formular des Buchungsdialogs in drei Teilen: Raum (steht fest, gewählt vor dem Öffnen), Zeit
- * (Datum, Beginn, Dauer als Schnellwahl oder Ende, dazu der Standort für die Netzwerk-Regel) mit
+ * (Datum, Beginn, Dauer als Schnellwahl oder Ende, dazu das simulierte MCI-Netz für den Vorlauf) mit
  * Vorschau, und Bestätigen (was danach gilt; „Buchen“ steht in der Fußzeile des Sheets).
  *
  * Die Vorschau sagt, ob die Zeit frei oder belegt ist (aus der Belegung des Tages, alle 15 s neu)
@@ -235,8 +237,16 @@ export function BookingForm({
     enabled: dayRange !== null,
   });
 
-  const [choice, setChoice] = useNetworkChoice();
-  const networkBuildingId = room.data ? networkBuildingIdFor(choice, room.data) : null;
+  // Simuliertes MCI-Netz; ohne Wahl „nicht im MCI-Netz“ (booking/network.ts). Ein gewähltes
+  // Gebäude, das es nicht mehr gibt (deaktiviert), zählt ebenso: sonst stünde in der Auswahl „Nicht
+  // im MCI-Netz“, gerechnet würde aber mit „anderes Gebäude“
+  const [stored, setChoice] = useNetworkChoice();
+  const gone =
+    typeof stored === 'number' &&
+    buildings.data !== undefined &&
+    !buildings.data.some((building) => building.id === stored);
+  const choice = gone ? null : stored;
+  const networkBuildingId = networkBuildingIdFor(choice);
   const lead = room.data ? leadTime(room.data, networkBuildingId) : null;
   const day = useMemo(() => dayContext(timeline.data, date), [timeline.data, date]);
   const own = useMemo<OwnBooking[] | undefined>(
@@ -446,7 +456,7 @@ export function BookingForm({
   const sortedBuildings = [...(buildings.data ?? [])].sort((a, b) =>
     a.name.localeCompare(b.name, 'de'),
   );
-  const networkValue = choice === null ? String(room.data?.buildingId ?? '') : String(choice);
+  const networkValue = choice === null ? 'none' : String(choice);
   const liveText = notice ? notice.text + (notice.n % 2 === 0 ? ' ' : '') : summaryText(result);
   const buildingName = room.data?.buildingName ?? draft.buildingName;
 
@@ -531,10 +541,14 @@ export function BookingForm({
             })}
           </div>
         </div>
+        {/* Simulation der Netzwerk-Regel (Entscheidung 21.10.2026): zuerst und ohne Wahl „Nicht
+            im MCI-Netz“ mit dem längeren Vorlauf; im Netz eines Gebäudes zu sein, wählt man
+            ausdrücklich. Im Betrieb erkennt das MCI-Intranet den Standort, das Feld fällt dann weg
+            (bzw. das Pop-up aus INT-29 ersetzt es). */}
         {room.data && (
           <div className="flex flex-col gap-1.5">
             <SelectField
-              label="Wo bist du gerade?"
+              label="MCI-Netz (Simulation)"
               value={networkValue}
               aria-describedby={lead ? networkHintId : undefined}
               onChange={(event) => {
@@ -543,19 +557,19 @@ export function BookingForm({
                 edited();
               }}
             >
+              <option value="none">Nicht im MCI-Netz</option>
               {(sortedBuildings.length > 0
                 ? sortedBuildings
                 : [{ id: room.data.buildingId, name: room.data.buildingName }]
               ).map((building) => (
                 <option key={building.id} value={String(building.id)}>
-                  Im {building.name}
+                  Im Netz von {building.name}
                 </option>
               ))}
-              <option value="none">Nicht im MCI-Netz</option>
             </SelectField>
             {lead && (
               <p id={networkHintId} className="tnum text-meta text-ink-2">
-                {leadHint(lead, now, times.day)}
+                {leadHint(lead, now, times.day, room.data.buildingName)}
               </p>
             )}
           </div>

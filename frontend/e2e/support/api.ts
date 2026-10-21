@@ -28,6 +28,21 @@ export async function roomIdFor(
   return room!.id;
 }
 
+/** ID eines Gebäudes nach seinem Namen (`GET /api/v1/buildings`, IDs vergibt die Datenbank). */
+export async function buildingIdFor(
+  request: APIRequestContext,
+  user: SeedUser,
+  name: string,
+): Promise<number> {
+  const token = await apiToken(request, user);
+  const response = await request.get('/api/v1/buildings', { headers: authHeaders(token) });
+  expect(response.status(), 'Gebäude über die API').toBe(200);
+  const buildings = (await response.json()) as { id: number; name: string }[];
+  const building = buildings.find((candidate) => candidate.name === name);
+  expect(building, `Gebäude „${name}“ in der Liste von ${user.email}`).toBeDefined();
+  return building!.id;
+}
+
 /** Alle Räume aus Sicht der Verwaltung, auch deaktivierte (`GET /api/v1/admin/rooms`). */
 export async function adminRooms(request: APIRequestContext, admin: SeedUser): Promise<ApiRoom[]> {
   const token = await apiToken(request, admin);
@@ -72,8 +87,8 @@ export async function myBookings(
 }
 
 /**
- * Bucht einen Raum über die API (`POST /api/v1/bookings`) wie der Buchungsdialog, ohne Standort
- * (Mindestvorlauf 60 Minuten). Vorher storniert sie eigene aktive Buchungen dieses Raums, die sich
+ * Bucht einen Raum über die API (`POST /api/v1/bookings`) wie der Buchungsdialog ohne Simulation
+ * des MCI-Netzes (kein `networkBuildingId`, Mindestvorlauf 60 Minuten). Vorher storniert sie eigene aktive Buchungen dieses Raums, die sich
  * mit dem Zeitraum überschneiden: Reste eines abgebrochenen Laufs gegen eine bleibende Datenbank.
  */
 export async function bookRoom(

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
+import { clearNetworkChoice, saveNetworkChoice } from '@/booking/network';
 import { RoomsPage } from '@/pages/RoomsPage';
 import { installFakeApi } from '@/test/fakeApi';
 import { viennaTime } from '@/lib/zone';
@@ -59,6 +60,7 @@ describe('RoomsPage', () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    clearNetworkChoice();
   });
 
   it('nennt ein Stockwerk ohne Namen nach seiner Ebene, ohne leere Überschrift und hängendes Komma', async () => {
@@ -156,7 +158,7 @@ describe('RoomsPage', () => {
     );
   });
 
-  it('bucht aus der Zeile: „Buchen“ öffnet den Dialog mit der ersten freien Stunde ab jetzt', async () => {
+  it('bucht aus der Zeile: „Buchen“ öffnet den Dialog mit der ersten freien Stunde ab jetzt plus Vorlauf', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderAt('/');
     await waitForList();
@@ -167,10 +169,29 @@ describe('RoomsPage', () => {
     ).not.toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: 'Buchen, I-1.04 Meeting' }));
 
+    // Ohne Wahl nicht im MCI-Netz (Entscheidung 21.10.2026): 10:42 plus 60 Minuten und eine Minute
+    // Luft, aufgerundet: ab 11:45, eine Stunde
+    const sheet = await screen.findByRole('dialog', { name: 'Raum buchen' });
+    expect(sheet).toHaveAccessibleDescription(
+      'Spontan, so früh wie möglich. Prüf die Zeit und bestätige mit „Buchen“.',
+    );
+    expect(within(sheet).getByText('I-1.04 Meeting')).toBeInTheDocument();
+    expect(within(sheet).getByLabelText('Beginn')).toHaveValue('11:45');
+    expect(within(sheet).getByLabelText('Ende')).toHaveValue('12:45');
+  });
+
+  it('bucht aus der Zeile im simulierten MCI-Netz ab jetzt plus Gehzeit', async () => {
+    // Ausdrücklich simuliert: im Netz von MCI I, wo I-1.04 liegt
+    saveNetworkChoice(1);
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderAt('/');
+    await waitForList();
+    await user.click(await screen.findByRole('button', { name: 'Buchen, I-1.04 Meeting' }));
+
     // 10:42 plus 4 Min Gehzeit und eine Minute Luft: ab 11:00, eine Stunde
     const sheet = await screen.findByRole('dialog', { name: 'Raum buchen' });
     expect(sheet).toHaveAccessibleDescription(
-      'Spontan ab jetzt. Prüf die Zeit und bestätige mit „Buchen“.',
+      'Spontan, so früh wie möglich. Prüf die Zeit und bestätige mit „Buchen“.',
     );
     expect(within(sheet).getByText('I-1.04 Meeting')).toBeInTheDocument();
     expect(within(sheet).getByLabelText('Beginn')).toHaveValue('11:00');

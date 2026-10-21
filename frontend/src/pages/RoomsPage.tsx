@@ -110,6 +110,7 @@ export function RoomsPage() {
   const [sheetOpen, setSheetOpen] = useState(false);
   // Buchungsdialog aus „Buchen“ in einer Zeile (INT-27)
   const [draft, setDraft] = useState<BookingDraft | null>(null);
+  // Simuliertes MCI-Netz für den Vorlauf; ohne Wahl „nicht im MCI-Netz“ (booking/network.ts)
   const [network] = useNetworkChoice();
 
   const now = useMinuteClock();
@@ -216,7 +217,7 @@ export function RoomsPage() {
    */
   function book(room: Room) {
     const clickedAt = new Date();
-    const lead = leadTime(room, networkBuildingIdFor(network, room));
+    const lead = leadTime(room, networkBuildingIdFor(network));
     const proposal =
       span.kind === 'valid'
         ? { start: span.from, end: span.to }

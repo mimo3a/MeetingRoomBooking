@@ -7,6 +7,7 @@ import {
   leadTime,
   overlapping,
   parallelCount,
+  remoteLeadText,
   type LeadTime,
 } from '@/booking/rules';
 import { viennaTime } from '@/lib/zone';
@@ -35,6 +36,16 @@ describe('Buchungsregeln (booking/rules)', () => {
     expect(earliestStart(NOW, walk4)).toEqual(at(11, 0));
     expect(earliestStart(at(10, 41), walk4)).toEqual(at(10, 45));
     expect(earliestStart(NOW, remote)).toEqual(at(11, 45));
+  });
+
+  it('nennt den längeren Vorlauf außerhalb des Gebäudenetzes in einem Satz, bei der Gehzeit keinen', () => {
+    expect(remoteLeadText(remote)).toBe(
+      'Außerhalb des MCI-Netzes gilt ein Vorlauf von 60 Minuten.',
+    );
+    expect(remoteLeadText({ minutes: 60, basis: 'otherBuilding' })).toBe(
+      'Aus dem Netz eines anderen Gebäudes gilt ein Vorlauf von 60 Minuten.',
+    );
+    expect(remoteLeadText(walk4)).toBeNull();
   });
 
   it('prüft in der Reihenfolge des Backends und nennt das Feld', () => {

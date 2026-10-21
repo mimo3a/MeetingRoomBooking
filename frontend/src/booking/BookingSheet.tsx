@@ -18,7 +18,7 @@ export interface BookingDraft {
   buildingName?: string;
   start: Date;
   end: Date;
-  /** Aus „Jetzt buchen“: der Dialog sagt dazu, dass er ab jetzt bucht. */
+  /** Aus „Jetzt buchen“: der Dialog sagt dazu, dass er so früh wie möglich bucht. */
   spontaneous?: boolean;
 }
 
@@ -50,7 +50,8 @@ export function BookingSheet({
   if (draft && draft !== shown) setShown(draft);
   const [booked, setBooked] = useState<{ draft: BookingDraft; booking: Booking } | null>(null);
   const [announcement, setAnnouncement] = useState('');
-  // Entwurf, dessen Zeit jemand geändert hat: „Spontan ab jetzt“ stimmt dann nicht mehr
+  // Entwurf, dessen Zeit oder MCI-Netz jemand geändert hat: „so früh wie möglich“ stimmt dann nicht
+  // mehr
   const [edited, setEdited] = useState<BookingDraft | null>(null);
   // Sperre gegen Doppelklick und Enter während des Sendens: `isPending` kommt erst mit dem
   // nächsten Zeichnen an, ein zweiter Klick davor schickte eine zweite Buchung (Prüfung INT-27)
@@ -98,7 +99,7 @@ export function BookingSheet({
       title={done ? 'Buchung bestätigt' : 'Raum buchen'}
       description={
         !done && shown?.spontaneous && edited !== shown
-          ? 'Spontan ab jetzt. Prüf die Zeit und bestätige mit „Buchen“.'
+          ? 'Spontan, so früh wie möglich. Prüf die Zeit und bestätige mit „Buchen“.'
           : undefined
       }
       className="md:max-w-lg!"

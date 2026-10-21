@@ -11,6 +11,7 @@ import {
 } from 'react-router-dom';
 import type { Role } from '@/auth/types';
 import { AuthContext, type AuthContextValue } from '@/auth/useAuth';
+import { clearNetworkChoice, saveNetworkChoice } from '@/booking/network';
 import { RoomDetailPage } from '@/pages/RoomDetailPage';
 import { RoomsPage } from '@/pages/RoomsPage';
 import {
@@ -89,6 +90,7 @@ describe('RoomDetailPage', () => {
     vi.runOnlyPendingTimers();
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    clearNetworkChoice();
   });
 
   it('zeigt Raumcode, Lage, Status mit Zeit und alle Angaben des Raums', async () => {
@@ -200,7 +202,9 @@ describe('RoomDetailPage', () => {
     expect(fact('Montag bis Donnerstag', hours)).toBe('07:00 bis 22:00');
   });
 
-  it('schlägt mit „Jetzt buchen“ ab jetzt plus Gehzeit eine Stunde vor und öffnet den Dialog damit', async () => {
+  it('schlägt mit „Jetzt buchen“ im simulierten MCI-Netz ab jetzt plus Gehzeit eine Stunde vor und öffnet den Dialog damit', async () => {
+    // Ausdrücklich simuliert: im Netz von MCI I, wo I-1.04 liegt
+    saveNetworkChoice(1);
     const actor = user();
     renderAt('/raeume/11');
 
@@ -216,9 +220,10 @@ describe('RoomDetailPage', () => {
     await actor.click(bookNow);
     const sheet = await screen.findByRole('dialog', { name: 'Raum buchen' });
     expect(sheet).toHaveAccessibleDescription(
-      'Spontan ab jetzt. Prüf die Zeit und bestätige mit „Buchen“.',
+      'Spontan, so früh wie möglich. Prüf die Zeit und bestätige mit „Buchen“.',
     );
     const dialog = within(sheet);
+    expect(dialog.getByLabelText('MCI-Netz (Simulation)')).toHaveValue('1');
     expect(dialog.getByText('I-1.04 Meeting')).toBeInTheDocument();
     expect(dialog.getByText(wholeText(', MCI I'))).toBeInTheDocument();
     expect(dialog.getByLabelText('Beginn')).toHaveValue('11:00');
@@ -232,24 +237,55 @@ describe('RoomDetailPage', () => {
     expect(dialog.getByRole('button', { name: 'Buchen' })).toBeEnabled();
   });
 
-  it('rechnet „Jetzt buchen“ außerhalb des Gebäudes mit 60 Minuten Vorlauf', async () => {
-    sessionStorage.setItem('mrb.network', 'none');
+  it('rechnet „Jetzt buchen“ ohne Wahl wie außerhalb des MCI-Netzes und nach der Simulation mit der Gehzeit', async () => {
+    // Entscheidung 21.10.2026: die App nimmt nicht an, dass jemand vor Ort ist
+    const actor = user();
     renderAt('/raeume/11');
 
     // 10:42 plus 60 Minuten (und eine Minute Luft): ab 11:45, und bis 13:00 ist frei
     const bookNow = await screen.findByRole('button', { name: 'Jetzt buchen' });
     await waitFor(() =>
       expect(bookNow).toHaveAccessibleDescription(
-        'Jetzt frei bis 13:00. Vorschlag: 11:45 bis 12:45. Von deinem Standort aus gilt 60 Minuten Vorlauf. Die Zeit kannst du im nächsten Schritt ändern.',
+        'Jetzt frei bis 13:00. Vorschlag: 11:45 bis 12:45. Außerhalb des MCI-Netzes gilt ein Vorlauf von 60 Minuten. Im nächsten Schritt kannst du die Zeit ändern und das MCI-Netz simulieren.',
       ),
     );
-    sessionStorage.removeItem('mrb.network');
+    expect(bookNow).not.toHaveAttribute('aria-disabled');
+
+    // Im Dialog ausdrücklich „Im Netz von MCI I“ simulieren; danach rechnet die Seite mit der Gehzeit
+    await actor.click(bookNow);
+    const dialog = within(await screen.findByRole('dialog', { name: 'Raum buchen' }));
+    expect(dialog.getByLabelText('Beginn')).toHaveValue('11:45');
+    const network = await dialog.findByLabelText('MCI-Netz (Simulation)');
+    expect(network).toHaveValue('none');
+    await actor.selectOptions(network, 'Im Netz von MCI I');
+    await actor.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(bookNow).toHaveAccessibleDescription(
+        'Jetzt frei bis 13:00. Vorschlag: 11:00 bis 12:00. Die Zeit kannst du im nächsten Schritt ändern.',
+      ),
+    );
+  });
+
+  it('sagt, wenn nur der längere Vorlauf außerhalb des MCI-Netzes „Jetzt buchen“ verhindert', async () => {
+    // 21:00: frei bis zum Schluss um 22:00. Vor Ort ginge es ab 21:15, außerhalb erst ab 22:00
+    vi.setSystemTime(viennaTime(2026, 10, 14, 21, 0));
+    renderAt('/raeume/11');
+
+    const bookNow = await screen.findByRole('button', { name: 'Jetzt buchen' });
+    await waitFor(() =>
+      expect(bookNow).toHaveAccessibleDescription(
+        'Jetzt frei bis 22:00. Außerhalb des MCI-Netzes gilt ein Vorlauf von 60 Minuten. Buchungen gehen also frühestens ab 22:00. Eine freie Zeit wählst du im Wochenplan.',
+      ),
+    );
+    expect(bookNow).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('öffnet mit „Jetzt buchen“ den angezeigten Vorschlag, auch wenn beim Klick die Viertelstunde läuft', async () => {
     // 12:25: plus Gehzeit und Luft 12:30, frei bis zur eigenen Buchung um 13:00, Vorschlag 12:30
     // bis 13:00. Um 12:25:20 neu gerechnet, ginge es erst ab 12:45, und es blieben 15 Minuten
     vi.setSystemTime(viennaTime(2026, 10, 14, 12, 25));
+    saveNetworkChoice(1);
     const actor = user();
     renderAt('/raeume/11');
 

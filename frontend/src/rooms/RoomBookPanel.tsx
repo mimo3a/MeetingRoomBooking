@@ -1,12 +1,13 @@
 import { useId, useState } from 'react';
 import type { RoomDetails } from '@/api/rooms';
 import { BookingSheet, type BookingDraft } from '@/booking/BookingSheet';
-import type { LeadTime } from '@/booking/rules';
+import { earliestStart, proposedStart, remoteLeadText, type LeadTime } from '@/booking/rules';
 import { Button } from '@/components/ui/Button';
 import type { RoomStatus } from '@/components/ui/StatusBadge';
 import { Surface } from '@/components/ui/Surface';
 import { timeFormat } from '@/lib/time';
 import { openingText } from '@/rooms/openingHours';
+import { formatWhen } from '@/rooms/roomTime';
 import { timeRange } from '@/timeline/labels';
 import { isClosedNow, SPONTANEOUS_MIN_MINUTES, type RoomNow } from '@/timeline/roomNow';
 
@@ -18,6 +19,8 @@ const statusWord: Record<Exclude<RoomStatus, 'FREE'>, string> = {
 /**
  * Was der Bereich über „jetzt“ sagt: `text` beschreibt die Lage, `hint` den nächsten Schritt. Beide
  * hängen per `aria-describedby` an „Jetzt buchen“, damit Screenreader hören, warum es nicht geht.
+ * `walkMinutes` ist die Gehzeit des Raums: Mit ihr prüft der Text, ob nur der längere Vorlauf
+ * außerhalb des MCI-Netzes „Jetzt buchen“ verhindert.
  */
 function describeNow(
   status: RoomStatus,
@@ -25,22 +28,23 @@ function describeNow(
   todayState: 'pending' | 'error' | 'ready',
   now: Date,
   lead: LeadTime | null,
+  walkMinutes: number,
 ): { text: string; hint?: string } {
   if (!state) {
     return todayState === 'error'
       ? { text: 'Die Belegung von heute lässt sich gerade nicht laden.' }
       : { text: 'Die Belegung von heute wird geladen.' };
   }
+  // Außerhalb des Gebäudenetzes gilt der längere Vorlauf (Netzwerk-Regel); ohne Wahl ist das der
+  // Normalfall, denn die App nimmt nie an, dass jemand vor Ort ist (Entscheidung 21.10.2026)
+  const remote = lead ? remoteLeadText(lead) : null;
   if (status === 'FREE' && state.spontaneous && state.freeUntil) {
     const { start, end } = state.spontaneous;
-    // Außerhalb des Gebäudes beginnt „jetzt“ erst nach dem Vorlauf (Netzwerk-Regel): das sagen
-    const remote =
-      lead && lead.basis !== 'walk'
-        ? ` Von deinem Standort aus gilt ${lead.minutes} Minuten Vorlauf.`
-        : '';
     return {
       text: `Jetzt frei bis ${timeFormat.format(state.freeUntil)}.`,
-      hint: `Vorschlag: ${timeRange(start, end)}.${remote} Die Zeit kannst du im nächsten Schritt ändern.`,
+      hint: remote
+        ? `Vorschlag: ${timeRange(start, end)}. ${remote} Im nächsten Schritt kannst du die Zeit ändern und das MCI-Netz simulieren.`
+        : `Vorschlag: ${timeRange(start, end)}. Die Zeit kannst du im nächsten Schritt ändern.`,
     };
   }
 
@@ -75,8 +79,21 @@ function describeNow(
       hint: 'Deine Buchung steht unter „Meine Buchungen“.',
     };
   }
-  // Frei, aber zu kurz: Schluss oder die nächste Buchung kommt zu bald
+  // Frei, aber zu kurz. Ginge es vor Ort (mit der Gehzeit) noch, liegt es am längeren Vorlauf: das
+  // sagen statt „reicht nicht“, sonst klänge es, als wäre der Raum zu knapp frei
   const until = timeFormat.format(state.freeUntil);
+  const onSite = proposedStart(now, { minutes: walkMinutes, basis: 'walk' });
+  if (
+    lead &&
+    remote &&
+    state.freeUntil.getTime() - onSite.getTime() >= SPONTANEOUS_MIN_MINUTES * 60_000
+  ) {
+    return {
+      text: `Jetzt frei bis ${until}.`,
+      hint: `${remote} Buchungen gehen also frühestens ab ${formatWhen(earliestStart(now, lead), now)}. ${later}`,
+    };
+  }
+  // Schluss oder die nächste Buchung kommt zu bald
   return {
     text:
       state.freeUntil.getTime() === state.closes?.getTime()
@@ -109,7 +126,10 @@ export function RoomBookPanel({
   todayState: 'pending' | 'error' | 'ready';
   onRetryToday: () => void;
   now: Date;
-  /** Vorlauf nach dem gewählten Standort, mit dem `state.spontaneous` gerechnet ist. */
+  /**
+   * Vorlauf nach dem simulierten MCI-Netz (ohne Wahl „nicht im MCI-Netz“), mit dem
+   * `state.spontaneous` gerechnet ist.
+   */
   lead: LeadTime | null;
   onChooseTime: () => void;
   className?: string;
@@ -119,7 +139,7 @@ export function RoomBookPanel({
   const hintId = useId();
   const [draft, setDraft] = useState<BookingDraft | null>(null);
   const ready = room.status === 'FREE' && Boolean(state?.spontaneous);
-  const { text, hint } = describeNow(room.status, state, todayState, now, lead);
+  const { text, hint } = describeNow(room.status, state, todayState, now, lead, room.walkMinutes);
 
   function bookNow() {
     // Genau der Vorschlag, den der Text nennt (eine Rechnung mit der Uhr der Seite). Neu gerechnet

@@ -2,14 +2,18 @@ import { useCallback, useSyncExternalStore } from 'react';
 
 /*
  * Netzwerk-Regel, kleinste Form (INT-27): Die Buchungs-API fragt, in welchem Gebäudenetz das
- * Gerät ist (`networkBuildingId`, leer = nicht im MCI-Netz; INT-24). Das Pop-up beim App-Start
- * mit der Standortwahl ist INT-29. Bis dahin fragt der Buchungsdialog „Wo bist du gerade?“ und
- * merkt sich die Wahl für diesen Tab (sessionStorage, wie das Token), damit nicht jeder Dialog neu
- * fragt. INT-29 entscheidet, wo die Wahl künftig lebt; es ersetzt dann nur diese Datei.
+ * Gerät ist (`networkBuildingId`, leer = nicht im MCI-Netz; INT-24). Im Netz des Gebäudes, in dem
+ * der Raum liegt, reicht die Gehzeit als Vorlauf, sonst gilt der längere Vorlauf
+ * (`min-lead-minutes-remote`).
  *
- * Ohne Wahl gilt das Gebäude des Raums: Die App wird vor allem am Campus benutzt („Wo kann ich jetzt
- * hin?“), und mit „nicht im MCI-Netz“ ginge keine Spontanbuchung. Der Dialog zeigt die Annahme
- * sichtbar an und lässt sie ändern.
+ * Entscheidung (Julian, 21.10.2026, CLAUDE.md): Den Standort erkennt das MCI-Intranet; wer nicht
+ * im MCI-Netz ist, bucht mit dem längeren Vorlauf. Die App nimmt deshalb nie an, dass jemand vor
+ * Ort ist: Ohne Wahl gilt „nicht im MCI-Netz“, und die API bekommt kein Gebäude. Im Prototyp ist
+ * das Netz simuliert; „im Netz von MCI I“ ist eine ausdrückliche Wahl im Buchungsdialog („MCI-Netz
+ * (Simulation)“), bis das Pop-up beim App-Start kommt (INT-29, es ersetzt nur diese Datei). Die Wahl
+ * gilt für diesen Tab (sessionStorage, wie das Token), damit nicht jeder Dialog neu fragt. Im
+ * Betrieb leitet das Backend das Netz aus der Anfrage ab (IP-Bereiche des MCI-Intranets), statt
+ * dem Wert des Clients zu trauen.
  */
 
 const KEY = 'mrb.network';
@@ -47,7 +51,7 @@ export function saveNetworkChoice(choice: NetworkChoice): void {
   try {
     window.sessionStorage.setItem(KEY, raw);
   } catch {
-    // nur im Speicher; nach dem Neuladen gilt wieder die Annahme
+    // nur im Speicher; nach dem Neuladen gilt wieder „nicht im MCI-Netz“
   }
   for (const listener of listeners) listener();
 }
@@ -77,13 +81,9 @@ export function useNetworkChoice(): [NetworkChoice | null, (choice: NetworkChoic
 }
 
 /**
- * `networkBuildingId` für die API: die Wahl, ohne Wahl das Gebäude des Raums (siehe oben),
- * `null` für „nicht im MCI-Netz“.
+ * `networkBuildingId` für die API: das gewählte Gebäude; `null` für „nicht im MCI-Netz“, auch
+ * ohne Wahl (siehe oben: die App nimmt nie an, dass jemand vor Ort ist).
  */
-export function networkBuildingIdFor(
-  choice: NetworkChoice | null,
-  room: { buildingId: number },
-): number | null {
-  if (choice === null) return room.buildingId;
-  return choice === 'none' ? null : choice;
+export function networkBuildingIdFor(choice: NetworkChoice | null): number | null {
+  return choice === null || choice === 'none' ? null : choice;
 }

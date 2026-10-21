@@ -71,8 +71,12 @@ Die Filter stehen in der Adresse, eine Suche lässt sich also als Link weitergeb
 | `barrierefrei` | `1` = nur barrierefreie Räume |
 
 Ein Klick auf einen Raum öffnet `/raeume/{id}`: Status jetzt mit Zeiten, Angaben, Zugangsart mit
-Erklärung, Öffnungszeiten, „Jetzt buchen“ (Buchungsdialog ab der nächsten Viertelstunde, 30 bis
-60 Minuten; Absenden geht erst mit der Buchungs-API), „Zeit wählen“ und die Woche als Zeitplan.
+Erklärung, Öffnungszeiten, „Jetzt buchen“ (Buchungsdialog ab jetzt plus Vorlauf, auf die
+Viertelstunde aufgerundet, 30 bis 60 Minuten), „Zeit wählen“ und die Woche als Zeitplan. Der Vorlauf
+folgt der Netzwerk-Regel: Ohne Wahl ist die App „nicht im MCI-Netz“ (60 Minuten,
+`BOOKING_MIN_LEAD_MINUTES_REMOTE`); im Buchungsdialog lässt sich unter „MCI-Netz (Simulation)“ das
+Netz eines Gebäudes wählen, dann reicht für dessen Räume die Gehzeit. Im Betrieb erkennt das
+MCI-Intranet den Standort selbst (Ausblick, siehe CLAUDE.md).
 „Zurück zur Raumliste“ und Zurück im Browser führen zur Liste mit denselben Filtern; wer den Link
 eines Raums geteilt bekommt, landet über „Zurück“ in der Liste ohne Filter.
 
@@ -171,7 +175,7 @@ Wer kein Chrome hat: einmal `npx playwright install chromium`, dann mit `E2E_BRO
 | Datei | Was geprüft wird |
 |---|---|
 | `login.spec.ts` | Anmelden über das Formular für Admin, Mitarbeitende und Studierende, Bereiche je Rolle, Abmelden, falsches Passwort |
-| `room-booking.spec.ts` | Raum mit Filtern suchen, Raumseite, „Jetzt buchen“ und „Zeit wählen“ öffnen den Buchungsdialog vorausgefüllt. Buchen mit „Jetzt buchen“ bis zur Bestätigung mit Zugang und Check-in-Frist (mit axe), danach steht die Buchung im Plan; ein Konflikt (jemand bucht dieselbe Zeit über die API, die Seite weiß es noch nicht) zeigt Alternativen in drei Gruppen (mit axe), ein Tipp übernimmt die Zeit. Die Tests buchen am nächsten Werktag und stornieren ihre Buchungen am Ende wieder. Einchecken und Auschecken stehen als `test.fixme` bereit, bis es den Check-in gibt (INT-31, INT-32) |
+| `room-booking.spec.ts` | Raum mit Filtern suchen, Raumseite, „Jetzt buchen“ und „Zeit wählen“ öffnen den Buchungsdialog vorausgefüllt; ohne Wahl schlägt „Jetzt buchen“ ab jetzt plus 60 Minuten vor (nicht im MCI-Netz), nach „Im Netz von MCI I“ unter „MCI-Netz (Simulation)“ ab der Gehzeit. Buchen mit „Jetzt buchen“ bis zur Bestätigung mit Zugang und Check-in-Frist (mit axe), danach steht die Buchung im Plan; ein Konflikt (jemand bucht dieselbe Zeit über die API, die Seite weiß es noch nicht) zeigt Alternativen in drei Gruppen (mit axe), ein Tipp übernimmt die Zeit. Die Tests buchen am nächsten Werktag und stornieren ihre Buchungen am Ende wieder. Einchecken und Auschecken stehen als `test.fixme` bereit, bis es den Check-in gibt (INT-31, INT-32) |
 | `my-bookings.spec.ts` | „Meine Buchungen“ (INT-28): Lena bucht über die API einen Raum an einem Werktag ab übermorgen, storniert ihn auf der Seite nur mit der Tastatur (Escape bricht ab und gibt den Fokus zurück, Enter, Tab, Enter), danach steht er unter „Vergangen“ als storniert und ist auf dem Server CANCELLED. Auschecken mit Rückfrage läuft nur gegen das Ersatz-Backend (`npm run e2e:fake`), weil es eine eingecheckte Buchung nur über dessen Steuerung gibt (Check-in fehlt, INT-31); gegen Compose wird der Test übersprungen |
 | `admin-room.spec.ts` | Admin legt in der Verwaltung einen Raum an, er steht in der Raumliste, danach deaktiviert er ihn |
 | `long-names.spec.ts` | Ein Tag mit 50 Zeichen ohne Leerzeichen: Löschdialog und Umbenennen bei 320 px ohne seitliches Scrollen, „Speichern“ ab 768 px neben dem Feld, Chip in Filterspalte und Filter-Sheet; ein Raum mit langem Code ohne Leerzeichen (Raumseite, Zeitplan als Raster und Liste bei 320 und 390 px) und mit 99 Zeichen auf der Türanzeige (quer und hoch kein Scrollen, „Heute“ sichtbar); Raumseite bei 1024 und 1280 px mit langer Ausstattung (die Angabe bricht um, nichts scrollt seitlich). Legt zwei Tags und einen Raum an; die Tags werden gelöscht, der Raum deaktiviert |

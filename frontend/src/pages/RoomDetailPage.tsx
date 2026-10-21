@@ -118,7 +118,8 @@ export function RoomDetailPage() {
   const scheduleArea = useRef<HTMLDivElement>(null);
   // Nur Admins richten Tablets an der Tür ein. Ohne AuthProvider (Tests der Seite allein) kein Admin
   const isAdmin = useContext(AuthContext)?.user?.role === 'ADMIN';
-  // Standort für die Netzwerk-Regel (wie im Buchungsdialog): bestimmt den Vorlauf von „Jetzt buchen“
+  // Simuliertes MCI-Netz (Wahl im Buchungsdialog, ohne Wahl „nicht im MCI-Netz“): bestimmt den
+  // Vorlauf von „Jetzt buchen“
   const [network] = useNetworkChoice();
 
   const room = useQuery({
@@ -203,7 +204,7 @@ export function RoomDetailPage() {
   const week = building ? weekHours(data.openingHours, building.openingHours) : null;
   const weekState = week ? 'ready' : buildings.isPending ? 'pending' : 'error';
   const [today = null, ...later] = ahead.data ? roomDayRows(ahead.data, todayIso, AHEAD_DAYS) : [];
-  const lead = leadTime(data, networkBuildingIdFor(network, data));
+  const lead = leadTime(data, networkBuildingIdFor(network));
   const state = today ? roomNow(today, now, later, proposedStart(now, lead)) : null;
   const todayState = today ? 'ready' : ahead.isError ? 'error' : 'pending';
 
