@@ -66,6 +66,15 @@ function describeNow(
   }
   if (status !== 'FREE') return { text: `Gerade ${statusWord[status]}.`, hint: later };
   if (!state.freeUntil) return { text: 'Gerade nicht frei.', hint: later };
+  // Die freie Zeit endet an der eigenen Buchung (etwa gleich nach dem Buchen): das sagen statt
+  // „reicht nicht“, sonst klänge es, als wäre der Raum für einen selbst zu knapp
+  const { next } = state;
+  if (next?.kind === 'mine' && next.start.getTime() === state.freeUntil.getTime()) {
+    return {
+      text: `Ab ${timeFormat.format(next.start)} hast du den Raum gebucht, bis ${timeFormat.format(next.end)}.`,
+      hint: 'Deine Buchung steht unter „Meine Buchungen“.',
+    };
+  }
   // Frei, aber zu kurz: Schluss oder die nächste Buchung kommt zu bald
   const until = timeFormat.format(state.freeUntil);
   return {

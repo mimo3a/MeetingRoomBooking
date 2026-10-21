@@ -36,6 +36,8 @@ export interface RoomNow {
    * Schluss. Sonst `null`.
    */
   freeUntil: Date | null;
+  /** Die nächste Buchung heute nach jetzt (auch die eigene); sonst `null`. */
+  next: TimelineBlock | null;
   /**
    * Die nächste freie, buchbare Zeit ab der nächsten Viertelstunde: heute, sonst an einem der
    * Folgetage. `null`, wenn in den bekannten Tagen nichts mehr frei ist.
@@ -94,6 +96,7 @@ export function roomNow(
       opensAt: nextOpening(later, now),
       current: null,
       freeUntil: null,
+      next: null,
       nextFree: firstGapLater(later, now),
       spontaneous: null,
     };
@@ -134,6 +137,7 @@ export function roomNow(
     opensAt: open ? null : nextOpening([today, ...later], now),
     current,
     freeUntil,
+    next: next ?? null,
     nextFree: nextFreeToday ?? firstGapLater(later, now),
     spontaneous,
   };

@@ -349,14 +349,28 @@ describe('RoomDetailPage', () => {
   });
 
   it('bietet „Jetzt buchen“ nicht an, wenn weniger als 30 Minuten frei bleiben', async () => {
-    // 12:40: die eigene Buchung beginnt um 13:00, frei wäre nur 12:45 bis 13:00
+    // 14:40: die fremde Reservierung beginnt um 15:00, frei wäre nur 14:45 bis 15:00
+    vi.setSystemTime(viennaTime(2026, 10, 14, 14, 40));
+    renderAt('/raeume/11');
+
+    const bookNow = await screen.findByRole('button', { name: 'Jetzt buchen' });
+    await waitFor(() =>
+      expect(bookNow).toHaveAccessibleDescription(
+        'Nur bis 15:00 frei, das reicht nicht für 30 Minuten. Eine freie Zeit wählst du im Wochenplan.',
+      ),
+    );
+    expect(bookNow).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('nennt die eigene Buchung, wenn die freie Zeit an ihr endet', async () => {
+    // 12:40: die eigene Buchung beginnt um 13:00 (etwa gleich nach dem Buchen)
     vi.setSystemTime(viennaTime(2026, 10, 14, 12, 40));
     renderAt('/raeume/11');
 
     const bookNow = await screen.findByRole('button', { name: 'Jetzt buchen' });
     await waitFor(() =>
       expect(bookNow).toHaveAccessibleDescription(
-        'Nur bis 13:00 frei, das reicht nicht für 30 Minuten. Eine freie Zeit wählst du im Wochenplan.',
+        'Ab 13:00 hast du den Raum gebucht, bis 14:00. Deine Buchung steht unter „Meine Buchungen“.',
       ),
     );
     expect(bookNow).toHaveAttribute('aria-disabled', 'true');
