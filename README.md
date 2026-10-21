@@ -102,6 +102,42 @@ Tests: `cd backend && ./mvnw verify` (Testcontainers, Docker muss laufen) und
 Die App rechnet Tage und Uhrzeiten fest in Wiener Zeit (`frontend/src/lib/zone.ts`), wie das
 Backend, egal in welcher Zeitzone das Gerät läuft.
 
+## Ohne Docker ausprobieren
+
+Wer kein Docker hat (oder nur am Frontend arbeitet), startet die App mit einem Ersatz-Backend aus
+dem Repo: `frontend/e2e/fake-api/`, ein Node-Server ohne zusätzliche Pakete. Er hat die Demo-Daten
+des Seeds (dieselben Gebäude, Räume, Testnutzer und Buchungen rund um heute) und bildet die API mit
+denselben Antworten, Regeln und Fehlermeldungen nach wie das Backend. Nur Node 22 und
+`npm install` sind nötig.
+
+```bash
+cd frontend
+npm run dev:fake         # Ersatz auf :8090, Vite wie gewohnt auf :5173; Strg+C beendet beides
+npm run e2e:fake         # alle E2E-Tests gegen Ersatz und Vite auf freien Ports, danach beides beenden
+npm run e2e:fake -- e2e/a11y.spec.ts --headed   # Argumente gehen an Playwright
+```
+
+Anmelden mit den Testnutzern oben. Alles liegt im Speicher: Ein Neustart gibt frische Demo-Daten.
+
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `FAKE_API_PORT` | `8090` | Port des Ersatzes bei `dev:fake` (bei `e2e:fake` ein freier Port) |
+| `FAKE_API_NOW` | echte Zeit | Uhr des Ersatzes ab diesem Zeitpunkt, z. B. `2026-10-26T09:50` (Wiener Zeit) oder mit Zone; sie läuft von dort weiter. Hilft abends und am Wochenende, wenn alle Räume geschlossen sind |
+
+Was er kann: Anmeldung, Raumsuche mit Status, Raumseite, Timelines, Türanzeige, Verwaltung
+(Gebäude, Stockwerke, Räume, Tags) und die Buchungs-API von INT-24 und INT-26 (anlegen mit allen
+Regeln, Meine Buchungen mit Zutritt, Stornieren, Auschecken, Admin-Liste). Neue Buchungen stehen
+sofort in Status, Timelines und Türanzeige. Was das Backend noch nicht hat (Check-in INT-31,
+Freigabe-Job INT-30, Alternativen INT-25, Tür-PIN INT-35), hat auch der Ersatz nicht. Für Tests gibt
+es außerhalb von `/api` eine Steuerung, die die App nie erreicht: `POST /__fake/reset` (frische
+Daten), `GET /__fake/clock` (Uhr des Ersatzes) und `POST /__fake/bookings` (Buchung ohne
+Regelprüfung, etwa eine laufende eingecheckte); `e2e:fake` gibt die Adresse als `E2E_FAKE_API_URL`
+an die Tests.
+
+Der Ersatz ersetzt das Backend nicht. Quelle der Wahrheit bleibt `backend/`: Wer dort eine Regel,
+ein DTO oder eine Meldung ändert, zieht sie in `frontend/e2e/fake-api/server.cjs` nach (Demo-Daten
+in `seed.cjs`). Vor dem Merge laufen die E2E-Tests weiterhin auch gegen Docker Compose (`npm run e2e`).
+
 ## E2E-Tests (Playwright mit axe-core)
 
 Die Tests in `frontend/e2e/` steuern einen echten Browser durch die Hauptflüsse und prüfen jede
@@ -118,6 +154,9 @@ npx playwright show-report     # HTML-Report ansehen (liegt in frontend/playwrig
 npx playwright test e2e/a11y.spec.ts --headed   # einzelne Datei, Browser sichtbar
 ```
 
+Ohne Docker: `npm run e2e:fake` startet Ersatz-Backend und Vite selbst (siehe „Ohne Docker
+ausprobieren“).
+
 Lokal nutzt Playwright das installierte Google Chrome; ein eigener Browser-Download ist nicht nötig.
 Wer kein Chrome hat: einmal `npx playwright install chromium`, dann mit `E2E_BROWSER_CHANNEL=chromium`.
 
@@ -127,6 +166,7 @@ Wer kein Chrome hat: einmal `npx playwright install chromium`, dann mit `E2E_BRO
 | `E2E_BROWSER_CHANNEL` | lokal `chrome`, in der CI `chromium` | `chrome` = installiertes Chrome, `msedge` = Edge, `chromium` = Chromium von Playwright |
 | `E2E_PASSWORD` | Passwort der Testnutzer | Zugangsdaten, falls die Umgebung andere hat |
 | `E2E_ADMIN_EMAIL`, `E2E_USER_EMAIL`, `E2E_STUDENT_EMAIL` | `admin@…`, `lena@…`, `sara@demo.mci.local` | Testnutzer je Rolle |
+| `E2E_FAKE_API_URL` | nur bei `npm run e2e:fake` gesetzt | Adresse des Ersatz-Backends, für dessen Steuerung unter `/__fake` |
 
 | Datei | Was geprüft wird |
 |---|---|

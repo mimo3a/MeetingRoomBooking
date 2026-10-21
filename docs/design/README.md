@@ -267,7 +267,7 @@ Icon ein eigenes `strokeWidth` gibt (etwa 3 für einen Haken), behält es.
 
 | Ordner | Inhalt |
 |---|---|
-| `api/` | Aufrufe und Typen der REST-API (`client.ts`: Token, Fehler als `ApiError`, Zeitlimit 20 s) |
+| `api/` | Aufrufe und Typen der REST-API (`client.ts`: Token, Fehler als `ApiError`, Zeitlimit 20 s; `bookings.ts`: Buchungen mit Abfrage-Schlüsseln und Neuladen nach Änderungen) |
 | `auth/` | Anmeldung, `AuthContext`, `RequireAuth` |
 | `components/ui/` | Bausteine aus dieser Tabelle (Button, Felder, Sheet, Dialog, StatusBadge, DayTrack …) |
 | `components/` | Rahmen der App: `Layout`, `PageTitle`, `Brand`, `Clock`, `TabBar`, `SubNav`, `ErrorBoundary`, `JoinedValues` |
@@ -278,7 +278,7 @@ Icon ein eigenes `strokeWidth` gibt (etwa 3 für einen Haken), behält es.
 | `display/` | Rechnen der Türanzeige |
 | `admin/` | Verwaltung (Baum, Formulare, Tags) |
 | `pages/` | Seiten der Routen |
-| `test/` | Ersatz der API für Vitest (`fakeApi.ts`, `fakeAdminApi.ts`), `text.ts` |
+| `test/` | Ersatz der API für Vitest (`fakeApi.ts` mit Buchungen, `fakeAdminApi.ts`), `text.ts`; das Ersatz-Backend für den Browser liegt in `frontend/e2e/fake-api/` |
 
 ## Bewegung
 

@@ -109,5 +109,11 @@ export default tseslint.config(
     files: ['e2e/**/*.ts', 'playwright.config.ts'],
     languageOptions: { globals: globals.node },
   },
+  {
+    // Ersatz-Backend für Entwicklung und E2E ohne Docker: CommonJS in Node, ohne Pakete
+    files: ['e2e/fake-api/**/*.cjs'],
+    extends: [js.configs.recommended],
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'commonjs', globals: globals.node },
+  },
   prettier,
 );

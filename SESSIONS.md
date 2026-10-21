@@ -1628,3 +1628,39 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Pushen, PR anlegen; Annahmen im Review klären.
 - INT-28 baut das Frontend auf diese Endpoints; INT-30 sperrt im Freigabe-Job ebenfalls die Buchung.
+
+---
+
+## 2026-10-21 · Julian · INT-27 (Grundlage: Ersatz-Backend im Repo und Buchungs-Client)
+
+**Dauer:** ca. 3 h · **Branch:** aj8725/int-27-frontend-buchungsdialog-mit-vorschau-alternativen-und · **Commits/PR:** „Part of INT-27: Ersatz-Backend im Repo, Buchungs-Client und Ersatz für Vitest“ auf d5aa6e3 (Zusammenführung des Frontends aus INT-76 mit Josefs INT-26/INT-24); kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Gemeinsame Grundlage für INT-27 und INT-28, ohne Docker: den API-Ersatz aus den Prüfskripten ins Repo holen und um Josefs Buchungs-API erweitern (gleiche DTOs, Regeln und Fehler), Startskripte für Entwicklung und E2E, einen typisierten Buchungs-Client mit Ersatz für Vitest und Tests.
+
+**Gemacht:**
+- Backend als Quelle der Wahrheit gelesen: `BookingController`, `AdminBookingController`, die DTOs, `BookingService`, `BookingListService`, `BookingRepository`, `BookingSpecifications`, `TimeSlot`, `BookingExceptionHandler`, `ApiExceptionHandler`, `BookingProperties` und `application.yml`, `DemoDataSeeder`, die Facility-Services und Josefs Integrationstests; TASKS.md zu INT-24 und INT-26.
+- `frontend/e2e/fake-api/`: `server.cjs` (alle Routen, Regeln, Problem Details, Steuerung `/__fake`), `seed.cjs` (Demo-Daten wie der Seeder, 13 Buchungen rund um heute), `time.cjs` (Wiener Zeit ohne `process.env.TZ`), `launch.cjs` (`npm run dev:fake`, `npm run e2e:fake`). Abweichungen des alten Prüfskripts vom Backend berichtigt (Liste in TASKS.md bei INT-27).
+- `frontend/src/api/bookings.ts` (Typen, Aufrufe, `bookingConflictCode`, `bookingKeys`, `refreshAfterBookingChange`) und `bookings.test.ts`; `src/test/fakeApi.ts` mit `createFakeBookingApi`, `seedFakeBookings`, `fakeBooking` und Override `bookings`; `/me` antwortet nur noch auf genau `/api/v1/me`.
+- ESLint prüft `e2e/fake-api/*.cjs`; README „Ohne Docker ausprobieren“ und Variable `E2E_FAKE_API_URL`; `docs/design/README.md`; TASKS.md bei INT-27 und Notizen bei INT-24, INT-25, INT-26, INT-28, INT-29, INT-30, INT-31, INT-35, INT-45.
+- Nach diesem Commit: Worktree für INT-28 (`C:\Users\amort\Dev\Projects\mrb-j`, Branch `aj8725/int-28-frontend-meine-buchungen-und-admin-buchungsubersicht`) von hier abzweigen, dort `npm ci`.
+
+**Entscheidungen:**
+- Annahmen der KI, im Review bestätigen: Der Ersatz liegt als CommonJS ohne Pakete unter `frontend/e2e/fake-api/` und läuft im Prozess des Startskripts; `E2E_BASE_URL` bleibt Compose, nur `e2e:fake` setzt es. Die Steuerung `/__fake` (reset, clock, Buchung ohne Regelprüfung) gibt es nur im Ersatz und außerhalb von `/api`. Abfrage-Schlüssel `['bookings', 'me', von, bis]` und `['admin', 'bookings', {Filter}]`; nach jeder Buchungsänderung laden Raumsuche, Raumseiten, Timelines, Türanzeigen, eigene und Admin-Buchungen neu, Verwaltung und Tags nicht. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Lücken der Buchungs-API für das Frontend (Notizen in TASKS.md, Fragen an Josef): Eine Reservierung mit abgelaufener Frist sperrt ihren Zeitraum über den Constraint bis zum Freigabe-Job (INT-30), die Oberfläche zeigt den Raum aber frei, Buchen gibt 409. `POST /bookings` liefert keinen Zutritt, und `GET /bookings/{id}` gibt es nicht. Ohne Standort-Pop-up (INT-29) gelten 60 Minuten Vorlauf, Spontanbuchungen gehen also nicht. Der Seeder setzt keine Boxcodes.
+- `endsWith('/me')` im Vitest-Ersatz hätte `/bookings/me` als Profil beantwortet.
+- Die Uhr des Ersatzes läuft weiter: Ein Prüffall „genau 60 Minuten Vorlauf“ braucht eine Startzeit knapp davor (im Prüfskript 07:59:58).
+- Strg+C lässt sich unter Windows nicht per Skript an einen einzelnen Prozess senden; geprüft ist das Beenden über den Prozessbaum.
+
+**KI-Einsatz:**
+- Wofür: Backend lesen, Ersatz-Backend und Startskripte, Client, Vitest-Ersatz, Tests, ein Prüfskript mit Josefs Fällen (außerhalb des Repos), Doku.
+- Selbst geprüft/angepasst: Gegenprobe der neuen Tests (zwei Rückbauten im Client, beide Male rot). Die fünf roten Prüfungen im ersten Lauf des Prüfskripts lagen am Skript (laufende Uhr, ein Raum doppelt verplant), nicht am Ersatz.
+
+**Getestet:** Prettier für die geänderten Dateien, `npm run lint`, `npx tsc -b`, `npm test` (1386 grün in 98 Dateien), `npm run build` (größtes Paket 437 kB), `npm run check:contrast`. `npm run e2e:fake` mit dem installierten Chrome: 46 Tests, 43 grün, 3 `fixme` übersprungen; Exit-Code 1 bei einer falschen Testdatei; danach keine Prozesse und Ports mehr offen. Ersatz-Backend mit dem Prüfskript: 115 von 115 Prüfungen grün (Anlegen mit jeder Regel, Limit und Überschneidung, Netz-Regel, Meine Buchungen mit Zutritt, Storno, Auschecken, Admin-Liste, Verwaltung, Steuerung). `npm run dev:fake`: `/api` über Vite erreicht den Ersatz. Nicht getestet: Strg+C in einem echten Terminal, macOS und Linux, der Vergleich mit echten Antworten des Backends (Docker fehlt, verglichen nur mit Code und Josefs Tests), Docker-Stack; der Buchungsdialog selbst ist noch nicht gebaut.
+
+**Nächste Schritte:**
+- INT-27: Buchungsdialog (Absenden, Vorschau, Fehler an Feldern und bei 409, Bestätigung mit Zutritt, Spontanbuchung) und E2E „Buchen“; mit dem Team klären, wie es ohne INT-29 weitergeht.
+- INT-28 im Worktree `mrb-j`: Meine Buchungen und Admin-Übersicht auf dieser Grundlage.
+- Josef: Zutritt in der Antwort von `POST /bookings`? Abgelaufene Reservierung und Constraint bis INT-30?

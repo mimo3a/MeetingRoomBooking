@@ -1,9 +1,16 @@
 import { vi } from 'vitest';
+import type {
+  AdminBooking,
+  Booking,
+  BookingConflictCode,
+  CheckinSource,
+  MyBooking,
+} from '@/api/bookings';
 import type { DisplayBooking, DisplayRoom } from '@/api/display';
 import type { Building, OpeningHours, RoomDetails, Tag, Weekday } from '@/api/rooms';
 import type { BookingStatus, RoomTimeline } from '@/api/timeline';
 import type { Role, User } from '@/auth/types';
-import { addDays, atMinutes, isoDate, parseIsoDate, weekIndex } from '@/lib/zone';
+import { addDays, atMinutes, isoDate, parseIsoDate, startOfDay, weekIndex } from '@/lib/zone';
 
 export const users: Record<Role, User> = {
   ADMIN: { id: 1, name: 'Admin Demo', email: 'admin@demo.mci.local', role: 'ADMIN' },
@@ -331,10 +338,466 @@ export interface FakeApiOverrides {
   login?: FakeHandler;
   me?: FakeHandler;
   /**
-   * Alle übrigen Pfade (Standard: Gebäude, Tags, Raumsuche, ein Raum, die Timelines und die
-   * Türanzeige, sonst 404).
+   * Alle übrigen Pfade (Standard: Gebäude, Tags, Raumsuche, ein Raum, die Timelines, die
+   * Türanzeige und die Buchungen, sonst 404).
    */
   other?: FakeHandler;
+  /**
+   * Buchungen (`/bookings…`, `/admin/bookings`), nach `other`. Standard: ein frischer
+   * `createFakeBookingApi()` je `installFakeApi`; wer den Stand lesen oder vorgeben will, legt ihn
+   * selbst an und gibt hier `handle` mit.
+   */
+  bookings?: FakeHandler;
+}
+
+// ---------- Buchungen ----------
+
+/** Regeln wie `application.yml` (`booking.*`) im Demo-Betrieb. */
+export const BOOKING_RULES = {
+  maxParallelPerUser: 2,
+  maxDurationMinutes: 240,
+  maxAdvanceDays: 30,
+  minLeadMinutesRemote: 60,
+} as const;
+
+/** Eine Buchung im Speicher des Ersatzes, wie die Zeile in der Datenbank. */
+export interface FakeBooking {
+  id: number;
+  roomId: number;
+  userId: number;
+  start: Date;
+  end: Date;
+  status: BookingStatus;
+  checkinDeadline: Date;
+  checkedInAt: Date | null;
+  checkinSource: CheckinSource | null;
+  createdAt: Date;
+}
+
+export interface FakeBookingApi {
+  /** Aktueller Stand; Tests können ihn lesen und vorab ändern. */
+  bookings: FakeBooking[];
+  /** Boxcode je Raum (nur KEYBOX); Standard: IV-0.01 mit „4711“. */
+  keyboxPins: Record<number, string>;
+  /** Für `installFakeApi({ bookings: api.handle })`. */
+  handle: FakeHandler;
+}
+
+const MS_PER_MINUTE = 60_000;
+
+/** Eine Buchung mit Frist `start + CHECKIN_WINDOW_MINUTES`; `patch` überschreibt einzelne Felder. */
+export function fakeBooking(
+  patch: Partial<FakeBooking> & Pick<FakeBooking, 'id' | 'roomId' | 'userId' | 'start' | 'end'>,
+): FakeBooking {
+  return {
+    status: 'RESERVED',
+    checkinDeadline: new Date(patch.start.getTime() + CHECKIN_WINDOW_MINUTES * MS_PER_MINUTE),
+    checkedInAt: null,
+    checkinSource: null,
+    createdAt: new Date(patch.start.getTime() - 86_400_000),
+    ...patch,
+  };
+}
+
+/**
+ * Buchungen rund um den Tag von `now` (Wiener Zeit): Lena (USER) hat die eigene Buchung der
+ * Timeline (501, I-1.04 heute 13:00 bis 14:00), morgen eine Schlüsselbox (IV-0.01) und eine
+ * Buchung, die schon begonnen hat und eingecheckt ist, dazu eine beendete, eine freigegebene und
+ * eine stornierte; Sara (STUDENT) eine morgen. Unabhängig von `timelineBookings`, deren Blöcke
+ * aber beim Anlegen als belegt zählen.
+ */
+export function seedFakeBookings(now: Date = new Date()): FakeBooking[] {
+  const today = startOfDay(now);
+  const at = (days: number, time: string) => {
+    const [hours = 0, minutes = 0] = time.split(':').map(Number);
+    return atMinutes(addDays(today, days), hours * 60 + minutes);
+  };
+  const lena = users.USER.id;
+  const sara = users.STUDENT.id;
+  return [
+    fakeBooking({ id: 501, roomId: 11, userId: lena, start: at(0, '13:00'), end: at(0, '14:00') }),
+    fakeBooking({ id: 502, roomId: 41, userId: lena, start: at(1, '08:00'), end: at(1, '09:30') }),
+    fakeBooking({
+      id: 503,
+      roomId: 12,
+      userId: lena,
+      start: new Date(now.getTime() - 15 * MS_PER_MINUTE),
+      end: new Date(now.getTime() + 45 * MS_PER_MINUTE),
+      status: 'CHECKED_IN',
+      checkedInAt: new Date(now.getTime() - 14 * MS_PER_MINUTE),
+      checkinSource: 'APP',
+    }),
+    fakeBooking({
+      id: 504,
+      roomId: 12,
+      userId: lena,
+      start: at(-1, '13:00'),
+      end: at(-1, '14:00'),
+      status: 'COMPLETED',
+      checkedInAt: at(-1, '13:02'),
+      checkinSource: 'DOOR_SYSTEM',
+    }),
+    fakeBooking({
+      id: 505,
+      roomId: 11,
+      userId: lena,
+      start: at(-2, '10:00'),
+      end: at(-2, '11:00'),
+      status: 'RELEASED',
+    }),
+    fakeBooking({
+      id: 506,
+      roomId: 41,
+      userId: lena,
+      start: at(-1, '08:00'),
+      end: at(-1, '09:00'),
+      status: 'CANCELLED',
+    }),
+    fakeBooking({ id: 507, roomId: 12, userId: sara, start: at(1, '16:00'), end: at(1, '17:00') }),
+  ];
+}
+
+function problem(status: number, detail: string, extra: Record<string, unknown> = {}) {
+  return json(status, { type: 'about:blank', status, detail, ...extra });
+}
+
+function invalidField(field: string, message: string) {
+  return problem(400, 'Die Eingaben sind ungültig.', {
+    title: 'Ungültige Eingabe',
+    errors: { [field]: message },
+  });
+}
+
+const CONFLICT_TITLES: Record<BookingConflictCode, string> = {
+  ROOM_TAKEN: 'Raum bereits gebucht',
+  LIMIT_REACHED: 'Buchungslimit erreicht',
+  INVALID_STATUS: 'Im aktuellen Status nicht möglich',
+};
+
+function conflict(code: BookingConflictCode, detail: string) {
+  return problem(409, detail, { title: CONFLICT_TITLES[code], code });
+}
+
+/** Zeitpunkt aus dem Body: nur Text mit Zone wie `Instant.parse`, sonst `null`. */
+function instant(value: unknown): Date | null {
+  if (typeof value !== 'string' || !/(Z|[+-]\d{2}:\d{2})$/.test(value)) return null;
+  const time = Date.parse(value);
+  return Number.isNaN(time) ? null : new Date(time);
+}
+
+/** Höchste Zahl gleichzeitig laufender Zeiträume im Fenster; angrenzende laufen nicht gleichzeitig. */
+function maxConcurrent(slots: { start: Date; end: Date }[], span: { start: Date; end: Date }) {
+  const changes: [number, number][] = [];
+  for (const slot of slots) {
+    const from = Math.max(slot.start.getTime(), span.start.getTime());
+    const to = Math.min(slot.end.getTime(), span.end.getTime());
+    if (from < to) changes.push([from, 1], [to, -1]);
+  }
+  changes.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  let running = 0;
+  let max = 0;
+  for (const [, delta] of changes) {
+    running += delta;
+    max = Math.max(max, running);
+  }
+  return max;
+}
+
+/**
+ * Buchungs-Routen wie im Backend (`BookingService`, `BookingListService`), mit eigenem Stand je
+ * Aufruf. Anmeldung über das Token `token-<id>` der Testnutzer.
+ * - `POST /bookings`: Pflichtfelder (400 `errors`), Ende nach Beginn, Viertelstunde, höchstens
+ *   240 Minuten, 30 Tage Vorlauf, Raum sichtbar (Students nur mit Flag, sonst 404), Netz-Regel
+ *   (Gehzeit nur im Gebäude des Raums, sonst 60 Minuten), Öffnungszeiten, höchstens 2 Buchungen
+ *   gleichzeitig (409 `LIMIT_REACHED`), Überschneidung im Raum mit einer aktiven Buchung oder einem
+ *   belegten Block aus `timelineBookings` (409 `ROOM_TAKEN`).
+ * - `GET /bookings/me` mit `from`/`to` (Überschneidung, `to` nach `from`), Zutritt je Zugangsart.
+ * - `DELETE /bookings/{id}`: eigene oder als Admin; nur aktiv vor dem Ende (409 `INVALID_STATUS`).
+ * - `POST /bookings/{id}/checkout`: nur die eigene eingecheckte, laufende (403 auch für Admins).
+ * - `GET /admin/bookings`: nur Admins, Filter `room`, `user`, `from`, `to`, Seiten.
+ */
+export function createFakeBookingApi({
+  bookings = seedFakeBookings(),
+  keyboxPins = { 41: '4711' },
+}: { bookings?: FakeBooking[]; keyboxPins?: Record<number, string> } = {}): FakeBookingApi {
+  const state = { bookings, keyboxPins };
+  let nextId = Math.max(600, ...state.bookings.map((booking) => booking.id)) + 1;
+
+  const isActiveAt = (booking: FakeBooking, now: Date) =>
+    booking.end > now &&
+    (booking.status === 'CHECKED_IN' ||
+      (booking.status === 'RESERVED' && booking.checkinDeadline > now));
+  const holdsRoom = (booking: FakeBooking) =>
+    booking.status === 'RESERVED' || booking.status === 'CHECKED_IN';
+  const roomOf = (id: number) => rooms.find((room) => room.id === id);
+  const userOf = (id: number) => Object.values(users).find((user) => user.id === id);
+  const iso = (date: Date) => date.toISOString();
+
+  function bookingResponse(booking: FakeBooking): Booking {
+    return {
+      id: booking.id,
+      roomId: booking.roomId,
+      roomName: roomOf(booking.roomId)?.name ?? '',
+      start: iso(booking.start),
+      end: iso(booking.end),
+      status: booking.status,
+      checkinDeadline: iso(booking.checkinDeadline),
+    };
+  }
+
+  function myBooking(booking: FakeBooking, now: Date): MyBooking {
+    const room = roomOf(booking.roomId)!;
+    const code = room.accessType === 'KEYBOX' ? state.keyboxPins[room.id] : undefined;
+    return {
+      id: booking.id,
+      roomId: room.id,
+      roomName: room.name,
+      floorName: room.floorName,
+      buildingName: room.buildingName,
+      walkMinutes: room.walkMinutes,
+      start: iso(booking.start),
+      end: iso(booking.end),
+      status: booking.status,
+      checkinDeadline: iso(booking.checkinDeadline),
+      ...(booking.checkedInAt ? { checkedInAt: iso(booking.checkedInAt) } : {}),
+      access: {
+        type: room.accessType,
+        ...(code && isActiveAt(booking, now) ? { code } : {}),
+        ...(room.accessType === 'KEYBOX' && room.keyPickupInfo
+          ? { keyPickupInfo: room.keyPickupInfo }
+          : {}),
+      },
+    };
+  }
+
+  function adminBooking(booking: FakeBooking): AdminBooking {
+    const room = roomOf(booking.roomId)!;
+    const user = userOf(booking.userId);
+    return {
+      id: booking.id,
+      roomId: room.id,
+      roomName: room.name,
+      buildingName: room.buildingName,
+      userId: user?.id ?? null,
+      userName: user?.name ?? null,
+      userEmail: user?.email ?? null,
+      start: iso(booking.start),
+      end: iso(booking.end),
+      status: booking.status,
+      checkinDeadline: iso(booking.checkinDeadline),
+      ...(booking.checkedInAt ? { checkedInAt: iso(booking.checkedInAt) } : {}),
+      ...(booking.checkinSource ? { checkinSource: booking.checkinSource } : {}),
+      createdAt: iso(booking.createdAt),
+    };
+  }
+
+  /** Belegte Blöcke aus `timelineBookings` am Tag von `start` (nur Werktage, wie `roomTimeline`). */
+  function timelineBlocks(room: RoomDetails, start: Date) {
+    return roomTimeline(room, isoDate(start), 1)
+      .bookings.filter((block) => block.status === 'RESERVED' || block.status === 'CHECKED_IN')
+      .map((block) => ({ start: new Date(block.start), end: new Date(block.end) }));
+  }
+
+  function create(body: Record<string, unknown>, user: User, now: Date): Response {
+    const roomId = typeof body.roomId === 'number' ? body.roomId : null;
+    const start = instant(body.start);
+    const end = instant(body.end);
+    const errors: Record<string, string> = {};
+    if (roomId === null) errors.roomId = 'Raum fehlt.';
+    if (!start) errors.start = 'Beginn fehlt.';
+    if (!end) errors.end = 'Ende fehlt.';
+    if (roomId === null || !start || !end) {
+      return problem(400, 'Die Eingaben sind ungültig.', { title: 'Ungültige Eingabe', errors });
+    }
+    if (end <= start) return invalidField('end', 'Ende muss nach dem Beginn liegen.');
+    if (start.getTime() % (15 * MS_PER_MINUTE) !== 0) {
+      return invalidField('start', 'Beginn muss auf einer vollen Viertelstunde liegen.');
+    }
+    if (end.getTime() - start.getTime() > BOOKING_RULES.maxDurationMinutes * MS_PER_MINUTE) {
+      return invalidField(
+        'end',
+        `Eine Buchung dauert höchstens ${BOOKING_RULES.maxDurationMinutes} Minuten.`,
+      );
+    }
+    // `now.plus(Duration.ofDays(30))`: volle 24 Stunden je Tag, auch über die Zeitumstellung
+    if (start.getTime() > now.getTime() + BOOKING_RULES.maxAdvanceDays * 86_400_000) {
+      return invalidField(
+        'start',
+        `Höchstens ${BOOKING_RULES.maxAdvanceDays} Tage im Voraus buchbar.`,
+      );
+    }
+    const room = roomOf(roomId);
+    if (!room || (user.role === 'STUDENT' && !room.studentBookable)) {
+      return problem(404, `Raum ${roomId} existiert nicht.`);
+    }
+    const inBuilding = body.networkBuildingId === room.buildingId;
+    const lead = inBuilding ? room.walkMinutes : BOOKING_RULES.minLeadMinutesRemote;
+    if (start.getTime() < now.getTime() + lead * MS_PER_MINUTE) {
+      return invalidField(
+        'start',
+        inBuilding
+          ? `Beginn frühestens in ${lead} Minuten (Gehzeit zum Raum).`
+          : `Außerhalb des Gebäudenetzes frühestens ${lead} Minuten im Voraus buchbar.`,
+      );
+    }
+    const day = startOfDay(start);
+    const hours = hoursOn(room, day);
+    if (!hours) return invalidField('start', 'Der Raum ist an diesem Tag geschlossen.');
+    const [openH = 0, openM = 0] = hours.open.split(':').map(Number);
+    const [closeH = 0, closeM = 0] = hours.close.split(':').map(Number);
+    if (
+      startOfDay(end).getTime() !== day.getTime() ||
+      start < atMinutes(day, openH * 60 + openM) ||
+      end > atMinutes(day, closeH * 60 + closeM)
+    ) {
+      return invalidField(
+        'start',
+        `Der Raum ist an diesem Tag von ${hours.open.slice(0, 5)} bis ${hours.close.slice(0, 5)} Uhr geöffnet.`,
+      );
+    }
+    const span = { start, end };
+    const parallel = state.bookings.filter(
+      (booking) =>
+        booking.userId === user.id &&
+        booking.start < end &&
+        booking.end > start &&
+        (booking.status === 'CHECKED_IN' ||
+          (booking.status === 'RESERVED' && booking.checkinDeadline > now)),
+    );
+    if (maxConcurrent(parallel, span) >= BOOKING_RULES.maxParallelPerUser) {
+      return conflict(
+        'LIMIT_REACHED',
+        `In diesem Zeitraum sind höchstens ${BOOKING_RULES.maxParallelPerUser} Buchungen gleichzeitig möglich.`,
+      );
+    }
+    const taken = [
+      ...state.bookings.filter((booking) => booking.roomId === room.id && holdsRoom(booking)),
+      ...timelineBlocks(room, start),
+    ].some((block) => block.start < end && start < block.end);
+    if (taken) return conflict('ROOM_TAKEN', 'Der Raum ist in diesem Zeitraum bereits gebucht.');
+
+    const booking = fakeBooking({
+      id: nextId++,
+      roomId: room.id,
+      userId: user.id,
+      start,
+      end,
+      createdAt: now,
+    });
+    state.bookings.push(booking);
+    return json(201, bookingResponse(booking));
+  }
+
+  /** `from`/`to` nach Überschneidung; ungültig 400, `to` nicht nach `from` 400 `errors.to`. */
+  function range(query: URLSearchParams): Response | ((booking: FakeBooking) => boolean) {
+    const read = (name: string) => {
+      const raw = query.get(name);
+      return raw === null ? null : instant(raw);
+    };
+    const from = read('from');
+    const to = read('to');
+    if ((query.get('from') !== null && !from) || (query.get('to') !== null && !to)) {
+      return problem(400, 'Failed to convert parameter');
+    }
+    if (from && to && to <= from) return invalidField('to', 'to muss nach from liegen.');
+    return (booking) => (!from || booking.end > from) && (!to || booking.start < to);
+  }
+
+  const chronological = (a: FakeBooking, b: FakeBooking) =>
+    a.start.getTime() - b.start.getTime() || a.id - b.id;
+
+  const handle: FakeHandler = ({ url, init, headers }) => {
+    const path = url.pathname.replace(/^\/api\/v1/, '');
+    if (!/^\/(admin\/)?bookings(\/|$)/.test(path)) return undefined;
+    const method = (init?.method ?? 'GET').toUpperCase();
+    const token = headers.get('Authorization')?.replace('Bearer ', '');
+    const user = Object.values(users).find((candidate) => token === `token-${candidate.id}`);
+    if (!user) return json(401, {});
+    const now = new Date();
+
+    if (path === '/bookings' && method === 'POST') {
+      return create(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>, user, now);
+    }
+    if (path === '/bookings/me' && method === 'GET') {
+      const inRange = range(url.searchParams);
+      if (inRange instanceof Response) return inRange;
+      return json(
+        200,
+        state.bookings
+          .filter((booking) => booking.userId === user.id && inRange(booking))
+          .sort(chronological)
+          .map((booking) => myBooking(booking, now)),
+      );
+    }
+    if (path === '/admin/bookings' && method === 'GET') {
+      if (user.role !== 'ADMIN') return json(403, {});
+      const query = url.searchParams;
+      const inRange = range(query);
+      if (inRange instanceof Response) return inRange;
+      const page = Number(query.get('page') ?? 0);
+      const size = Number(query.get('size') ?? 20);
+      if (page < 0) return invalidField('page', 'page darf nicht negativ sein.');
+      if (size < 1 || size > 100)
+        return invalidField('size', 'size muss zwischen 1 und 100 liegen.');
+      const room = query.get('room');
+      const owner = query.get('user');
+      const hits = state.bookings
+        .filter((booking) => room === null || booking.roomId === Number(room))
+        .filter((booking) => owner === null || booking.userId === Number(owner))
+        .filter(inRange)
+        .sort(chronological);
+      return json(200, {
+        content: hits.slice(page * size, page * size + size).map(adminBooking),
+        page,
+        size,
+        totalElements: hits.length,
+        totalPages: Math.ceil(hits.length / size),
+      });
+    }
+
+    const match = /^\/bookings\/(\d+)(\/checkout)?$/.exec(path);
+    if (!match) return json(404, {});
+    const booking = state.bookings.find((candidate) => candidate.id === Number(match[1]));
+    if (!booking) return problem(404, `Buchung ${match[1]} existiert nicht.`);
+    if (!match[2] && method === 'DELETE') {
+      if (booking.userId !== user.id && user.role !== 'ADMIN') {
+        return problem(403, 'Nur eigene Buchungen können storniert werden.');
+      }
+      if (booking.end <= now) return conflict('INVALID_STATUS', 'Die Buchung ist bereits beendet.');
+      if (!isActiveAt(booking, now)) {
+        return conflict(
+          'INVALID_STATUS',
+          booking.status === 'RESERVED'
+            ? 'Die Check-in-Frist ist abgelaufen, der Raum wurde bereits freigegeben.'
+            : `Die Buchung ist nicht mehr aktiv (Status ${booking.status}).`,
+        );
+      }
+      booking.status = 'CANCELLED';
+      return new Response(null, { status: 204 });
+    }
+    if (match[2] && method === 'POST') {
+      const at = new Date(Math.floor(now.getTime() / 1000) * 1000);
+      if (booking.userId !== user.id) {
+        return problem(403, 'Nur eigene Buchungen können ausgecheckt werden.');
+      }
+      if (booking.status !== 'CHECKED_IN') {
+        return conflict(
+          'INVALID_STATUS',
+          `Auschecken ist nur nach dem Check-in möglich (Status ${booking.status}).`,
+        );
+      }
+      if (booking.end <= at) return conflict('INVALID_STATUS', 'Die Buchung ist bereits beendet.');
+      if (at <= booking.start) {
+        return conflict('INVALID_STATUS', 'Die Buchung hat noch nicht begonnen.');
+      }
+      booking.end = at;
+      booking.status = 'COMPLETED';
+      return json(200, bookingResponse(booking));
+    }
+    return json(405, {});
+  };
+
+  return Object.assign(state, { handle });
 }
 
 /** Raumsuche wie im Backend: alle Filter optional und kombiniert; das Zeitfenster filtert hier nicht. */
@@ -355,12 +818,13 @@ function searchRooms(query: URLSearchParams) {
 /**
  * Ersetzt fetch durch ein kleines Backend: Login mit Passwort „demo1234“ für die drei Testnutzer,
  * `/me` mit gültigem Token „token-<id>“ (sonst 401), dazu Gebäude, Tags, die Raumsuche, ein
- * einzelner Raum, die Timelines pro Raum und Gebäude (`roomTimeline`) und die Türanzeige
- * (`displayRoom`, ohne Anmeldung wie im Backend). Mit
- * `overrides` lassen sich einzelne Routen für Fehlerfälle ersetzen (5xx, keine Verbindung,
- * verzögerte Antwort).
+ * einzelner Raum, die Timelines pro Raum und Gebäude (`roomTimeline`), die Türanzeige
+ * (`displayRoom`, ohne Anmeldung wie im Backend) und die Buchungen (`createFakeBookingApi`, je
+ * Aufruf ein frischer Stand). Mit `overrides` lassen sich einzelne Routen für Fehlerfälle ersetzen
+ * (5xx, keine Verbindung, verzögerte Antwort).
  */
 export function installFakeApi(overrides: FakeApiOverrides = {}) {
+  const defaultBookings = createFakeBookingApi();
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), 'http://localhost');
     const headers = new Headers(init?.headers);
@@ -380,7 +844,8 @@ export function installFakeApi(overrides: FakeApiOverrides = {}) {
         user,
       });
     }
-    if (url.pathname.endsWith('/me')) {
+    // Genau `/me`, nicht `/bookings/me`
+    if (/\/v1\/me$/.test(url.pathname)) {
       const override = await overrides.me?.(request);
       if (override) return override;
       const token = headers.get('Authorization')?.replace('Bearer ', '');
@@ -389,6 +854,9 @@ export function installFakeApi(overrides: FakeApiOverrides = {}) {
     }
     const override = await overrides.other?.(request);
     if (override) return override;
+    const booking =
+      (await overrides.bookings?.(request)) ?? (await defaultBookings.handle(request));
+    if (booking) return booking;
     const facility = facilityRoute(url);
     if (facility) return facility;
     if (url.pathname.endsWith('/buildings')) return json(200, buildings);
