@@ -336,6 +336,20 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   CHECKED_IN bis zum Ende der Buchung (Status CANCELLED); vorzeitiges Auschecken setzt COMPLETED und
   `end_ts` = jetzt. Die Admin-Liste `GET /api/v1/admin/bookings` filtert `room` und `user` per ID und ist
   chronologisch nach Beginn aufsteigend sortiert.
+- **Standort nur über das MCI-Netz (INT-27, INT-29, 21.10.2026, Julian).** Ob jemand vor Ort ist,
+  erkennt das MCI-Intranet; wer nicht im MCI-Netz ist, bucht mit dem längeren Vorlauf
+  `min-lead-minutes-remote`. Die App nimmt deshalb nie an, dass jemand vor Ort ist: Ohne Angabe gilt
+  „nicht im MCI-Netz“ (kein `networkBuildingId`). Im Prototyp bleibt das Netz simuliert (Netzwerk-Regel
+  oben); „im Netz von Gebäude X“ ist eine ausdrückliche, als Simulation gekennzeichnete Wahl. Im
+  Betrieb leitet das Backend das Netz aus der Anfrage ab (IP-Bereiche des MCI-Intranets), statt einem
+  Wert des Clients zu trauen.
+- **Admins dürfen Buchungen stornieren, auch fremde eingecheckte (INT-26, INT-28, 21.10.2026,
+  Julian).** Bestätigt die Umsetzung aus INT-26. Fremde Buchungen auschecken dürfen Admins laut
+  INT-26 weiterhin nicht.
+- **`POST /bookings` liefert bewusst keinen Zutritt (INT-24, INT-35, 21.10.2026, Julian).** Wie der
+  Zutritt im echten Betrieb funktionieren soll, muss das Team erst noch klären; bis dahin steht der
+  Zutritt nur in `GET /bookings/me`. Noch offen, Favorit von Julian: ein PIN-Code für einen
+  Schlüsselsafe vor dem jeweiligen Raum (siehe „Offene Fragen“).
 - **Serienbuchungen nicht im MVP.** Hauptquelle für Ghost-Meetings; nur mit automatischer
   Serienstornierung sinnvoll (Could).
 
@@ -344,6 +358,9 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
 - Beim Auftraggeber (Termin Mitte Oktober): Netzwerk-Regel in der simulierten Form
   akzeptabel? 5-Minuten-Fenster fix oder 10 Minuten erlaubt?
 - Im Team: Länge des Boxcodes (KEYBOX). Vorläufig genau 4 Ziffern (INT-15, Patrick, 10.10.2026).
+- Im Team: Zutrittskonzept für den echten Betrieb. Favorit (Julian, 21.10.2026): ein PIN-Code für
+  einen Schlüsselsafe vor dem jeweiligen Raum; ob der PIN pro Buchung oder pro Raum gilt und wie das
+  zu DIGITAL und KEYBOX passt, ist nicht entschieden (Notiz bei INT-35).
 
 ## Funktionsumfang nach Priorität
 
