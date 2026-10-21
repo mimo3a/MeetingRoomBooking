@@ -1,0 +1,100 @@
+package at.mci.meetingroombooking.booking;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import java.time.Instant;
+import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1/bookings")
+@Tag(name = "Buchungen")
+@SecurityRequirement(name = "bearer")
+public class BookingController {
+
+    private final BookingService bookingService;
+    private final BookingListService bookingListService;
+
+    public BookingController(BookingService bookingService, BookingListService bookingListService) {
+        this.bookingService = bookingService;
+        this.bookingListService = bookingListService;
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Raum buchen (Status RESERVED)",
+            description = "Prüft Öffnungszeiten, Dauer (booking.max-duration-minutes), Vorlauf "
+                    + "(booking.max-advance-days), Mindestvorlauf laut Netzwerk-Regel, 15-Minuten-Raster und das "
+                    + "parallele Limit (booking.max-parallel-per-user).",
+            responses = {
+                    @ApiResponse(responseCode = "201", description = "Buchung angelegt"),
+                    @ApiResponse(responseCode = "400", description = "Regel verletzt, Details in errors"),
+                    @ApiResponse(responseCode = "404", description = "Raum existiert nicht, ist deaktiviert oder für Students nicht freigegeben"),
+                    @ApiResponse(responseCode = "409", description = "code ROOM_TAKEN: Raum im Zeitraum gebucht; "
+                            + "code LIMIT_REACHED: zu viele aktive Buchungen")})
+    public BookingResponse create(@Valid @RequestBody CreateBookingRequest request, @AuthenticationPrincipal Jwt jwt) {
+        return bookingService.create(userId(jwt), request);
+    }
+
+    @GetMapping("/me")
+    @Operation(summary = "Eigene Buchungen (vergangen, laufend, künftig) mit Raum und Zutrittsinformation",
+            description = "Alle Status, chronologisch nach Beginn. from/to sind optional und filtern nach "
+                    + "Überschneidung mit dem Zeitraum. Boxcode bzw. Tür-PIN nur, solange die Buchung aktiv ist.",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Liste, ggf. leer"),
+                    @ApiResponse(responseCode = "400", description = "to liegt nicht nach from")})
+    public List<MyBookingResponse> mine(
+            @Parameter(description = "Buchungen, die danach enden (UTC), z. B. 2026-10-20T00:00:00Z")
+            @RequestParam(required = false) Instant from,
+            @Parameter(description = "Buchungen, die davor beginnen (UTC)")
+            @RequestParam(required = false) Instant to,
+            @AuthenticationPrincipal Jwt jwt) {
+        return bookingListService.mine(userId(jwt), from, to);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Buchung stornieren (Status CANCELLED), Raum ist sofort frei",
+            description = "Nur aktive Buchungen (RESERVED mit laufender Check-in-Frist oder CHECKED_IN) vor ihrem "
+                    + "Ende. Eigene Buchungen; Admins dürfen jede stornieren.",
+            responses = {
+                    @ApiResponse(responseCode = "204", description = "Storniert"),
+                    @ApiResponse(responseCode = "403", description = "Fremde Buchung"),
+                    @ApiResponse(responseCode = "404", description = "Buchung existiert nicht"),
+                    @ApiResponse(responseCode = "409", description = "code INVALID_STATUS: bereits beendet, "
+                            + "storniert, freigegeben oder Check-in-Frist abgelaufen")})
+    public void cancel(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        bookingService.cancel(id, userId(jwt));
+    }
+
+    @PostMapping("/{id}/checkout")
+    @Operation(summary = "Vorzeitig auschecken (Status COMPLETED, Ende = jetzt), Raum ist sofort frei",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Ausgecheckt, Buchung mit neuem Ende"),
+                    @ApiResponse(responseCode = "403", description = "Fremde Buchung"),
+                    @ApiResponse(responseCode = "404", description = "Buchung existiert nicht"),
+                    @ApiResponse(responseCode = "409", description = "code INVALID_STATUS: nicht eingecheckt "
+                            + "oder bereits beendet")})
+    public BookingResponse checkout(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        return bookingService.checkout(id, userId(jwt));
+    }
+
+    private static Long userId(Jwt jwt) {
+        return Long.valueOf(jwt.getSubject());
+    }
+}

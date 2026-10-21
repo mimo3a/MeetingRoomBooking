@@ -129,7 +129,7 @@ Raum, WCAG-konform.
 | `booking.checkin-window-minutes` | 5 | Frist nach Buchungsbeginn für Check-in (Vorgabe Auftraggeber; Markt: 10–15) |
 | `booking.reminder-before-start-minutes` | 5 | Push/In-App-Erinnerung vor Buchungsbeginn |
 | `booking.reminder-before-deadline-minutes` | 2 | Erinnerung vor Ablauf des Check-in-Fensters |
-| `booking.max-parallel-per-user` | 2 | parallele aktive Buchungen pro Konto |
+| `booking.max-parallel-per-user` | 2 | gleichzeitig laufende aktive Buchungen pro Konto (pro Zeitpunkt, nicht insgesamt) |
 | `booking.max-duration-minutes` | 240 | maximale Buchungsdauer |
 | `booking.max-advance-days` | 30 | maximaler Vorlauf |
 | `booking.min-lead-minutes-remote` | 60 | Mindestvorlauf, wenn Gerät nicht im MCI-Netz (simuliert) |
@@ -327,6 +327,15 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   mit Historie werden über `active=false` deaktiviert statt gelöscht (Fremdschlüssel auf Buchungen und
   Events `RESTRICT`, `room_tag`/`push_subscription`/`opening_hours` `CASCADE`); `booking.user_id` ist
   nullable für die Anonymisierung nach 12 Monaten, aktive Buchungen brauchen aber einen Nutzer.
+- **Paralleles Buchungslimit gilt pro Zeitpunkt (INT-24, 19.10.2026, Josef).** Ein Konto darf zu keinem
+  Zeitpunkt mehr als `max-parallel-per-user` aktive Buchungen gleichzeitig haben. Beispiel: zwei Räume von
+  08:00 bis 09:00 gebucht → keine dritte Buchung, die sich mit 08:00–09:00 überschneidet; außerhalb dieses
+  Zeitraums (auch direkt angrenzend) sind weitere Buchungen erlaubt. Die Zahl künftiger Buchungen insgesamt
+  ist nicht begrenzt.
+- **Stornieren und Admin-Buchungsliste (INT-26, 20.10.2026, Josef).** Stornieren geht für RESERVED und
+  CHECKED_IN bis zum Ende der Buchung (Status CANCELLED); vorzeitiges Auschecken setzt COMPLETED und
+  `end_ts` = jetzt. Die Admin-Liste `GET /api/v1/admin/bookings` filtert `room` und `user` per ID und ist
+  chronologisch nach Beginn aufsteigend sortiert.
 - **Serienbuchungen nicht im MVP.** Hauptquelle für Ghost-Meetings; nur mit automatischer
   Serienstornierung sinnvoll (Could).
 
