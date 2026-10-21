@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import type { Room } from '@/api/rooms';
+import { Button } from '@/components/ui/Button';
 import { DayTrack, type DayTrackBlock } from '@/components/ui/DayTrack';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { cn } from '@/lib/cn';
@@ -54,15 +55,20 @@ function MetaLine({ room }: { room: Room }) {
 /**
  * Ein Raum als Zeile der Liste, wie eine Zeile einer Abfahrtstafel: Code in der Schildstimme, Name,
  * Angaben als Text, Status mit Zeit und der Tag als Leiste. Die ganze Zeile ist ein Ziel: der Link
- * im Namen spannt sich über sie, der Fokusrahmen liegt um die Zeile (ein Tab-Stopp je Raum). „Buchen“
- * bzw. „Ansehen“ rechts ist Teil dieses Links und führt zur Raumseite, wo gebucht wird; es ist keine
- * eigene Schaltfläche, deshalb sekundär (eine primäre Handlung je Ansicht).
+ * im Namen spannt sich über sie und führt zur Raumseite, der Fokusrahmen liegt um die Zeile.
+ *
+ * Rechts (ab 768 px) steht für buchbare Räume „Buchen“ als eigene Schaltfläche über dem Link
+ * (`onBook`, INT-27): sie öffnet den Buchungsdialog mit der ersten freien Stunde des Listentags,
+ * heute ab jetzt; ein zweiter Tab-Stopp nur dort, wo man buchen kann. Sekundär, weil eine Ansicht
+ * nur eine primäre Handlung hat. Sonst steht dort „Ansehen“ als Teil des Links. Am Handy ist die
+ * Zeile selbst das Ziel (wie auf der Zeichenfläche); gebucht wird dort auf der Raumseite.
  */
 export function RoomRow({
   room,
   status,
   day,
   listSearch,
+  onBook,
 }: {
   room: Room;
   status: ListStatus;
@@ -70,11 +76,12 @@ export function RoomRow({
   day?: RoomRowDay;
   /** Filter der Liste: „Zurück zur Raumliste“ auf der Raumseite stellt sie wieder her. */
   listSearch: string;
+  /** Öffnet den Buchungsdialog; fehlt, wenn der Raum am Listentag nicht buchbar ist. */
+  onBook?: () => void;
 }) {
   const headingId = `room-${room.id}`;
   const { code, label } = splitRoomName(room.name);
   const listState: RoomsListState = { roomsSearch: listSearch };
-  const bookable = status.kind === 'FREE';
 
   return (
     <article
@@ -120,17 +127,30 @@ export function RoomRow({
         />
       )}
 
-      {/* Sichtbar ab 768 px; am Handy ist die Zeile selbst das Ziel (wie auf der Zeichenfläche) */}
-      <span
-        aria-hidden="true"
-        className={cn(
-          'hidden h-9 place-items-center justify-self-end rounded-control border border-line-strong bg-surface px-3.5 text-sm font-semibold whitespace-nowrap text-ink md:inline-grid',
-          'transition-[background-color,border-color] duration-fast ease-out-strong group-hover:border-ink-3 group-hover:bg-surface-2',
-          'md:col-start-3 md:row-start-1 xl:col-start-4 xl:w-full',
-        )}
-      >
-        {bookable ? 'Buchen' : 'Ansehen'}
-      </span>
+      {/* Sichtbar ab 768 px; am Handy ist die Zeile selbst das Ziel (wie auf der Zeichenfläche).
+          „Buchen“ liegt über dem Link (z-10), sonst finge der Link den Klick ab */}
+      {onBook ? (
+        <Button
+          variant="secondary"
+          size="sm"
+          aria-label={`Buchen, ${room.name}`}
+          onClick={onBook}
+          className="z-10 justify-self-end max-md:hidden md:col-start-3 md:row-start-1 xl:col-start-4 xl:w-full"
+        >
+          Buchen
+        </Button>
+      ) : (
+        <span
+          aria-hidden="true"
+          className={cn(
+            'hidden h-9 place-items-center justify-self-end rounded-control border border-line-strong bg-surface px-3.5 text-sm font-semibold whitespace-nowrap text-ink md:inline-grid',
+            'transition-[background-color,border-color] duration-fast ease-out-strong group-hover:border-ink-3 group-hover:bg-surface-2',
+            'md:col-start-3 md:row-start-1 xl:col-start-4 xl:w-full',
+          )}
+        >
+          Ansehen
+        </span>
+      )}
     </article>
   );
 }

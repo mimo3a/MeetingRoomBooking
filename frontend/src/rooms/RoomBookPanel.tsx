@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import type { RoomDetails } from '@/api/rooms';
 import { BookingSheet, type BookingDraft } from '@/booking/BookingSheet';
+import type { LeadTime } from '@/booking/rules';
 import { Button } from '@/components/ui/Button';
 import type { RoomStatus } from '@/components/ui/StatusBadge';
 import { Surface } from '@/components/ui/Surface';
@@ -23,6 +24,7 @@ function describeNow(
   state: RoomNow | null,
   todayState: 'pending' | 'error' | 'ready',
   now: Date,
+  lead: LeadTime | null,
 ): { text: string; hint?: string } {
   if (!state) {
     return todayState === 'error'
@@ -31,9 +33,14 @@ function describeNow(
   }
   if (status === 'FREE' && state.spontaneous && state.freeUntil) {
     const { start, end } = state.spontaneous;
+    // Außerhalb des Gebäudes beginnt „jetzt“ erst nach dem Vorlauf (Netzwerk-Regel): das sagen
+    const remote =
+      lead && lead.basis !== 'walk'
+        ? ` Von deinem Standort aus gilt ${lead.minutes} Minuten Vorlauf.`
+        : '';
     return {
       text: `Jetzt frei bis ${timeFormat.format(state.freeUntil)}.`,
-      hint: `Vorschlag: ${timeRange(start, end)}. Die Zeit kannst du im nächsten Schritt ändern.`,
+      hint: `Vorschlag: ${timeRange(start, end)}.${remote} Die Zeit kannst du im nächsten Schritt ändern.`,
     };
   }
 
@@ -71,10 +78,11 @@ function describeNow(
 }
 
 /**
- * Bereich „Buchen“ der Raumseite: „Jetzt buchen“ (Spontanbuchung ab der nächsten Viertelstunde,
- * 30 bis 60 Minuten in der freien Zeit) und „Zeit wählen“ (springt zum Wochenplan). Beide führen
- * in denselben Buchungsdialog wie die Timeline. Geht „Jetzt buchen“ nicht, bleibt die Schaltfläche
- * erreichbar (`aria-disabled`) und sagt, warum.
+ * Bereich „Buchen“ der Raumseite: „Jetzt buchen“ (Spontanbuchung ab jetzt plus Vorlauf, auf die
+ * Viertelstunde aufgerundet, 30 bis 60 Minuten in der freien Zeit; `roomNow`) und „Zeit wählen“
+ * (springt zum Wochenplan). Beide führen in denselben Buchungsdialog wie die Timeline, in dem man
+ * bestätigt. Geht „Jetzt buchen“ nicht, bleibt die Schaltfläche erreichbar (`aria-disabled`) und
+ * sagt, warum.
  */
 export function RoomBookPanel({
   room,
@@ -82,6 +90,7 @@ export function RoomBookPanel({
   todayState,
   onRetryToday,
   now,
+  lead,
   onChooseTime,
   className,
 }: {
@@ -91,6 +100,8 @@ export function RoomBookPanel({
   todayState: 'pending' | 'error' | 'ready';
   onRetryToday: () => void;
   now: Date;
+  /** Vorlauf nach dem gewählten Standort, mit dem `state.spontaneous` gerechnet ist. */
+  lead: LeadTime | null;
   onChooseTime: () => void;
   className?: string;
 }) {
@@ -99,12 +110,13 @@ export function RoomBookPanel({
   const hintId = useId();
   const [draft, setDraft] = useState<BookingDraft | null>(null);
   const ready = room.status === 'FREE' && Boolean(state?.spontaneous);
-  const { text, hint } = describeNow(room.status, state, todayState, now);
+  const { text, hint } = describeNow(room.status, state, todayState, now, lead);
 
   function bookNow() {
     // Genau der Vorschlag, den der Text nennt (eine Rechnung mit der Uhr der Seite). Neu gerechnet
     // mit der Uhr des Klicks fiel er an einer Viertelstunde weg (12:30:20: ab 12:45 blieben nur 15
-    // Minuten), und der Klick tat nichts. Geht es nicht, sagt der Text darüber, warum.
+    // Minuten), und der Klick tat nichts. Ist der Beginn inzwischen zu früh (Vorlauf), sagt das der
+    // Dialog mit der frühesten Zeit; geht es gar nicht, sagt der Text darüber, warum.
     const selection = ready ? state?.spontaneous : undefined;
     if (!selection) return;
     setDraft({
@@ -113,8 +125,7 @@ export function RoomBookPanel({
       buildingName: room.buildingName,
       start: selection.start,
       end: selection.end,
-      freeFrom: selection.freeFrom,
-      freeUntil: selection.freeUntil,
+      spontaneous: true,
     });
   }
 

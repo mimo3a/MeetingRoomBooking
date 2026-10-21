@@ -102,8 +102,8 @@ test.describe('Bedienung ohne Maus', () => {
     await expect(cell).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(sheet).toBeVisible();
-    await expect(sheet.getByLabel('Von', { exact: true })).toHaveValue('10:00');
-    await expect(sheet.getByLabel('Bis', { exact: true })).toHaveValue('11:00');
+    await expect(sheet.getByLabel('Beginn', { exact: true })).toHaveValue('10:00');
+    await expect(sheet.getByLabel('Ende', { exact: true })).toHaveValue('11:00');
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
     await expect(cell).toBeFocused();

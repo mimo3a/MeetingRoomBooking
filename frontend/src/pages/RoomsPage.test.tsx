@@ -156,6 +156,39 @@ describe('RoomsPage', () => {
     );
   });
 
+  it('bucht aus der Zeile: „Buchen“ öffnet den Dialog mit der ersten freien Stunde ab jetzt', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderAt('/');
+    await waitForList();
+
+    // Belegt (I-2.01) hat kein „Buchen“, dort führt die Zeile nur zur Raumseite
+    expect(
+      screen.queryByRole('button', { name: 'Buchen, I-2.01 Konferenz' }),
+    ).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Buchen, I-1.04 Meeting' }));
+
+    // 10:42 plus 4 Min Gehzeit und eine Minute Luft: ab 11:00, eine Stunde
+    const sheet = await screen.findByRole('dialog', { name: 'Raum buchen' });
+    expect(sheet).toHaveAccessibleDescription(
+      'Spontan ab jetzt. Prüf die Zeit und bestätige mit „Buchen“.',
+    );
+    expect(within(sheet).getByText('I-1.04 Meeting')).toBeInTheDocument();
+    expect(within(sheet).getByLabelText('Beginn')).toHaveValue('11:00');
+    expect(within(sheet).getByLabelText('Ende')).toHaveValue('12:00');
+  });
+
+  it('nimmt bei einer Suche mit Zeitfenster genau das Fenster und bietet jeden Raum an', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderAt('/?datum=2026-10-15&von=09:00&bis=10:00');
+    await waitForList();
+
+    await user.click(await screen.findByRole('button', { name: 'Buchen, I-2.01 Konferenz' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Raum buchen' }));
+    expect(sheet.getByLabelText('Datum')).toHaveValue('2026-10-15');
+    expect(sheet.getByLabelText('Beginn')).toHaveValue('09:00');
+    expect(sheet.getByLabelText('Ende')).toHaveValue('10:00');
+  });
+
   it('meldet den Ladezustand, bis die Räume da sind', async () => {
     renderAt('/');
 

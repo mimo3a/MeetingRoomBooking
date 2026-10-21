@@ -252,11 +252,13 @@ describe('RoomsPage, Belegung', () => {
     const dialog = within(await screen.findByRole('dialog', { name: 'Raum buchen' }));
     expect(dialog.getByText('I-2.01 Konferenz')).toBeInTheDocument();
     expect(dialog.getByText(wholeText(', MCI I'))).toBeInTheDocument();
-    expect(dialog.getByText('Mittwoch, 14. Oktober')).toBeInTheDocument();
-    expect(dialog.getByLabelText('Von')).toHaveValue('15:00');
-    expect(dialog.getByLabelText('Bis')).toHaveValue('16:00');
-    expect(dialog.getByLabelText('Bis')).toHaveAccessibleDescription('Frei bis 22:00');
-    expect(dialog.getByRole('button', { name: 'Buchen' })).toBeDisabled();
+    expect(dialog.getByLabelText('Datum')).toHaveAccessibleDescription('Mittwoch, 14. Oktober');
+    expect(dialog.getByLabelText('Beginn')).toHaveValue('15:00');
+    expect(dialog.getByLabelText('Ende')).toHaveValue('16:00');
+    await waitFor(() =>
+      expect(dialog.getByLabelText('Beginn')).toHaveAccessibleDescription('Frei bis 22:00.'),
+    );
+    expect(dialog.getByRole('button', { name: 'Buchen' })).toBeEnabled();
   });
 
   it('zeigt eigene, belegte und reservierte Zeit aus der API', async () => {

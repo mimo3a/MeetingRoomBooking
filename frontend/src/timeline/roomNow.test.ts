@@ -82,6 +82,23 @@ describe('roomNow', () => {
     expect(short.spontaneous).toBeNull();
   });
 
+  it('beginnt beim frühesten erlaubten Beginn, den die Seite nach der Netzwerk-Regel vorgibt', () => {
+    // 10:42 plus 60 Minuten Vorlauf (außerhalb des Gebäudes): ab 11:45, bis zur Buchung um 13:00
+    const remote = roomNow(today([booking([13, 0], [14, 0])]), at(10, 42), [], at(11, 45));
+    expect(remote.spontaneous).toMatchObject({ start: at(11, 45), end: at(12, 45) });
+    // Liegt der früheste Beginn in einer Buchung oder bleiben keine 30 Minuten, geht es nicht
+    expect(
+      roomNow(today([booking([11, 30], [12, 0])]), at(10, 42), [], at(11, 45)).spontaneous,
+    ).toBeNull();
+    expect(
+      roomNow(today([booking([12, 0], [13, 0])]), at(10, 42), [], at(11, 45)).spontaneous,
+    ).toBeNull();
+    // Der Raum muss jetzt frei sein, sonst ist es keine Spontanbuchung
+    expect(
+      roomNow(today([booking([10, 0], [11, 0])]), at(10, 42), [], at(11, 0)).spontaneous,
+    ).toBeNull();
+  });
+
   it('rundet auf die nächste Viertelstunde auf, auch knapp danach', () => {
     expect(roomNow(today(), at(10, 45)).spontaneous?.start).toEqual(at(10, 45));
     expect(roomNow(today(), at(10, 45, 20)).spontaneous?.start).toEqual(at(11, 0));

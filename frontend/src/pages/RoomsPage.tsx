@@ -1,8 +1,19 @@
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
 import { CloudOff, SearchX, SlidersHorizontal } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { fetchBuildings, fetchRooms, fetchTags, type Building, type RoomPage } from '@/api/rooms';
+import {
+  fetchBuildings,
+  fetchRooms,
+  fetchTags,
+  type Building,
+  type Room,
+  type RoomPage,
+} from '@/api/rooms';
 import { fetchBuildingTimeline } from '@/api/timeline';
+import { firstFreeHour } from '@/booking/drafts';
+import { networkBuildingIdFor, useNetworkChoice } from '@/booking/network';
+import { leadTime, proposedStart } from '@/booking/rules';
+import { BookingSheet, type BookingDraft } from '@/booking/BookingSheet';
 import { Clock } from '@/components/Clock';
 import { PageTitle, Today } from '@/components/PageTitle';
 import { Button } from '@/components/ui/Button';
@@ -15,7 +26,7 @@ import { cn } from '@/lib/cn';
 import { useLatestSearchParams } from '@/lib/useLatestSearchParams';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { useMinuteClock } from '@/lib/useMinuteClock';
-import { isoDate } from '@/lib/zone';
+import { isoDate, parseIsoDate } from '@/lib/zone';
 import { loadErrorText } from '@/lib/loadError';
 import { RoomRowSkeleton } from '@/rooms/RoomRow';
 import { roomCountLabel } from '@/rooms/roomFacts';
@@ -97,6 +108,9 @@ export function RoomsPage() {
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const isPhone = !useMediaQuery('(min-width: 768px)');
   const [sheetOpen, setSheetOpen] = useState(false);
+  // Buchungsdialog aus „Buchen“ in einer Zeile (INT-27)
+  const [draft, setDraft] = useState<BookingDraft | null>(null);
+  const [network] = useNetworkChoice();
 
   const now = useMinuteClock();
   const apiQuery = toApiQuery(filters);
@@ -194,6 +208,27 @@ export function RoomsPage() {
     return result;
   }, [page, buildings.data, now, day]);
   const freeNow = [...statuses.values()].filter((status) => status.kind === 'FREE').length;
+
+  /**
+   * „Buchen“ in einer Zeile: mit Zeitfenster genau das Fenster, sonst die erste freie Stunde des
+   * Listentags ab dem frühesten erlaubten Beginn (heute: ab jetzt plus Vorlauf, wie „Jetzt buchen“).
+   * Mit der genauen Uhr des Klicks, nicht der minutengenauen der Seite.
+   */
+  function book(room: Room) {
+    const clickedAt = new Date();
+    const lead = leadTime(room, networkBuildingIdFor(network, room));
+    const proposal =
+      span.kind === 'valid'
+        ? { start: span.from, end: span.to }
+        : firstFreeHour(day?.rows.get(room.id), parseIsoDate(listDate), clickedAt, lead);
+    setDraft({
+      roomId: room.id,
+      roomName: room.name,
+      buildingName: room.buildingName,
+      ...proposal,
+      spontaneous: proposal.start.getTime() === proposedStart(clickedAt, lead).getTime(),
+    });
+  }
 
   // Belegung: ein Gebäude auf einmal, das aus dem Filter oder sonst das erste nach Namen
   const sortedBuildings = useMemo(
@@ -515,7 +550,14 @@ export function RoomsPage() {
               )}
             >
               {/* Neuer Filter = neue Liste: zugeklappte Gebäude gehen wieder auf */}
-              <RoomGroups key={apiQuery} rooms={page.content} statuses={statuses} day={day} />
+              <RoomGroups
+                key={apiQuery}
+                rooms={page.content}
+                statuses={statuses}
+                day={day}
+                onBook={book}
+                bookAll={span.kind === 'valid' || listDate !== isoDate(now)}
+              />
             </div>
           )}
         </div>
@@ -545,6 +587,7 @@ export function RoomsPage() {
           <div className="pb-3">{form}</div>
         </Sheet>
       )}
+      <BookingSheet draft={draft} onClose={() => setDraft(null)} />
     </section>
   );
 }

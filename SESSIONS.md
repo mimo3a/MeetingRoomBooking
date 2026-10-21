@@ -1664,3 +1664,40 @@ und Installation als PWA in einem echten Browser.
 - INT-27: Buchungsdialog (Absenden, Vorschau, Fehler an Feldern und bei 409, Bestätigung mit Zutritt, Spontanbuchung) und E2E „Buchen“; mit dem Team klären, wie es ohne INT-29 weitergeht.
 - INT-28 im Worktree `mrb-j`: Meine Buchungen und Admin-Übersicht auf dieser Grundlage.
 - Josef: Zutritt in der Antwort von `POST /bookings`? Abgelaufene Reservierung und Constraint bis INT-30?
+
+---
+
+## 2026-10-21 · Julian · INT-27 (Buchungsdialog mit Vorschau, Alternativen und Spontanbuchung)
+
+**Dauer:** ca. 4 h · **Branch:** aj8725/int-27-frontend-buchungsdialog-mit-vorschau-alternativen-und · **Commits/PR:** „Part of INT-27: Buchungsdialog mit Vorschau, Alternativen und Spontanbuchung“; kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Den Buchungsdialog fertig bauen: Raum → Zeit → Bestätigen, Live-Vorschau mit verständlichen Regelverstößen, Alternativen bei 409, Bestätigung mit Zugang und Check-in-Frist, „Jetzt buchen“, alle Fehler per Live-Region; E2E „Buchen“ einschalten und einen Konflikt testen.
+
+**Gemacht:**
+- Backend gelesen (`BookingService`, DTOs, `BookingExceptionHandler`, `ApiExceptionHandler`, `BookingProperties`, `application.yml`, Timeline) und die Zeichenflächen „Raum“, „Raum am Handy“, „Meine Buchungen“ und „Einchecken“.
+- `frontend/src/booking/`: `BookingSheet.tsx` (Sheet mit Formular, Absenden, Bestätigung), `BookingForm.tsx` (Datum, Beginn, Ende, Dauer-Schnellwahl, Standort, Vorschau, Fehler, Live-Region), `BookingAlternatives.tsx` (drei Gruppen), `BookingDone.tsx` (Zugang je Zugangsart, Check-in-Frist), ohne React `rules.ts` (Spiegel von `booking.*`, Regeln in der Reihenfolge des Backends mit der frühesten Zeit, Limit pro Zeitpunkt), `preview.ts`, `alternatives.ts`, `drafts.ts`, `network.ts` (Standort für die Netzwerk-Regel, pro Tab).
+- „Jetzt buchen“ rechnet mit dem Vorlauf (`roomNow` mit `earliest`, `RoomDetailPage`, `RoomBookPanel`); „Buchen“ in der Raumzeile ist eine eigene Schaltfläche (`RoomRow`, `RoomGroups`, `RoomsPage`); Timeline-Einstiege ohne `freeFrom`/`freeUntil`; `AuthContext` vergisst den Standort beim Abmelden.
+- Tests: neu `booking/rules.test.ts`, `rules.backend.test.mjs` (liest `application.yml` und `BookingService.java`), `preview.test.ts`, `alternatives.test.ts`, `network.test.ts`, `drafts.test.ts`, `BookingSheet.test.tsx` neu (15 Abläufe); angepasst Raumseite, Raumliste (2 neu), Belegung, Zeitplan, `roomNow` (1 neu). E2E: „Buchen“ eingeschaltet, „Konflikt“ neu, `keyboard.spec.ts` und `expectBookingSheet` auf „Beginn“/„Ende“.
+- Doku: TASKS.md (INT-27 und Notizen bei INT-21, INT-22, INT-24, INT-25, INT-28, INT-29, INT-30, INT-31, INT-32, INT-35, INT-45), `docs/design/README.md`, README (E2E-Tabelle), Kommentare zu den Testdaten.
+
+**Entscheidungen:**
+- Annahmen der KI, im Review bestätigen (Liste in TASKS.md bei INT-27): Sheet (Radix-Dialog) statt zentriertem Dialog; ohne Wahl gilt als Standort das Gebäude des Raums, Wahl pro Tab; eine Minute Luft bei Vorschlägen; „Buchen“ in der Raumzeile nur ab 768 px; bei belegter Zeit, Limit oder Regelverstoß sendet „Buchen“ nicht; „andere Zeit“ höchstens drei, nächstgelegen; kein Toast nach dem Buchen. „Anderer Raum“ und „größerer Raum“ führen bis INT-25 nur in die Raumsuche, ohne vorgetäuschte Vorschläge. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Die Regeln gibt es nur im Backend; das Frontend muss sie spiegeln. Ändert jemand sie zur Laufzeit per Umgebungsvariable, merkt der Spiegel das nicht (Frage an Josef nach einem Endpunkt, Notiz bei INT-24).
+- 30 Tage Vorlauf sind im Backend 30 × 24 Stunden: über die Zeitumstellung wird aus 10:42 Sommerzeit 09:42 Winterzeit. Der Dialog nennt deshalb Tag und Uhrzeit.
+- Ein Vorschlag „ab jetzt“ mit minutengenauer Uhr war in der Minute vor einer Viertelstunde beim Klick schon zu früh für den Server; deshalb eine Minute Luft bei Vorschlägen, und der Dialog prüft beim Absenden mit der genauen Uhr.
+- jsdom berechnet Namen ohne das Leerzeichen am Ende eines Elements („12:00 bis 13:00,Übernehmen“); das Leerzeichen steht jetzt außerhalb.
+- Ein Konflikt lässt sich im E2E-Test nur zuverlässig nachstellen, wenn die Seite die neue Buchung noch nicht kennt: `holdTimelines` friert die Timeline-Antworten ein (sonst hängt der Test am 15-s-Polling).
+
+**KI-Einsatz:**
+- Wofür: Lesen von Backend und Zeichenflächen, Entwurf und Umsetzung von Dialog, Regeln und Tests, E2E-Tests, Bilder bei 375/768/1280 px zur Sichtprüfung, Doku.
+- Selbst geprüft/angepasst: Gegenprobe der neuen Tests (Regelwert geändert, Neuladen nach dem Buchen entfernt, Fehler am Feld nach der genauen Prüfung entfernt: jeweils rot); nach den Bildern zwei Korrekturen (Alternativen als Zeilen statt Kacheln, Leerzeichen beim Gebäude).
+
+**Getestet:** Prettier für die geänderten Dateien, `npm run lint`, `npx tsc -b`, `npm test` (1474 grün in 110 Dateien), `npm run build` (größtes Paket 437 kB), `npm run check:contrast`, `npm run e2e:fake` mit dem installierten Chrome (47 Tests: 45 grün, 2 `fixme` für Einchecken und Auschecken; in einem von vier Läufen zwei Zeitüberschreitungen beim Laden unter Last in `a11y.spec.ts`, Raumseite und Tags, die Wiederholung ohne Änderung grün). Bilder des Dialogs (frei, belegt mit Alternativen, Bestätigung) und der Raumliste gegen `npm run dev:fake` (Ersatz 8202, Vite 5202, danach beendet). Nicht getestet: echter Screenreader (nur Rollen, Namen und Live-Text in Tests und axe), echte Handys, Firefox und WebKit, Chrome mit deutscher Oberfläche, Docker-Stack mit echtem Backend (Docker fehlt), der Dialog am Tag der Zeitumstellung.
+
+**Nächste Schritte:**
+- Josef: Endpunkt für die Buchungsregeln, Zutritt in der Antwort von `POST /bookings`, Format der Alternativen (INT-25).
+- INT-29 (Pop-up) ersetzt `booking/network.ts`; INT-35 bringt den PIN in die Bestätigung; INT-28 ergänzt den E2E-Test um „Meine Buchungen“.
+- Pushen, PR, Review der Annahmen; „Fixes INT-27“ erst, wenn die drei Gruppen mit Vorschlägen des Servers gefüllt sind.

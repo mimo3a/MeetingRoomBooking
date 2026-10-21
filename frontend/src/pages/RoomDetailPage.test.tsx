@@ -200,33 +200,56 @@ describe('RoomDetailPage', () => {
     expect(fact('Montag bis Donnerstag', hours)).toBe('07:00 bis 22:00');
   });
 
-  it('schlägt mit „Jetzt buchen“ ab der nächsten Viertelstunde eine Stunde vor', async () => {
+  it('schlägt mit „Jetzt buchen“ ab jetzt plus Gehzeit eine Stunde vor und öffnet den Dialog damit', async () => {
     const actor = user();
     renderAt('/raeume/11');
 
+    // 10:42 plus 4 Min Gehzeit (und eine Minute Luft), aufgerundet auf die Viertelstunde: 11:00
     const bookNow = await screen.findByRole('button', { name: 'Jetzt buchen' });
     await waitFor(() =>
       expect(bookNow).toHaveAccessibleDescription(
-        'Jetzt frei bis 13:00. Vorschlag: 10:45 bis 11:45. Die Zeit kannst du im nächsten Schritt ändern.',
+        'Jetzt frei bis 13:00. Vorschlag: 11:00 bis 12:00. Die Zeit kannst du im nächsten Schritt ändern.',
       ),
     );
     expect(bookNow).not.toHaveAttribute('aria-disabled');
 
     await actor.click(bookNow);
-    const dialog = within(await screen.findByRole('dialog', { name: 'Raum buchen' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Raum buchen' });
+    expect(sheet).toHaveAccessibleDescription(
+      'Spontan ab jetzt. Prüf die Zeit und bestätige mit „Buchen“.',
+    );
+    const dialog = within(sheet);
     expect(dialog.getByText('I-1.04 Meeting')).toBeInTheDocument();
     expect(dialog.getByText(wholeText(', MCI I'))).toBeInTheDocument();
-    expect(dialog.getByLabelText('Von')).toHaveValue('10:45');
-    expect(dialog.getByLabelText('Bis')).toHaveValue('11:45');
-    expect(dialog.getByLabelText('Bis')).toHaveAccessibleDescription('Frei bis 13:00');
-    // Die Buchungs-API fehlt noch: keine vorgetäuschte Buchung
-    expect(dialog.getByRole('button', { name: 'Buchen' })).toBeDisabled();
+    expect(dialog.getByLabelText('Beginn')).toHaveValue('11:00');
+    expect(dialog.getByLabelText('Ende')).toHaveValue('12:00');
+    await waitFor(() =>
+      expect(dialog.getByLabelText('Beginn')).toHaveAccessibleDescription(
+        'Frei bis 13:00, danach deine Buchung.',
+      ),
+    );
+    // Bestätigt wird mit „Buchen“ im Dialog
+    expect(dialog.getByRole('button', { name: 'Buchen' })).toBeEnabled();
+  });
+
+  it('rechnet „Jetzt buchen“ außerhalb des Gebäudes mit 60 Minuten Vorlauf', async () => {
+    sessionStorage.setItem('mrb.network', 'none');
+    renderAt('/raeume/11');
+
+    // 10:42 plus 60 Minuten (und eine Minute Luft): ab 11:45, und bis 13:00 ist frei
+    const bookNow = await screen.findByRole('button', { name: 'Jetzt buchen' });
+    await waitFor(() =>
+      expect(bookNow).toHaveAccessibleDescription(
+        'Jetzt frei bis 13:00. Vorschlag: 11:45 bis 12:45. Von deinem Standort aus gilt 60 Minuten Vorlauf. Die Zeit kannst du im nächsten Schritt ändern.',
+      ),
+    );
+    sessionStorage.removeItem('mrb.network');
   });
 
   it('öffnet mit „Jetzt buchen“ den angezeigten Vorschlag, auch wenn beim Klick die Viertelstunde läuft', async () => {
-    // 12:30: frei bis zur eigenen Buchung um 13:00, Vorschlag 12:30 bis 13:00. Um 12:30:20 ab der
-    // nächsten Viertelstunde (12:45) gerechnet, blieben nur 15 Minuten
-    vi.setSystemTime(viennaTime(2026, 10, 14, 12, 30));
+    // 12:25: plus Gehzeit und Luft 12:30, frei bis zur eigenen Buchung um 13:00, Vorschlag 12:30
+    // bis 13:00. Um 12:25:20 neu gerechnet, ginge es erst ab 12:45, und es blieben 15 Minuten
+    vi.setSystemTime(viennaTime(2026, 10, 14, 12, 25));
     const actor = user();
     renderAt('/raeume/11');
 
@@ -236,12 +259,14 @@ describe('RoomDetailPage', () => {
         'Jetzt frei bis 13:00. Vorschlag: 12:30 bis 13:00. Die Zeit kannst du im nächsten Schritt ändern.',
       ),
     );
-    vi.setSystemTime(new Date(viennaTime(2026, 10, 14, 12, 30).getTime() + 20_000));
+    vi.setSystemTime(new Date(viennaTime(2026, 10, 14, 12, 25).getTime() + 20_000));
 
     await actor.click(bookNow);
     const dialog = within(await screen.findByRole('dialog', { name: 'Raum buchen' }));
-    expect(dialog.getByLabelText('Von')).toHaveValue('12:30');
-    expect(dialog.getByLabelText('Bis')).toHaveValue('13:00');
+    expect(dialog.getByLabelText('Beginn')).toHaveValue('12:30');
+    expect(dialog.getByLabelText('Ende')).toHaveValue('13:00');
+    // Mit der Uhr des Klicks (12:25:20 plus 4 Min Gehzeit) geht 12:30 noch
+    expect(dialog.getByLabelText('Beginn')).not.toHaveAttribute('aria-invalid');
   });
 
   it('sagt Gehzeit 0 als „direkt am Haupteingang“', async () => {

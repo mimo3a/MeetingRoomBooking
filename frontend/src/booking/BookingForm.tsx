@@ -1,0 +1,606 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { Link } from 'react-router-dom';
+import { fieldErrors } from '@/api/admin';
+import {
+  bookingConflictCode,
+  bookingKeys,
+  fetchMyBookings,
+  refreshAfterBookingChange,
+  type NewBooking,
+} from '@/api/bookings';
+import { ApiError } from '@/api/client';
+import { fetchBuildings, fetchRoom, type RoomDetails } from '@/api/rooms';
+import { fetchRoomTimeline } from '@/api/timeline';
+import { otherTimes, type TimeOption } from '@/booking/alternatives';
+import { BookingAlternatives } from '@/booking/BookingAlternatives';
+import { networkBuildingIdFor, useNetworkChoice } from '@/booking/network';
+import { dayContext, fieldTimes, freeWindow, preview, type Preview } from '@/booking/preview';
+import {
+  BOOKING_RULES,
+  earliestStart,
+  latestStart,
+  leadTime,
+  limitText,
+  proposedStart,
+  type BookingField,
+  type BusyTime,
+  type LeadTime,
+  type OwnBooking,
+} from '@/booking/rules';
+import { Notice } from '@/components/ui/Notice';
+import { SelectField } from '@/components/ui/SelectField';
+import { StatusGlyph } from '@/components/ui/StatusBadge';
+import { TextField } from '@/components/ui/TextField';
+import { ToggleButton } from '@/components/ui/ToggleButton';
+import { loadErrorText } from '@/lib/loadError';
+import { dateFormat, timeFormat } from '@/lib/time';
+import { useMinuteClock } from '@/lib/useMinuteClock';
+import { addDays, atClockTime, isoDate, wallClock } from '@/lib/zone';
+import { emptyFilters, toSearchParams } from '@/rooms/roomFilters';
+import { formatWhen } from '@/rooms/roomTime';
+import { timeRange } from '@/timeline/labels';
+import type { BookingDraft } from '@/booking/BookingSheet';
+
+/** Schnellwahl der Dauer wie auf den Zeichenflächen „Raum“ und „Raum am Handy“. */
+const DURATIONS = [30, 60, 90, 120] as const;
+/** Belegung so oft wie Raumseite und Raumliste neu laden (CLAUDE.md: Polling 10–30 s). */
+const POLL_INTERVAL_MS = 15_000;
+/** Gebäude ändern sich selten; derselbe Cache wie Raumliste und Raumseite. */
+const MASTER_DATA_STALE_MS = 5 * 60_000;
+const MS_PER_MINUTE = 60_000;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+const fieldLabels: Record<BookingField, string> = { date: 'Datum', start: 'Beginn', end: 'Ende' };
+
+/**
+ * `HH:MM` in Wiener Zeit für ein Zeitfeld; `timeFormat` liefert Wiener Zeit, aber nicht garantiert
+ * dieses Format. Die Felder meinen immer Wiener Zeit, auch auf einem Gerät in einer anderen Zone.
+ */
+function fieldValue(date: Date): string {
+  const { hour, minute } = wallClock(date);
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+/** Wort für das, was nach der freien Zeit kommt (Hinweis am Beginn, wie auf der Zeichenfläche). */
+function afterWord(next: BusyTime): string {
+  if (next.mine) return 'deine Buchung';
+  return next.status === 'CHECKED_IN' ? 'belegt' : 'reserviert';
+}
+
+/** Satz zu belegter Zeit: wer sie hält und von wann bis wann (soweit die Timeline es weiß). */
+function takenText(result: Extract<Preview, { kind: 'taken' }>): string {
+  if (result.onlyServer) return 'Zu dieser Zeit ist der Raum inzwischen gebucht.';
+  const ranges = result.blocks.map((block) => timeRange(block.start, block.end)).join(' und ');
+  return result.blocks.every((block) => block.mine)
+    ? `Zu dieser Zeit hast du den Raum schon gebucht: ${ranges}.`
+    : `Zu dieser Zeit ist der Raum schon gebucht: ${ranges}.`;
+}
+
+/**
+ * Statuswort zur belegten Zeit, wie Timeline und Raumseite es nennen (Zeichen, Wort, Farbe):
+ * eingecheckt „Belegt“, die eigene Buchung „Deine Buchung“, sonst „Reserviert“. Kennt nur der
+ * Server die Buchung (409), „Belegt“.
+ */
+function TakenWord({ result }: { result: Extract<Preview, { kind: 'taken' }> }) {
+  const { blocks } = result;
+  const word =
+    result.onlyServer || blocks.some((block) => block.status === 'CHECKED_IN')
+      ? { text: 'Belegt', glyph: 'full' as const, tone: 'text-occupied' }
+      : blocks.every((block) => block.mine)
+        ? { text: 'Deine Buchung', glyph: 'full' as const, tone: 'text-accent' }
+        : { text: 'Reserviert', glyph: 'half' as const, tone: 'text-reserved' };
+  return (
+    <span className={`inline-flex items-center gap-1.5 text-label font-semibold ${word.tone}`}>
+      <StatusGlyph glyph={word.glyph} size={12} />
+      {word.text}
+    </span>
+  );
+}
+
+/** Was Screenreader zur Vorschau hören: ein Satz, höflich, ohne die Felder zu wiederholen. */
+function summaryText(result: Preview): string {
+  switch (result.kind) {
+    case 'problem':
+      return `${fieldLabels[result.field]}: ${result.message}`;
+    case 'loading':
+      return '';
+    case 'taken':
+      return `${takenText(result)} Darunter stehen andere Möglichkeiten.`;
+    case 'limit':
+      return limitText();
+    case 'free':
+      return `${timeRange(result.start, result.end)} frei.`;
+  }
+}
+
+/** Hinweis zum Standort: welcher Vorlauf gilt und was das für den frühesten Beginn heißt. */
+function leadHint(lead: LeadTime, now: Date): string {
+  const earliest = formatWhen(earliestStart(now, lead), now);
+  return lead.basis === 'walk'
+    ? `Vor Ort reicht die Gehzeit als Vorlauf (${lead.minutes} Min). Frühester Beginn: ${earliest}.`
+    : `Von dort aus brauchst du ${lead.minutes} Minuten Vorlauf. Frühester Beginn: ${earliest}.`;
+}
+
+/** Was nach dem Buchen gilt, je Zugangsart, und die Frist für den Check-in (Schritt „Bestätigen“). */
+function confirmText(room: RoomDetails | undefined): string {
+  const checkin = `Checke innerhalb von ${BOOKING_RULES.checkinWindowMinutes} Minuten nach Beginn ein, sonst wird der Raum wieder frei.`;
+  if (room?.accessType === 'OPEN') return `Der Raum ist offen zugänglich. ${checkin}`;
+  if (room?.accessType === 'KEYBOX') {
+    return `Den Code der Schlüsselbox siehst du nach dem Buchen. ${checkin}`;
+  }
+  return checkin;
+}
+
+/** Fehlerantwort beim Buchen, als Satz und, wenn sie an einem Feld hängt, mit dem Feld. */
+interface SubmitError {
+  text: string;
+  field?: BookingField;
+  /** 409 `LIMIT_REACHED`: dieselbe Meldung wie die Vorschau, mit Link zu „Meine Buchungen“. */
+  limit?: boolean;
+}
+
+type FocusTarget = BookingField | 'alternatives' | 'submit';
+
+/**
+ * Formular des Buchungsdialogs in drei Teilen: Raum (steht fest, gewählt vor dem Öffnen), Zeit
+ * (Datum, Beginn, Dauer als Schnellwahl oder Ende, dazu der Standort für die Netzwerk-Regel) mit
+ * Vorschau, und Bestätigen (was danach gilt; „Buchen“ steht in der Fußzeile des Sheets).
+ *
+ * Die Vorschau sagt, ob die Zeit frei oder belegt ist (aus der Belegung des Tages, alle 15 s neu)
+ * und welche Regel nicht passt, mit der konkreten frühesten Zeit. Entscheiden tut der Server:
+ * Beim Absenden prüft das Formular mit der genauen Uhr noch einmal und sendet nur, was nach
+ * seinem Wissen geht. Ein 409 trägt die Zeit als belegt ein und zeigt Alternativen.
+ *
+ * Alle Meldungen gehen über eine höfliche Live-Region (`role="status"`), ein Satz auf einmal:
+ * beim Tippen die Vorschau, nach dem Absenden der Fehler. Fehler an Feldern stehen zusätzlich
+ * am Feld (`aria-describedby`), und der Fokus springt nach dem Absenden dorthin.
+ */
+export function BookingForm({
+  draft,
+  formId,
+  pending,
+  submitRef,
+  onSubmit,
+  onLeave,
+}: {
+  draft: BookingDraft;
+  formId: string;
+  /** Die Buchung wird gerade gesendet. */
+  pending: boolean;
+  /** „Buchen“ in der Fußzeile: nach dem Übernehmen einer Alternative steht dort der Fokus. */
+  submitRef: RefObject<HTMLButtonElement | null>;
+  /** Sendet die Buchung; `onError` bekommt die Antwort, wenn sie scheitert. */
+  onSubmit: (request: NewBooking, onError: (error: unknown) => void) => void;
+  /** Ein Link führt aus dem Dialog (Raumsuche, Meine Buchungen): vorher schließen. */
+  onLeave: () => void;
+}) {
+  const ids = {
+    date: `${formId}-date`,
+    start: `${formId}-start`,
+    end: `${formId}-end`,
+  };
+  const durationId = useId();
+  const networkHintId = useId();
+  const queryClient = useQueryClient();
+  const now = useMinuteClock();
+  const alternativesRef = useRef<HTMLHeadingElement>(null);
+
+  const [date, setDate] = useState(() => isoDate(draft.start));
+  const [from, setFrom] = useState(() => fieldValue(draft.start));
+  const [to, setTo] = useState(() => fieldValue(draft.end));
+  // Zeit, die der Server mit 409 abgelehnt hat: gilt in diesem Dialog als belegt
+  const [serverTaken, setServerTaken] = useState<TimeOption | null>(null);
+  const [submitError, setSubmitError] = useState<SubmitError | null>(null);
+  // Meldung nach einer Handlung (Absenden, Übernehmen); `n` macht gleiche Sätze neu vorlesbar
+  const [notice, setNotice] = useState<{ text: string; n: number } | null>(null);
+  const [focusRequest, setFocusRequest] = useState<{ target: FocusTarget; n: number } | null>(null);
+
+  const room = useQuery({
+    queryKey: ['room', draft.roomId],
+    queryFn: () => fetchRoom(draft.roomId),
+  });
+  const buildings = useQuery({
+    queryKey: ['buildings'],
+    queryFn: fetchBuildings,
+    staleTime: MASTER_DATA_STALE_MS,
+  });
+  // Dieselbe Abfrage wie der Zeitplan der Raumseite in der Ansicht „Tag“ (gleicher Schlüssel)
+  const validDate = DATE.test(date);
+  const timeline = useQuery({
+    queryKey: ['timeline', 'room', draft.roomId, date, 1],
+    queryFn: () => fetchRoomTimeline(draft.roomId, date, 1),
+    enabled: validDate,
+    refetchInterval: POLL_INTERVAL_MS,
+    refetchOnWindowFocus: 'always',
+  });
+  const times = fieldTimes(date, from, to);
+  const dayRange = times.day ? { from: times.day, to: addDays(times.day, 1) } : null;
+  const mine = useQuery({
+    queryKey: bookingKeys.mine(dayRange ?? {}),
+    queryFn: () => fetchMyBookings(dayRange ?? {}),
+    enabled: dayRange !== null,
+  });
+
+  const [choice, setChoice] = useNetworkChoice();
+  const networkBuildingId = room.data ? networkBuildingIdFor(choice, room.data) : null;
+  const lead = room.data ? leadTime(room.data, networkBuildingId) : null;
+  const day = useMemo(() => dayContext(timeline.data, date), [timeline.data, date]);
+  const own = useMemo<OwnBooking[] | undefined>(
+    () =>
+      mine.data?.map((booking) => ({
+        start: new Date(booking.start),
+        end: new Date(booking.end),
+        status: booking.status,
+        checkinDeadline: new Date(booking.checkinDeadline),
+      })),
+    [mine.data],
+  );
+
+  const evaluate = (at: Date) => preview({ date, from, to, now: at, lead, day, serverTaken, own });
+  const result = evaluate(now);
+  const freeSpan = freeWindow(day, times.start, serverTaken);
+  const duration =
+    times.start && times.end && times.end > times.start
+      ? (times.end.getTime() - times.start.getTime()) / MS_PER_MINUTE
+      : null;
+
+  // Fokus nach einer Handlung, sobald das Ziel gezeichnet ist (Alternativen erscheinen erst danach)
+  useEffect(() => {
+    if (!focusRequest) return;
+    const { target } = focusRequest;
+    const element =
+      target === 'submit'
+        ? submitRef.current
+        : target === 'alternatives'
+          ? alternativesRef.current
+          : document.getElementById(`${formId}-${target}`);
+    element?.focus();
+  }, [focusRequest, formId, submitRef]);
+
+  function say(text: string) {
+    setNotice((current) => ({ text, n: (current?.n ?? 0) + 1 }));
+  }
+
+  function focus(target: FocusTarget) {
+    setFocusRequest((current) => ({ target, n: (current?.n ?? 0) + 1 }));
+  }
+
+  /** Jede Eingabe gilt neu: alte Meldungen nach dem Absenden fallen weg, die Vorschau spricht. */
+  function edited() {
+    setSubmitError(null);
+    setNotice(null);
+  }
+
+  function changeStart(value: string) {
+    // Die Dauer bleibt: das Ende rückt mit, wie in Kalendern
+    const moved = times.day && duration ? atClockTime(times.day, value) : null;
+    setFrom(value);
+    if (moved && duration) {
+      setTo(fieldValue(new Date(moved.getTime() + duration * MS_PER_MINUTE)));
+    }
+    edited();
+  }
+
+  function pickDuration(minutes: number) {
+    if (!times.start) return;
+    setTo(fieldValue(new Date(times.start.getTime() + minutes * MS_PER_MINUTE)));
+    edited();
+  }
+
+  function adopt(option: TimeOption) {
+    setDate(isoDate(option.start));
+    setFrom(fieldValue(option.start));
+    setTo(fieldValue(option.end));
+    setSubmitError(null);
+    say(`Übernommen: ${timeRange(option.start, option.end)}, frei. Mit „Buchen“ bestätigst du.`);
+    focus('submit');
+  }
+
+  function failed(error: unknown, start: Date, end: Date) {
+    const code = bookingConflictCode(error);
+    if (code === 'ROOM_TAKEN') {
+      setServerTaken({ start, end });
+      // Etwas hat sich auf dem Server geändert: Belegung, Liste und Status neu laden
+      refreshAfterBookingChange(queryClient);
+      say(
+        'Buchen hat nicht geklappt: Zu dieser Zeit ist der Raum inzwischen gebucht. Unter „Andere Möglichkeiten“ stehen freie Zeiten.',
+      );
+      focus('alternatives');
+      return;
+    }
+    if (code === 'LIMIT_REACHED') {
+      setSubmitError({ text: limitText(), limit: true });
+      say(`Buchen hat nicht geklappt: ${limitText()}`);
+      return;
+    }
+    const fields = fieldErrors(error);
+    const field: BookingField | undefined = fields?.start
+      ? 'start'
+      : fields?.end
+        ? 'end'
+        : undefined;
+    if (field && fields?.[field]) {
+      setSubmitError({ field, text: fields[field] });
+      say(`Buchen hat nicht geklappt. ${fieldLabels[field]}: ${fields[field]}`);
+      focus(field);
+      return;
+    }
+    const text =
+      error instanceof ApiError && error.status === 404
+        ? 'Diesen Raum kannst du nicht mehr buchen. Vielleicht wurde er gerade deaktiviert.'
+        : loadErrorText(error);
+    setSubmitError({ text });
+    say(`Buchen hat nicht geklappt. ${text}`);
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (pending) return;
+    setSubmitError(null);
+    // Mit der genauen Uhr: die Vorschau rechnet minutengenau, der Server auf die Sekunde
+    const check = evaluate(new Date());
+    if (check.kind === 'problem') {
+      // Am Feld zeigen, auch wenn die minutengenaue Vorschau es noch nicht sah (Vorlauf)
+      setSubmitError({ field: check.field, text: check.message });
+      say(summaryText(check));
+      focus(check.field);
+      return;
+    }
+    if (check.kind === 'taken') {
+      say(`${takenText(check)} Wähle eine andere Zeit, zum Beispiel unter „Andere Möglichkeiten“.`);
+      focus('alternatives');
+      return;
+    }
+    if (check.kind === 'limit') {
+      say(limitText());
+      return;
+    }
+    if (!room.data) {
+      say('Die Angaben zum Raum fehlen noch. Versuch es gleich noch einmal.');
+      return;
+    }
+    // Ohne geladene Belegung entscheidet der Server allein
+    const { start, end } = check;
+    onSubmit({ roomId: draft.roomId, start, end, networkBuildingId }, (error) =>
+      failed(error, start, end),
+    );
+  }
+
+  const fieldError = (field: BookingField) =>
+    submitError?.field === field
+      ? submitError.text
+      : result.kind === 'problem' && result.field === field
+        ? result.message
+        : undefined;
+
+  const startHint = freeSpan
+    ? freeSpan.next
+      ? `Frei bis ${timeFormat.format(freeSpan.until)}, danach ${afterWord(freeSpan.next)}.`
+      : `Frei bis ${timeFormat.format(freeSpan.until)}.`
+    : undefined;
+  // Eine Dauer, die in die nächste Buchung oder über den Schluss reicht, ist durchgestrichen
+  const fits = (minutes: number) =>
+    minutes <= BOOKING_RULES.maxDurationMinutes &&
+    (!freeSpan ||
+      !times.start ||
+      times.start.getTime() + minutes * MS_PER_MINUTE <= freeSpan.until.getTime());
+
+  const alternatives =
+    result.kind === 'taken' && lead
+      ? otherTimes({
+          wish: { start: result.start, end: result.end },
+          opening: day.opening,
+          busy: [
+            ...day.busy.filter(
+              (booking) => booking.status === 'RESERVED' || booking.status === 'CHECKED_IN',
+            ),
+            ...(serverTaken ? [serverTaken] : []),
+          ],
+          earliest: proposedStart(now, lead),
+          latest: latestStart(now),
+        })
+      : [];
+  const searchPath = (minSeats: number | null) =>
+    `/?${toSearchParams({
+      ...emptyFilters,
+      buildingId: minSeats !== null && room.data ? room.data.buildingId : null,
+      date,
+      from,
+      to,
+      minSeats,
+    })}`;
+
+  const sortedBuildings = [...(buildings.data ?? [])].sort((a, b) =>
+    a.name.localeCompare(b.name, 'de'),
+  );
+  const networkValue = choice === null ? String(room.data?.buildingId ?? '') : String(choice);
+  const liveText = notice ? notice.text + (notice.n % 2 === 0 ? ' ' : '') : summaryText(result);
+  const buildingName = room.data?.buildingName ?? draft.buildingName;
+
+  return (
+    <form id={formId} noValidate onSubmit={submit} className="flex flex-col gap-5 pb-2">
+      {/* Raum: steht fest, gewählt in Liste, Zeitplan oder Raumseite */}
+      <dl className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5">
+        <dt className="text-meta text-ink-2">Raum</dt>
+        <dd className="min-w-0 font-semibold wrap-anywhere">
+          <bdi>{draft.roomName}</bdi>
+          {buildingName && (
+            <span className="font-normal text-ink-2">
+              , <bdi>{buildingName}</bdi>
+            </span>
+          )}
+        </dd>
+      </dl>
+
+      {/* Zeit */}
+      <fieldset className="flex min-w-0 flex-col gap-4">
+        <legend className="sr-only">Zeit</legend>
+        <TextField
+          id={ids.date}
+          label="Datum"
+          type="date"
+          min={isoDate(now)}
+          max={isoDate(latestStart(now))}
+          value={date}
+          onChange={(event) => {
+            setDate(event.target.value);
+            edited();
+          }}
+          // Der Tag ausgeschrieben: das Datumsfeld zeigt je nach Browser nur Ziffern
+          hint={times.day ? dateFormat.format(times.day) : undefined}
+          error={fieldError('date')}
+        />
+        <div className="grid grid-cols-2 gap-3">
+          <TextField
+            id={ids.start}
+            label="Beginn"
+            type="time"
+            step={BOOKING_RULES.gridMinutes * 60}
+            value={from}
+            onChange={(event) => changeStart(event.target.value)}
+            hint={startHint}
+            error={fieldError('start')}
+          />
+          <TextField
+            id={ids.end}
+            label="Ende"
+            type="time"
+            step={BOOKING_RULES.gridMinutes * 60}
+            value={to}
+            onChange={(event) => {
+              setTo(event.target.value);
+              edited();
+            }}
+            error={fieldError('end')}
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <span id={durationId} className="text-sm font-medium text-ink">
+            Dauer
+          </span>
+          <div role="group" aria-labelledby={durationId} className="flex gap-1.5">
+            {DURATIONS.map((minutes) => {
+              const blocked = !fits(minutes);
+              return (
+                <ToggleButton
+                  key={minutes}
+                  compact
+                  className="flex-1"
+                  pressed={duration === minutes}
+                  aria-disabled={blocked || undefined}
+                  onClick={() => {
+                    if (!blocked) pickDuration(minutes);
+                  }}
+                >
+                  {minutes} Min
+                </ToggleButton>
+              );
+            })}
+          </div>
+        </div>
+        {room.data && (
+          <div className="flex flex-col gap-1.5">
+            <SelectField
+              label="Wo bist du gerade?"
+              value={networkValue}
+              aria-describedby={lead ? networkHintId : undefined}
+              onChange={(event) => {
+                const value = event.target.value;
+                setChoice(value === 'none' ? 'none' : Number(value));
+                edited();
+              }}
+            >
+              {(sortedBuildings.length > 0
+                ? sortedBuildings
+                : [{ id: room.data.buildingId, name: room.data.buildingName }]
+              ).map((building) => (
+                <option key={building.id} value={String(building.id)}>
+                  Im {building.name}
+                </option>
+              ))}
+              <option value="none">Nicht im MCI-Netz</option>
+            </SelectField>
+            {lead && (
+              <p id={networkHintId} className="tnum text-meta text-ink-2">
+                {leadHint(lead, now)}
+              </p>
+            )}
+          </div>
+        )}
+      </fieldset>
+
+      {/* Vorschau: wie auf den Zeichenflächen die Auswahl gestrichelt in MCI-Blau, die Zeit als
+          Schild, dazu frei oder belegt mit Zeichen und Wort. Vorgelesen wird sie über die
+          Live-Region darunter, ein Satz auf einmal. */}
+      <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1.5">
+        {result.kind === 'free' && (
+          <>
+            <span
+              aria-hidden="true"
+              className="h-3 w-7 shrink-0 rounded-block border border-dashed border-accent bg-accent-soft"
+            />
+            <span className="text-label text-ink-2">Deine Auswahl</span>{' '}
+            <span className="schild text-xl">{timeRange(result.start, result.end)}</span>{' '}
+            <span className="inline-flex items-center gap-1.5 text-label font-semibold text-free">
+              <StatusGlyph glyph="ring" size={12} />
+              Frei
+            </span>
+          </>
+        )}
+        {result.kind === 'taken' && (
+          <>
+            <TakenWord result={result} />{' '}
+            <span className="tnum text-label text-ink">{takenText(result)}</span>
+          </>
+        )}
+        {result.kind === 'loading' && !room.isError && (
+          <span className="text-meta text-ink-2">Belegung wird geladen</span>
+        )}
+      </div>
+
+      {(result.kind === 'limit' || submitError?.limit) && (
+        <Notice>
+          {limitText()}{' '}
+          <Link to="/buchungen" onClick={onLeave}>
+            Meine Buchungen ansehen
+          </Link>
+        </Notice>
+      )}
+      {submitError && !submitError.field && !submitError.limit && (
+        <Notice variant="danger">Buchen hat nicht geklappt. {submitError.text}</Notice>
+      )}
+      {room.isError && !room.data && (
+        <Notice variant="danger">
+          Die Angaben zum Raum lassen sich gerade nicht laden. {loadErrorText(room.error)}
+        </Notice>
+      )}
+      {timeline.isError && !timeline.data && validDate && (
+        <Notice>
+          Die Belegung lässt sich gerade nicht laden. Ob die Zeit frei ist, prüft der Server beim
+          Buchen.
+        </Notice>
+      )}
+
+      {result.kind === 'taken' && (
+        <BookingAlternatives
+          ref={alternativesRef}
+          options={alternatives}
+          durationMinutes={duration ?? 0}
+          otherRoomsPath={searchPath(null)}
+          largerRoomsPath={searchPath((room.data?.seats ?? 0) + 1)}
+          buildingName={room.data?.buildingName}
+          onAdopt={adopt}
+          onLeave={onLeave}
+        />
+      )}
+
+      {/* Bestätigen: was nach dem Buchen gilt */}
+      <p className="text-meta text-ink-2">{confirmText(room.data)}</p>
+
+      <p role="status" className="sr-only">
+        {liveText}
+      </p>
+    </form>
+  );
+}

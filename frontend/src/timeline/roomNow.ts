@@ -1,8 +1,9 @@
+import { ceilToGrid } from '@/booking/rules';
 import type { RoomStatus } from '@/components/ui/StatusBadge';
 import {
   buildRow,
+  DEFAULT_BOOKING_MINUTES,
   gridBounds,
-  selectionForGap,
   type FreeGap,
   type SlotSelection,
   type TimelineBlock,
@@ -41,9 +42,10 @@ export interface RoomNow {
    */
   nextFree: FreeGap | null;
   /**
-   * Vorschlag für „Jetzt buchen“: ab jetzt, auf die nächste Viertelstunde aufgerundet, eine Stunde,
-   * höchstens bis zur nächsten Buchung. `null`, wenn der Raum jetzt nicht frei ist oder weniger als
-   * 30 Minuten frei bleibt.
+   * Vorschlag für „Jetzt buchen“: ab jetzt plus Mindestvorlauf (Gehzeit bzw. 60 Minuten außerhalb
+   * des Gebäudenetzes, `booking/rules.ts`), auf die nächste Viertelstunde aufgerundet, eine Stunde,
+   * höchstens bis zur nächsten Buchung. `null`, wenn der Raum jetzt nicht frei ist oder ab dem
+   * Beginn weniger als 30 Minuten frei bleiben.
    */
   spontaneous: SlotSelection | null;
 }
@@ -73,12 +75,15 @@ function nextOpening(days: TimelineRowInput[], now: Date): Date | null {
 /**
  * `today` ist die Zeile von heute (Raumansicht, ein Tag); `now` liegt an diesem Tag. `later` sind
  * die Tage danach, in Reihenfolge: aus ihnen kommen die nächste freie Zeit, wenn heute nichts mehr
- * frei ist, und die nächste Öffnung.
+ * frei ist, und die nächste Öffnung. `earliest` ist der früheste Beginn für „Jetzt buchen“ (jetzt
+ * plus Vorlauf nach der Netzwerk-Regel, `booking/rules.ts` `proposedStart`); ohne Angabe die
+ * nächste Viertelstunde ab jetzt.
  */
 export function roomNow(
   today: TimelineRowInput,
   now: Date,
   later: TimelineRowInput[] = [],
+  earliest: Date = ceilToGrid(now),
 ): RoomNow {
   const time = now.getTime();
   const bounds = gridBounds([today]);
@@ -103,19 +108,24 @@ export function roomNow(
   const next = upcoming.find((block) => block.start.getTime() > time);
   const freeUntil = open && !current ? (next?.start ?? today.opening.close) : null;
 
-  // Freie Zeiten beginnen nie vor jetzt (slots.ts); die erste ist die nächste. „Jetzt“ beginnt
-  // sie, wenn sie bei der ersten Viertelstunde liegt, die nicht vor jetzt beginnt; dieselbe Regel
-  // wie im Raster. Mit Minuten statt Millisekunden galt 10:45 um 10:45:00,003 (Takt der Uhr) als
-  // jetzt, im Raster aber als vorbei, und „Jetzt buchen“ war eine Minute lang aus.
+  // Freie Zeiten beginnen nie vor jetzt (slots.ts); die erste ist die nächste. „Jetzt buchen“
+  // beginnt beim frühesten erlaubten Beginn: jetzt plus Vorlauf, aufgerundet auf die Viertelstunde
+  // (der Server lehnt alles davor ab, INT-24). In Millisekunden gerechnet wie das Raster: Mit
+  // Minuten galt 10:45 um 10:45:00,003 (Takt der Uhr) als jetzt, im Raster aber als vorbei.
   const nextFreeToday = model.gaps[0] ?? null;
-  const firstQuarter = model.slots.find((slot) => slot.start.getTime() >= time);
-  const startsNow = firstQuarter !== undefined && nextFreeToday?.from === firstQuarter.from;
-  const spontaneous =
-    freeUntil &&
-    nextFreeToday &&
-    startsNow &&
-    nextFreeToday.to - nextFreeToday.from >= SPONTANEOUS_MIN_MINUTES
-      ? selectionForGap(model, nextFreeToday)
+  const from = earliest.getTime();
+  const gap = model.gaps.find(
+    (candidate) => candidate.start.getTime() <= from && from < candidate.end.getTime(),
+  );
+  const spontaneous: SlotSelection | null =
+    freeUntil && gap && gap.end.getTime() - from >= SPONTANEOUS_MIN_MINUTES * 60_000
+      ? {
+          rowId: today.id,
+          start: new Date(from),
+          end: new Date(Math.min(from + DEFAULT_BOOKING_MINUTES * 60_000, gap.end.getTime())),
+          freeFrom: gap.start,
+          freeUntil: gap.end,
+        }
       : null;
 
   return {

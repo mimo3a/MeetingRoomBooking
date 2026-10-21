@@ -1,14 +1,15 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { roomIdFor } from './support/api';
-import { signIn, signInWithForm } from './support/auth';
+import { apiToken, authHeaders, signIn, signInWithForm } from './support/auth';
+import { expectNoAxeViolations, waitUntilStill } from './support/axe';
 import { pinClockToNextWeekday } from './support/clock';
-import { bookingRoom, flowRoom, seedRoom, seedUsers } from './support/seed';
+import { bookingRoom, flowRoom, seedRoom, seedUsers, type SeedUser } from './support/seed';
 
 /**
  * Hauptfluss „Login → Raum suchen → buchen → einchecken → auschecken“ als Mitarbeiterin (Lena).
- * Suchen und den Buchungsdialog gibt es; Buchen, Einchecken und Auschecken haben noch kein Backend.
- * Diese Schritte stehen unten als `test.fixme` mit dem, was ihnen fehlt, und werden eingeschaltet,
- * sobald die Stories fertig sind (`.fixme` entfernen).
+ * Suchen, Buchen (INT-27) und der Konflikt mit Alternativen laufen; Einchecken und Auschecken
+ * warten auf ihr Backend und stehen unten als `test.fixme` mit dem, was ihnen fehlt (`.fixme`
+ * entfernen, sobald die Stories fertig sind).
  */
 test.describe('Raum suchen und buchen', () => {
   test('Anmelden, mit Filtern suchen, Raumseite öffnen, Buchungsdialog ist vorausgefüllt', async ({
@@ -98,34 +99,64 @@ test.describe('Raum suchen und buchen', () => {
 /**
  * Buchen, Einchecken und Auschecken bauen aufeinander auf (dieselbe Buchung) und laufen deshalb
  * nacheinander, in einem eigenen Raum (`flowRoom`): Die anderen Tests (auch a11y.spec.ts) laufen
- * parallel und brauchen „Jetzt buchen“ in `bookingRoom`. Die drei warten auf das Backend;
- * `.fixme` entfernen, sobald die genannten Stories da sind. Beim Einschalten klären:
- * - Die Uhr bleibt hier echt: Einchecken geht nur, wenn die Buchung auf dem Server begonnen hat,
- *   und „Jetzt buchen“ nur in der Öffnungszeit (abends, nachts, sonntags wäre der Ablauf rot).
- * - Lena hat im Seed schon zwei künftige Buchungen, `booking.max-parallel-per-user` ist 2. Zählt
- *   INT-24 alle künftigen Buchungen statt nur überlappender, braucht der Ablauf ein anderes Konto.
+ * parallel und brauchen „Jetzt buchen“ in `bookingRoom`.
+ *
+ * Die Uhr im Browser steht wie in den übrigen Tests auf dem nächsten Werktag um 09:50: „Jetzt
+ * buchen“ bucht dann den nächsten Werktag ab 10:00, zu jeder Tageszeit des Testlaufs und auch am
+ * Wochenende. Der Server rechnet mit seiner echten Uhr; für ihn liegt die Buchung in der Zukunft
+ * (Vorlauf, 30 Tage und Öffnungszeit passen). Lena hat im Seed am nächsten Tag 09:00 bis 10:00 eine
+ * Buchung; die grenzt nur an (Limit pro Zeitpunkt, INT-24).
+ *
+ * Beim Einschalten von Einchecken (INT-31/32): Einchecken geht nur, wenn die Buchung auf dem
+ * Server begonnen hat. Die Buchung aus diesem Test beginnt erst morgen; der Test braucht dafür eine
+ * laufende Buchung (`POST /__fake/bookings` im Ersatz-Backend) oder eine verstellte Uhr des Servers
+ * (`FAKE_API_NOW`). Am Ende storniert `afterAll` die Buchungen des Ablaufs, damit ein zweiter Lauf
+ * gegen dasselbe Backend wieder freie Zeit findet.
  */
 test.describe.serial('Buchen, Einchecken, Auschecken', () => {
-  test.fixme(
-    'Buchen: Bestätigung, Buchung steht unter „Meine Buchungen“',
-    {
-      annotation: {
-        type: 'fehlt',
-        description:
-          'Buchungs-API POST /bookings (INT-24) und Absenden im Buchungsdialog (INT-27); bis dahin ist „Buchen“ im Dialog aus. Ob eine Spontanbuchung ab jetzt beginnen darf, entscheidet INT-24/INT-27.',
-      },
-    },
-    async ({ page }) => {
-      await signIn(page, seedUsers.user);
-      await openFlowRoom(page);
-      await page.getByRole('button', { name: 'Jetzt buchen' }).click();
-      const sheet = page.getByRole('dialog', { name: 'Raum buchen' });
-      await sheet.getByRole('button', { name: 'Buchen', exact: true }).click();
-      await expect(page.getByText('Buchung bestätigt')).toBeVisible();
-      await page.getByRole('link', { name: 'Meine Buchungen' }).click();
-      await expect(page.getByRole('main')).toContainText(flowRoom.name);
-    },
-  );
+  test.afterAll(async ({ playwright }, testInfo) => {
+    const request = await playwright.request.newContext({ baseURL: testInfo.project.use.baseURL });
+    await cancelOwnBookings(request, seedUsers.user, flowRoom.name);
+    await request.dispose();
+  });
+
+  test('Buchen: „Jetzt buchen“, bestätigen, Zugang und Check-in-Frist, die Buchung steht im Plan', async ({
+    page,
+  }) => {
+    await pinClockToNextWeekday(page);
+    await signIn(page, seedUsers.user);
+    await openFlowRoom(page);
+
+    // 09:50 plus 3 Min Gehzeit (und eine Minute Luft): ab 10:00 für eine Stunde
+    const bookNow = page.getByRole('button', { name: 'Jetzt buchen' });
+    await expect(bookNow).not.toHaveAttribute('aria-disabled', 'true');
+    await bookNow.click();
+    const sheet = page.getByRole('dialog', { name: 'Raum buchen' });
+    await expect(sheet.getByLabel('Beginn', { exact: true })).toHaveValue('10:00');
+    await expect(sheet.getByLabel('Ende', { exact: true })).toHaveValue('11:00');
+    await expect(sheet.getByText('Deine Auswahl')).toBeVisible();
+    await sheet.getByRole('button', { name: 'Buchen', exact: true }).click();
+
+    const done = page.getByRole('dialog', { name: 'Buchung bestätigt' });
+    await expect(done).toContainText('10:00 bis 11:00');
+    await expect(done).toContainText(flowRoom.name.split(' ').slice(1).join(' '));
+    // Offener Raum: kein Code; die Frist für den Check-in steht dabei
+    await expect(done).toContainText('Der Raum ist offen zugänglich.');
+    await expect(done).toContainText(
+      'Check-in von 10:00 bis 10:05 unter „Meine Buchungen“. Ohne Check-in wird der Raum um 10:05 wieder frei.',
+    );
+    await expect(done.getByRole('button', { name: 'Fertig' })).toBeFocused();
+    await waitUntilStill(done);
+    await expectNoAxeViolations(page, 'Raumseite, Buchung bestätigt');
+
+    // Nach dem Schließen zeigt der Plan die Zeit als eigene Buchung (neu geladen, ohne Warten)
+    await done.getByRole('button', { name: 'Fertig' }).click();
+    await expect(done).toBeHidden();
+    await expect(
+      page.getByRole('gridcell', { name: '10:00 bis 10:15, deine Buchung von 10:00 bis 11:00' }),
+    ).toBeVisible();
+    // Die Liste „Meine Buchungen“ zeigt sie mit INT-28 (dann hier prüfen)
+  });
 
   test.fixme(
     'Einchecken: Raum ist danach belegt',
@@ -133,7 +164,7 @@ test.describe.serial('Buchen, Einchecken, Auschecken', () => {
       annotation: {
         type: 'fehlt',
         description:
-          'Check-in-Endpoint (INT-31), Check-in-Button mit Countdown (INT-32), Liste „Meine Buchungen“ (INT-26/INT-28).',
+          'Check-in-Endpoint (INT-31), Check-in-Button mit Countdown (INT-32), Liste „Meine Buchungen“ (INT-28). Die Buchung aus dem Test davor beginnt erst am nächsten Werktag (siehe oben).',
       },
     },
     async ({ page }) => {
@@ -169,6 +200,78 @@ test.describe.serial('Buchen, Einchecken, Auschecken', () => {
   );
 });
 
+/**
+ * Raum für den Konflikt: offen, im Seed ohne kommende Buchungen und in keinem anderen Test. Nicht
+ * `bookingRoom` und nicht `flowRoom`: die Buchung des Admins machte dort „Jetzt buchen“ der anderen
+ * Tests kaputt.
+ */
+const conflictRoom = seedRoom('III-0.05 Gruppenraum');
+
+test.describe('Buchen bei einem Konflikt', () => {
+  let adminBooking: { request: APIRequestContext; id: number } | null = null;
+
+  test.afterEach(async () => {
+    if (!adminBooking) return;
+    const { request, id } = adminBooking;
+    const token = await apiToken(request, seedUsers.admin);
+    await request.delete(`/api/v1/bookings/${id}`, { headers: authHeaders(token) });
+    adminBooking = null;
+  });
+
+  test('Konflikt: 409 mit Alternativen in drei Gruppen, ein Tipp übernimmt die Zeit', async ({
+    page,
+  }) => {
+    const { now } = await pinClockToNextWeekday(page);
+    await signIn(page, seedUsers.user);
+    const id = await roomIdFor(page.request, seedUsers.user, conflictRoom.name);
+    await page.goto(`/raeume/${id}`);
+    await expect(page.getByRole('heading', { level: 1, name: conflictRoom.name })).toBeVisible();
+    await expect(page.getByRole('grid')).toBeVisible();
+
+    // Ab hier bleibt die Belegung für die Seite auf dem Stand ihrer ersten Abfrage, wie zwischen zwei
+    // Abfragen (15 s): Dass jemand anderes inzwischen bucht, weiß nur der Server
+    await holdTimelines(page);
+    await page.getByRole('button', { name: 'Jetzt buchen' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Raum buchen' });
+    await expect(sheet.getByLabel('Beginn', { exact: true })).toHaveValue('10:00');
+    await expect(sheet.getByText('Deine Auswahl')).toBeVisible();
+
+    // Der Admin bucht dieselbe Zeit über die API
+    const start = new Date(now.getTime() + 10 * 60_000);
+    const end = new Date(start.getTime() + 60 * 60_000);
+    adminBooking = {
+      request: page.request,
+      id: await createBooking(page.request, seedUsers.admin, id, start, end),
+    };
+
+    await sheet.getByRole('button', { name: 'Buchen', exact: true }).click();
+    const alternatives = sheet.getByRole('region', { name: 'Andere Möglichkeiten' });
+    await expect(alternatives.getByRole('heading', { name: 'Andere Möglichkeiten' })).toBeFocused();
+    await expect(sheet).toContainText('Zu dieser Zeit ist der Raum inzwischen gebucht.');
+    await expect(page.getByRole('dialog', { name: 'Buchung bestätigt' })).toHaveCount(0);
+    for (const group of [
+      'Andere Zeit, gleicher Raum',
+      'Anderer Raum, gleiche Zeit',
+      'Größerer Raum',
+    ]) {
+      await expect(alternatives.getByRole('group', { name: group })).toBeVisible();
+    }
+    const times = alternatives
+      .getByRole('group', { name: 'Andere Zeit, gleicher Raum' })
+      .getByRole('button');
+    await expect(times).toHaveText([/^11:00 bis 12:00/, /^12:00 bis 13:00/, /^13:00 bis 14:00/]);
+    await waitUntilStill(sheet);
+    await expectNoAxeViolations(page, 'Buchungsdialog mit Alternativen');
+
+    // Ein Tipp übernimmt die Zeit; der Fokus steht auf „Buchen“
+    await times.first().click();
+    await expect(sheet.getByLabel('Beginn', { exact: true })).toHaveValue('11:00');
+    await expect(sheet.getByLabel('Ende', { exact: true })).toHaveValue('12:00');
+    await expect(sheet.getByRole('button', { name: 'Buchen', exact: true })).toBeFocused();
+    await expect(alternatives).toHaveCount(0);
+  });
+});
+
 /** Raumseite des Raums für den Buchungsablauf; die Seite ist schon angemeldet (`signIn`). */
 async function openFlowRoom(page: Page): Promise<void> {
   const id = await roomIdFor(page.request, seedUsers.user, flowRoom.name);
@@ -180,9 +283,71 @@ async function expectBookingSheet(page: Page, from: string, to: string): Promise
   const sheet = page.getByRole('dialog', { name: 'Raum buchen' });
   await expect(sheet).toBeVisible();
   await expect(sheet).toContainText(bookingRoom.name);
-  await expect(sheet.getByLabel('Von', { exact: true })).toHaveValue(from);
-  await expect(sheet.getByLabel('Bis', { exact: true })).toHaveValue(to);
+  await expect(sheet.getByLabel('Beginn', { exact: true })).toHaveValue(from);
+  await expect(sheet.getByLabel('Ende', { exact: true })).toHaveValue(to);
   await expect(sheet.getByText('Deine Auswahl')).toBeVisible();
-  // Absenden geht erst mit der Buchungs-API (INT-24/INT-27)
-  await expect(sheet.getByRole('button', { name: 'Buchen', exact: true })).toBeDisabled();
+  await expect(sheet.getByRole('button', { name: 'Buchen', exact: true })).toBeEnabled();
+}
+
+/**
+ * Hält die Timelines der Räume auf dem Stand ihrer ersten Antwort nach dem Aufruf: Jede weitere
+ * Abfrage derselben Adresse bekommt die Antwort von damals (Polling, Neuladen nach dem 409).
+ */
+async function holdTimelines(page: Page): Promise<void> {
+  const first = new Map<string, { status: number; body: string; contentType: string }>();
+  await page.route(/\/api\/v1\/rooms\/\d+\/timeline\?/, async (route) => {
+    const url = route.request().url();
+    let answer = first.get(url);
+    if (!answer) {
+      const response = await route.fetch();
+      answer = {
+        status: response.status(),
+        body: await response.text(),
+        contentType: response.headers()['content-type'] ?? 'application/json',
+      };
+      first.set(url, answer);
+    }
+    await route.fulfill(answer);
+  });
+}
+
+/** Bucht über die API (`POST /api/v1/bookings`) und liefert die ID der Buchung. */
+async function createBooking(
+  request: APIRequestContext,
+  user: SeedUser,
+  roomId: number,
+  start: Date,
+  end: Date,
+): Promise<number> {
+  const token = await apiToken(request, user);
+  const response = await request.post('/api/v1/bookings', {
+    headers: authHeaders(token),
+    data: { roomId, start: start.toISOString(), end: end.toISOString(), networkBuildingId: null },
+  });
+  expect(response.status(), `Buchung von ${user.email} über die API`).toBe(201);
+  return ((await response.json()) as { id: number }).id;
+}
+
+/**
+ * Storniert die noch aktiven Buchungen einer Person in einem Raum (Aufräumen nach dem Ablauf).
+ * Beendete oder schon stornierte bleiben, wie sie sind (409).
+ */
+async function cancelOwnBookings(
+  request: APIRequestContext,
+  user: SeedUser,
+  roomName: string,
+): Promise<void> {
+  const token = await apiToken(request, user);
+  const response = await request.get('/api/v1/bookings/me', {
+    params: { from: new Date().toISOString() },
+    headers: authHeaders(token),
+  });
+  if (response.status() !== 200) return;
+  const bookings = (await response.json()) as { id: number; roomName: string; status: string }[];
+  for (const booking of bookings) {
+    if (booking.roomName !== roomName || !['RESERVED', 'CHECKED_IN'].includes(booking.status)) {
+      continue;
+    }
+    await request.delete(`/api/v1/bookings/${booking.id}`, { headers: authHeaders(token) });
+  }
 }

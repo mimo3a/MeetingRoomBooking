@@ -115,8 +115,6 @@ export function RoomSchedule({
       roomName: data.roomName,
       start: selection.start,
       end: selection.end,
-      freeFrom: selection.freeFrom,
-      freeUntil: selection.freeUntil,
     });
   }
 

@@ -4,6 +4,7 @@ import { ApiError, apiFetch, setUnauthorizedHandler } from '@/api/client';
 import { tokenStore } from '@/auth/tokenStore';
 import type { LoginResponse, User } from '@/auth/types';
 import { AuthContext, type AuthContextValue } from '@/auth/useAuth';
+import { clearNetworkChoice } from '@/booking/network';
 
 type SessionEnd = NonNullable<AuthContextValue['sessionEnd']>;
 
@@ -39,6 +40,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     (sessionEnd: SessionEnd) => {
       tokenStore.clear();
       queryClient.clear();
+      // Der Standort aus dem Buchungsdialog gehört zur Person, die sich abmeldet (INT-27)
+      if (sessionEnd === 'logout') clearNetworkChoice();
       setState({ status: 'anonymous', user: null, sessionEnd });
     },
     [queryClient],

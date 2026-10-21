@@ -101,8 +101,6 @@ export function BuildingSchedule({
       buildingName: building.name,
       start: selection.start,
       end: selection.end,
-      freeFrom: selection.freeFrom,
-      freeUntil: selection.freeUntil,
     });
   }
 

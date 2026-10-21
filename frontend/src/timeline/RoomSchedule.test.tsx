@@ -174,9 +174,10 @@ describe('RoomSchedule', () => {
 
     const dialog = within(await screen.findByRole('dialog', { name: 'Raum buchen' }));
     expect(dialog.getByText('I-1.04 Meeting')).toBeInTheDocument();
-    expect(dialog.getByText('Donnerstag, 15. Oktober')).toBeInTheDocument();
-    expect(dialog.getByLabelText('Von')).toHaveValue('14:00');
-    expect(dialog.getByLabelText('Bis')).toHaveValue('15:00');
+    expect(dialog.getByLabelText('Datum')).toHaveValue('2026-10-15');
+    expect(dialog.getByLabelText('Datum')).toHaveAccessibleDescription('Donnerstag, 15. Oktober');
+    expect(dialog.getByLabelText('Beginn')).toHaveValue('14:00');
+    expect(dialog.getByLabelText('Ende')).toHaveValue('15:00');
   });
 
   it('sagt es, wenn es den Raum nicht gibt', async () => {

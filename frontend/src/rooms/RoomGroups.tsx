@@ -184,12 +184,21 @@ export function RoomGroups({
   rooms,
   statuses,
   day,
+  onBook,
+  bookAll = false,
 }: {
   rooms: Room[];
   /** Status je Raum wie auf Raumseite und Türanzeige (`listStatus`), mit Zeit und „geschlossen“. */
   statuses: ReadonlyMap<number, ListStatus>;
   /** Tag der Liste mit den Blöcken je Raum; fehlt, solange keine Timeline geladen ist. */
   day?: ListDay;
+  /** „Buchen“ in einer Zeile: öffnet den Buchungsdialog für diesen Raum. */
+  onBook?: (room: Room) => void;
+  /**
+   * Jeder Raum der Liste ist buchbar (Suche mit Zeitfenster oder an einem anderen Tag); sonst nur
+   * die, die jetzt frei sind.
+   */
+  bookAll?: boolean;
 }) {
   // Grundzustand für alle Gebäude plus Ausnahmen, die jemand einzeln umgeschaltet hat. So sind auch
   // Gebäude, die erst mit einer späteren Antwort dazukommen, richtig auf oder zu.
@@ -250,12 +259,15 @@ export function RoomGroups({
             >
               {building.rooms.map((room) => {
                 const blocks = day?.blocks.get(room.id);
+                const status = statusOf(room, statuses);
+                const bookable = onBook && (bookAll || status.kind === 'FREE');
                 return (
                   <li key={room.id}>
                     <RoomRow
                       room={room}
-                      status={statusOf(room, statuses)}
+                      status={status}
                       listSearch={listSearch}
+                      onBook={bookable ? () => onBook(room) : undefined}
                       day={
                         day && blocks
                           ? { blocks, dayStart: day.dayStart, dayEnd: day.dayEnd, now: day.now }

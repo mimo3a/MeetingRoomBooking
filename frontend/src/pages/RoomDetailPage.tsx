@@ -7,6 +7,8 @@ import { ApiError } from '@/api/client';
 import { AuthContext } from '@/auth/useAuth';
 import { fetchBuildings, fetchRoom } from '@/api/rooms';
 import { fetchRoomTimeline } from '@/api/timeline';
+import { networkBuildingIdFor, useNetworkChoice } from '@/booking/network';
+import { leadTime, proposedStart } from '@/booking/rules';
 import { useOwnDocumentTitle } from '@/components/documentTitle';
 import { JoinedValues } from '@/components/JoinedValues';
 import { PageTitle } from '@/components/PageTitle';
@@ -116,6 +118,8 @@ export function RoomDetailPage() {
   const scheduleArea = useRef<HTMLDivElement>(null);
   // Nur Admins richten Tablets an der Tür ein. Ohne AuthProvider (Tests der Seite allein) kein Admin
   const isAdmin = useContext(AuthContext)?.user?.role === 'ADMIN';
+  // Standort für die Netzwerk-Regel (wie im Buchungsdialog): bestimmt den Vorlauf von „Jetzt buchen“
+  const [network] = useNetworkChoice();
 
   const room = useQuery({
     queryKey: ['room', id],
@@ -199,7 +203,8 @@ export function RoomDetailPage() {
   const week = building ? weekHours(data.openingHours, building.openingHours) : null;
   const weekState = week ? 'ready' : buildings.isPending ? 'pending' : 'error';
   const [today = null, ...later] = ahead.data ? roomDayRows(ahead.data, todayIso, AHEAD_DAYS) : [];
-  const state = today ? roomNow(today, now, later) : null;
+  const lead = leadTime(data, networkBuildingIdFor(network, data));
+  const state = today ? roomNow(today, now, later, proposedStart(now, lead)) : null;
   const todayState = today ? 'ready' : ahead.isError ? 'error' : 'pending';
 
   // „Zeit wählen“: zum Wochenplan scrollen und den Fokus auf seine Überschrift setzen, damit
@@ -253,6 +258,7 @@ export function RoomDetailPage() {
           todayState={todayState}
           onRetryToday={() => ahead.refetch()}
           now={now}
+          lead={lead}
           onChooseTime={chooseTime}
         />
         {/* Die Seite selbst lädt schon nach (App.tsx); die Timeline kommt im selben Schritt mit,
