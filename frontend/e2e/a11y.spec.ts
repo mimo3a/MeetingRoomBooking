@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { roomIdFor } from './support/api';
-import { signIn } from './support/auth';
+import { bookRoom, roomIdFor } from './support/api';
+import { apiToken, authHeaders, signIn } from './support/auth';
 import { expectNoAxeViolations, waitUntilStill } from './support/axe';
-import { pinClockToNextWeekday } from './support/clock';
+import { pinClockToNextWeekday, weekdayAt } from './support/clock';
 import { rowNamed } from './support/names';
-import { bookingRoom, seedUsers } from './support/seed';
+import { bookingRoom, seedRoom, seedUsers } from './support/seed';
 
 /**
  * axe-core auf allen Hauptseiten (WCAG 2.0 bis 2.2, A und AA), am Desktop (1280 px), die Raumliste
@@ -62,18 +62,28 @@ test.describe('Barrierefreiheit (axe, WCAG 2.2 AA)', () => {
       await expectNoAxeViolations(page, 'Raumseite, Buchungsdialog offen');
     });
 
-    test('Meine Buchungen', async ({ page }) => {
-      await page.goto('/buchungen');
-      await expect(page.getByRole('heading', { level: 1, name: 'Meine Buchungen' })).toBeVisible();
-      await expectNoAxeViolations(page, 'Meine Buchungen');
-    });
-
     test('Seite nicht gefunden', async ({ page }) => {
       await page.goto('/gibt-es-nicht');
       await expect(
         page.getByRole('heading', { level: 1, name: 'Seite nicht gefunden' }),
       ).toBeVisible();
       await expectNoAxeViolations(page, 'Seite nicht gefunden');
+    });
+  });
+
+  // Ohne angehaltene Uhr (die braucht nur die Öffnungszeit der Raumseiten): Mit `setFixedTime` blieb
+  // die Einblendung des Dialogs unter Last bei Deckkraft 0 stehen (motion), `waitUntilStill` lief ab
+  test.describe('als Mitarbeiterin, Uhr läuft', () => {
+    test.beforeEach(async ({ page }) => {
+      await signIn(page, seedUsers.user);
+    });
+
+    test('Meine Buchungen: Reiter, Zeilen und Rückfrage zum Stornieren', async ({ page }) => {
+      await page.goto('/buchungen');
+      await expect(page.getByRole('heading', { level: 1, name: 'Meine Buchungen' })).toBeVisible();
+      await expect(page.getByRole('tab', { name: /^Aktuell \d/ })).toBeVisible();
+      await expectNoAxeViolations(page, 'Meine Buchungen');
+      await checkMyBookings(page, 16, '');
     });
   });
 
@@ -84,6 +94,10 @@ test.describe('Barrierefreiheit (axe, WCAG 2.2 AA)', () => {
 
     test('Verwaltung: Gebäude & Räume mit offenem Raumformular', async ({ page }) => {
       await openRoomForm(page);
+    });
+
+    test('Verwaltung: Alle Buchungen mit Rückfrage zum Stornieren', async ({ page }) => {
+      await checkAdminBookings(page);
     });
 
     test('Verwaltung: Tags', async ({ page }) => {
@@ -160,22 +174,28 @@ test.describe('Barrierefreiheit (axe, WCAG 2.2 AA)', () => {
         await waitUntilStill(page.getByRole('dialog', { name: 'Raum buchen' }));
         await expectNoAxeViolations(page, 'Raumseite am Handy, Buchungsdialog offen');
       });
+    });
 
-      test('Meine Buchungen', async ({ page }) => {
-        await page.goto('/buchungen');
-        // Am Handy steht der Titel im Header, die Hauptüberschrift nur für Screenreader
-        await expect(
-          page.getByRole('heading', { level: 1, name: 'Meine Buchungen' }),
-        ).toBeAttached();
-        // Die Tab-Leiste unten ersetzt am Handy die Hauptnavigation
-        await expect(page.getByRole('navigation', { name: 'Bereiche' })).toBeVisible();
-        await expectNoAxeViolations(page, 'Meine Buchungen am Handy');
-      });
+    // Uhr läuft, wie oben am Desktop
+    test('Meine Buchungen', async ({ page }) => {
+      await signIn(page, seedUsers.user);
+      await page.goto('/buchungen');
+      // Am Handy steht der Titel im Header, die Hauptüberschrift nur für Screenreader
+      await expect(page.getByRole('heading', { level: 1, name: 'Meine Buchungen' })).toBeAttached();
+      // Die Tab-Leiste unten ersetzt am Handy die Hauptnavigation
+      await expect(page.getByRole('navigation', { name: 'Bereiche' })).toBeVisible();
+      await expectNoAxeViolations(page, 'Meine Buchungen am Handy');
+      await checkMyBookings(page, 14, ' am Handy');
     });
 
     test('Verwaltung mit offenem Raumformular', async ({ page }) => {
       await signIn(page, seedUsers.admin);
       await openRoomForm(page, ' am Handy');
+    });
+
+    test('Verwaltung: Alle Buchungen', async ({ page }) => {
+      await signIn(page, seedUsers.admin);
+      await checkAdminBookings(page, ' am Handy');
     });
   });
 });
@@ -206,4 +226,67 @@ async function openRoomPage(page: Page): Promise<void> {
     'true',
   );
   await expect(page.getByRole('grid')).toBeVisible();
+}
+
+/** Raum für die Buchung, die die Prüfung von „Meine Buchungen“ zum Stornieren anlegt. */
+const a11yRoom = seedRoom('IV-0.04 Lernnische');
+
+/**
+ * „Meine Buchungen“ mit einer eigenen kommenden Buchung (über die API, in drei Werktagen um `hour`,
+ * je Breite eine andere Stunde, weil die Tests parallel laufen): Reiter „Kommend“ und „Vergangen“,
+ * dann die Rückfrage zum Stornieren offen. Abgebrochen wird mit Escape; danach storniert der Test
+ * die Buchung über die API, damit keine Reste bleiben.
+ */
+async function checkMyBookings(page: Page, hour: number, suffix: string): Promise<void> {
+  const roomId = await roomIdFor(page.request, seedUsers.user, a11yRoom.name);
+  const booking = await bookRoom(
+    page.request,
+    seedUsers.user,
+    roomId,
+    weekdayAt(3, hour),
+    weekdayAt(3, hour + 1),
+  );
+  try {
+    await page.goto('/buchungen?ansicht=kommend');
+    const cancel = page
+      .getByRole('tabpanel')
+      .getByRole('listitem')
+      .filter({ hasText: a11yRoom.name })
+      .getByRole('button', { name: /stornieren$/ })
+      .first();
+    await expect(cancel).toBeVisible();
+    await expectNoAxeViolations(page, `Meine Buchungen, Kommend${suffix}`);
+
+    await cancel.click();
+    await waitUntilStill(page.getByRole('alertdialog', { name: 'Buchung stornieren?' }));
+    await expectNoAxeViolations(page, `Meine Buchungen, Stornieren?${suffix}`);
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('tab', { name: /^Vergangen/ }).click();
+    await expect(page.getByRole('tab', { name: /^Vergangen/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expectNoAxeViolations(page, `Meine Buchungen, Vergangen${suffix}`);
+  } finally {
+    const token = await apiToken(page.request, seedUsers.user);
+    await page.request.delete(`/api/v1/bookings/${booking.id}`, { headers: authHeaders(token) });
+  }
+}
+
+/** „Alle Buchungen“ der Verwaltung: Filter und Liste, dann die Rückfrage zum Stornieren offen. */
+async function checkAdminBookings(page: Page, suffix = ''): Promise<void> {
+  await page.goto('/verwaltung/buchungen');
+  await expect(page.getByRole('heading', { level: 1, name: 'Alle Buchungen' })).toBeAttached();
+  const cancel = page
+    .getByRole('region', { name: 'Buchungen' })
+    .getByRole('button', { name: /stornieren$/ })
+    .first();
+  await expect(cancel).toBeVisible();
+  await expectNoAxeViolations(page, `Verwaltung, Alle Buchungen${suffix}`);
+
+  await cancel.click();
+  await waitUntilStill(page.getByRole('alertdialog', { name: 'Buchung stornieren?' }));
+  await expectNoAxeViolations(page, `Verwaltung, Alle Buchungen, Stornieren?${suffix}`);
+  await page.keyboard.press('Escape');
 }

@@ -80,6 +80,13 @@ INT-46). Danach im Prüfprotokoll die Zeilen „Screenreader NVDA“ und „Scre
 - [ ] „Flipchart umbenennen, Schalter“, Enter: „Neuer Name für „Flipchart“, Eingabefeld“, Text markiert. Escape: zurück auf „Flipchart umbenennen“.
 - [ ] „Flipchart löschen“: „Tag „Flipchart“ löschen?, Dialog, Kein Raum hat diesen Tag. Das lässt sich nicht rückgängig machen.“, Fokus „Behalten“. Tab, Enter auf „Löschen“: „Tag „Flipchart“ gelöscht“, Fokus „Alle Tags, Überschrift Ebene 2“.
 
+### Meine Buchungen und Alle Buchungen (5 Minuten, seit INT-28, noch nicht abgehakt)
+- [ ] Als Lena `/buchungen` (vorher im Ersatz-Backend eine kommende und eine laufende Buchung anlegen, README „Ohne Docker ausprobieren“): Tab auf die Reiter: „Buchungen, Registerkartenliste“, „Aktuell 1, Registerkarte, ausgewählt, 1 von 3“. Pfeil rechts: „Kommend 2 … 2 von 3“, der Inhalt wechselt; Tab führt von dort in den Inhalt, nicht über die anderen Reiter.
+- [ ] H: „Kommende Buchungen“ (Ebene 2, nur für Screenreader), je Buchung der Raum als Ebene 3 und Link. Danach Tag und Zeit, „Reserviert Check-in 13:00 bis 13:05“ (mit Pause), der Zutritt („Code der Schlüsselbox 4711“ bzw. „Tür mit PIN, noch kein PIN vergeben“).
+- [ ] „Buchung I-1.04 Meeting heute von 13:00 bis 14:00 stornieren, Schalter“ (nicht nur „Stornieren“). Enter: „Buchung stornieren?, Dialog“ mit Raum, Tag und Zeit, Fokus „Behalten“. Escape: zurück auf derselben Schaltfläche. Noch einmal, Tab, Enter auf „Stornieren“: einmal „Buchung storniert“, Fokus „Kommend 1, Registerkarte“.
+- [ ] Reiter „Aktuell“ mit einer Buchung im Check-in-Fenster: „Einchecken, Schalter, nicht verfügbar“ mit der Beschreibung „Einchecken ist noch nicht freigeschaltet. Ohne Check-in gilt der Raum ab … wieder als frei.“
+- [ ] Als Admin `/verwaltung/buchungen`: „Bereiche der Verwaltung“ mit „Alle Buchungen, Link, aktuelle Seite“; „Buchungen filtern, Suche“ (Landmarke) mit „Raum, Kombinationsfeld, Alle Räume“ (Gebäude als Gruppen), „Von“, „Bis“. „Bis“ vor „Von“: das Feld ist ungültig und nennt den Grund. Name in einer Zeile: „Nur Buchungen von Sara Studentin zeigen, Schalter“; danach höflich „1 Buchung“.
+
 ### Kein Zugriff, Seite nicht gefunden, Türanzeige (3 Minuten)
 - [ ] Als Sara `/verwaltung`: Titel „Kein Zugriff – MCI Raumbuchung“, „Kein Zugriff“ (Ebene 1), „Dieser Bereich ist für Admins“ (Ebene 2), Link „Zu den Räumen“.
 - [ ] `/gibt-es-nicht`: „Seite nicht gefunden“ (Ebene 1), „Unter dieser Adresse gibt es nichts“ (Ebene 2).

@@ -11,11 +11,11 @@ import { isClosedNow, type RoomNow } from '@/timeline/roomNow';
 function againText(state: RoomNow, now: Date, mine: boolean): string {
   if (!state.nextFree) {
     return mine
-      ? 'Deine Buchung, danach sieben Tage ausgebucht'
+      ? 'Meine Buchung, danach sieben Tage ausgebucht'
       : 'Die nächsten sieben Tage ausgebucht';
   }
   const from = laterText(state.nextFree.start, now);
-  return mine ? `Deine Buchung, frei ab ${from}` : `Frei ab ${from}`;
+  return mine ? `Meine Buchung, frei ab ${from}` : `Frei ab ${from}`;
 }
 
 /**

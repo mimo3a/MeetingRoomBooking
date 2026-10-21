@@ -1734,3 +1734,38 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Josef: Idempotenz von `POST /bookings` oder `GET /bookings/{id}`, Regeln-Endpunkt, Zutritt in der Antwort (INT-24); Alternativen (INT-25).
 - INT-28 im Worktree `mrb-j` (Meine Buchungen, Admin-Übersicht), danach INT-32 (Check-in-Oberfläche); pushen und PRs, sobald der Gitea-Login geht.
+## 2026-10-21 · Julian · INT-28 (Meine Buchungen und Admin-Buchungsübersicht)
+
+**Dauer:** ca. 3 h · **Branch:** aj8725/int-28-frontend-meine-buchungen-und-admin-buchungsubersicht (vom Grundlagen-Commit e0f118a) · **Commits/PR:** „Part of INT-28: Meine Buchungen mit Reitern, Stornieren und Auschecken; Alle Buchungen in der Verwaltung“; kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** „Meine Buchungen“ statt des Platzhalters (Reiter Aktuell, Kommend, Vergangen, je Buchung Raum, Gebäude, Zeit, Status, Zutritt und Aktionen, Stornieren mit Rückfrage, leere Reiter mit Link zur Raumsuche) und die Admin-Seite „Alle Buchungen“ mit Filtern (Raum, Zeitraum, Person), Seiten und Stornieren, auf Josefs API aus INT-26.
+
+**Gemacht:**
+- Josefs Code gelesen (`BookingService`, `BookingListService`, `BookingController`, `AdminBookingController`, DTOs, `BookingExceptionHandler`, `Booking.isActiveAt`), dazu TASKS.md bei INT-24/INT-26, die Zeichenflächen „Buchungen“, „Phone-Buchungen“, „Phone-Checkin“ und „Verwaltung“.
+- `pages/MyBookingsPage.tsx` mit `components/ui/Tabs.tsx` (WAI-ARIA-Muster, Reiter in der Adresse), `booking/MyBookingItems.tsx` (Fläche für „Aktuell“, Zeilen für „Kommend“ und „Vergangen“), `booking/AccessInfo.tsx`, `booking/BookingStatusBadge.tsx`, `booking/bookingState.ts` (Status und Reiter mit der Uhr der Seite, weil `/bookings/me` den gespeicherten Status liefert).
+- Stornieren und Auschecken mit Rückfrage für beide Seiten: `booking/BookingActionDialog.tsx`, `booking/useBookingActions.ts` (Cache sofort umstellen, alles neu laden, Fokus, Fehler in Worten statt Statuscodes). „Einchecken“ steht im offenen Check-in-Fenster gesperrt mit Begründung da (Endpoint fehlt, INT-31).
+- `admin/AdminBookingsPage.tsx`, `AdminBookingRow.tsx`, `adminBookingSearch.ts`: dritte Unterseite der Verwaltung, Filter genau wie die API, alles in der Adresse, Person über den Namen in einer Zeile (keine Nutzerliste, INT-14).
+- „Meine Buchung“ statt „Deine Buchung“ in Timeline und Raumstatus, passend zur Navigation; Regel in `docs/design/README.md`.
+- Tests: neu `bookingState.test.ts`, `MyBookingsPage.test.tsx`, `AdminBookingsPage.test.tsx`; `App.test.tsx` und die Tests mit „Deine Buchung“ angepasst. E2E: neu `my-bookings.spec.ts`, Erweiterungen in `a11y.spec.ts` und `forced-colors.spec.ts`, Helfer in `support/api.ts` und `support/clock.ts`, die `fixme` zu Einchecken/Auschecken in `room-booking.spec.ts` an die Oberfläche angepasst.
+- Doku: `docs/design/README.md`, README (E2E), `docs/wcag-screenreader-checkliste.md`; TASKS.md bei INT-28 und Notizen bei INT-14, INT-26, INT-27, INT-31, INT-32, INT-33, INT-35, INT-45, INT-46.
+
+**Entscheidungen:**
+- Annahmen der KI, im Review bestätigen (Liste in TASKS.md bei INT-28): „Vergangen“ = nicht mehr aktiv, 30 Tage zurück; eingecheckte Buchung nur mit „Auschecken“; Auschecken mit Rückfrage; vergangene ohne Zutritt; keine Kennzahl „2 von 2“; Admin-Liste ab heute; Person über den Namen in einer Zeile; „Meine Buchung“ in der Timeline; „Einchecken“ gesperrt sichtbar statt weggelassen. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Lücken der API für die Oberfläche (Notizen in TASKS.md): `MyBookingResponse` ohne Ebene des Stockwerks (ein Stockwerk ohne Namen fehlt), Admin-Filter `user` ohne Nutzerliste, 409-Meldungen mit Statuscode, kein Check-in (INT-31), kein Tür-PIN (INT-35), keine Benachrichtigung bei Storno durch Admins (INT-33).
+- Mit `page.clock.setFixedTime` blieb die Einblendung des Dialogs (motion) im vollen E2E-Lauf bei Deckkraft 0 stehen; allein lief derselbe Test grün. Die Prüfungen von „Meine Buchungen“ laufen deshalb ohne angehaltene Uhr (Notiz INT-45).
+- `long-names.spec.ts`: Derselbe Worker führte `beforeAll` zweimal aus, der deaktivierte Raum vom ersten Mal blockierte den Namen (409). Mit der neuen Testdatei kam das öfter vor; der Name zählt jetzt je Lauf hoch.
+- Python schreibt unter Windows CRLF; Prettier stellt es wieder auf LF. Prettier auf einen ganzen Ordner (`src/booking`) fasste auch `BookingSheet` an (nur Zeilenenden, zurückgesetzt).
+
+**KI-Einsatz:**
+- Wofür: Backend lesen, Umsetzung, Tests, Gegenprobe durch zehn Rückbauten (jeder rot), E2E, Sichtprüfung per Playwright (Ersatz-Backend 8203, Vite 5203) mit Auswertung der Bilder, Fehlersuche beim Dialog mit angehaltener Uhr über Spuren (Trace) des Laufs, Doku.
+- Selbst geprüft/angepasst: Erste Fassung von „Einchecken“ war höher als die anderen Schaltflächen (52 statt 44 px), nach dem Bild angeglichen. Der Reiter-Bereich hatte `tabIndex=0`; ESLint (`no-noninteractive-tabindex`) meldete es, jetzt ohne eigenen Tab-Stopp (jeder Bereich hat ein Bedienelement). Zwei E2E-Annahmen waren falsch (gleiche Zeit mehrmals nach Wiederholungen, Rahmenstil des Preflight) und sind berichtigt.
+
+**Getestet:** Prettier, `npm run lint`, `npx tsc -b`, `npm test` (1468 grün in 104 Dateien), `npm run build` (größtes Paket `vendor` 438 kB), `npm run check:contrast`; `npm run e2e:fake` mit Chrome dreimal: 51 Tests, 48 grün, 3 `fixme`. Sichtprüfung bei 320, 375, 768 und 1280 px, im emulierten Kontrastmodus und mit Browser in Los Angeles. Nicht getestet: echtes Backend und Docker-Stack, Screenreader, echte Geräte, Safari/iOS und Firefox, echtes Windows-Kontrastdesign, Polling über längere Zeit im Browser.
+
+**Nächste Schritte:**
+- Julian: Annahmen oben gegenlesen, Screenreader-Abschnitt der Checkliste abarbeiten, Branch pushen und PR anlegen.
+- Josef: Ebene des Stockwerks in `MyBookingResponse`? Lesbare 409-Meldungen?
+- INT-31/INT-32: Einchecken freischalten (Schaltfläche steht bereit), danach `Fixes INT-28`.

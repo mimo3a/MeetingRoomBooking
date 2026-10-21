@@ -40,7 +40,10 @@ export const navItems: NavItem[] = [
     icon: Settings2,
     roles: ['ADMIN'],
     // Wie die Routen in pages/AdminPage.tsx; „Gebäude & Räume“ ist die Startseite /verwaltung
-    pages: [{ route: '/verwaltung/tags', title: 'Tags' }],
+    pages: [
+      { route: '/verwaltung/tags', title: 'Tags' },
+      { route: '/verwaltung/buchungen', title: 'Alle Buchungen' },
+    ],
   },
   { to: '/statistik', label: 'Statistik', icon: BarChart3, roles: ['ADMIN'] },
 ];

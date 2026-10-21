@@ -67,4 +67,25 @@ test.describe('Kontrastmodus (emuliert)', () => {
     expect(style.adjust, 'keine Fläche des Browsers hinter dem Text').toBe('none');
     expect(style.color, 'Schrift hebt sich von der Fläche ab').not.toBe(style.background);
   });
+
+  test('Meine Buchungen: der gewählte Reiter trägt seinen Balken', async ({ page }) => {
+    await signIn(page, seedUsers.user);
+    await page.goto('/buchungen?ansicht=vergangen');
+    const tab = page.getByRole('tab', { name: /^Vergangen/ });
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+
+    // Der Balken ist der Rahmen eines ::before (wie in der Unternavigation): Rahmen bleiben im
+    // Kontrastmodus, eine Hintergrundfarbe verschwände
+    const bar = await tab.evaluate((element) => {
+      const style = getComputedStyle(element, '::before');
+      return { style: style.borderBottomStyle, width: parseFloat(style.borderBottomWidth) };
+    });
+    expect(bar.style).toBe('solid');
+    expect(bar.width).toBeGreaterThanOrEqual(3);
+    // Die anderen Reiter haben keinen (Preflight setzt `border: 0 solid`, also Breite 0)
+    const other = await page
+      .getByRole('tab', { name: /^Kommend/ })
+      .evaluate((element) => parseFloat(getComputedStyle(element, '::before').borderBottomWidth));
+    expect(other).toBe(0);
+  });
 });

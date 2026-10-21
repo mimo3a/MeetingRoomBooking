@@ -48,3 +48,59 @@ export async function deactivateRoom(
   });
   expect(response.status(), `Raum ${id} deaktivieren`).toBe(204);
 }
+
+/** Eigene Buchung aus `GET /api/v1/bookings/me` (nur die Felder, die die Tests brauchen). */
+export interface ApiMyBooking {
+  id: number;
+  roomId: number;
+  roomName: string;
+  start: string;
+  end: string;
+  status: string;
+  checkinDeadline: string;
+}
+
+/** Eigene Buchungen dieser Person (`GET /api/v1/bookings/me`), alle Status. */
+export async function myBookings(
+  request: APIRequestContext,
+  user: SeedUser,
+): Promise<ApiMyBooking[]> {
+  const token = await apiToken(request, user);
+  const response = await request.get('/api/v1/bookings/me', { headers: authHeaders(token) });
+  expect(response.status(), 'Eigene Buchungen über die API').toBe(200);
+  return (await response.json()) as ApiMyBooking[];
+}
+
+/**
+ * Bucht einen Raum über die API (`POST /api/v1/bookings`) wie der Buchungsdialog, ohne Standort
+ * (Mindestvorlauf 60 Minuten). Vorher storniert sie eigene aktive Buchungen dieses Raums, die sich
+ * mit dem Zeitraum überschneiden: Reste eines abgebrochenen Laufs gegen eine bleibende Datenbank.
+ */
+export async function bookRoom(
+  request: APIRequestContext,
+  user: SeedUser,
+  roomId: number,
+  start: Date,
+  end: Date,
+): Promise<ApiMyBooking> {
+  const token = await apiToken(request, user);
+  const now = Date.now();
+  for (const old of await myBookings(request, user)) {
+    const active =
+      old.status === 'CHECKED_IN' ||
+      (old.status === 'RESERVED' && Date.parse(old.checkinDeadline) > now);
+    const overlaps = Date.parse(old.start) < end.getTime() && Date.parse(old.end) > start.getTime();
+    if (old.roomId === roomId && active && overlaps) {
+      await request.delete(`/api/v1/bookings/${old.id}`, { headers: authHeaders(token) });
+    }
+  }
+  const response = await request.post('/api/v1/bookings', {
+    headers: authHeaders(token),
+    data: { roomId, start: start.toISOString(), end: end.toISOString() },
+  });
+  expect(response.status(), `Buchung von Raum ${roomId} über die API`).toBe(201);
+  const { id } = (await response.json()) as { id: number };
+  const booking = (await myBookings(request, user)).find((candidate) => candidate.id === id);
+  expect(booking, `Buchung ${id} unter den eigenen Buchungen`).toBeDefined();
+  return booking!;
+}

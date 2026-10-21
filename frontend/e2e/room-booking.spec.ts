@@ -164,17 +164,18 @@ test.describe.serial('Buchen, Einchecken, Auschecken', () => {
       annotation: {
         type: 'fehlt',
         description:
-          'Check-in-Endpoint (INT-31), Check-in-Button mit Countdown (INT-32), Liste „Meine Buchungen“ (INT-28). Die Buchung aus dem Test davor beginnt erst am nächsten Werktag (siehe oben).',
+          'Check-in-Endpoint (INT-31), Check-in-Button mit Countdown (INT-32). „Meine Buchungen“ (INT-28) zeigt „Einchecken“ im offenen Check-in-Fenster bis dahin gesperrt. Die Buchung aus dem Test davor beginnt erst am nächsten Werktag (siehe oben).',
       },
     },
     async ({ page }) => {
       await signIn(page, seedUsers.user);
-      await page.goto('/buchungen');
-      const booking = page.getByRole('main').getByRole('listitem').filter({
+      // Reiter „Aktuell“: läuft gerade oder Check-in-Fenster offen (INT-28)
+      await page.goto('/buchungen?ansicht=aktuell');
+      const booking = page.getByRole('tabpanel').getByRole('listitem').filter({
         hasText: flowRoom.name,
       });
       await booking.getByRole('button', { name: 'Einchecken' }).click();
-      await expect(booking).toContainText('Belegt');
+      await expect(booking).toContainText('Eingecheckt');
     },
   );
 
@@ -184,16 +185,22 @@ test.describe.serial('Buchen, Einchecken, Auschecken', () => {
       annotation: {
         type: 'fehlt',
         description:
-          'Vorzeitiges Auschecken (Backend INT-26, Oberfläche INT-32); setzt den Check-in aus dem Test davor voraus.',
+          'Setzt den Check-in aus dem Test davor voraus (INT-31, INT-32). Auschecken selbst gibt es seit INT-28; mit einer eingecheckten Buchung aus dem Ersatz-Backend prüft es my-bookings.spec.ts.',
       },
     },
     async ({ page }) => {
       await signIn(page, seedUsers.user);
-      await page.goto('/buchungen');
-      const booking = page.getByRole('main').getByRole('listitem').filter({
+      await page.goto('/buchungen?ansicht=aktuell');
+      const booking = page.getByRole('tabpanel').getByRole('listitem').filter({
         hasText: flowRoom.name,
       });
       await booking.getByRole('button', { name: 'Auschecken' }).click();
+      // Rückfrage (INT-28): Auschecken lässt sich nicht rückgängig machen
+      await page
+        .getByRole('alertdialog', { name: 'Jetzt auschecken?' })
+        .getByRole('button', { name: 'Auschecken' })
+        .click();
+      await expect(page.getByText('Ausgecheckt', { exact: true })).toBeVisible();
       await openFlowRoom(page);
       await expect(page.getByRole('main')).toContainText('Frei');
     },

@@ -118,7 +118,7 @@ describe('Timeline als Raster', () => {
 
     const meeting = within(rowOf('I-1.04 Meeting'));
     expect(
-      meeting.getByRole('gridcell', { name: '13:15 bis 13:30, deine Buchung von 13:00 bis 14:00' }),
+      meeting.getByRole('gridcell', { name: '13:15 bis 13:30, meine Buchung von 13:00 bis 14:00' }),
     ).toBeInTheDocument();
     expect(
       meeting.getByRole('gridcell', { name: '15:00 bis 15:15, reserviert von 15:00 bis 17:00' }),
@@ -141,7 +141,7 @@ describe('Timeline als Raster', () => {
     expect(reserved.querySelector('[data-glyph="half"]')).toBeInTheDocument();
     const mine = meeting.querySelector('[data-kind="mine"]')!;
     expect(mine).toHaveClass('bg-accent');
-    expect(mine).toHaveTextContent('Deine Buchung');
+    expect(mine).toHaveTextContent('Meine Buchung');
     expect(meeting.querySelector('[data-kind="past"]')).toHaveClass('bg-past');
     const occupied = rowOf('I-2.01 Konferenz').querySelector('[data-kind="occupied"]')!;
     expect(occupied).toHaveClass('bg-occupied-solid');
@@ -176,7 +176,7 @@ describe('Timeline als Raster', () => {
 
     expect(rowOf('I-1.04 Meeting').querySelector('[data-now]')).toHaveStyle({ left: '24.667%' });
     const legend = screen.getByRole('list', { name: 'Legende' });
-    for (const word of ['Frei', 'Reserviert', 'Belegt', 'Deine Buchung', 'Vorbei', 'Jetzt']) {
+    for (const word of ['Frei', 'Reserviert', 'Belegt', 'Meine Buchung', 'Vorbei', 'Jetzt']) {
       expect(within(legend).getByText(word)).toBeInTheDocument();
     }
     // Die Legende zeigt die Zeichen der Blöcke: Schmale Blöcke tragen nur das Zeichen
@@ -276,7 +276,7 @@ describe('Timeline als Raster', () => {
     await user.keyboard('{ArrowDown}{Enter}{Home}{Enter}');
     await user.click(
       within(rowOf('I-1.04 Meeting')).getByRole('gridcell', {
-        name: '13:15 bis 13:30, deine Buchung von 13:00 bis 14:00',
+        name: '13:15 bis 13:30, meine Buchung von 13:00 bis 14:00',
       }),
     );
     expect(onSelectSlot).not.toHaveBeenCalled();
@@ -322,7 +322,7 @@ describe('Timeline als Liste', () => {
     ).toEqual([
       '08:00 bis 09:00Vorbei',
       '10:45 bis 13:00FreiBuchen',
-      '13:00 bis 14:00Deine Buchung',
+      '13:00 bis 14:00Meine Buchung',
       '14:00 bis 15:00FreiBuchen',
       '15:00 bis 17:00Reserviert',
       '17:00 bis 22:00FreiBuchen',

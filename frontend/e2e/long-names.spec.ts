@@ -15,13 +15,18 @@ const tagName = `E2E${unique}Hochleistungsvideokonferenzanlagemitdecke`.slice(0,
 let tagId: number | undefined;
 const secondTagName = `E2E${unique}Dokumentenkameraunterstützungsvorrichtung`.slice(0, 50);
 let secondTagId: number | undefined;
-// Ein realistischer Raumcode ohne Leerzeichen (Code und Name mit Bindestrich verbunden)
-const roomName = `H4.17-${unique}Hörsaalvorbereitungsraum`;
+// Ein realistischer Raumcode ohne Leerzeichen (Code und Name mit Bindestrich verbunden). Neu je
+// Lauf von beforeAll: Mit fullyParallel kann derselbe Worker die Hooks mehrmals ausführen, und der
+// Raum vom ersten Mal ist nur deaktiviert, nicht gelöscht; derselbe Name gäbe 409 (Notiz INT-45)
+let setups = 0;
+let roomName = '';
 const roomBuilding = 'MCI II';
 let roomId: number | undefined;
 
 test.describe('Lange Namen', () => {
   test.beforeAll(async ({ request }) => {
+    setups += 1;
+    roomName = `H4.17-${unique}${setups}Hörsaalvorbereitungsraum`;
     const token = await apiToken(request, seedUsers.admin);
     const response = await request.post('/api/v1/admin/tags', {
       headers: authHeaders(token),

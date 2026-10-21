@@ -42,13 +42,13 @@ const NOW = 10 * 60 + 42;
 const dayBlocks: DayTrackBlock[] = [
   { from: 480, to: 570, kind: 'past', label: 'Vorbei 08:00 bis 09:30' },
   { from: 600, to: 690, kind: 'occupied', label: 'Belegt 10:00 bis 11:30' },
-  { from: 780, to: 840, kind: 'mine', label: 'Deine Buchung 13:00 bis 14:00' },
+  { from: 780, to: 840, kind: 'mine', label: 'Meine Buchung 13:00 bis 14:00' },
   { from: 900, to: 1020, kind: 'reserved', label: 'Reserviert 15:00 bis 17:00' },
 ];
 const dayLegend: { label: string; className: string }[] = [
   { label: 'Vorbei', className: 'h-3 w-7 rounded-block bg-past' },
   { label: 'Belegt', className: 'h-3 w-7 rounded-block bg-occupied-solid' },
-  { label: 'Deine Buchung', className: 'h-3 w-7 rounded-block bg-accent' },
+  { label: 'Meine Buchung', className: 'h-3 w-7 rounded-block bg-accent' },
   { label: 'Reserviert', className: 'hatch h-3 w-7 rounded-block' },
   { label: 'Jetzt', className: 'h-4 w-0.5 bg-accent' },
 ];

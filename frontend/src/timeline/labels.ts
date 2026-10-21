@@ -6,7 +6,7 @@ export const kindWord: Record<BlockKind | 'free', string> = {
   free: 'Frei',
   reserved: 'Reserviert',
   occupied: 'Belegt',
-  mine: 'Deine Buchung',
+  mine: 'Meine Buchung',
   past: 'Vorbei',
 };
 
@@ -30,7 +30,7 @@ export function blockLabel(block: Pick<TimelineBlock, 'kind' | 'start' | 'end'>)
 const blockPhrase: Record<BlockKind, string> = {
   occupied: 'belegt von',
   reserved: 'reserviert von',
-  mine: 'deine Buchung von',
+  mine: 'meine Buchung von',
   past: 'vorbei, gebucht von',
 };
 

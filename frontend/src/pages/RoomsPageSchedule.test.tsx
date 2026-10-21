@@ -267,7 +267,7 @@ describe('RoomsPage, Belegung', () => {
     await screen.findByRole('grid');
     const meeting = within(rowOf('I-1.04 Meeting'));
     expect(
-      meeting.getByRole('gridcell', { name: '13:00 bis 13:15, deine Buchung von 13:00 bis 14:00' }),
+      meeting.getByRole('gridcell', { name: '13:00 bis 13:15, meine Buchung von 13:00 bis 14:00' }),
     ).toBeInTheDocument();
     expect(
       within(rowOf('I-2.01 Konferenz')).getByRole('gridcell', {

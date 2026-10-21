@@ -9,6 +9,7 @@ import { SubNav, type SubNavItem } from '@/components/SubNav';
 const adminPages: SubNavItem[] = [
   { to: '/verwaltung', label: 'Gebäude & Räume', end: true },
   { to: '/verwaltung/tags', label: 'Tags' },
+  { to: '/verwaltung/buchungen', label: 'Alle Buchungen' },
 ];
 
 /**

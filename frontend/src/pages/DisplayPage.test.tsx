@@ -142,7 +142,7 @@ describe('DisplayPage', () => {
     const day = screen.getByRole('group', { name: 'Belegung heute' });
     expect(day).toContainElement(screen.getByRole('img', { name: 'Vorbei 08:00 bis 09:30' }));
     expect(screen.getByRole('img', { name: 'Reserviert 13:00 bis 14:00' })).toBeInTheDocument();
-    expect(screen.queryByText(/Deine Buchung/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Meine Buchung/)).not.toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'Legende' })).toHaveTextContent(
       'ReserviertVorbeiJetzt',
     );

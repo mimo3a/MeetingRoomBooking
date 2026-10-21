@@ -5,7 +5,7 @@ import { DayTrack, type DayTrackBlock } from '@/components/ui/DayTrack';
 const blocks: DayTrackBlock[] = [
   { from: 480, to: 570, kind: 'past', label: 'Vorbei 08:00 bis 09:30' },
   { from: 600, to: 690, kind: 'occupied', label: 'Belegt 10:00 bis 11:30' },
-  { from: 780, to: 840, kind: 'mine', label: 'Deine Buchung 13:00 bis 14:00' },
+  { from: 780, to: 840, kind: 'mine', label: 'Meine Buchung 13:00 bis 14:00' },
   { from: 900, to: 1020, kind: 'reserved', label: 'Reserviert 15:00 bis 17:00' },
 ];
 
@@ -37,7 +37,7 @@ describe('DayTrack', () => {
     expect(images.map((image) => image.getAttribute('aria-label'))).toEqual(
       blocks.map((block) => block.label),
     );
-    expect(images[2]).toHaveAttribute('title', 'Deine Buchung 13:00 bis 14:00');
+    expect(images[2]).toHaveAttribute('title', 'Meine Buchung 13:00 bis 14:00');
   });
 
   it('unterscheidet die vier Arten, reserviert mit Schraffur', () => {
@@ -49,7 +49,7 @@ describe('DayTrack', () => {
     expect(screen.getByRole('img', { name: 'Belegt 10:00 bis 11:30' })).toHaveClass(
       'bg-occupied-solid',
     );
-    expect(screen.getByRole('img', { name: 'Deine Buchung 13:00 bis 14:00' })).toHaveClass(
+    expect(screen.getByRole('img', { name: 'Meine Buchung 13:00 bis 14:00' })).toHaveClass(
       'bg-accent',
     );
     expect(screen.getByRole('img', { name: 'Vorbei 08:00 bis 09:30' })).toHaveClass('bg-past');

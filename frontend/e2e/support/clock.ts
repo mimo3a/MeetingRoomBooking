@@ -31,6 +31,17 @@ export async function pinClockToNextWeekday(page: Page): Promise<PinnedTime> {
   return { now, isoDay: isoDay(day) };
 }
 
+/**
+ * Zeitpunkt am ersten Werktag (Montag bis Freitag), der mindestens `minDays` Kalendertage nach
+ * heute in Wien liegt, um `hour:minute` Wiener Zeit. Für Buchungen, die Tests über die API anlegen:
+ * in der Öffnungszeit (Seed: werktags 07:00 bis 22:00) und weit genug weg für jeden Mindestvorlauf.
+ */
+export function weekdayAt(minDays: number, hour: number, minute = 0): Date {
+  let day = addDays(viennaDate(new Date()), minDays);
+  while (isWeekend(day)) day = addDays(day, 1);
+  return viennaWallTime(day, hour, minute);
+}
+
 interface CalendarDay {
   year: number;
   month: number;

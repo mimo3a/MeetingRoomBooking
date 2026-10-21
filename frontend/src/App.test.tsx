@@ -178,11 +178,13 @@ describe('App', () => {
       ['ADMIN', '/statistik', 'Statistik'],
       ['ADMIN', '/Verwaltung', 'Verwaltung'],
       ['ADMIN', '/verwaltung/tags', 'Tags'],
+      ['ADMIN', '/verwaltung/buchungen', 'Alle Buchungen'],
       ['USER', '/', 'Räume'],
       ['USER', '/buchungen', 'Meine Buchungen'],
       ['USER', '/verwaltung', null],
       ['USER', '/verwaltung/raeume', null],
       ['USER', '/verwaltung/tags', null],
+      ['USER', '/verwaltung/buchungen', null],
       ['USER', '/statistik', null],
       ['STUDENT', '/', 'Räume'],
       ['STUDENT', '/buchungen', 'Meine Buchungen'],
@@ -230,11 +232,14 @@ describe('App', () => {
 
     it('meldet bei einem 401 in laufender Sitzung ab, sagt warum und führt nach dem Anmelden zurück', async () => {
       const user = userEvent.setup();
-      // Jeder Datenabruf wird abgelehnt, z. B. weil das Token abgelaufen ist
-      installFakeApi({ other: () => json(401, {}) });
+      // Ab hier wird jeder Datenabruf abgelehnt, z. B. weil das Token abgelaufen ist. Erst danach:
+      // „Meine Buchungen“ lädt selbst Daten (INT-28) und wäre sonst schon beim Öffnen abgemeldet
+      let expired = false;
+      installFakeApi({ other: () => (expired ? json(401, {}) : undefined) });
       renderAt('/buchungen', tokenFor('USER'));
       await screen.findByRole('heading', { name: 'Meine Buchungen' });
 
+      expired = true;
       await act(async () => {
         await apiFetch('/rooms').catch(() => undefined);
       });
@@ -245,6 +250,7 @@ describe('App', () => {
       ).toBeInTheDocument();
       expect(tokenStore.get()).toBeNull();
 
+      expired = false;
       await signIn(user, users.USER.email);
 
       expect(
@@ -437,6 +443,7 @@ describe('App', () => {
       ['/buchungen', 'USER', 'Meine Buchungen'],
       ['/verwaltung', 'ADMIN', 'Verwaltung'],
       ['/verwaltung/tags', 'ADMIN', 'Tags'],
+      ['/verwaltung/buchungen', 'ADMIN', 'Alle Buchungen'],
       ['/verwaltung/gibt-es-nicht', 'ADMIN', 'Seite nicht gefunden'],
       ['/statistik', 'ADMIN', 'Statistik'],
       ['/gibt-es-nicht', 'USER', 'Seite nicht gefunden'],
@@ -574,6 +581,7 @@ describe('pageTitleFor', () => {
     ['/verwaltung', 'Verwaltung'],
     ['/verwaltung/', 'Verwaltung'],
     ['/verwaltung/tags', 'Tags'],
+    ['/verwaltung/buchungen', 'Alle Buchungen'],
     ['/verwaltung/gebaeude', 'Seite nicht gefunden'],
     ['/statistik', 'Statistik'],
     ['/login', 'Anmelden'],
@@ -616,6 +624,7 @@ describe('headerTitleFor', () => {
     ['/', 'Räume'],
     ['/buchungen', 'Buchungen'],
     ['/verwaltung/tags', 'Tags'],
+    ['/verwaltung/buchungen', 'Alle Buchungen'],
     ['/verwaltung/gebaeude', 'Nicht gefunden'],
     ['/statistik', 'Statistik'],
     ['/raeume/12', 'Raum'],
