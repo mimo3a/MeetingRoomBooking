@@ -2108,3 +2108,33 @@ und Installation als PWA in einem echten Browser.
 - Alle: `git switch main && git pull`, eigene Branches auf das neue `main` bringen.
 - Zeitzonen-Bug als Story anlegen und beheben.
 - Sprint 4: Check-in (INT-31), Status/Freigabe-Job (INT-30), Türsystem-Simulator, Web Push.
+
+## 2026-10-25 · Maksym · INT-90 (Zeitzonen-Bug) und Entscheidung Serienbuchungen
+
+**Dauer:** ca. 45 min · **Branch:** maksymgulenko/int-90-bug-offnungszeiten-localtime-werden-mit · **Commits/PR:** „Fixes INT-90: …“, „Part of INT-93: …“, ein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Den beim Sammel-Merge gefundenen Zeitzonen-Bug beheben; Maksyms Entscheidung zu Serienbuchungen festhalten und als Stories anlegen.
+
+**Gemacht:**
+- Ursache: `hibernate.jdbc.time_zone: UTC` verschiebt `LocalTime` beim Binden um den Offset der JVM-Zeitzone. `Instant` betrifft das nicht, Hibernate 6.6 bindet es als `TIMESTAMP_UTC`. Andere Zeittypen kommen in Entities nicht vor (geprüft per grep).
+- Erst `TimeZoneIntegrationTest` geschrieben (JVM auf Europe/Vienna, Rohwerte in der DB prüfen), der den Fehler reproduziert hat; dann die Einstellung aus `application.yml` entfernt (mit Kommentar).
+- Serienbuchungen (Entscheidung Maksym, 25.10.): User und Admin, wöchentlich/14-tägig, max. 16 Wochen, freie Termine buchen und Konflikte in Vorschau zeigen, Auto-Storno nach 2 No-Shows in Folge. CLAUDE.md (Entscheidung, Must/Could, Parameter `booking.series-max-weeks`), Linear INT-93 (Backend) und INT-94 (Frontend), INT-44 auf den Stockwerksplan reduziert.
+- TASKS.md: INT-90, INT-89, INT-91 bis INT-94 eingetragen, Sprint-Tabelle ergänzt.
+
+**Entscheidungen:**
+- Fix über das Entfernen der Einstellung statt Annotation pro Spalte: eine Stelle, betrifft alle künftigen `LocalTime`-Spalten. In CLAUDE.md eingetragen: nein (keine Architekturänderung, „UTC in der DB“ gilt weiter).
+- Serienbuchungen im Must-Umfang. In CLAUDE.md eingetragen: ja. Datenmodell/API in INT-93 nur als Vorschlag.
+
+**Probleme / Erkenntnisse:**
+- Die Zeitverschiebung betraf auch den Normalbetrieb ohne Docker: Öffnungszeiten aus dem Admin-Bereich landeten 1–2 h verschoben in der DB. In Docker (JVM in UTC) nicht sichtbar.
+
+**KI-Einsatz:**
+- Wofür: Ursachenanalyse, Test, Fix, Testläufe, Linear-Stories, Doku.
+- Selbst geprüft/angepasst: Maksym hat die Regeln für Serienbuchungen per Auswahl festgelegt.
+
+**Getestet:** `./mvnw verify` (Testcontainers) dreimal: `TZ=Europe/Vienna`, `TZ=UTC`, `TZ=America/Los_Angeles`, jeweils 117 Tests grün (115 bisherige + 2 neue). Vor dem Fix: neuer Test rot. Frontend nicht betroffen, nicht erneut getestet.
+
+**Nächste Schritte:**
+- INT-93/94 Serienbuchungen vergeben (Sprint 5), Datenmodell im Team bestätigen.
+- Sprint 4: INT-31 Check-in-Endpoint, INT-30 Freigabe-Job (Josef; Auto-Storno für Serien später dort einbauen).

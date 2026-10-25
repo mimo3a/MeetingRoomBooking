@@ -10,10 +10,8 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
-    properties:
-      hibernate:
-        jdbc:
-          time_zone: UTC
+    # Kein hibernate.jdbc.time_zone: Zeitpunkte (Instant) bindet Hibernate ohnehin als UTC; die Einstellung
+    # verschob aber Uhrzeiten (LocalTime, Öffnungszeiten) um den Offset der JVM-Zeitzone (Bug INT-90).
   flyway:
     enabled: true
     locations: classpath:db/migration
