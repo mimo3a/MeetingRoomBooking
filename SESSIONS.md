@@ -2169,3 +2169,35 @@ und Installation als PWA in einem echten Browser.
 - INT-32: „Einchecken“ in „Meine Buchungen“ freischalten, Countdown.
 - INT-36: Türsystem-Simulator ruft `CheckInService.checkIn(id, DOOR_SYSTEM)`.
 - INT-30 (Josef): Freigabe-Job; `CheckedIn` für Status-Events nutzen.
+
+## 2026-10-25 · Maksym · INT-32 (Check-in-Button, Countdown, Freigabe-Hinweis)
+
+**Dauer:** ca. 1,5 h · **Branch:** maksymgulenko/int-32-frontend-check-in-button-countdown-auschecken-und-freigabe · **Commits/PR:** „Fixes INT-32: …“, ein PR
+**KI:** Claude Code (Opus 5.5), Skills `apple-design` und `frontend-design`
+
+**Ziel:** Den Check-in unvergesslich machen: großer Button mit Countdown in „Meine Buchungen“ und auf der Startseite, Hinweis nach der Freigabe.
+
+**Gemacht:**
+- `booking/CheckIn.tsx` (Countdown, Check-in-Bereich, Freigabe-Hinweis), `booking/CheckinBanner.tsx` (Startseite), Hooks `useCheckIn`, `useMyBookings` (aus `MyBookingsPage` herausgelöst), `useReleasedNotices`, `lib/useSecondClock.ts`; Hilfsfunktionen in `bookingState.ts`.
+- `CurrentBookingCard` nutzt den neuen Check-in statt der gesperrten Schaltfläche.
+- Tests: Vitest (Seite und Banner), E2E-Ablauf „Einchecken → Auschecken“ statt der beiden `fixme`.
+- TASKS.md: INT-31 ✅, INT-32 🔵. README: Ersatz kann einchecken.
+
+**Entscheidungen:**
+- Check-in ohne Rückfrage (nimmt niemandem etwas weg, Auschecken macht es rückgängig). Annahme der KI, im Review bestätigen.
+- Screenreader hören den Countdown nur minütlich, nicht jede Sekunde. Annahme der KI.
+- Dringlich ab der angezeigten Sekunde 1:59 (sonst stand „2:00“ schon rot).
+
+**Probleme / Erkenntnisse:**
+- `react-hooks/set-state-in-effect`: Freigabe-Hinweise werden beim Rendern nachgeführt statt im Effect.
+- Sonner-Toasts rufen beim Drücken `setPointerCapture`, das jsdom nicht kennt: im Test `fireEvent.click` für Toast-Aktionen.
+- Nach dem Check-in auf der Startseite verschwand der Banner samt fokussierter Schaltfläche (Fokus auf `body`, im Browser gefunden). Jetzt Fokus auf die Überschrift „Räume“.
+
+**KI-Einsatz:**
+- Wofür: Umsetzung, Tests, Prüfung im Browser (Testnutzerin Lena im Ersatz-Backend, Buchungen per `/__fake/bookings`).
+- Selbst geprüft/angepasst: noch nicht; Maksym prüft im Review.
+
+**Getestet:** Lint, `tsc` (App und E2E), Prettier, Vitest 1.616 Tests grün. E2E gegen Ersatz-Backend: `room-booking`, `my-bookings`, `a11y` 26 grün; Gesamtlauf 47 von 52 grün, die 5 roten sind auf `main` ohne diese Änderung ebenso rot (Notiz in TASKS.md, „Außerhalb von Stories“). Im Browser bei 1280 px und 375 px geprüft. Nicht getestet: Docker Compose, VoiceOver.
+
+**Nächste Schritte:**
+- INT-36 Türsystem-Simulator (Check-in mit `DOOR_SYSTEM`), INT-30 Freigabe-Job (Josef).

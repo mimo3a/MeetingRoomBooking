@@ -8,9 +8,9 @@ import { bookingRoom, flowRoom, seedRoom, seedUsers, type SeedUser } from './sup
 
 /**
  * Hauptfluss „Login → Raum suchen → buchen → einchecken → auschecken“ als Mitarbeiterin (Lena).
- * Suchen, Buchen (INT-27) und der Konflikt mit Alternativen laufen; Einchecken und Auschecken
- * warten auf ihr Backend und stehen unten als `test.fixme` mit dem, was ihnen fehlt (`.fixme`
- * entfernen, sobald die Stories fertig sind).
+ * Suchen, Buchen (INT-27) und der Konflikt mit Alternativen laufen gegen Ersatz und Compose;
+ * Einchecken und Auschecken (INT-31, INT-32) brauchen eine laufende Reservierung und laufen nur
+ * gegen das Ersatz-Backend.
  */
 test.describe('Raum suchen und buchen', () => {
   test('Anmelden, mit Filtern suchen, Raumseite öffnen, Buchungsdialog ist vorausgefüllt', async ({
@@ -199,53 +199,64 @@ test.describe.serial('Buchen, Einchecken, Auschecken', () => {
     // Die Liste „Meine Buchungen“ zeigt sie mit INT-28 (dann hier prüfen)
   });
 
-  test.fixme(
-    'Einchecken: Raum ist danach belegt',
-    {
-      annotation: {
-        type: 'fehlt',
-        description:
-          'Check-in-Endpoint (INT-31), Check-in-Button mit Countdown (INT-32). „Meine Buchungen“ (INT-28) zeigt „Einchecken“ im offenen Check-in-Fenster bis dahin gesperrt. Die Buchung aus dem Test davor beginnt erst am nächsten Werktag (siehe oben).',
-      },
-    },
-    async ({ page }) => {
-      await signIn(page, seedUsers.user);
-      // Reiter „Aktuell“: läuft gerade oder Check-in-Fenster offen (INT-28)
-      await page.goto('/buchungen?ansicht=aktuell');
-      const booking = page.getByRole('tabpanel').getByRole('listitem').filter({
-        hasText: flowRoom.name,
-      });
-      await booking.getByRole('button', { name: 'Einchecken' }).click();
-      await expect(booking).toContainText('Eingecheckt');
-    },
-  );
+  test('Einchecken mit Countdown, danach Auschecken: Raum belegt, dann wieder frei', async ({
+    page,
+  }) => {
+    // Die Buchung aus dem Test davor beginnt erst am nächsten Werktag; eine laufende Reservierung
+    // legt nur das Ersatz-Backend an (POST /__fake/bookings). Gegen Compose fehlt dafür ein Weg.
+    const fakeApi = process.env.E2E_FAKE_API_URL;
+    test.skip(
+      !fakeApi,
+      'Braucht eine Reservierung im offenen Check-in-Fenster; die legt nur das Ersatz-Backend an (npm run e2e:fake).',
+    );
 
-  test.fixme(
-    'Auschecken: Raum ist danach wieder frei',
-    {
-      annotation: {
-        type: 'fehlt',
-        description:
-          'Setzt den Check-in aus dem Test davor voraus (INT-31, INT-32). Auschecken selbst gibt es seit INT-28; mit einer eingecheckten Buchung aus dem Ersatz-Backend prüft es my-bookings.spec.ts.',
+    const token = await apiToken(page.request, seedUsers.user);
+    const me = await page.request.get('/api/v1/me', { headers: authHeaders(token) });
+    const { id: userId } = (await me.json()) as { id: number };
+    const roomId = await roomIdFor(page.request, seedUsers.user, flowRoom.name);
+    const now = Date.now();
+    const inserted = await page.request.post(`${fakeApi}/__fake/bookings`, {
+      data: {
+        roomId,
+        userId,
+        start: new Date(now - 60_000).toISOString(),
+        end: new Date(now + 59 * 60_000).toISOString(),
       },
-    },
-    async ({ page }) => {
-      await signIn(page, seedUsers.user);
-      await page.goto('/buchungen?ansicht=aktuell');
-      const booking = page.getByRole('tabpanel').getByRole('listitem').filter({
-        hasText: flowRoom.name,
-      });
-      await booking.getByRole('button', { name: 'Auschecken' }).click();
-      // Rückfrage (INT-28): Auschecken lässt sich nicht rückgängig machen
-      await page
-        .getByRole('alertdialog', { name: 'Jetzt auschecken?' })
-        .getByRole('button', { name: 'Auschecken' })
-        .click();
-      await expect(page.getByText('Ausgecheckt', { exact: true })).toBeVisible();
-      await openFlowRoom(page);
-      await expect(page.getByRole('main')).toContainText('Frei');
-    },
-  );
+    });
+    expect(inserted.status(), 'Reservierung im Ersatz-Backend').toBe(201);
+
+    await signIn(page, seedUsers.user);
+    // Reiter „Aktuell“: Check-in-Fenster offen (INT-28, INT-32)
+    await page.goto('/buchungen?ansicht=aktuell');
+    const booking = page.getByRole('tabpanel').getByRole('listitem').filter({
+      hasText: flowRoom.name,
+    });
+    await expect(booking).toContainText('bis zur Freigabe');
+    await expectNoAxeViolations(page, 'Meine Buchungen, Check-in offen');
+    await booking
+      .getByRole('button', { name: `In ${flowRoom.name} einchecken`, exact: true })
+      .click();
+
+    // Toast; „Eingecheckt“ allein stünde auch im Status der Karte
+    await expect(page.getByText(`${flowRoom.name} gehört dir bis`)).toBeVisible();
+    await expect(booking).toContainText('Eingecheckt');
+    const checkout = booking.getByRole('button', {
+      name: `Aus ${flowRoom.name} auschecken`,
+      exact: true,
+    });
+    await expect(checkout).toBeFocused();
+    const room = () => page.request.get(`/api/v1/rooms/${roomId}`, { headers: authHeaders(token) });
+    expect(((await (await room()).json()) as { status: string }).status).toBe('OCCUPIED');
+
+    await checkout.click();
+    // Rückfrage (INT-28): Auschecken lässt sich nicht rückgängig machen
+    await page
+      .getByRole('alertdialog', { name: 'Jetzt auschecken?' })
+      .getByRole('button', { name: 'Auschecken' })
+      .click();
+    await expect(page.getByText('Ausgecheckt', { exact: true })).toBeVisible();
+    expect(((await (await room()).json()) as { status: string }).status).not.toBe('OCCUPIED');
+  });
 });
 
 /**

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -401,8 +401,8 @@ describe('MyBookingsPage', () => {
 
   describe('Einchecken und Auschecken', () => {
     it('bietet bei einer Buchung, die vor dem Beginn eingecheckt ist, Stornieren statt Auschecken', async () => {
-      // Ob ein Check-in vor dem Beginn geht, entscheidet INT-31; Auschecken gäbe dann 409 „noch nicht
-      // begonnen“, das Backend lässt aber Stornieren zu
+      // Kommt seit INT-31 nicht mehr vor (Check-in erst ab Beginn); stünde so etwas in den Daten,
+      // gäbe Auschecken 409 „noch nicht begonnen“, das Backend lässt aber Stornieren zu
       renderPage({
         store: storeWith({
           id: 1,
@@ -426,28 +426,108 @@ describe('MyBookingsPage', () => {
       ).toBeInTheDocument();
     });
 
-    it('sperrt „Einchecken“ im offenen Check-in-Fenster und sagt warum; Stornieren geht', async () => {
+    it('checkt im offenen Fenster ohne Rückfrage ein; danach steht „Auschecken“ mit Fokus da', async () => {
       const ui = user();
-      const { fetchMock } = renderPage({
+      const { store, fetchMock } = renderPage({
         store: storeWith({ id: 1, roomId: 41, userId: LENA, start: at(10, 40), end: at(11, 40) }),
       });
 
       const card = await itemOf('IV-0.01');
       expect(card).toHaveTextContent('Reserviert Check-in bis 10:45');
-      const checkin = within(card).getByRole('button', { name: 'Einchecken' });
-      expect(checkin).toHaveAttribute('aria-disabled', 'true');
-      expect(checkin).toHaveAccessibleDescription(
-        'Einchecken ist noch nicht freigeschaltet. Ohne Check-in gilt der Raum ab 10:45 wieder als frei.',
+      // 10:42 bis 10:45: drei Minuten, noch nicht dringlich
+      expect(card).toHaveTextContent('3:00bis zur Freigabe');
+      expect(card).toHaveTextContent('Ohne Check-in ist der Raum ab 10:45 wieder frei.');
+      expect(within(card).getByRole('status')).toHaveTextContent(
+        'Noch 3 Minuten bis zur Freigabe.',
       );
       // Zutritt groß: Code Ziffer für Ziffer
       expect(card).toHaveTextContent('Code der Schlüsselbox4711');
-      await ui.click(checkin);
-      expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0);
+      // Kein Türsystem bei KEYBOX: kein Hinweis auf den PIN
+      expect(card).not.toHaveTextContent('PIN an der Tür ein');
+
+      await ui.click(
+        within(card).getByRole('button', { name: 'In IV-0.01 Altbau Salon einchecken' }),
+      );
+
+      expect(requests(fetchMock, 'POST', '/api/v1/bookings/1/checkin')).toHaveLength(1);
       expect(
-        within(card).getByRole('button', {
-          name: 'Buchung IV-0.01 Altbau Salon heute von 10:40 bis 11:40 stornieren',
-        }),
+        await screen.findByText(
+          'IV-0.01 Altbau Salon gehört dir bis 11:40. Den Schlüssel holst du aus der Box.',
+        ),
       ).toBeInTheDocument();
+      const checkout = await within(card).findByRole('button', {
+        name: 'Aus IV-0.01 Altbau Salon auschecken',
+      });
+      await waitFor(() => expect(checkout).toHaveFocus());
+      expect(card).toHaveTextContent('Eingecheckt seit 10:42');
+      expect(within(card).queryByRole('button', { name: /einchecken/i })).not.toBeInTheDocument();
+      expect(store.bookings[0]).toMatchObject({ status: 'CHECKED_IN', checkinSource: 'APP' });
+    });
+
+    it('zählt sekundengenau herunter, wird unter zwei Minuten dringlich und nennt bei DIGITAL den PIN', async () => {
+      renderPage({
+        store: storeWith({ id: 1, roomId: 11, userId: LENA, start: at(10, 39), end: at(11, 0) }),
+      });
+
+      const card = await itemOf('I-1.04');
+      expect(card).toHaveTextContent('2:00bis zur Freigabe');
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(card).toHaveTextContent('1:59Gleich wird der Raum freigegeben');
+      expect(within(card).getByRole('status')).toHaveTextContent(
+        'Noch 2 Minuten bis zur Freigabe.',
+      );
+      expect(
+        within(card).getByRole('button', { name: 'In I-1.04 Meeting einchecken' }),
+      ).toHaveAccessibleDescription('Oder gib den PIN an der Tür ein, das checkt genauso ein.');
+    });
+
+    it('meldet eine abgelaufene Frist (410) mit dem Weg zum Neubuchen', async () => {
+      const ui = user();
+      renderPage({
+        store: storeWith({ id: 1, roomId: 41, userId: LENA, start: at(10, 40), end: at(11, 40) }),
+        before: ({ url, init }) =>
+          init?.method === 'POST' && url.pathname.endsWith('/checkin')
+            ? json(410, { title: 'Check-in-Frist abgelaufen', code: 'CHECKIN_EXPIRED' })
+            : undefined,
+      });
+
+      const card = await itemOf('IV-0.01');
+      await ui.click(within(card).getByRole('button', { name: /einchecken/i }));
+
+      expect(await screen.findByText('Check-in-Frist abgelaufen')).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          'IV-0.01 Altbau Salon wurde freigegeben. Ist er noch frei, kannst du ihn neu buchen.',
+        ),
+      ).toBeInTheDocument();
+      // Klick im Toast ohne Zeiger-Ereignisse: Sonner ruft beim Drücken `setPointerCapture`, das
+      // jsdom nicht kennt
+      fireEvent.click(screen.getByRole('button', { name: 'Neu buchen' }));
+      expect(screen.getByTestId('location')).toHaveTextContent('/raeume/41');
+    });
+
+    it('sagt an, wenn die Frist auf der Seite abläuft, und bietet Neubuchen an', async () => {
+      const ui = user();
+      renderPage({
+        store: storeWith({ id: 1, roomId: 41, userId: LENA, start: at(10, 38), end: at(11, 40) }),
+      });
+
+      await itemOf('IV-0.01');
+      // Frist 10:43: die Minutenuhr springt, die Buchung wechselt nach „Vergangen“
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      const notice = (await screen.findByText(/Buchung freigegeben\./)).closest('p');
+      expect(notice).toHaveTextContent(
+        'Buchung freigegeben. Für IV-0.01 Altbau Salon kam kein Check-in, der Raum ist wieder frei.',
+      );
+      expect(screen.getByRole('link', { name: 'Neu buchen' })).toHaveAttribute(
+        'href',
+        '/raeume/41',
+      );
+      await ui.click(
+        screen.getByRole('button', { name: 'Hinweis zu IV-0.01 Altbau Salon schließen' }),
+      );
+      expect(screen.queryByText(/Buchung freigegeben\./)).not.toBeInTheDocument();
     });
 
     it('checkt nach Rückfrage aus: Raum frei, Buchung abgeschlossen unter „Vergangen“', async () => {
