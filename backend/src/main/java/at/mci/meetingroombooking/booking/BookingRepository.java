@@ -27,4 +27,19 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
             @Param("rangeStart") Instant rangeStart, @Param("rangeEnd") Instant rangeEnd,
             @Param("visible") Collection<BookingStatus> visible, @Param("reserved") BookingStatus reserved,
             @Param("now") Instant now);
+
+    /**
+     * Aktive Buchungen einer Person, die sich mit dem Zeitraum überschneiden (für das parallele Limit):
+     * CHECKED_IN sowie RESERVED, solange die Check-in-Frist läuft (abgelaufene Reservierungen gelten wie in der
+     * Statusberechnung als frei). Angrenzende Buchungen überschneiden sich nicht.
+     */
+    @Query("""
+            select new at.mci.meetingroombooking.booking.TimeSlot(b.start, b.end) from Booking b
+            where b.user.id = :userId
+              and b.start < :rangeEnd and b.end > :rangeStart
+              and (b.status = :checkedIn or (b.status = :reserved and b.checkinDeadline > :now))
+            """)
+    List<TimeSlot> findActiveSlotsOfUser(@Param("userId") Long userId, @Param("rangeStart") Instant rangeStart,
+            @Param("rangeEnd") Instant rangeEnd, @Param("now") Instant now,
+            @Param("reserved") BookingStatus reserved, @Param("checkedIn") BookingStatus checkedIn);
 }

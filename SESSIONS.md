@@ -753,3 +753,66 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Folge-Commit pushen, PR mergen, danach INT-21 auf ✅ (TASKS.md und Linear).
+
+---
+
+## 2026-10-19 · Josef · INT-24 (Buchung anlegen mit Regelprüfung, Limits, Doppelbuchungsschutz)
+
+**Dauer:** ca. 1 h · **Branch:** wj5336/int-24-backend-buchung-anlegen-mit-regelprüfung-limits-und-doppelbuchungsschutz · **Commits/PR:** ein Commit auf dem Branch, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** `POST /api/v1/bookings` mit allen fachlichen Regeln, parallelem Limit unter Sperre und 409 bei Doppelbuchung, inklusive Race-Tests gegen PostgreSQL.
+
+**Gemacht:**
+- `booking/BookingService`, `BookingController`, `CreateBookingRequest`, `BookingResponse`, `BookingCreated`, `BookingConflictException`, `BookingExceptionHandler`; `BookingRepository.countActiveByUser`, `UserRepository.findByIdForUpdate`; `config/ClockConfig`.
+- `BookingIntegrationTest` mit 13 Tests (Happy Path, jede Regel einzeln, zwei Race-Tests mit 6 Threads).
+- TASKS.md: INT-24 eingetragen, Hinweise bei INT-25 und INT-29.
+
+**Entscheidungen:**
+- Netzwerk-Regel: Pop-up liefert das Gebäude (`networkBuildingId`); Gehzeit als Vorlauf nur im Gebäude des Raums, sonst `min-lead-minutes-remote` – Josef. In CLAUDE.md eingetragen: nein (Detail der Netzwerk-Regel, steht in TASKS.md; ggf. im Review entscheiden).
+- Annahmen der KI, noch **nicht** bestätigt (Fragen in der Sitzung unbeantwortet): Statuscodes 400/404/409 mit `code`, Raster nur für den Beginn, gleiche Limits für Admins. Stehen in TASKS.md bei INT-24.
+
+**Probleme / Erkenntnisse:**
+- `git pull` in der KI-Shell wieder nicht möglich (Gitea fragt nach Zugangsdaten); gearbeitet auf lokalem `main`-Stand 3e5a291.
+- PostgreSQL meldet die Überschneidung als SQLState 23P01; Hibernate liefert den Constraint-Namen, der Service prüft zusätzlich die Meldung.
+- Gegenprobe: Ohne `FOR UPDATE` kommen 6 von 6 parallelen Buchungen derselben Person durch; der Race-Test erkennt das.
+
+**KI-Einsatz:**
+- Wofür: gesamte Umsetzung, Tests, Gegenprobe, TASKS/SESSIONS.
+- Selbst geprüft/angepasst: Netzwerk-Regel vorgegeben; Code und diesen Eintrag liest Josef vor dem Commit gegen.
+
+**Getestet:** `./mvnw verify` grün (81 Tests, 13 neu). Nicht getestet: laufender Docker-Stack, Swagger-UI.
+
+**Nächste Schritte:**
+- `git pull`, committen, pushen, PR anlegen; Annahmen (Statuscodes, Raster) im Review klären.
+- INT-25 hängt die Alternativen an die 409-Antwort, INT-27 baut den Buchungsdialog darauf auf.
+
+---
+
+## 2026-10-19 · Josef · INT-24 (Nacharbeit: paralleles Limit pro Zeitpunkt)
+
+**Dauer:** ca. 0,5 h · **Branch:** wj5336/int-24-backend-buchung-anlegen-mit-regelprüfung-limits-und-doppelbuchungsschutz · **Commits/PR:** Folge-Commit zu 6930856, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** `max-parallel-per-user` so umsetzen, wie es gemeint ist: höchstens 2 Buchungen gleichzeitig, nicht 2 künftige insgesamt.
+
+**Gemacht:**
+- `BookingRepository.findActiveSlotsOfUser` (nur überschneidende aktive Buchungen) statt `countActiveByUser`; neuer Record `booking/TimeSlot` mit `maxConcurrent`; Prüfung in `BookingService.create` umgestellt, Sperre `FOR UPDATE` unverändert.
+- `BookingIntegrationTest`: alter Limit-Test ersetzt durch drei Tests (Überschneidung vs. außerhalb, direkt hintereinander, nur aktive Status).
+- CLAUDE.md: Parameterbeschreibung und neue Entscheidung; TASKS.md bei INT-24.
+
+**Entscheidungen:**
+- Limit gilt pro Zeitpunkt, außerhalb des Zeitraums bestehender Buchungen darf weiter gebucht werden – Josef. In CLAUDE.md eingetragen: ja.
+- Gezählt wird die höchste Zahl **gleichzeitig** laufender Buchungen im Zeitraum; zwei Buchungen direkt hintereinander zählen damit nicht doppelt – Annahme der KI (folgt aus „parallel“), im Review bestätigen.
+
+**Probleme / Erkenntnisse:**
+- Der erste Stand zählte alle aktiven künftigen Buchungen; das hat Josef beim Testen per Swagger bemerkt.
+
+**KI-Einsatz:**
+- Wofür: Umbau der Limit-Prüfung, Tests, Doku.
+- Selbst geprüft/angepasst: Regel von Josef präzisiert.
+
+**Getestet:** `./mvnw verify` grün (83 Tests). Danach von Josef manuell im Docker-Stack per Swagger-UI (Stand bebe69d, Demo-Daten): laut Josef alle Fälle erfolgreich, inkl. Limit pro Zeitpunkt, Doppelbuchung, Netzwerk-Regel und Student-Flag (Liste in TASKS.md bei INT-24). Parallele Zugriffe nur über die Race-Tests.
+
+**Nächste Schritte:**
+- Pushen, PR anlegen; Annahmen (Statuscodes, Raster nur Beginn, Zählung gleichzeitiger Buchungen) im Review klären.
