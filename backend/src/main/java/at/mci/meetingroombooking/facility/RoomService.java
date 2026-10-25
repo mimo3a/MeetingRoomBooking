@@ -62,11 +62,21 @@ public class RoomService {
     /** Wie {@link #search}; nicht sichtbare Räume ergeben 404, damit ihre Existenz nicht erkennbar ist. */
     @Transactional(readOnly = true)
     public RoomResponse getVisible(Long id, boolean studentsOnly) {
+        return getVisible(id, studentsOnly, Instant.now());
+    }
+
+    /**
+     * Wie {@link #getVisible(Long, boolean)}, Status und nächste Buchung zum Zeitpunkt {@code now}. Für Aufrufer,
+     * die mehrere Teile zum selben Zeitpunkt rechnen (Türanzeige): sonst läge zwischen Status und Timeline ein
+     * zweites {@code Instant.now()}, und an einer Buchungsgrenze passten beide nicht zusammen.
+     */
+    @Transactional(readOnly = true)
+    public RoomResponse getVisible(Long id, boolean studentsOnly, Instant now) {
         Room room = rooms.findWithDetailsById(id)
                 .filter(r -> r.isActive() && r.getFloor().getBuilding().isActive())
                 .filter(r -> !studentsOnly || r.isStudentBookable())
                 .orElseThrow(() -> notFound(id));
-        return toResponses(List.of(room), false, roomSearch.occupancy(List.of(id), Instant.now())).get(0);
+        return toResponses(List.of(room), false, roomSearch.occupancy(List.of(id), now)).get(0);
     }
 
     @Transactional(readOnly = true)

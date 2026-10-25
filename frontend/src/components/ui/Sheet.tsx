@@ -1,8 +1,9 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { AnimatePresence, motion, useDragControls, useReducedMotion } from 'motion/react';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { Scrim } from '@/components/ui/Scrim';
+import { useFocusReturn } from '@/components/ui/useFocusReturn';
 import { cn } from '@/lib/cn';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 
@@ -10,11 +11,20 @@ export interface SheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
-  /** Kurze Erläuterung unter dem Titel; wenn leer, nur für Screenreader vorhanden. */
+  /**
+   * Kurze Erläuterung unter dem Titel. Ohne sie hat das Sheet keine Beschreibung: Den Titel als
+   * versteckte Beschreibung zu wiederholen, ließ Screenreader ihn zweimal sagen (Bug INT-73).
+   */
   description?: string;
   children: ReactNode;
   footer?: ReactNode;
   className?: string;
+  /**
+   * Eigenes Fokusziel nach dem Schließen (Radix `onCloseAutoFocus`): der Handler ruft
+   * `event.preventDefault()` und fokussiert selbst. Ohne Handler, oder wenn er nichts verhindert,
+   * geht der Fokus an das Element zurück, das ihn beim Öffnen hatte.
+   */
+  onCloseAutoFocus?: (event: Event) => void;
 }
 
 /**
@@ -31,10 +41,24 @@ export function Sheet({
   children,
   footer,
   className,
+  onCloseAutoFocus,
 }: SheetProps) {
   const isDesktop = useMediaQuery('(min-width: 768px)');
   const reduceMotion = useReducedMotion() ?? false;
   const dragControls = useDragControls();
+  // Radix gibt den Fokus beim Schließen nur an einen `Dialog.Trigger` zurück. Sheets öffnen über
+  // `open`, ohne Trigger; der Fokus fiele sonst auf die Seite und die Tastatur stünde ganz oben.
+  const returnFocus = useRef<HTMLElement | null>(null);
+  // Am Ende des Hinausgleitens, oder sofort, wenn währenddessen Tab gedrückt wird (Bug INT-75)
+  const { contentRef, onCloseAutoFocus: returnFocusOnClose } = useFocusReturn(open, (event) => {
+    const target = returnFocus.current;
+    returnFocus.current = null;
+    // Ein eigenes Ziel der aufrufenden Stelle (z. B. die bearbeitete Zeile) geht vor
+    onCloseAutoFocus?.(event);
+    if (event.defaultPrevented) return;
+    event.preventDefault();
+    if (target?.isConnected) target.focus();
+  });
 
   const hidden = reduceMotion
     ? { opacity: 0 }
@@ -50,10 +74,24 @@ export function Sheet({
           <DialogPrimitive.Portal forceMount>
             <Scrim />
             <div className="pointer-events-none fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6">
-              <DialogPrimitive.Content asChild forceMount>
+              <DialogPrimitive.Content
+                ref={contentRef}
+                asChild
+                forceMount
+                // Ohne Beschreibung kein `aria-describedby` (so will es Radix, sonst warnt es)
+                {...(description ? {} : { 'aria-describedby': undefined })}
+                onOpenAutoFocus={() => {
+                  const active = document.activeElement;
+                  returnFocus.current = active instanceof HTMLElement ? active : null;
+                }}
+                onCloseAutoFocus={returnFocusOnClose}
+              >
                 <motion.div
                   className={cn(
                     'pointer-events-auto flex max-h-[min(90dvh,48rem)] w-full flex-col bg-surface text-ink shadow-float outline-none',
+                    // Im Kontrastmodus (forced-colors) fällt der Schatten weg und die Fläche hat die
+                    // Farbe der Seite: ohne Rahmen war das Sheet nicht von ihr zu trennen (Bug INT-71)
+                    'forced-colors:border',
                     'rounded-t-sheet pb-[var(--safe-bottom)] md:max-w-md md:rounded-sheet md:pb-0',
                     className,
                   )}
@@ -76,34 +114,37 @@ export function Sheet({
                       onPointerDown={(event) => dragControls.start(event)}
                       aria-hidden="true"
                     >
-                      <span className="h-1.5 w-10 rounded-full bg-line-strong/50" />
+                      <span className="h-1 w-10 rounded-block bg-line-strong" />
                     </div>
                   )}
-                  <header className="flex shrink-0 items-start justify-between gap-4 px-5 pt-3 pb-2 md:pt-5">
-                    <div className="min-w-0">
-                      <DialogPrimitive.Title className="text-xl font-semibold text-ink">
+                  {/* Kopf und Fußzeile bewusst als `div`: `header` und `footer` wären in einem Dialog
+                      die Landmarken „banner“ und „contentinfo“ der Seite (Nacharbeit zu Bug INT-62) */}
+                  <div className="flex shrink-0 items-start justify-between gap-4 px-5 pt-3 pb-2 md:pt-5">
+                    {/* Die Beschreibung trägt oft einen Namen (Raum, Gebäude): lange brechen um */}
+                    <div className="min-w-0 wrap-anywhere">
+                      <DialogPrimitive.Title className="schild text-2xl text-ink">
                         {title}
                       </DialogPrimitive.Title>
-                      <DialogPrimitive.Description
-                        className={cn('mt-1 text-sm text-ink-2', !description && 'sr-only')}
-                      >
-                        {description ?? title}
-                      </DialogPrimitive.Description>
+                      {description && (
+                        <DialogPrimitive.Description className="mt-1 text-sm text-ink-2">
+                          {description}
+                        </DialogPrimitive.Description>
+                      )}
                     </div>
                     <DialogPrimitive.Close
-                      className="pressable -mt-1 -mr-2 grid size-10 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-ink"
+                      className="pressable hit-44 -mt-1 -mr-2 grid size-10 shrink-0 place-items-center rounded-control text-ink-2 hover:bg-surface-2 hover:text-ink active:bg-surface-2 active:text-ink"
                       aria-label="Schließen"
                     >
                       <X className="size-5" aria-hidden />
                     </DialogPrimitive.Close>
-                  </header>
+                  </div>
                   <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-2">
                     {children}
                   </div>
                   {footer && (
-                    <footer className="flex shrink-0 flex-col-reverse gap-2 border-t border-line px-5 py-4 sm:flex-row sm:justify-end">
+                    <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-line px-5 py-4 sm:flex-row sm:justify-end">
                       {footer}
-                    </footer>
+                    </div>
                   )}
                 </motion.div>
               </DialogPrimitive.Content>

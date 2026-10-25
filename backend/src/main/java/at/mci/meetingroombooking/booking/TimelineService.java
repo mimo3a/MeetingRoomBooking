@@ -52,11 +52,21 @@ public class TimelineService {
     @Transactional(readOnly = true)
     public Optional<RoomTimelineResponse> roomTimeline(Long roomId, LocalDate date, int days, Long userId,
             boolean student) {
+        return roomTimeline(roomId, date, days, userId, student, Instant.now());
+    }
+
+    /**
+     * Wie {@link #roomTimeline(Long, LocalDate, int, Long, boolean)}; ob eine Reservierung noch zählt (Check-in-Frist
+     * läuft), entscheidet {@code now}. Für Aufrufer, die Status und Timeline zum selben Zeitpunkt brauchen.
+     */
+    @Transactional(readOnly = true)
+    public Optional<RoomTimelineResponse> roomTimeline(Long roomId, LocalDate date, int days, Long userId,
+            boolean student, Instant now) {
         return rooms.findActiveById(roomId)
                 .filter(room -> !student || room.isStudentBookable())
                 .map(room -> {
                     Long buildingId = room.getFloor().getBuilding().getId();
-                    return timelines(buildingId, List.of(room), date, days, userId).get(0);
+                    return timelines(buildingId, List.of(room), date, days, userId, now).get(0);
                 });
     }
 
@@ -70,12 +80,12 @@ public class TimelineService {
                     List<Room> buildingRooms = rooms.findActiveByBuilding(buildingId, student);
                     return new BuildingTimelineResponse(building.getId(), building.getName(),
                             startOf(date), startOf(date.plusDays(1)),
-                            timelines(buildingId, buildingRooms, date, 1, userId));
+                            timelines(buildingId, buildingRooms, date, 1, userId, Instant.now()));
                 });
     }
 
     private List<RoomTimelineResponse> timelines(Long buildingId, List<Room> roomList, LocalDate date, int days,
-            Long userId) {
+            Long userId, Instant now) {
         if (roomList.isEmpty()) {
             return List.of();
         }
@@ -95,7 +105,7 @@ public class TimelineService {
         }
 
         Map<Long, List<TimelineBooking>> bookingsByRoom = bookings
-                .findTimelineRows(roomIds, from, to, VISIBLE, BookingStatus.RESERVED, Instant.now())
+                .findTimelineRows(roomIds, from, to, VISIBLE, BookingStatus.RESERVED, now)
                 .stream()
                 .collect(Collectors.groupingBy(TimelineBookingRow::roomId,
                         Collectors.mapping(row -> toBooking(row, userId), Collectors.toList())));

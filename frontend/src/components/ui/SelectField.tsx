@@ -29,9 +29,9 @@ export const SelectField = forwardRef<HTMLSelectElement, SelectFieldProps>(funct
           ref={ref}
           id={id}
           className={cn(
-            'h-12 w-full appearance-none rounded-control border border-line-strong bg-surface pr-10 pl-3.5 text-base text-ink',
-            'transition-[border-color,box-shadow] duration-fast ease-out-strong hover:border-ink-3',
-            'focus-visible:border-focus focus-visible:ring-[3px] focus-visible:ring-focus/40 focus-visible:outline-none',
+            'h-12 w-full cursor-pointer appearance-none rounded-control border border-line-strong bg-surface pr-10 pl-3 text-base text-ink md:h-11',
+            // Fokus über den gemeinsamen Fokusrahmen (index.css), wie bei TextField
+            'transition-[border-color] duration-fast ease-out-strong hover:border-ink-3 focus-visible:border-focus',
           )}
           {...rest}
         >

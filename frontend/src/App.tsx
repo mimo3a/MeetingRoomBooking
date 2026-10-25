@@ -2,59 +2,100 @@ import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { RequireAuth } from '@/auth/RequireAuth';
 import { Layout } from '@/components/Layout';
-import { AdminPage } from '@/pages/AdminPage';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { RouteAnnouncer } from '@/components/RouteAnnouncer';
 import { LoginPage } from '@/pages/LoginPage';
 import { MyBookingsPage } from '@/pages/MyBookingsPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
-import { RoomDetailPage } from '@/pages/RoomDetailPage';
 import { RoomsPage } from '@/pages/RoomsPage';
 import { StatisticsPage } from '@/pages/StatisticsPage';
+
+// Die Raumseite lädt beim ersten Öffnen nach: Sie bringt Rechnen und Buchungsdialog der Timeline
+// mit, die Startseite (Raumliste) bleibt schlank. Die installierte App hat sie im Cache.
+const RoomDetailPage = lazy(() =>
+  import('@/pages/RoomDetailPage').then((module) => ({ default: module.RoomDetailPage })),
+);
+
+// Türanzeige für ein Tablet an der Tür: eigener Vollbild-Rahmen, ohne Anmeldung, lädt nach.
+const DisplayPage = lazy(() =>
+  import('@/pages/DisplayPage').then((module) => ({ default: module.DisplayPage })),
+);
 
 // Komponenten-Schaufenster nur im Entwicklungsbuild; im Produktionsbuild landet es nicht im Bundle.
 const UiShowcasePage = import.meta.env.DEV ? lazy(() => import('@/pages/UiShowcasePage')) : null;
 
+// Die Verwaltung braucht nur ein Admin; sie lädt erst beim Öffnen und bleibt aus dem Startpaket
+const AdminPage = lazy(() =>
+  import('@/pages/AdminPage').then((module) => ({ default: module.AdminPage })),
+);
+
 export function App() {
   return (
-    <Routes>
-      <Route path="login" element={<LoginPage />} />
-      {UiShowcasePage && (
+    <>
+      <RouteAnnouncer />
+      <Routes>
+        <Route path="login" element={<LoginPage />} />
+        {/* Außerhalb von RequireAuth und Layout: kein Login, kein Header, keine Weiterleitung. Alles
+            unter /display gehört der Türanzeige, auch eine falsche Adresse (sie sagt das selbst). */}
         <Route
-          path="ui"
+          path="display/*"
           element={
-            <Suspense fallback={null}>
-              <UiShowcasePage />
-            </Suspense>
+            // Ohne Rahmen der App: eigene Fehlergrenze, die Meldung steht dann in einem eigenen main
+            <ErrorBoundary standalone>
+              <Suspense fallback={null}>
+                <DisplayPage />
+              </Suspense>
+            </ErrorBoundary>
           }
         />
-      )}
-      <Route
-        element={
-          <RequireAuth>
-            <Layout />
-          </RequireAuth>
-        }
-      >
-        <Route index element={<RoomsPage />} />
-        <Route path="raeume/:roomId" element={<RoomDetailPage />} />
-        <Route path="buchungen" element={<MyBookingsPage />} />
+        {UiShowcasePage && (
+          <Route
+            path="ui"
+            element={
+              <Suspense fallback={null}>
+                <UiShowcasePage />
+              </Suspense>
+            }
+          />
+        )}
         <Route
-          path="verwaltung/*"
           element={
-            <RequireAuth roles={['ADMIN']}>
-              <AdminPage />
+            <RequireAuth>
+              <Layout />
             </RequireAuth>
           }
-        />
-        <Route
-          path="statistik"
-          element={
-            <RequireAuth roles={['ADMIN']}>
-              <StatisticsPage />
-            </RequireAuth>
-          }
-        />
-        <Route path="*" element={<NotFoundPage />} />
-      </Route>
-    </Routes>
+        >
+          <Route index element={<RoomsPage />} />
+          <Route
+            path="raeume/:roomId"
+            element={
+              <Suspense fallback={null}>
+                <RoomDetailPage />
+              </Suspense>
+            }
+          />
+          <Route path="buchungen" element={<MyBookingsPage />} />
+          <Route
+            path="verwaltung/*"
+            element={
+              <RequireAuth roles={['ADMIN']}>
+                <Suspense fallback={null}>
+                  <AdminPage />
+                </Suspense>
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="statistik"
+            element={
+              <RequireAuth roles={['ADMIN']}>
+                <StatisticsPage />
+              </RequireAuth>
+            }
+          />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Routes>
+    </>
   );
 }

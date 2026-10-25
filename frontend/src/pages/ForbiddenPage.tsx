@@ -1,5 +1,6 @@
 import { ShieldAlert } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { PageTitle } from '@/components/PageTitle';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 
@@ -7,9 +8,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 export function ForbiddenPage() {
   return (
     <section aria-labelledby="forbidden-heading">
-      <h1 id="forbidden-heading" className="sr-only">
-        Kein Zugriff
-      </h1>
+      <PageTitle id="forbidden-heading" title="Kein Zugriff" />
       <EmptyState
         icon={<ShieldAlert className="size-6" />}
         title="Dieser Bereich ist für Admins"

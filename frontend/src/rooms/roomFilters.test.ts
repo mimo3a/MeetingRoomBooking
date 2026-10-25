@@ -1,9 +1,11 @@
+import { viennaTime } from '@/lib/zone';
 import {
   activeFilterCount,
   emptyFilters,
   isFiltering,
   oneHourLater,
   parseFilters,
+  roomsListPath,
   timeWindow,
   toApiQuery,
   toSearchParams,
@@ -47,8 +49,8 @@ describe('roomFilters', () => {
     const query = new URLSearchParams(toApiQuery(full));
 
     expect(query.get('building')).toBe('2');
-    expect(query.get('from')).toBe(new Date('2026-10-14T09:00:00').toISOString());
-    expect(query.get('to')).toBe(new Date('2026-10-14T10:30:00').toISOString());
+    expect(query.get('from')).toBe(viennaTime(2026, 10, 14, 9, 0).toISOString());
+    expect(query.get('to')).toBe(viennaTime(2026, 10, 14, 10, 30).toISOString());
     expect(query.get('minSeats')).toBe('8');
     expect(query.get('tags')).toBe('1,3');
     expect(query.get('accessible')).toBe('true');
@@ -56,14 +58,48 @@ describe('roomFilters', () => {
   });
 
   it('nimmt ohne Datum den heutigen Tag', () => {
-    const now = new Date('2026-10-13T08:00:00');
+    const now = viennaTime(2026, 10, 13, 8, 0);
 
-    const window = timeWindow({ ...emptyFilters, from: '14:00', to: '15:00' }, now);
+    const span = timeWindow({ ...emptyFilters, from: '14:00', to: '15:00' }, now);
 
-    expect(window).toEqual({
+    expect(span).toEqual({
       kind: 'valid',
-      from: new Date('2026-10-13T14:00:00'),
-      to: new Date('2026-10-13T15:00:00'),
+      from: viennaTime(2026, 10, 13, 14, 0),
+      to: viennaTime(2026, 10, 13, 15, 0),
+    });
+  });
+
+  it('liest Datum und Uhrzeit als Wiener Zeit, auch an beiden Tagen der Zeitumstellung', () => {
+    // Das Gerät läuft in Los Angeles oder Tokio (vite.config.ts); gemeint ist trotzdem Wien
+    const summer = new URLSearchParams(toApiQuery({ ...full, date: '2026-10-14' }));
+    expect(summer.get('from')).toBe('2026-10-14T07:00:00.000Z');
+    expect(summer.get('to')).toBe('2026-10-14T08:30:00.000Z');
+
+    const autumn = timeWindow({ ...emptyFilters, date: '2026-10-25', from: '01:00', to: '04:00' });
+    // Von 01:00 Sommerzeit bis 04:00 Winterzeit sind es vier Stunden
+    expect(autumn).toEqual({
+      kind: 'valid',
+      from: new Date('2026-10-24T23:00:00Z'),
+      to: new Date('2026-10-25T03:00:00Z'),
+    });
+
+    const spring = timeWindow({ ...emptyFilters, date: '2027-03-28', from: '09:00', to: '10:00' });
+    expect(spring).toEqual({
+      kind: 'valid',
+      from: new Date('2027-03-28T07:00:00Z'),
+      to: new Date('2027-03-28T08:00:00Z'),
+    });
+  });
+
+  it('nimmt ohne Datum den heutigen Tag in Wien, nicht den des Geräts', () => {
+    // 00:30 in Wien: in Los Angeles ist noch der Vortag; 23:30 in Wien: in Tokio schon der Folgetag
+    const span = (now: Date) => timeWindow({ ...emptyFilters, from: '09:00', to: '10:00' }, now);
+
+    expect(span(viennaTime(2026, 10, 14, 0, 30))).toMatchObject({
+      from: new Date('2026-10-14T07:00:00Z'),
+    });
+    expect(span(viennaTime(2026, 10, 14, 23, 30))).toMatchObject({
+      from: new Date('2026-10-14T07:00:00Z'),
     });
   });
 
@@ -95,5 +131,14 @@ describe('roomFilters', () => {
     expect(isFiltering({ ...emptyFilters, from: '09:00', to: '10:00' })).toBe(true);
     expect(isFiltering({ ...emptyFilters, accessible: true })).toBe(true);
     expect(isFiltering(full)).toBe(true);
+  });
+
+  it('führt mit dem Router-State der Raumkarte zur gefilterten Liste zurück, sonst zur ganzen', () => {
+    expect(roomsListPath({ roomsSearch: '?gebaeude=1&plaetze=8' })).toBe('/?gebaeude=1&plaetze=8');
+    // Ohne Filter, ohne State (Link geteilt) oder mit fremdem State: die Liste ohne Filter
+    expect(roomsListPath({ roomsSearch: '' })).toBe('/');
+    expect(roomsListPath(null)).toBe('/');
+    expect(roomsListPath({ roomsSearch: 'https://example.org' })).toBe('/');
+    expect(roomsListPath({ roomsSearch: 42 })).toBe('/');
   });
 });

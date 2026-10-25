@@ -1,16 +1,24 @@
+import { Signpost } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { PageTitle } from '@/components/PageTitle';
+import { Button } from '@/components/ui/Button';
+import { EmptyState } from '@/components/ui/EmptyState';
 
+/** Für Adressen, hinter denen keine Seite steht. */
 export function NotFoundPage() {
   return (
     <section aria-labelledby="notfound-heading">
-      <h1 id="notfound-heading" className="text-2xl font-bold">
-        Seite nicht gefunden
-      </h1>
-      <p className="mt-2">
-        <Link to="/" className="text-brand underline">
-          Zur Raumübersicht
-        </Link>
-      </p>
+      <PageTitle id="notfound-heading" title="Seite nicht gefunden" />
+      {/* Ohne Titel: die Überschrift sagt schon, was los ist (am Handy der Header) */}
+      <EmptyState
+        icon={<Signpost className="size-6" />}
+        description="Die Adresse gibt es nicht oder nicht mehr. Vielleicht hast du dich vertippt."
+        action={
+          <Button asChild variant="secondary">
+            <Link to="/">Zu den Räumen</Link>
+          </Button>
+        }
+      />
     </section>
   );
 }

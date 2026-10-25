@@ -1,47 +1,80 @@
+import type { Ref } from 'react';
 import type { Building, Tag } from '@/api/rooms';
+import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
+import { Notice } from '@/components/ui/Notice';
 import { SelectField } from '@/components/ui/SelectField';
 import { TextField } from '@/components/ui/TextField';
-import { oneHourLater, timeWindow, todayIso, type RoomFilters } from '@/rooms/roomFilters';
+import { isoDate } from '@/lib/zone';
+import { oneHourLater, timeWindow, type RoomFilters } from '@/rooms/roomFilters';
 
 /**
  * Filterfelder der Raumliste. Jede Änderung gilt sofort (kein „Anwenden“): die Seite schreibt sie
  * in die URL und lädt die Liste neu. Dieselbe Komponente steht am Desktop in der Seitenspalte und
- * am Handy im Sheet.
+ * am Handy im Sheet. `onChange` bekommt keinen fertigen Stand, sondern die Änderung als Funktion
+ * des aktuellen Stands: zwischen zwei schnellen Änderungen ist `filters` noch der alte Stand.
+ * `firstFieldRef` zeigt auf das erste Feld (Gebäude); dorthin setzt die Seite den Fokus, wenn
+ * „Filter zurücksetzen“ verschwindet.
  */
 export function RoomFilterForm({
   filters,
   onChange,
   buildings,
   tags,
+  firstFieldRef,
+  shownBuildingId,
+  onRetryMasterData,
 }: {
   filters: RoomFilters;
-  onChange: (next: RoomFilters) => void;
+  onChange: (update: (current: RoomFilters) => RoomFilters) => void;
   buildings: Building[];
   tags: Tag[];
+  firstFieldRef?: Ref<HTMLSelectElement>;
+  /**
+   * Gebäude oder Tags ließen sich nicht laden: Dann fehlten Gebäudeauswahl und Ausstattung still im
+   * Filter. Stattdessen ein Hinweis mit „Erneut laden“ (lädt beide neu).
+   */
+  onRetryMasterData?: () => void;
+  /**
+   * Die Belegung zeigt immer genau ein Gebäude: dann steht es hier, ohne „Alle Gebäude“. Sonst
+   * stünde im Filter „Alle Gebäude“, während darüber ein Gebäude gewählt ist.
+   */
+  shownBuildingId?: number;
 }) {
-  const window = timeWindow(filters);
+  const span = timeWindow(filters);
+  const windowError = span.kind === 'invalid' ? 'Das Ende muss nach dem Beginn liegen.' : undefined;
 
   function toggleTag(id: number, checked: boolean) {
-    const tagIds = checked
-      ? [...filters.tagIds, id].sort((a, b) => a - b)
-      : filters.tagIds.filter((tagId) => tagId !== id);
-    onChange({ ...filters, tagIds });
+    onChange((current) => ({
+      ...current,
+      tagIds: checked
+        ? [...new Set([...current.tagIds, id])].sort((a, b) => a - b)
+        : current.tagIds.filter((tagId) => tagId !== id),
+    }));
   }
 
   return (
     <form className="flex flex-col gap-5" onSubmit={(event) => event.preventDefault()}>
+      {onRetryMasterData && (
+        <div className="flex flex-col items-start gap-2">
+          <Notice variant="danger" role="alert">
+            Gebäude und Ausstattung konnten nicht geladen werden. Die übrigen Filter gehen.
+          </Notice>
+          <Button variant="secondary" size="sm" onClick={onRetryMasterData}>
+            Filter neu laden
+          </Button>
+        </div>
+      )}
       <SelectField
+        ref={firstFieldRef}
         label="Gebäude"
-        value={filters.buildingId ?? ''}
-        onChange={(event) =>
-          onChange({
-            ...filters,
-            buildingId: event.target.value ? Number(event.target.value) : null,
-          })
-        }
+        value={shownBuildingId ?? filters.buildingId ?? ''}
+        onChange={(event) => {
+          const buildingId = event.target.value ? Number(event.target.value) : null;
+          onChange((current) => ({ ...current, buildingId }));
+        }}
       >
-        <option value="">Alle Gebäude</option>
+        {shownBuildingId === undefined && <option value="">Alle Gebäude</option>}
         {buildings.map((building) => (
           <option key={building.id} value={building.id}>
             {building.name}
@@ -55,31 +88,53 @@ export function RoomFilterForm({
           label="Datum"
           type="date"
           value={filters.date}
-          min={todayIso()}
-          onChange={(event) => onChange({ ...filters, date: event.target.value })}
+          min={isoDate(new Date())}
+          onChange={(event) => {
+            const date = event.target.value;
+            onChange((current) => ({ ...current, date }));
+          }}
           hint={filters.date ? undefined : 'Ohne Datum gilt heute.'}
         />
-        <div className="grid grid-cols-2 gap-3">
+        {/* Von und Bis nebeneinander, solange beide ganz hineinpassen, sonst untereinander. Das
+            Format der Zeitfelder kommt von der Sprache des Browsers: In englischem Chrome
+            („10:00 AM“) passten zwei nicht in die 16 rem breite Filterspalte, „AM“/„PM“ war
+            abgeschnitten (Bug INT-74). `min-w-fit` hält jedes Feld so breit wie seinen
+            Inhalt. */}
+        <div className="flex flex-wrap gap-3">
           <TextField
+            className="flex-1 [&_input]:min-w-fit"
             label="Von"
             type="time"
             step={900}
             value={filters.from}
             onChange={(event) => {
               const from = event.target.value;
-              onChange({ ...filters, from, to: filters.to || (from ? oneHourLater(from) : '') });
+              onChange((current) => ({
+                ...current,
+                from,
+                to: current.to || (from ? oneHourLater(from) : ''),
+              }));
             }}
           />
           <TextField
+            className="flex-1 [&_input]:min-w-fit"
             label="Bis"
             type="time"
             step={900}
             value={filters.to}
-            onChange={(event) => onChange({ ...filters, to: event.target.value })}
-            error={window.kind === 'invalid' ? 'Das Ende muss nach dem Beginn liegen.' : undefined}
+            onChange={(event) => {
+              const to = event.target.value;
+              onChange((current) => ({ ...current, to }));
+            }}
+            error={windowError}
           />
         </div>
-        {window.kind === 'incomplete' && (
+        {/* Der Fehler am Feld ist keine Warnung; höflich vorgelesen wird er hier, sobald er
+            entsteht (jede Änderung gilt sofort, es gibt kein Absenden mit Fokus aufs Feld) */}
+        <p aria-live="polite" className="sr-only">
+          {windowError && `Bis: ${windowError} Die Zeit filtert deshalb nicht.`}
+        </p>
+        {span.kind === 'incomplete' && (
           <p className="text-sm text-ink-2">
             Wähle Beginn und Ende, dann zeigt die Liste nur Räume, die in dieser Zeit frei sind.
           </p>
@@ -94,7 +149,7 @@ export function RoomFilterForm({
         value={filters.minSeats ?? ''}
         onChange={(event) => {
           const value = Math.floor(Number(event.target.value));
-          onChange({ ...filters, minSeats: value >= 1 ? value : null });
+          onChange((current) => ({ ...current, minSeats: value >= 1 ? value : null }));
         }}
       />
 
@@ -118,7 +173,10 @@ export function RoomFilterForm({
       <Checkbox
         label="Nur barrierefreie Räume"
         checked={filters.accessible}
-        onChange={(event) => onChange({ ...filters, accessible: event.target.checked })}
+        onChange={(event) => {
+          const accessible = event.target.checked;
+          onChange((current) => ({ ...current, accessible }));
+        }}
       />
     </form>
   );
