@@ -132,6 +132,7 @@ Raum, WCAG-konform.
 | `booking.max-parallel-per-user` | 2 | gleichzeitig laufende aktive Buchungen pro Konto (pro Zeitpunkt, nicht insgesamt) |
 | `booking.max-duration-minutes` | 240 | maximale Buchungsdauer |
 | `booking.max-advance-days` | 30 | maximaler Vorlauf |
+| `booking.series-max-weeks` | 16 | maximale Länge einer Serienbuchung ab dem ersten Termin (INT-93) |
 | `booking.min-lead-minutes-remote` | 60 | Mindestvorlauf, wenn Gerät nicht im MCI-Netz (simuliert) |
 | `booking.release-job-interval-seconds` | 30 | Intervall des Freigabe-Jobs |
 | `devices.simulation.enabled` | true | Geräte-Adapter läuft als Simulation |
@@ -354,9 +355,13 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   Zutritt im echten Betrieb funktionieren soll, muss das Team erst noch klären; bis dahin steht der
   Zutritt nur in `GET /bookings/me`. Noch offen, Favorit von Julian: ein PIN-Code für einen
   Schlüsselsafe vor dem jeweiligen Raum (siehe „Offene Fragen“).
-- **Serienbuchungen nicht im MVP.** Hauptquelle für Ghost-Meetings; nur mit automatischer
-  Serienstornierung sinnvoll (Could).
-
+- **Serienbuchungen im Must-Umfang (25.10.2026, Maksym; ersetzt „Serienbuchungen nicht im MVP“).**
+  Andrea hat beim Zwischenstand Serienbuchungen für Lehrende genannt. Regeln: anlegen dürfen User und
+  Admin, keine Students; Rhythmus wöchentlich oder 14-tägig, höchstens `series-max-weeks` (16) Wochen,
+  darf damit über `max-advance-days` hinausgehen; alle anderen Regeln gelten je Termin. Bei Konflikten
+  werden die freien Termine gebucht und die übrigen in einer Vorschau mit Grund angezeigt. Ghost-Schutz:
+  nach 2 verpassten Check-ins in Folge storniert der Freigabe-Job die restlichen Termine. Jeder Termin
+  bleibt eine normale Buchung (`booking.series_id`), Doppelbuchungsschutz unverändert (INT-93, INT-94).
 - **Keine Pflicht-Review mehr auf `main` (25.10.2026, Josef und Maksym).** Der Branch-Schutz bleibt
   (kein direkter Push, alles über Pull Requests), verlangt aber 0 Zustimmungen. Wer fertig ist, mergt
   seinen PR selbst, sobald Build und Tests lokal grün sind. Grund: Die Reviews blockierten seit 14.10.
@@ -377,12 +382,12 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
 **Must (bis 04.12.):** Login und Rollen; Admin-Verwaltung Gebäude/Stockwerke/Räume/Tags inkl.
 Zugangsart und Student-Flag; Raumsuche mit Filter; Timeline pro Raum; Buchung mit Konfliktprüfung
 und Alternativen; Spontanbuchung; Stornieren; Check-in (Button + Türsystem-Simulator), Countdown,
-vorzeitiges Auschecken; Auto-Freigabe; Web-Push-Erinnerungen; Zutrittsinfo je Zugangsart;
+vorzeitiges Auschecken; Serienbuchungen mit Auto-Storno; Auto-Freigabe; Web-Push-Erinnerungen; Zutrittsinfo je Zugangsart;
 Geräte-Simulation mit Ereignislog und Lüftungs-Übersteuerung; Statistik; Gehzeit; PWA; WCAG.
 
 **Should:** SSE statt Polling; ICS-Export; Kiosk-Seite; CSV-Export der Statistik.
 
-**Could:** Stockwerksplan; Serienbuchungen mit Serienstornierung; Grundriss-Upload.
+**Could:** Stockwerksplan; Grundriss-Upload.
 
 **Ausblick (nur Bericht):** MCI-SSO (Entra ID), echte Tür-/Geräteanbindung (Nuki, Salto, KNX),
 IP-basierte Netzwerk-Erkennung, Outlook-/Google-Kalender-Sync.
