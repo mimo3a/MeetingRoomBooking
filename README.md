@@ -9,7 +9,7 @@ Scope, Entscheidungen und Technik stehen in [CLAUDE.md](CLAUDE.md).
 |---|---|
 | `backend/` | Spring Boot (Java 21, Maven), REST-API unter `/api/v1` |
 | `frontend/` | React + TypeScript + Vite, PWA |
-| `docs/` | Analyse, ADRs (`docs/adr/`), Bericht und Manual; WCAG-Prüfprotokoll (`docs/wcag-pruefung.md`), Checkliste für Screenreader und Demo „Bedienung ohne Maus“ |
+| `docs/` | Analyse, ADRs (`docs/adr/`), Bericht und [Benutzer-Manual](docs/manual/README.md) (`docs/manual/`); WCAG-Prüfprotokoll (`docs/wcag-pruefung.md`), Checkliste für Screenreader und Demo „Bedienung ohne Maus“ |
 | `.github/workflows/` | Spiegel Gitea → GitHub (für die Linear-Anbindung), E2E-Tests gegen Docker Compose (von Hand, vorerst auch bei Push auf Branches von INT-45) |
 | `.env.example` | alle Umgebungsvariablen mit Erklärung |
 | `CLAUDE.md` | Projektkontext, einzige Quelle der Wahrheit |
@@ -89,6 +89,26 @@ und den Tag. Die Seite braucht **keine Anmeldung** und zeigt keine Personendaten
 Login, Health und API-Doku. Admins finden den Link unten auf der Raumseite („Türanzeige öffnen“).
 Einrichtung eines Tablets im Kiosk-Modus (Android, iPad), Datenschutz und Netz:
 [docs/manual/tuerranzeige.md](docs/manual/tuerranzeige.md).
+
+## Benutzer-Manual
+
+Das Manual für Nutzerinnen und Nutzer, Studierende und Admins steht in
+[docs/manual/README.md](docs/manual/README.md), mit Kapiteln je Zielgruppe, der Türanzeige und
+einer technischen Kurzspezifikation (Systemvoraussetzungen, Browser, Ports). Was es vor dem
+Feature-Freeze noch nicht gibt (Buchen, Einchecken, Stornieren, Push, Statistik,
+Türsystem-Simulator), steht dort als Platzhalter mit dem geplanten Ablauf.
+
+```bash
+cd frontend
+npm run manual:screenshots   # Bilder nach docs/manual/bilder/ (Playwright, gegen E2E_BASE_URL)
+npm run manual:pdf           # docs/manual/MCI-Raumbuchung-Manual.pdf, höchstens 20 Seiten
+```
+
+Die Bilder entstehen mit angehaltener Uhr (nächster Werktag, 09:50 Wiener Zeit) bei 1280 × 800
+(Desktop) und 390 × 844 (Handy); vorher die Demo-Daten frisch anlegen (`docker compose down -v`).
+Das Skript `e2e/manual/screenshots.spec.ts` hat eine eigene Konfiguration
+(`playwright.manual.config.ts`) und läuft nicht mit `npm run e2e`. Einzelheiten und die Liste der
+Platzhalter: Abschnitt „Für das Team“ in [docs/manual/README.md](docs/manual/README.md).
 
 ## Lokale Entwicklung
 
