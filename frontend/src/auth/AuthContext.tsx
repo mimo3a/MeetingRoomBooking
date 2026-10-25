@@ -1,72 +1,123 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { apiFetch, setUnauthorizedHandler } from '@/api/client';
+import { ApiError, apiFetch, setUnauthorizedHandler } from '@/api/client';
 import { tokenStore } from '@/auth/tokenStore';
 import type { LoginResponse, User } from '@/auth/types';
 import { AuthContext, type AuthContextValue } from '@/auth/useAuth';
+import { clearNetworkChoice } from '@/booking/network';
+
+type SessionEnd = NonNullable<AuthContextValue['sessionEnd']>;
 
 type AuthState =
   | { status: 'loading'; user: null }
-  | { status: 'anonymous'; user: null }
+  | { status: 'error'; user: null }
+  | { status: 'anonymous'; user: null; sessionEnd: SessionEnd | null }
   | { status: 'authenticated'; user: User };
+
+/** So lange darf `/me` beim Start brauchen. Danach gilt der Server als nicht erreichbar (`error`). */
+const ME_TIMEOUT_MS = 10_000;
+
+/** Ein 2xx allein reicht nicht: ein fremder Proxy oder ein Captive Portal antwortet auch mit 200. */
+function isUser(value: unknown): value is User {
+  return typeof value === 'object' && value !== null && typeof (value as User).role === 'string';
+}
 
 /**
  * Anmeldung für die ganze App. Beim Start wird ein vorhandenes Token über `/me` geprüft;
- * erst danach ist klar, ob jemand angemeldet ist (`status: 'loading'` bis dahin).
+ * erst danach ist klar, ob jemand angemeldet ist (`status: 'loading'` bis dahin). Nur ein 401
+ * verwirft das Token; antwortet der Server nicht oder nicht rechtzeitig, bleibt es erhalten
+ * (`status: 'error'`, `retry()`).
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [state, setState] = useState<AuthState>(() =>
-    tokenStore.get() ? { status: 'loading', user: null } : { status: 'anonymous', user: null },
+    tokenStore.get()
+      ? { status: 'loading', user: null }
+      : { status: 'anonymous', user: null, sessionEnd: null },
   );
 
-  const logout = useCallback(() => {
-    tokenStore.clear();
-    queryClient.clear();
-    setState({ status: 'anonymous', user: null });
-  }, [queryClient]);
+  const endSession = useCallback(
+    (sessionEnd: SessionEnd) => {
+      tokenStore.clear();
+      queryClient.clear();
+      // Der Standort aus dem Buchungsdialog gehört zur Person, die sich abmeldet (INT-27)
+      if (sessionEnd === 'logout') clearNetworkChoice();
+      setState({ status: 'anonymous', user: null, sessionEnd });
+    },
+    [queryClient],
+  );
+
+  const logout = useCallback(() => endSession('logout'), [endSession]);
 
   useEffect(() => {
-    setUnauthorizedHandler(logout);
+    setUnauthorizedHandler(() => endSession('expired'));
     return () => setUnauthorizedHandler(null);
-  }, [logout]);
+  }, [endSession]);
 
+  // Prüfung beim Start und nach retry(): läuft genau dann, wenn der Status auf 'loading' wechselt.
+  const checking = state.status === 'loading';
   useEffect(() => {
-    if (state.status !== 'loading') return;
+    if (!checking) return;
+    const startedWith = tokenStore.get();
     let cancelled = false;
-    apiFetch<User>('/me')
-      .then((user) => {
-        if (!cancelled) setState({ status: 'authenticated', user });
-      })
-      .catch(() => {
-        if (!cancelled) logout();
-      });
+    // Das Ergebnis gilt nur, solange dasselbe Token gespeichert ist (kein Login dazwischen).
+    const stillCurrent = () => !cancelled && tokenStore.get() === startedWith;
+    // Eine hängende Verbindung endet wie ein Netzfehler, statt beim Spinner zu bleiben. Browser
+    // ohne AbortSignal.timeout warten wie bisher.
+    apiFetch<unknown>('/me', { signal: AbortSignal.timeout?.(ME_TIMEOUT_MS) }).then(
+      (user) => {
+        if (!stillCurrent()) return;
+        setState(
+          isUser(user) ? { status: 'authenticated', user } : { status: 'error', user: null },
+        );
+      },
+      (error: unknown) => {
+        // Bei einem 401 hat der Handler aus client.ts die Sitzung meist schon beendet.
+        if (!stillCurrent()) return;
+        if (error instanceof ApiError && error.status === 401) endSession('expired');
+        else setState({ status: 'error', user: null });
+      },
+    );
     return () => {
       cancelled = true;
     };
-    // nur beim Start prüfen
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checking, endSession]);
+
+  const retry = useCallback(() => {
+    setState((current) =>
+      current.status === 'error' ? { status: 'loading', user: null } : current,
+    );
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
-    const response = await apiFetch<LoginResponse>('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ email, password }),
-    });
-    tokenStore.set(response.accessToken);
-    setState({ status: 'authenticated', user: response.user });
-    return response.user;
+    // Ohne Token senden: ein 401 heißt hier „falsche Zugangsdaten“, nicht „Sitzung abgelaufen“.
+    const response = await apiFetch<Partial<LoginResponse> | undefined>(
+      '/auth/login',
+      { method: 'POST', body: JSON.stringify({ email, password }) },
+      { auth: false },
+    );
+    const accessToken = response?.accessToken;
+    const user = response?.user;
+    if (typeof accessToken !== 'string' || !accessToken || !isUser(user)) {
+      // Wie ein 502: es kam eine Antwort, aber keine brauchbare.
+      throw new ApiError(502, response);
+    }
+    tokenStore.set(accessToken);
+    setState({ status: 'authenticated', user });
+    return user;
   }, []);
 
   const value = useMemo<AuthContextValue>(
     () => ({
       status: state.status,
       user: state.user,
+      sessionEnd: state.status === 'anonymous' ? state.sessionEnd : null,
       login,
       logout,
+      retry,
       hasRole: (...roles) => state.user !== null && roles.includes(state.user.role),
     }),
-    [state, login, logout],
+    [state, login, logout, retry],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

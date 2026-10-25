@@ -2,6 +2,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { ReactNode } from 'react';
 import { Scrim } from '@/components/ui/Scrim';
+import { useFocusReturn } from '@/components/ui/useFocusReturn';
 import { cn } from '@/lib/cn';
 
 export interface DialogProps {
@@ -13,6 +14,12 @@ export interface DialogProps {
   /** Aktionen; die bestätigende Aktion steht rechts bzw. am Handy oben. */
   actions: ReactNode;
   className?: string;
+  /**
+   * Fokus nach dem Schließen (Radix `onCloseAutoFocus`). Der Dialog wird ohne Radix-Auslöser
+   * geöffnet; ohne diesen Handler landet der Fokus danach auf `body`. Der Handler ruft
+   * `event.preventDefault()` und fokussiert selbst.
+   */
+  onCloseAutoFocus?: (event: Event) => void;
 }
 
 /**
@@ -29,9 +36,14 @@ export function Dialog({
   children,
   actions,
   className,
+  onCloseAutoFocus,
 }: DialogProps) {
   const reduceMotion = useReducedMotion() ?? false;
   const hidden = reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 };
+  // Am Ende des Ausblendens, oder sofort, wenn währenddessen Tab gedrückt wird (Bug INT-75)
+  const { contentRef, onCloseAutoFocus: returnFocusOnClose } = useFocusReturn(open, (event) =>
+    onCloseAutoFocus?.(event),
+  );
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
@@ -40,11 +52,25 @@ export function Dialog({
           <DialogPrimitive.Portal forceMount>
             <Scrim />
             <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
-              <DialogPrimitive.Content asChild forceMount>
+              <DialogPrimitive.Content
+                ref={contentRef}
+                asChild
+                forceMount
+                onCloseAutoFocus={returnFocusOnClose}
+                // Ohne Beschreibung kein `aria-describedby`; den Titel als versteckte Beschreibung
+                // zu wiederholen, ließ Screenreader ihn zweimal sagen (Bug INT-73)
+                {...(description ? {} : { 'aria-describedby': undefined })}
+              >
                 <motion.div
                   role="alertdialog"
                   className={cn(
-                    'pointer-events-auto w-full max-w-sm rounded-sheet bg-surface p-5 text-ink shadow-float outline-none',
+                    // Höher als der Bildschirm (Zoom, Querformat): der Dialog scrollt in sich.
+                    // Lange Namen ohne Leerzeichen („Stockwerk „…“ löschen?“) brechen um, statt
+                    // seitlich abgeschnitten zu werden (`wrap-anywhere` erbt jeder Text darin).
+                    'pointer-events-auto max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto overscroll-contain rounded-sheet bg-surface p-5 text-ink shadow-float outline-none wrap-anywhere',
+                    // Im Kontrastmodus ohne Schatten: der Rahmen trennt den Dialog vom Sheet oder
+                    // der Seite darunter (Bug INT-71)
+                    'forced-colors:border',
                     className,
                   )}
                   initial={hidden}
@@ -55,11 +81,11 @@ export function Dialog({
                   <DialogPrimitive.Title className="text-xl font-semibold">
                     {title}
                   </DialogPrimitive.Title>
-                  <DialogPrimitive.Description
-                    className={cn('mt-1.5 text-ink-2', !description && 'sr-only')}
-                  >
-                    {description ?? title}
-                  </DialogPrimitive.Description>
+                  {description && (
+                    <DialogPrimitive.Description className="mt-1.5 text-ink-2">
+                      {description}
+                    </DialogPrimitive.Description>
+                  )}
                   {children && <div className="mt-4">{children}</div>}
                   <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                     {actions}

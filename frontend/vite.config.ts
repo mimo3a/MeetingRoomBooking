@@ -1,9 +1,9 @@
-/// <reference types="vitest/config" />
 import path from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { configDefaults } from 'vitest/config';
 
 // Backend-Adresse für den Entwicklungs-Proxy (in Docker Compose: http://backend:8080)
 const backendUrl = process.env.VITE_BACKEND_URL ?? 'http://localhost:8080';
@@ -22,8 +22,8 @@ export default defineConfig({
         lang: 'de',
         start_url: '/',
         display: 'standalone',
-        background_color: '#f3f4f7',
-        theme_color: '#f3f4f7',
+        background_color: '#ffffff',
+        theme_color: '#ffffff',
         icons: [
           { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
@@ -37,13 +37,29 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // API-Antworten nie aus dem Cache: Raumstatus muss aktuell sein
+        // Neben dem Standard (js, css, html) die lateinische Schriftdatei: ohne sie fiele die
+        // installierte App offline auf die Systemschrift zurück, und die kennt keine schmale Breite
+        globPatterns: ['**/*.{js,css,html}', 'assets/noto-sans-latin-wdth-normal-*.woff2'],
+        // Navigationen nach /api nicht mit index.html beantworten. API-Antworten cached der
+        // Service Worker nicht, weil es kein runtimeCaching gibt; das muss so bleiben (der
+        // Raumstatus muss aktuell sein)
         navigateFallbackDenylist: [/^\/api\//],
       },
     }),
   ],
   resolve: {
     alias: { '@': path.resolve(__dirname, 'src') },
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        // Bibliotheken in ein eigenes Paket: Sie ändern sich selten und bleiben nach einem Update
+        // der App im Cache des Browsers; geladen wird nur der neue App-Code
+        manualChunks(id) {
+          if (id.includes('node_modules')) return 'vendor';
+        },
+      },
+    },
   },
   server: {
     port: 5173,
@@ -56,6 +72,20 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // e2e/ gehört Playwright (npm run e2e), nicht Vitest
+    exclude: [...configDefaults.exclude, 'e2e/**'],
     css: false,
+    // Lange Abläufe mit userEvent (Raum anlegen: zwölf Felder) brauchen allein rund 2 s; seit jede
+    // Datei in zwei Zonen läuft, kamen sie unter voller Last manchmal über die 5 s des Standards
+    testTimeout: 15_000,
+    // Die App rechnet fest in Wiener Zeit (src/lib/zone.ts), egal in welcher Zone das Gerät läuft.
+    // Damit die Tests das beweisen, läuft jede Testdatei zweimal mit einem Gerät außerhalb Wiens:
+    // hinter Wien mit anderen Umstellungstagen (Los Angeles) und vor Wien ohne Sommerzeit (Tokio).
+    // In Wien selbst fiele Rechnen in Ortszeit des Geräts nicht auf. zone.test.ts prüft, dass die
+    // Zone im Test wirklich gilt.
+    projects: [
+      { name: 'Gerät in Los Angeles', zone: 'America/Los_Angeles' },
+      { name: 'Gerät in Tokio', zone: 'Asia/Tokyo' },
+    ].map(({ name, zone }) => ({ extends: true, test: { name, env: { TZ: zone } } })),
   },
 });

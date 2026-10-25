@@ -55,6 +55,19 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
             @Param("now") Instant now);
 
     /**
+     * Check-in-Frist der Reservierung, die gerade läuft und deren Frist noch nicht abgelaufen ist (Türanzeige).
+     * Höchstens ein Eintrag, weil sich aktive Buchungen eines Raums nicht überschneiden ({@code ex_booking_no_overlap}).
+     */
+    @Query("""
+            select b.checkinDeadline from Booking b
+            where b.room.id = :roomId and b.status = :reserved
+              and b.start <= :now and b.end > :now and b.checkinDeadline > :now
+            order by b.start
+            """)
+    List<Instant> findRunningCheckinDeadlines(@Param("roomId") Long roomId,
+            @Param("reserved") BookingStatus reserved, @Param("now") Instant now);
+
+    /**
      * Aktive Buchungen einer Person, die sich mit dem Zeitraum überschneiden (für das parallele Limit):
      * CHECKED_IN sowie RESERVED, solange die Check-in-Frist läuft (abgelaufene Reservierungen gelten wie in der
      * Statusberechnung als frei). Angrenzende Buchungen überschneiden sich nicht.

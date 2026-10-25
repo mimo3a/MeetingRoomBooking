@@ -302,7 +302,11 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   (Ausblick, Bericht): Vergleich der Anfrage-IP mit vom Admin hinterlegten IP-Bereichen pro
   Gebäude. Grenzen: eduroam heißt überall gleich und ist für Web-Apps nicht auslesbar; mobile
   Daten zählen als "außerhalb", VPN als "innerhalb". Wird beim Termin Mitte Oktober
-  angesprochen.
+  angesprochen. Klarstellung (21.10.2026, Julian, ADR-006): Der Standort kommt über das
+  MCI-Intranet, sonst greift der längere Vorlauf. Die App nimmt daher nie an, dass jemand vor Ort
+  ist: In der Simulation gilt ohne Wahl „nicht im MCI-Netz“ (kein `networkBuildingId`), „im Netz von
+  Gebäude X“ ist eine ausdrücklich als Simulation gekennzeichnete Wahl (INT-29). Im echten Betrieb
+  bestimmt das Backend das Netz aus der Anfrage (IP-Bereiche), nie aus einem Wert vom Client.
 - **Check-in-Fenster 5 Minuten, als Parameter.** Vorgabe des Auftraggebers; Marktstandard
   sind 10–15 Minuten. Konfigurierbar, mit Erinnerung vor Beginn und vor Ablauf.
 - **Spring Data JPA mit Hibernate** (statt Spring Data JDBC wie im Bugtracker), mit den
@@ -336,14 +340,37 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   CHECKED_IN bis zum Ende der Buchung (Status CANCELLED); vorzeitiges Auschecken setzt COMPLETED und
   `end_ts` = jetzt. Die Admin-Liste `GET /api/v1/admin/bookings` filtert `room` und `user` per ID und ist
   chronologisch nach Beginn aufsteigend sortiert.
+- **Standort nur über das MCI-Netz (INT-27, INT-29, 21.10.2026, Julian).** Ob jemand vor Ort ist,
+  erkennt das MCI-Intranet; wer nicht im MCI-Netz ist, bucht mit dem längeren Vorlauf
+  `min-lead-minutes-remote`. Die App nimmt deshalb nie an, dass jemand vor Ort ist: Ohne Angabe gilt
+  „nicht im MCI-Netz“ (kein `networkBuildingId`). Im Prototyp bleibt das Netz simuliert (Netzwerk-Regel
+  oben); „im Netz von Gebäude X“ ist eine ausdrückliche, als Simulation gekennzeichnete Wahl. Im
+  echten Betrieb (Ausblick, nicht umgesetzt) leitet das Backend das Netz aus der Anfrage ab
+  (IP-Bereiche des MCI-Intranets), statt einem Wert des Clients zu trauen.
+- **Admins dürfen Buchungen stornieren, auch fremde eingecheckte (INT-26, INT-28, 21.10.2026,
+  Julian).** Bestätigt die Umsetzung aus INT-26. Zum Auschecken fremder Buchungen sagt die
+  Entscheidung nichts: INT-26 erlaubt es Admins nicht, ob das so bleibt, ist offen.
+- **`POST /bookings` liefert bewusst keinen Zutritt (INT-24, INT-35, 21.10.2026, Julian).** Wie der
+  Zutritt im echten Betrieb funktionieren soll, muss das Team erst noch klären; bis dahin steht der
+  Zutritt nur in `GET /bookings/me`. Noch offen, Favorit von Julian: ein PIN-Code für einen
+  Schlüsselsafe vor dem jeweiligen Raum (siehe „Offene Fragen“).
 - **Serienbuchungen nicht im MVP.** Hauptquelle für Ghost-Meetings; nur mit automatischer
   Serienstornierung sinnvoll (Could).
+
+- **Keine Pflicht-Review mehr auf `main` (25.10.2026, Josef und Maksym).** Der Branch-Schutz bleibt
+  (kein direkter Push, alles über Pull Requests), verlangt aber 0 Zustimmungen. Wer fertig ist, mergt
+  seinen PR selbst, sobald Build und Tests lokal grün sind. Grund: Die Reviews blockierten seit 14.10.
+  alle Merges, die Branches stapelten sich (rund 40.000 Zeilen ungemergt). Review bleibt erwünscht,
+  ist aber freiwillig.
 
 ## Offene Fragen
 
 - Beim Auftraggeber (Termin Mitte Oktober): Netzwerk-Regel in der simulierten Form
   akzeptabel? 5-Minuten-Fenster fix oder 10 Minuten erlaubt?
 - Im Team: Länge des Boxcodes (KEYBOX). Vorläufig genau 4 Ziffern (INT-15, Patrick, 10.10.2026).
+- Im Team: Zutritt im echten Betrieb. `POST /bookings` liefert bewusst noch keine Zutrittsinfo;
+  Julians Favorit (21.10.2026): PIN für einen Schlüsselsafe vor jedem Raum, offen ob pro Raum oder
+  pro Buchung. Kein Teamentscheid (ADR-016, INT-35).
 
 ## Funktionsumfang nach Priorität
 
@@ -381,7 +408,8 @@ Wochensprints, jeder Schritt eigenständig testbar, als eigener Merge Request.
 
 - Bei architektonischen Entscheidungen (z. B. wie Zutritt/Geräte real angebunden würden)
   vorher Rückfrage im Team; Entscheidung hier eintragen.
-- Jede Story als eigener Branch und Merge Request, Review durch eine zweite Person.
+- Jede Story als eigener Branch und Merge Request; Review durch eine zweite Person freiwillig
+  (siehe Entscheidung vom 25.10.2026).
 - `main` ist immer lauffähig (`docker compose up` startet alles).
 - Keine Secrets im Repo; `.env.example` pflegen.
 - `TASKS.md` und `SESSIONS.md` werden in jeder Sitzung gepflegt (siehe „Pflicht für jede

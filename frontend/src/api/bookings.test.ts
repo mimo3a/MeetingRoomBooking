@@ -1,0 +1,297 @@
+import { QueryClient } from '@tanstack/react-query';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fieldError } from '@/api/admin';
+import {
+  BookingOutcomeUnknown,
+  bookingConflictCode,
+  bookingKeys,
+  bookRoom,
+  cancelBooking,
+  checkoutBooking,
+  createBooking,
+  fetchAdminBookings,
+  fetchMyBookings,
+  refreshAfterBookingChange,
+} from '@/api/bookings';
+import { ApiError } from '@/api/client';
+import { tokenStore } from '@/auth/tokenStore';
+import { viennaTime } from '@/lib/zone';
+import {
+  createFakeBookingApi,
+  installFakeApi,
+  json,
+  networkError,
+  users,
+  type FakeBookingApi,
+} from '@/test/fakeApi';
+
+/** Montag, 26. Oktober 2026 (nach der Zeitumstellung), 08:00 in Wien. */
+const NOW = viennaTime(2026, 10, 26, 8, 0);
+const at = (hour: number, minute = 0, day = 26) => viennaTime(2026, 10, day, hour, minute);
+
+let store: FakeBookingApi;
+let fetchMock: ReturnType<typeof installFakeApi>;
+
+function signIn(role: keyof typeof users) {
+  tokenStore.set(`token-${users[role].id}`);
+}
+
+/** Methode, Pfad mit Abfrage und Body des letzten Aufrufs. */
+function lastCall() {
+  const [input, init] = fetchMock.mock.calls.at(-1)!;
+  const url = new URL(String(input), 'http://localhost');
+  return {
+    method: init?.method ?? 'GET',
+    path: `${url.pathname}${url.search}`,
+    body: init?.body ? (JSON.parse(String(init.body)) as unknown) : undefined,
+  };
+}
+
+async function failure(promise: Promise<unknown>): Promise<ApiError> {
+  const error = await promise.then(
+    () => undefined,
+    (reason: unknown) => reason,
+  );
+  expect(error).toBeInstanceOf(ApiError);
+  return error as ApiError;
+}
+
+describe('Buchungs-Client (api/bookings)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+    store = createFakeBookingApi();
+    fetchMock = installFakeApi({ bookings: store.handle });
+    signIn('USER');
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    tokenStore.clear();
+  });
+
+  it('bucht mit UTC-Zeiten, liefert die Buchung und zeigt sie danach unter „Meine Buchungen“', async () => {
+    const booking = await createBooking({ roomId: 11, start: at(10), end: at(11) });
+
+    expect(lastCall()).toEqual({
+      method: 'POST',
+      path: '/api/v1/bookings',
+      body: {
+        roomId: 11,
+        start: '2026-10-26T09:00:00.000Z',
+        end: '2026-10-26T10:00:00.000Z',
+        networkBuildingId: null,
+      },
+    });
+    expect(booking).toMatchObject({
+      roomId: 11,
+      roomName: 'I-1.04 Meeting',
+      status: 'RESERVED',
+      start: '2026-10-26T09:00:00.000Z',
+      // Check-in-Frist: fünf Minuten nach Beginn
+      checkinDeadline: '2026-10-26T09:05:00.000Z',
+    });
+    expect(store.bookings.map((entry) => entry.id)).toContain(booking.id);
+    expect((await fetchMyBookings()).map((entry) => entry.id)).toContain(booking.id);
+  });
+
+  it('meldet Regelverstöße als 400 am Feld: ohne Netz 60 Minuten Vorlauf, im Gebäude die Gehzeit', async () => {
+    const tooSoon = await failure(createBooking({ roomId: 11, start: at(8, 45), end: at(9, 45) }));
+    expect(tooSoon.status).toBe(400);
+    expect(fieldError(tooSoon, 'start')).toBe(
+      'Außerhalb des Gebäudenetzes frühestens 60 Minuten im Voraus buchbar.',
+    );
+
+    const offGrid = await failure(createBooking({ roomId: 11, start: at(10, 5), end: at(11) }));
+    expect(fieldError(offGrid, 'start')).toBe('Beginn muss auf einer vollen Viertelstunde liegen.');
+    const tooLong = await failure(createBooking({ roomId: 11, start: at(10), end: at(14, 15) }));
+    expect(fieldError(tooLong, 'end')).toBe('Eine Buchung dauert höchstens 240 Minuten.');
+
+    // Im Netz des Gebäudes (MCI I) reicht die Gehzeit von vier Minuten
+    const nearby = await createBooking({
+      roomId: 11,
+      start: at(8, 15),
+      end: at(8, 45),
+      networkBuildingId: 1,
+    });
+    expect(lastCall().body).toMatchObject({ networkBuildingId: 1 });
+    expect(nearby.status).toBe('RESERVED');
+  });
+
+  it('liest den Konfliktcode einer 409: Raum belegt, Limit gleichzeitiger Buchungen erreicht', async () => {
+    // I-2.01 ist von 09:00 bis 12:00 belegt (Timeline des Ersatzes)
+    const taken = await failure(createBooking({ roomId: 12, start: at(9), end: at(10) }));
+    expect(taken.status).toBe(409);
+    expect(bookingConflictCode(taken)).toBe('ROOM_TAKEN');
+
+    await createBooking({ roomId: 11, start: at(12), end: at(13) });
+    await createBooking({ roomId: 41, start: at(12), end: at(13) });
+    const third = await failure(createBooking({ roomId: 12, start: at(12), end: at(13) }));
+    expect(bookingConflictCode(third)).toBe('LIMIT_REACHED');
+
+    expect(bookingConflictCode(new ApiError(409, { title: 'Konflikt' }))).toBeUndefined();
+    expect(bookingConflictCode(new ApiError(400, { code: 'ROOM_TAKEN' }))).toBeUndefined();
+    expect(bookingConflictCode(new Error('offline'))).toBeUndefined();
+  });
+
+  it('bookRoom: findet die Buchung, wenn die Antwort verloren ging oder ein zweiter Versuch 409 bekommt', async () => {
+    // Angelegt, aber die Antwort kommt nicht an
+    fetchMock = installFakeApi({
+      bookings: async (request) => {
+        if (request.init?.method !== 'POST') return store.handle(request);
+        await store.handle(request);
+        return networkError();
+      },
+    });
+    const lost = await bookRoom({ roomId: 11, start: at(10), end: at(11), networkBuildingId: 1 });
+    expect(lost).toMatchObject({ roomId: 11, roomName: 'I-1.04 Meeting', status: 'RESERVED' });
+    expect(lost.id).toBe(store.bookings.at(-1)?.id);
+    expect(lastCall()).toMatchObject({
+      method: 'GET',
+      path: expect.stringMatching(/^\/api\/v1\/bookings\/me\?/),
+    });
+
+    // Zweiter Versuch: 409, aber genau diese Buchung ist die eigene
+    fetchMock = installFakeApi({ bookings: store.handle });
+    const again = await bookRoom({ roomId: 11, start: at(10), end: at(11), networkBuildingId: 1 });
+    expect(again.id).toBe(lost.id);
+
+    // 409 durch eine fremde Buchung bleibt ein Konflikt; ebenso eine eigene mit anderer Zeit
+    const foreign = await failure(bookRoom({ roomId: 12, start: at(9), end: at(10) }));
+    expect(bookingConflictCode(foreign)).toBe('ROOM_TAKEN');
+    const shifted = await failure(
+      bookRoom({ roomId: 11, start: at(10, 30), end: at(11, 30), networkBuildingId: 1 }),
+    );
+    expect(bookingConflictCode(shifted)).toBe('ROOM_TAKEN');
+
+    // Läuft noch eine zweite eigene Buchung zur selben Zeit, prüft der Server das Limit zuerst:
+    // 409 LIMIT_REACHED, und doch steht genau diese Buchung schon
+    const first = await createBooking({ roomId: 11, start: at(12), end: at(13) });
+    await createBooking({ roomId: 41, start: at(12), end: at(13) });
+    const limited = await bookRoom({ roomId: 11, start: at(12), end: at(13) });
+    expect(limited.id).toBe(first.id);
+    const third = await failure(bookRoom({ roomId: 12, start: at(12), end: at(13) }));
+    expect(bookingConflictCode(third)).toBe('LIMIT_REACHED');
+  });
+
+  it('bookRoom: Regelfehler ohne Nachsehen; ohne jede Antwort ist der Ausgang offen', async () => {
+    const tooSoon = await failure(bookRoom({ roomId: 11, start: at(8, 45), end: at(9, 45) }));
+    expect(tooSoon.status).toBe(400);
+    expect(lastCall().method).toBe('POST');
+
+    fetchMock = installFakeApi({ bookings: () => networkError() });
+    const unknown = await bookRoom({ roomId: 11, start: at(10), end: at(11) }).catch(
+      (error: unknown) => error,
+    );
+    expect(unknown).toBeInstanceOf(BookingOutcomeUnknown);
+    expect((unknown as BookingOutcomeUnknown).original).toBeInstanceOf(TypeError);
+
+    // 500 und das Nachsehen findet nichts: der Fehler des Servers bleibt
+    fetchMock = installFakeApi({
+      bookings: (request) =>
+        request.init?.method === 'POST' ? json(500, {}) : store.handle(request),
+    });
+    expect((await failure(bookRoom({ roomId: 11, start: at(10), end: at(11) }))).status).toBe(500);
+  });
+
+  it('lädt eigene Buchungen im Zeitraum, chronologisch, mit Zutritt je Zugangsart', async () => {
+    const today = await fetchMyBookings({ from: at(0), to: at(0, 0, 27) });
+    expect(lastCall().path).toBe(
+      '/api/v1/bookings/me?from=2026-10-25T23%3A00%3A00.000Z&to=2026-10-26T23%3A00%3A00.000Z',
+    );
+    // Die eingecheckte von 07:45 und die von 13:00; die von morgen fehlt
+    expect(today.map((booking) => booking.id)).toEqual([503, 501]);
+    expect(today[0]).toMatchObject({ status: 'CHECKED_IN', access: { type: 'DIGITAL' } });
+    expect(today[0]?.checkedInAt).toBeDefined();
+    expect(today[1]?.checkedInAt).toBeUndefined();
+
+    const all = await fetchMyBookings();
+    expect(lastCall().path).toBe('/api/v1/bookings/me');
+    expect(all.map((booking) => booking.id)).toEqual([505, 506, 504, 503, 501, 502]);
+    // Schlüsselbox: Code nur, solange die Buchung aktiv ist; der Abholhinweis bleibt
+    expect(all.find((booking) => booking.id === 502)?.access).toEqual({
+      type: 'KEYBOX',
+      code: '4711',
+      keyPickupInfo: 'Schlüsselbox neben der Tür, Code steht in der Buchung',
+    });
+    expect(all.find((booking) => booking.id === 506)?.access).toEqual({
+      type: 'KEYBOX',
+      keyPickupInfo: 'Schlüsselbox neben der Tür, Code steht in der Buchung',
+    });
+
+    const empty = await failure(fetchMyBookings({ from: at(10), to: at(10) }));
+    expect(fieldError(empty, 'to')).toBe('to muss nach from liegen.');
+  });
+
+  it('storniert und checkt vorzeitig aus; Fehler mit Status und Code', async () => {
+    await expect(cancelBooking(501)).resolves.toBeUndefined();
+    expect(lastCall()).toMatchObject({ method: 'DELETE', path: '/api/v1/bookings/501' });
+    expect(store.bookings.find((booking) => booking.id === 501)?.status).toBe('CANCELLED');
+    expect(bookingConflictCode(await failure(cancelBooking(501)))).toBe('INVALID_STATUS');
+
+    const done = await checkoutBooking(503);
+    expect(lastCall()).toMatchObject({ method: 'POST', path: '/api/v1/bookings/503/checkout' });
+    // Ende = jetzt, der Raum ist sofort frei
+    expect(done).toMatchObject({ status: 'COMPLETED', end: NOW.toISOString() });
+
+    // Saras Buchung: fremd, auch zum Auschecken
+    expect((await failure(checkoutBooking(507))).status).toBe(403);
+    expect((await failure(cancelBooking(999))).status).toBe(404);
+  });
+
+  it('Admin-Liste: Filter und Seite als Parameter, leere Werte fehlen; nur für Admins', async () => {
+    expect((await failure(fetchAdminBookings())).status).toBe(403);
+
+    signIn('ADMIN');
+    const page = await fetchAdminBookings({ user: users.USER.id, page: 1, size: 2 });
+    expect(lastCall().path).toBe('/api/v1/admin/bookings?user=2&page=1&size=2');
+    expect(page).toMatchObject({ page: 1, size: 2, totalElements: 6, totalPages: 3 });
+    expect(page.content.map((booking) => booking.id)).toEqual([504, 503]);
+    expect(page.content[1]).toMatchObject({
+      userName: 'Lena Lehrende',
+      userEmail: 'lena@demo.mci.local',
+      checkinSource: 'APP',
+    });
+
+    await fetchAdminBookings();
+    expect(lastCall().path).toBe('/api/v1/admin/bookings');
+    await fetchAdminBookings({ room: 12, from: at(0), to: at(0, 0, 28) });
+    expect(lastCall().path).toBe(
+      '/api/v1/admin/bookings?room=12&from=2026-10-25T23%3A00%3A00.000Z&to=2026-10-27T23%3A00%3A00.000Z',
+    );
+  });
+});
+
+describe('Abfragen rund um Buchungen', () => {
+  it('lädt nach einer Änderung alles neu, was Buchungen zeigt; die Verwaltung bleibt, wie sie ist', () => {
+    const client = new QueryClient();
+    const affected = [
+      ['rooms', 'size=100&page=0'],
+      ['room', 11],
+      ['timeline', 'room', 11, '2026-10-26', 7],
+      ['timeline', 'building', 1, '2026-10-26'],
+      ['display', 11],
+      bookingKeys.mine(),
+      bookingKeys.mine({ from: at(0) }),
+      bookingKeys.admin({ user: 2 }),
+    ];
+    const untouched = [['admin', 'rooms'], ['admin', 'buildings'], ['tags'], ['buildings']];
+    for (const key of [...affected, ...untouched]) client.setQueryData(key, []);
+
+    refreshAfterBookingChange(client);
+
+    for (const key of affected)
+      expect(client.getQueryState(key)?.isInvalidated, String(key)).toBe(true);
+    for (const key of untouched) {
+      expect(client.getQueryState(key)?.isInvalidated, String(key)).toBe(false);
+    }
+  });
+
+  it('gleicher Zeitraum und gleiche Filter ergeben denselben Schlüssel', () => {
+    expect(bookingKeys.mine({ from: at(8) })).toEqual(bookingKeys.mine({ from: at(8) }));
+    expect(bookingKeys.mine({ from: at(8) })).not.toEqual(bookingKeys.mine({ from: at(9) }));
+    expect(bookingKeys.admin()).toEqual(bookingKeys.admin({ page: 0, size: 20 }));
+    expect(bookingKeys.admin({ room: 11 })).not.toEqual(bookingKeys.admin({ user: 11 }));
+  });
+});

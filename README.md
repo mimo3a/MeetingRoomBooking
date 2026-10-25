@@ -9,8 +9,8 @@ Scope, Entscheidungen und Technik stehen in [CLAUDE.md](CLAUDE.md).
 |---|---|
 | `backend/` | Spring Boot (Java 21, Maven), REST-API unter `/api/v1` |
 | `frontend/` | React + TypeScript + Vite, PWA |
-| `docs/` | Analyse, ADRs (`docs/adr/`), Bericht und Manual |
-| `.github/workflows/` | Spiegel Gitea → GitHub (für die Linear-Anbindung) |
+| `docs/` | Analyse, Architekturentscheidungen ([`docs/adr/`](docs/adr/README.md)), Bericht und [Benutzer-Manual](docs/manual/README.md) (`docs/manual/`); WCAG-Prüfprotokoll (`docs/wcag-pruefung.md`), Checkliste für Screenreader und Demo „Bedienung ohne Maus“ |
+| `.github/workflows/` | Spiegel Gitea → GitHub (für die Linear-Anbindung), E2E-Tests gegen Docker Compose (von Hand, vorerst auch bei Push auf Branches von INT-45) |
 | `.env.example` | alle Umgebungsvariablen mit Erklärung |
 | `CLAUDE.md` | Projektkontext, einzige Quelle der Wahrheit |
 | `TASKS.md` / `SESSIONS.md` | Stand pro Story / Protokoll der Arbeitssitzungen |
@@ -51,10 +51,12 @@ Alle Testnutzer haben das Passwort `demo1234` (**nur für die Entwicklung**):
 
 ## Raumliste und Filter-Links
 
-Die Startseite nach dem Login zeigt alle Räume, die die angemeldete Rolle buchen darf, mit Status
-(frei, reserviert, belegt), Sitzplätzen, Ausstattung und Gehzeit, geordnet in aufklappbaren Bereichen
-nach Gebäude und Stockwerk (ohne Filter zugeklappt, mit Filter aufgeklappt; „Alle aufklappen“ und „Alle zuklappen“ schalten alles um). Die Liste lädt alle 15 Sekunden
-und beim Zurückkehren ins Fenster neu. Am Handy öffnet die Schaltfläche „Filter“ die Filter.
+Die Startseite nach dem Login zeigt alle Räume, die die angemeldete Rolle buchen darf, als Zeilen je
+Gebäude (zu Beginn alles offen): Code und Name, Stockwerk, Sitzplätze, Ausstattung, Gehzeit, Status mit
+Zeit (frei, reserviert, belegt, außerhalb der Öffnungszeit geschlossen) und der Tag als Leiste. Oben
+steht, wie viele Räume jetzt frei sind. Die Liste lädt alle 15 Sekunden und beim Zurückkehren ins
+Fenster neu, dazu je Gebäude die Belegung des Tages. Unter 1024 px (Handy, Tablet) öffnet die
+Schaltfläche „Filter“ die Filter.
 
 Die Filter stehen in der Adresse, eine Suche lässt sich also als Link weitergeben, z. B.
 `http://localhost:5173/?gebaeude=1&datum=2026-10-14&von=09:00&bis=10:00&plaetze=8&tags=1,3&barrierefrei=1`.
@@ -62,11 +64,51 @@ Die Filter stehen in der Adresse, eine Suche lässt sich also als Link weitergeb
 | Parameter | Bedeutung |
 |---|---|
 | `gebaeude` | ID des Gebäudes |
-| `datum` | Tag für das Zeitfenster (`JJJJ-MM-TT`); ohne Angabe heute |
-| `von`, `bis` | Zeitfenster in Ortszeit (`HH:MM`), nur gemeinsam; es bleiben Räume, die in dieser Zeit frei sind |
+| `datum` | Tag für das Zeitfenster (`JJJJ-MM-TT`, Kalendertag in Wien); ohne Angabe heute |
+| `von`, `bis` | Zeitfenster in Wiener Zeit (`HH:MM`), nur gemeinsam; es bleiben Räume, die in dieser Zeit frei sind |
 | `plaetze` | Mindestzahl an Sitzplätzen |
 | `tags` | IDs der Ausstattungs-Tags, durch Komma getrennt; der Raum muss alle haben |
 | `barrierefrei` | `1` = nur barrierefreie Räume |
+
+Ein Klick auf einen Raum öffnet `/raeume/{id}`: Status jetzt mit Zeiten, Angaben, Zugangsart mit
+Erklärung, Öffnungszeiten, „Jetzt buchen“ (Buchungsdialog ab jetzt plus Vorlauf, auf die
+Viertelstunde aufgerundet, 30 bis 60 Minuten), „Zeit wählen“ und die Woche als Zeitplan. Der Vorlauf
+folgt der Netzwerk-Regel: Ohne Wahl ist die App „nicht im MCI-Netz“ (60 Minuten,
+`BOOKING_MIN_LEAD_MINUTES_REMOTE`); im Buchungsdialog lässt sich unter „MCI-Netz (Simulation)“ das
+Netz eines Gebäudes wählen, dann reicht für dessen Räume die Gehzeit. Im Betrieb erkennt das
+MCI-Intranet den Standort selbst (Ausblick, siehe CLAUDE.md).
+„Zurück zur Raumliste“ und Zurück im Browser führen zur Liste mit denselben Filtern; wer den Link
+eines Raums geteilt bekommt, landet über „Zurück“ in der Liste ohne Filter.
+
+## Türanzeige am Tablet
+
+`/display/{id}` (z. B. http://localhost:5173/display/1) zeigt einen Raum als Türschild für ein Tablet
+an der Tür: Raum, Status als Ampel über den ganzen Bildschirm, bis wann er gilt, die nächste Buchung
+und den Tag. Die Seite braucht **keine Anmeldung** und zeigt keine Personendaten; sie fragt alle
+15 Sekunden `GET /api/v1/display/rooms/{id}` ab, den einzigen öffentlichen Endpunkt der API neben
+Login, Health und API-Doku. Admins finden den Link unten auf der Raumseite („Türanzeige öffnen“).
+Einrichtung eines Tablets im Kiosk-Modus (Android, iPad), Datenschutz und Netz:
+[docs/manual/tuerranzeige.md](docs/manual/tuerranzeige.md).
+
+## Benutzer-Manual
+
+Das Manual für Nutzerinnen und Nutzer, Studierende und Admins steht in
+[docs/manual/README.md](docs/manual/README.md), mit Kapiteln je Zielgruppe, der Türanzeige und
+einer technischen Kurzspezifikation (Systemvoraussetzungen, Browser, Ports). Was es vor dem
+Feature-Freeze noch nicht gibt (Buchen, Einchecken, Stornieren, Push, Statistik,
+Türsystem-Simulator), steht dort als Platzhalter mit dem geplanten Ablauf.
+
+```bash
+cd frontend
+npm run manual:screenshots   # Bilder nach docs/manual/bilder/ (Playwright, gegen E2E_BASE_URL)
+npm run manual:pdf           # docs/manual/MCI-Raumbuchung-Manual.pdf, höchstens 20 Seiten
+```
+
+Die Bilder entstehen mit angehaltener Uhr (nächster Werktag, 09:50 Wiener Zeit) bei 1280 × 800
+(Desktop) und 390 × 844 (Handy); vorher die Demo-Daten frisch anlegen (`docker compose down -v`).
+Das Skript `e2e/manual/screenshots.spec.ts` hat eine eigene Konfiguration
+(`playwright.manual.config.ts`) und läuft nicht mit `npm run e2e`. Einzelheiten und die Liste der
+Platzhalter: Abschnitt „Für das Team“ in [docs/manual/README.md](docs/manual/README.md).
 
 ## Lokale Entwicklung
 
@@ -79,7 +121,111 @@ cd frontend && npm install && npm run dev # Frontend auf :5173, /api wird an :80
 ```
 
 Tests: `cd backend && ./mvnw verify` (Testcontainers, Docker muss laufen) und
-`cd frontend && npm run lint && npm test`.
+`cd frontend && npm run lint && npm test`. Die E2E-Tests im Browser stehen im nächsten Abschnitt.
+`npm test` lässt jede Testdatei zweimal laufen, als Gerät in Los Angeles und als Gerät in Tokio:
+Die App rechnet Tage und Uhrzeiten fest in Wiener Zeit (`frontend/src/lib/zone.ts`), wie das
+Backend, egal in welcher Zeitzone das Gerät läuft.
+
+## Ohne Docker ausprobieren
+
+Wer kein Docker hat (oder nur am Frontend arbeitet), startet die App mit einem Ersatz-Backend aus
+dem Repo: `frontend/e2e/fake-api/`, ein Node-Server ohne zusätzliche Pakete. Er hat die Demo-Daten
+des Seeds (dieselben Gebäude, Räume, Testnutzer und Buchungen rund um heute) und bildet die API mit
+denselben Antworten, Regeln und Fehlermeldungen nach wie das Backend. Nur Node 22 und
+`npm install` sind nötig.
+
+```bash
+cd frontend
+npm run dev:fake         # Ersatz auf :8090, Vite wie gewohnt auf :5173; Strg+C beendet beides
+npm run e2e:fake         # alle E2E-Tests gegen Ersatz und Vite auf freien Ports, danach beides beenden
+npm run e2e:fake -- e2e/a11y.spec.ts --headed   # Argumente gehen an Playwright
+```
+
+Anmelden mit den Testnutzern oben. Alles liegt im Speicher: Ein Neustart gibt frische Demo-Daten.
+
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `FAKE_API_PORT` | `8090` | Port des Ersatzes bei `dev:fake` (bei `e2e:fake` ein freier Port) |
+| `FAKE_API_NOW` | echte Zeit | Uhr des Ersatzes ab diesem Zeitpunkt, z. B. `2026-10-26T09:50` (Wiener Zeit) oder mit Zone; sie läuft von dort weiter. Hilft abends und am Wochenende, wenn alle Räume geschlossen sind |
+
+Was er kann: Anmeldung, Raumsuche mit Status, Raumseite, Timelines, Türanzeige, Verwaltung
+(Gebäude, Stockwerke, Räume, Tags) und die Buchungs-API von INT-24 und INT-26 (anlegen mit allen
+Regeln, Meine Buchungen mit Zutritt, Stornieren, Auschecken, Admin-Liste). Neue Buchungen stehen
+sofort in Status, Timelines und Türanzeige. Was das Backend noch nicht hat (Check-in INT-31,
+Freigabe-Job INT-30, Alternativen INT-25, Tür-PIN INT-35), hat auch der Ersatz nicht. Für Tests gibt
+es außerhalb von `/api` eine Steuerung, die die App nie erreicht: `POST /__fake/reset` (frische
+Daten), `GET /__fake/clock` (Uhr des Ersatzes) und `POST /__fake/bookings` (Buchung ohne
+Regelprüfung, etwa eine laufende eingecheckte); `e2e:fake` gibt die Adresse als `E2E_FAKE_API_URL`
+an die Tests.
+
+Der Ersatz ersetzt das Backend nicht. Quelle der Wahrheit bleibt `backend/`: Wer dort eine Regel,
+ein DTO oder eine Meldung ändert, zieht sie in `frontend/e2e/fake-api/server.cjs` nach (Demo-Daten
+in `seed.cjs`). Vor dem Merge laufen die E2E-Tests weiterhin auch gegen Docker Compose (`npm run e2e`).
+
+## E2E-Tests (Playwright mit axe-core)
+
+Die Tests in `frontend/e2e/` steuern einen echten Browser durch die Hauptflüsse und prüfen jede
+Hauptseite mit [axe-core](https://github.com/dequelabs/axe-core) auf WCAG 2.2 AA (Regeln für 2.0,
+2.1 und 2.2, Stufe A und AA). Jeder Verstoß lässt den Test scheitern; die Meldung nennt Regel,
+Gewichtung, betroffenes Element und den Link zur Erklärung. Die Tests laufen gegen die laufende App
+mit den Demo-Daten aus dem Seed (Profil `dev`, siehe „Testnutzer und Demo-Daten“).
+
+```bash
+docker compose up -d --build   # Stack mit Demo-Daten starten
+cd frontend
+npm run e2e                    # alle Tests gegen http://localhost:5173
+npx playwright show-report     # HTML-Report ansehen (liegt in frontend/playwright-report/)
+npx playwright test e2e/a11y.spec.ts --headed   # einzelne Datei, Browser sichtbar
+```
+
+Ohne Docker: `npm run e2e:fake` startet Ersatz-Backend und Vite selbst (siehe „Ohne Docker
+ausprobieren“).
+
+Lokal nutzt Playwright das installierte Google Chrome; ein eigener Browser-Download ist nicht nötig.
+Wer kein Chrome hat: einmal `npx playwright install chromium`, dann mit `E2E_BROWSER_CHANNEL=chromium`.
+
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `E2E_BASE_URL` | `http://localhost:5173` | Adresse des Frontends (Compose; `npm run dev` nutzt denselben Port) |
+| `E2E_BROWSER_CHANNEL` | lokal `chrome`, in der CI `chromium` | `chrome` = installiertes Chrome, `msedge` = Edge, `chromium` = Chromium von Playwright |
+| `E2E_PASSWORD` | Passwort der Testnutzer | Zugangsdaten, falls die Umgebung andere hat |
+| `E2E_ADMIN_EMAIL`, `E2E_USER_EMAIL`, `E2E_STUDENT_EMAIL` | `admin@…`, `lena@…`, `sara@demo.mci.local` | Testnutzer je Rolle |
+| `E2E_FAKE_API_URL` | nur bei `npm run e2e:fake` gesetzt | Adresse des Ersatz-Backends, für dessen Steuerung unter `/__fake` |
+
+| Datei | Was geprüft wird |
+|---|---|
+| `login.spec.ts` | Anmelden über das Formular für Admin, Mitarbeitende und Studierende, Bereiche je Rolle, Abmelden, falsches Passwort |
+| `room-booking.spec.ts` | Raum mit Filtern suchen, Raumseite, „Jetzt buchen“ und „Zeit wählen“ öffnen den Buchungsdialog vorausgefüllt; ohne Wahl schlägt „Jetzt buchen“ ab jetzt plus 60 Minuten vor (nicht im MCI-Netz), nach „Im Netz von MCI I“ unter „MCI-Netz (Simulation)“ ab der Gehzeit. Buchen mit „Jetzt buchen“ bis zur Bestätigung mit Zugang und Check-in-Frist (mit axe), danach steht die Buchung im Plan; ein Konflikt (jemand bucht dieselbe Zeit über die API, die Seite weiß es noch nicht) zeigt Alternativen in drei Gruppen (mit axe), ein Tipp übernimmt die Zeit. Die Tests buchen am nächsten Werktag und stornieren ihre Buchungen am Ende wieder. Einchecken und Auschecken stehen als `test.fixme` bereit, bis es den Check-in gibt (INT-31, INT-32) |
+| `my-bookings.spec.ts` | „Meine Buchungen“ (INT-28): Lena bucht über die API einen Raum an einem Werktag ab übermorgen, storniert ihn auf der Seite nur mit der Tastatur (Escape bricht ab und gibt den Fokus zurück, Enter, Tab, Enter), danach steht er unter „Vergangen“ als storniert und ist auf dem Server CANCELLED. Auschecken mit Rückfrage läuft nur gegen das Ersatz-Backend (`npm run e2e:fake`), weil es eine eingecheckte Buchung nur über dessen Steuerung gibt (Check-in fehlt, INT-31); gegen Compose wird der Test übersprungen |
+| `admin-room.spec.ts` | Admin legt in der Verwaltung einen Raum an, er steht in der Raumliste, danach deaktiviert er ihn |
+| `long-names.spec.ts` | Ein Tag mit 50 Zeichen ohne Leerzeichen: Löschdialog und Umbenennen bei 320 px ohne seitliches Scrollen, „Speichern“ ab 768 px neben dem Feld, Chip in Filterspalte und Filter-Sheet; ein Raum mit langem Code ohne Leerzeichen (Raumseite, Zeitplan als Raster und Liste bei 320 und 390 px) und mit 99 Zeichen auf der Türanzeige (quer und hoch kein Scrollen, „Heute“ sichtbar); Raumseite bei 1024 und 1280 px mit langer Ausstattung (die Angabe bricht um, nichts scrollt seitlich). Legt zwei Tags und einen Raum an; die Tags werden gelöscht, der Raum deaktiviert |
+| `time-fields.spec.ts` | Zeitfelder in Chrome mit englischer Oberfläche (`--lang=en-US`, Format „07:00 AM“): Von/Bis in der Filterspalte und die Öffnungszeiten im Gebäudeformular (1280 und 320 px) sind mindestens so breit wie ihr Inhalt, „AM“/„PM“ wird nicht abgeschnitten |
+| `timeline-phone.spec.ts` | Belegung am Handy (375 px, Touch): Die Beschriftung eines Blocks, der unter den Zeilenköpfen beginnt, bleibt daneben sichtbar (die Buchung ergänzt der Test in der Antwort des Servers) |
+| `keyboard.spec.ts` | Bedienung nur mit der Tastatur (INT-46): der ganze Weg ohne Maus (Skip-Link, Filter, „Filter zurücksetzen“ lässt den Fokus im ersten Feld, Raumzeile, „Jetzt buchen“ und Escape zurück auf die Schaltfläche, „Zeit wählen“, Viertelstunde im Raster mit Enter, Escape zurück in die Zelle); „12“ ohne Pause in „Sitzplätze mindestens“ tippen, Feld und Adresse behalten beide Ziffern; Raumformular der Verwaltung mit Tab durchlaufen, jedes Feld bleibt mit Fokus sichtbar, Escape führt zurück zur Zeile; Filterspalte bei 150 % Zoom (1280 × 560, Faktor 1,5): die unteren Filter bleiben mit Fokus sichtbar; Tags anlegen, umbenennen und löschen mit Rückfrage, Tab nach der letzten Schaltfläche landet nicht im Hinweis (Toast). Legt einen Tag `E2E…` an und löscht ihn wieder |
+| `forced-colors.spec.ts` | Kontrastmodus, im Browser emuliert (`forced-colors: active`): Raster der Raumseite ohne Strichellinien, Buchungsdialog mit Rahmen, gewählter Tag-Chip lesbar (keine Fläche des Browsers hinter dem Text), gewählter Reiter in „Meine Buchungen“ mit Balken |
+| `student-rooms.spec.ts` | Studierende sehen nur Räume mit Student-Flag: Liste, Belegung, direkter Link; die Verwaltung ist für sie gesperrt (Oberfläche und API) |
+| `a11y.spec.ts` | axe auf Anmeldung, Räume (Liste und Belegung), Raumseite mit Buchungsdialog, Meine Buchungen (Reiter Aktuell, Kommend mit einer eigenen Buchung, Rückfrage zum Stornieren offen, Vergangen), Verwaltung (Gebäude & Räume mit offenem Raumformular, Tags, Alle Buchungen mit offener Rückfrage), Statistik, „Seite nicht gefunden“, „Kein Zugriff“ (Studierende in der Verwaltung); Räume zusätzlich bei 768 px (eine Spalte, Filter im Sheet), Anmeldung, Räume, Raumseite, Meine Buchungen und Verwaltung (Raumformular, Alle Buchungen) zusätzlich bei 375 px |
+
+Gut zu wissen:
+
+- Die Tests verlassen sich auf die Namen aus dem Seed (`frontend/e2e/support/seed.ts`). Ändert sich
+  `DemoDataSeeder`, dort nachziehen.
+- Der Admin-Test legt je Lauf einen Raum `E2E-… Testraum` im MCI I an und deaktiviert ihn am Ende
+  (gelöscht wird nie). Deaktivierte Räume sieht nur die Verwaltung; `docker compose down -v` setzt
+  die Datenbank zurück. `long-names.spec.ts` und `keyboard.spec.ts` legen je einen Tag `E2E…` an und
+  löschen ihn am Ende wieder.
+- `my-bookings.spec.ts` und `a11y.spec.ts` buchen für Lena über die API je einen Raum an einem
+  Werktag in den nächsten Tagen (IV-0.04, abends bzw. nachmittags) und stornieren ihn am Ende; gegen
+  eine bleibende Datenbank bleiben diese Buchungen als storniert stehen. Reste eines abgebrochenen
+  Laufs (aktive Buchung im selben Zeitraum) storniert der nächste Lauf vorher.
+- Einige Tests halten die Uhr im Browser auf dem nächsten Werktag um 09:50 an, damit die
+  Öffnungszeiten passen und „Jetzt buchen“ zu jeder Tageszeit geht (`e2e/support/clock.ts`).
+- Alle Tests laufen im Projekt `wien` (Browser in Europe/Vienna wie am MCI), der Suchablauf aus
+  `room-booking.spec.ts` zusätzlich im Projekt `los-angeles`: Rechnet die App in der Zeitzone des
+  Geräts statt in Wiener Zeit, schlägt er dort fehl.
+- In der CI: Die Vorlage `docs/ci/e2e.yml` startet den Stack mit Docker Compose, lässt die Tests
+  mit Chromium laufen und legt den HTML-Report als Artefakt `playwright-report` ab. Sie ist noch nicht
+  aktiv: Wo und wann sie läuft, entscheidet das Team mit INT-9 (siehe Kopf der Datei).
 
 ## Konfiguration
 
@@ -88,6 +234,13 @@ cp .env.example .env
 ```
 
 Danach die Werte in `.env` anpassen (Passwörter, Schlüssel). `.env` wird nie eingecheckt.
+
+## Architekturentscheidungen (ADRs)
+
+Warum das System so gebaut ist, steht in [docs/adr/](docs/adr/README.md): ein Architecture Decision
+Record pro Entscheidung, je eine Seite mit Kontext, Entscheidung, Alternativen, Konsequenzen und
+Quellen, im Index mit Status (Vorgeschlagen, Angenommen, Ersetzt). Neue Entscheidung → neues ADR
+im selben Pull Request; Vorlage: [docs/adr/vorlage.md](docs/adr/vorlage.md).
 
 ## Arbeitsweise
 

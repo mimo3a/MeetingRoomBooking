@@ -1,11 +1,28 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
+import { apiFetch } from '@/api/client';
 import { App } from '@/App';
 import { AuthProvider } from '@/auth/AuthContext';
 import { tokenStore } from '@/auth/tokenStore';
-import { installFakeApi } from '@/test/fakeApi';
+import type { Role } from '@/auth/types';
+import {
+  areaFor,
+  canSee,
+  documentTitleFor,
+  headerTitleFor,
+  navItemsFor,
+  pageTitleFor,
+} from '@/navigation';
+import { installFakeApi, json, users } from '@/test/fakeApi';
+import { viennaTime } from '@/lib/zone';
+
+const FORBIDDEN = 'Dieser Bereich ist für Admins';
+
+function tokenFor(role: Role) {
+  return `token-${users[role].id}`;
+}
 
 function renderAt(path: string, token?: string) {
   if (token) tokenStore.set(token);
@@ -20,10 +37,19 @@ function renderAt(path: string, token?: string) {
   );
 }
 
+async function signIn(user: UserEvent, email: string) {
+  await user.type(await screen.findByLabelText(/^E-Mail/, { selector: 'input' }), email);
+  await user.type(screen.getByLabelText(/^Passwort/, { selector: 'input' }), 'demo1234');
+  await user.click(screen.getByRole('button', { name: 'Anmelden' }));
+}
+
 describe('App', () => {
   beforeEach(() => {
     tokenStore.clear();
     installFakeApi();
+    // jsdom kennt scrollTo nicht
+    vi.stubGlobal('scrollTo', vi.fn());
+    document.title = 'MCI Raumbuchung';
   });
 
   afterEach(() => {
@@ -56,8 +82,7 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: 'Anmelden' }));
 
     const password = screen.getByLabelText(/^Passwort/, { selector: 'input' });
-    expect(await screen.findByRole('alert')).toHaveTextContent('E-Mail oder Passwort ist falsch');
-    expect(password).toHaveAttribute('aria-invalid', 'true');
+    await waitFor(() => expect(password).toHaveAttribute('aria-invalid', 'true'));
     expect(password).toHaveAccessibleDescription(/E-Mail oder Passwort ist falsch/);
     expect(password).toHaveFocus();
   });
@@ -73,23 +98,6 @@ describe('App', () => {
       'Gib deine E-Mail-Adresse ein.',
     );
     expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('zeigt Admins Verwaltung und Statistik in der Navigation', async () => {
-    renderAt('/', 'token-1');
-
-    const nav = await screen.findByRole('navigation', { name: 'Hauptnavigation' });
-    expect(within(nav).getByRole('link', { name: 'Verwaltung' })).toBeInTheDocument();
-    expect(within(nav).getByRole('link', { name: 'Statistik' })).toBeInTheDocument();
-  });
-
-  it('blendet Verwaltung für Studierende aus und sperrt den direkten Aufruf', async () => {
-    renderAt('/verwaltung', 'token-4');
-
-    expect(await screen.findByText('Dieser Bereich ist für Admins')).toBeInTheDocument();
-    const nav = screen.getByRole('navigation', { name: 'Hauptnavigation' });
-    expect(within(nav).queryByRole('link', { name: 'Verwaltung' })).not.toBeInTheDocument();
-    expect(within(nav).getByRole('link', { name: 'Räume' })).toBeInTheDocument();
   });
 
   it('meldet über den Header ab', async () => {
@@ -108,5 +116,534 @@ describe('App', () => {
     expect(
       await screen.findByRole('heading', { name: 'Seite nicht gefunden' }),
     ).toBeInTheDocument();
+  });
+
+  describe('Rollen und Bereiche', () => {
+    // Header (Desktop) und Tab-Leiste (Handy) filtern beide nach Rolle
+    const navs = ['Hauptnavigation', 'Bereiche'];
+
+    it.each(navs)('zeigt Admins in „%s“ Verwaltung und Statistik', async (name) => {
+      renderAt('/', tokenFor('ADMIN'));
+
+      const nav = await screen.findByRole('navigation', { name });
+      expect(within(nav).getAllByRole('link')).toHaveLength(4);
+      expect(within(nav).getByRole('link', { name: 'Verwaltung' })).toBeInTheDocument();
+      expect(within(nav).getByRole('link', { name: 'Statistik' })).toBeInTheDocument();
+    });
+
+    it.each<[Role, string]>([
+      ['USER', 'Hauptnavigation'],
+      ['USER', 'Bereiche'],
+      ['STUDENT', 'Hauptnavigation'],
+      ['STUDENT', 'Bereiche'],
+    ])('zeigt %s in „%s“ weder Verwaltung noch Statistik', async (role, name) => {
+      renderAt('/', tokenFor(role));
+
+      const nav = await screen.findByRole('navigation', { name });
+      expect(within(nav).getAllByRole('link')).toHaveLength(2);
+      expect(within(nav).getByRole('link', { name: 'Räume' })).toBeInTheDocument();
+      expect(within(nav).queryByRole('link', { name: 'Verwaltung' })).not.toBeInTheDocument();
+      expect(within(nav).queryByRole('link', { name: 'Statistik' })).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ['/verwaltung', 'Verwaltung'],
+      ['/statistik', 'Statistik'],
+    ])('sperrt den direkten Aufruf von %s für Studierende', async (path, heading) => {
+      renderAt(path, tokenFor('STUDENT'));
+
+      expect(await screen.findByText(FORBIDDEN)).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: heading })).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Zu den Räumen' })).toHaveAttribute('href', '/');
+      // Die Sperrseite steht im normalen Layout, die Navigation bleibt nutzbar
+      const nav = screen.getByRole('navigation', { name: 'Hauptnavigation' });
+      expect(within(nav).getByRole('link', { name: 'Räume' })).toBeInTheDocument();
+    });
+
+    it.each([
+      ['/verwaltung', 'Verwaltung'],
+      ['/statistik', 'Statistik'],
+    ])('zeigt Admins die Seite hinter %s', async (path, heading) => {
+      renderAt(path, tokenFor('ADMIN'));
+
+      expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
+      expect(screen.queryByText(FORBIDDEN)).not.toBeInTheDocument();
+    });
+
+    // Erwartete Hauptüberschrift je Rolle und Pfad; null = Sperrseite
+    it.each<[Role, string, string | null]>([
+      ['ADMIN', '/', 'Räume'],
+      ['ADMIN', '/buchungen', 'Meine Buchungen'],
+      ['ADMIN', '/verwaltung', 'Verwaltung'],
+      ['ADMIN', '/statistik', 'Statistik'],
+      ['ADMIN', '/Verwaltung', 'Verwaltung'],
+      ['ADMIN', '/verwaltung/tags', 'Tags'],
+      ['ADMIN', '/verwaltung/buchungen', 'Alle Buchungen'],
+      ['USER', '/', 'Räume'],
+      ['USER', '/buchungen', 'Meine Buchungen'],
+      ['USER', '/verwaltung', null],
+      ['USER', '/verwaltung/raeume', null],
+      ['USER', '/verwaltung/tags', null],
+      ['USER', '/verwaltung/buchungen', null],
+      ['USER', '/statistik', null],
+      ['STUDENT', '/', 'Räume'],
+      ['STUDENT', '/buchungen', 'Meine Buchungen'],
+      ['STUDENT', '/verwaltung', null],
+      ['STUDENT', '/verwaltung/raeume', null],
+      ['STUDENT', '/statistik', null],
+      ['STUDENT', '/Verwaltung', null],
+      ['STUDENT', '/STATISTIK', null],
+    ])('%s auf %s', async (role, path, heading) => {
+      renderAt(path, tokenFor(role));
+
+      if (heading) {
+        expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
+        expect(screen.queryByText(FORBIDDEN)).not.toBeInTheDocument();
+      } else {
+        expect(await screen.findByText(FORBIDDEN)).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Kein Zugriff');
+      }
+    });
+
+    it('markiert auf der Startseite nur „Räume“ als aktuelle Seite, nicht die Marke', async () => {
+      renderAt('/', tokenFor('ADMIN'));
+
+      const header = await screen.findByRole('banner');
+      expect(within(header).getByRole('link', { name: 'MCI Raumbuchung' })).not.toHaveAttribute(
+        'aria-current',
+      );
+      expect(within(header).getByRole('link', { current: 'page' })).toHaveTextContent('Räume');
+      const tabBar = screen.getByRole('navigation', { name: 'Bereiche' });
+      expect(within(tabBar).getByRole('link', { current: 'page' })).toHaveTextContent('Räume');
+    });
+
+    it('hebt auf den Raumdetails „Räume“ hervor, meldet es aber nicht als aktuelle Seite', async () => {
+      renderAt('/raeume/12', tokenFor('USER'));
+
+      const header = await screen.findByRole('banner');
+      const tabBar = screen.getByRole('navigation', { name: 'Bereiche' });
+      for (const nav of [within(header), within(tabBar)]) {
+        const rooms = nav.getByRole('link', { name: 'Räume' });
+        expect(rooms).toHaveClass('font-semibold');
+        expect(rooms).not.toHaveAttribute('aria-current');
+        expect(nav.getByRole('link', { name: /Buchungen/ })).toHaveClass('font-medium');
+      }
+    });
+
+    it('meldet bei einem 401 in laufender Sitzung ab, sagt warum und führt nach dem Anmelden zurück', async () => {
+      const user = userEvent.setup();
+      // Ab hier wird jeder Datenabruf abgelehnt, z. B. weil das Token abgelaufen ist. Erst danach:
+      // „Meine Buchungen“ lädt selbst Daten (INT-28) und wäre sonst schon beim Öffnen abgemeldet
+      let expired = false;
+      installFakeApi({ other: () => (expired ? json(401, {}) : undefined) });
+      renderAt('/buchungen', tokenFor('USER'));
+      await screen.findByRole('heading', { name: 'Meine Buchungen' });
+
+      expired = true;
+      await act(async () => {
+        await apiFetch('/rooms').catch(() => undefined);
+      });
+
+      expect(await screen.findByRole('heading', { name: 'Anmelden' })).toBeInTheDocument();
+      expect(
+        screen.getByText('Deine Sitzung ist abgelaufen. Melde dich erneut an.'),
+      ).toBeInTheDocument();
+      expect(tokenStore.get()).toBeNull();
+
+      expired = false;
+      await signIn(user, users.USER.email);
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Meine Buchungen' }),
+      ).toBeInTheDocument();
+    });
+
+    it('zeigt beim Start ohne Serverantwort einen Hinweis, behält die Anmeldung und lädt nach „Erneut versuchen“ die Seite', async () => {
+      const user = userEvent.setup();
+      let serverDown = true;
+      installFakeApi({ me: () => (serverDown ? json(503, {}) : undefined) });
+      renderAt('/buchungen', tokenFor('USER'));
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Server nicht erreichbar' }),
+      ).toBeInTheDocument();
+      await waitFor(() => expect(document.title).toBe('Server nicht erreichbar – MCI Raumbuchung'));
+      expect(tokenStore.get()).toBe(tokenFor('USER'));
+
+      serverDown = false;
+      await user.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Meine Buchungen' }),
+      ).toBeInTheDocument();
+      await waitFor(() => expect(document.title).toBe('Meine Buchungen – MCI Raumbuchung'));
+      // „Erneut versuchen“ gibt es nicht mehr: der Fokus liegt auf dem Inhalt der Seite
+      await waitFor(() => expect(screen.getByRole('main')).toHaveFocus());
+    });
+
+    it('führt nach Abmelden auf einer Admin-Seite und Anmelden als Studentin zu den Räumen', async () => {
+      const user = userEvent.setup();
+      renderAt('/verwaltung', tokenFor('ADMIN'));
+      await screen.findByRole('heading', { level: 1, name: 'Verwaltung' });
+
+      await user.click(screen.getByRole('button', { name: 'Abmelden' }));
+      await signIn(user, users.STUDENT.email);
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'Räume' })).toBeInTheDocument();
+      expect(screen.queryByText(FORBIDDEN)).not.toBeInTheDocument();
+    });
+
+    it('führt eine Studentin, die sich von /Verwaltung aus anmeldet, zu den Räumen und nennt die Seite so', async () => {
+      const user = userEvent.setup();
+      renderAt('/Verwaltung');
+
+      await signIn(user, users.STUDENT.email);
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'Räume' })).toBeInTheDocument();
+      expect(screen.queryByText(FORBIDDEN)).not.toBeInTheDocument();
+      await waitFor(() => expect(document.title).toBe('Räume – MCI Raumbuchung'));
+    });
+  });
+
+  describe('Header', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    // Eine Schaltfläche für alle Breiten: am Handy bleibt nur das Icon sichtbar, der Name bleibt
+    it('hat genau eine Schaltfläche „Abmelden“ mit Icon und Namen, und sie meldet ab', async () => {
+      const user = userEvent.setup();
+      renderAt('/', tokenFor('ADMIN'));
+      const header = await screen.findByRole('banner');
+
+      // getByRole scheitert, sobald es im Header mehr als eine Schaltfläche gibt
+      const button = within(header).getByRole('button');
+      expect(button).toHaveAccessibleName('Abmelden');
+      expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+
+      await user.click(button);
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Anmelden' }),
+      ).toBeInTheDocument();
+      expect(tokenStore.get()).toBeNull();
+    });
+
+    // Am Handy steht der Titel im Header, in Kurzform, wo es eine gibt. Ohne CSS ist er im Test
+    // immer da; geprüft wird, dass er nur fürs Auge ist und die Hauptüberschrift die einzige bleibt
+    it.each<[string, Role, string, string]>([
+      ['/', 'USER', 'Räume', 'Räume'],
+      ['/buchungen', 'USER', 'Buchungen', 'Meine Buchungen'],
+      ['/verwaltung', 'ADMIN', 'Verwaltung', 'Verwaltung'],
+      ['/verwaltung', 'STUDENT', 'Kein Zugriff', 'Kein Zugriff'],
+      ['/gibt-es-nicht', 'USER', 'Nicht gefunden', 'Seite nicht gefunden'],
+    ])(
+      'zeigt auf %s als %s den Titel „%s“ im Header, für Screenreader bleibt „%s“ die Überschrift',
+      async (path, role, shown, heading) => {
+        renderAt(path, tokenFor(role));
+        const header = await screen.findByRole('banner');
+
+        const shownTitle = within(header).getByText(shown, { selector: 'p' });
+        expect(shownTitle).toHaveAttribute('aria-hidden', 'true');
+        // Der einzige sichtbare Titel am Handy wird nie abgeschnitten: fehlt der Platz, bricht er um
+        expect(shownTitle).not.toHaveClass('truncate');
+        expect(shownTitle).toHaveClass('wrap-anywhere');
+        expect(within(header).queryByRole('heading')).not.toBeInTheDocument();
+        const headings = screen.getAllByRole('heading', { level: 1 });
+        expect(headings).toHaveLength(1);
+        expect(headings[0]).toHaveAccessibleName(heading);
+      },
+    );
+
+    it('zeigt die Uhrzeit minutengenau, stellt sie zum Minutenwechsel und beim Zurückkommen neu', async () => {
+      // Nur Datum und Timeouts sind gefälscht, und die Zeit läuft mit: so wartet findBy weiter
+      vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+      vi.setSystemTime(viennaTime(2026, 10, 13, 10, 42, 30));
+      renderAt('/', tokenFor('USER'));
+      const header = await screen.findByRole('banner');
+      // Die Uhr stellt ihren Timer in einem Effekt. Erst wenn er steht, kann die Zeit vorrücken;
+      // ohne dieses Warten hinge der Test davon ab, welcher Test vor ihm lief
+      await waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(0));
+
+      const clock = within(header).getByText('10:42');
+      // Für Screenreader ausgeblendet: die Uhr des Geräts sagt dasselbe
+      expect(clock).toHaveAttribute('aria-hidden', 'true');
+      // Am Handy ab 320 px auf jeder Breite da, ab md übernimmt der Titelblock der Seite. Die
+      // Schwelle ist in rem: sie greift nur bei stark vergrößerter Schrift (ohne CSS ein Rauchtest)
+      expect(clock).toHaveClass('hidden', 'min-[20rem]:block', 'md:hidden');
+
+      act(() => {
+        vi.advanceTimersByTime(30_000);
+      });
+      expect(clock).toHaveTextContent('10:43');
+
+      // Nach dem Standby stimmt die Uhr sofort wieder, nicht erst zur nächsten vollen Minute
+      vi.setSystemTime(viennaTime(2026, 10, 13, 11, 5, 20));
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      expect(clock).toHaveTextContent('11:05');
+    });
+
+    it('zeigt auf „Räume“ Datum und Uhrzeit im Titelblock und stellt beide über Mitternacht weiter', async () => {
+      vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+      vi.setSystemTime(viennaTime(2026, 10, 13, 23, 59, 30));
+      renderAt('/', tokenFor('USER'));
+      const main = await screen.findByRole('main');
+      await waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(0));
+
+      // Die Uhr im Titelblock gibt es ab md; am Handy steht sie im Header. Nur fürs Auge
+      const clock = within(main).getByText('23:59');
+      expect(clock).toHaveAttribute('aria-hidden', 'true');
+      expect(clock).toHaveClass('schild', 'hidden', 'md:block');
+      expect(within(main).getByText('Dienstag, 13. Oktober')).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(30_000);
+      });
+
+      expect(clock).toHaveTextContent('00:00');
+      expect(within(main).getByText('Mittwoch, 14. Oktober')).toBeInTheDocument();
+      expect(within(main).queryByText('Dienstag, 13. Oktober')).not.toBeInTheDocument();
+    });
+
+    it('kürzt einen langen Namen, statt ihn über die Navigation laufen zu lassen', async () => {
+      const name = 'Dr. Maximilian Oberhofer-Steinlechner';
+      installFakeApi({ me: () => json(200, { ...users.ADMIN, name }) });
+      renderAt('/', tokenFor('ADMIN'));
+      const header = await screen.findByRole('banner');
+
+      const shown = within(header).getByText(name);
+      expect(shown).toHaveClass('truncate');
+      // Der volle Name bleibt erreichbar
+      expect(shown.parentElement).toHaveAttribute('title', name);
+      // Die Navigation gibt nicht nach (ohne CSS nur ein Rauchtest der Klassen)
+      const nav = within(header).getByRole('navigation', { name: 'Hauptnavigation' });
+      expect(nav).toHaveClass('shrink-0');
+      expect(nav).not.toHaveClass('min-w-0');
+    });
+
+    // Ohne CSS nur ein Rauchtest: bei stark vergrößerter Schrift brechen die Namen um
+    it('schneidet die Namen in der Tab-Leiste nicht ab', async () => {
+      renderAt('/', tokenFor('ADMIN'));
+      const tabBar = await screen.findByRole('navigation', { name: 'Bereiche' });
+
+      for (const label of ['Räume', 'Buchungen', 'Verwaltung', 'Statistik']) {
+        const shown = within(tabBar).getByText(label);
+        expect(shown).toHaveClass('wrap-anywhere');
+        expect(shown).not.toHaveClass('truncate');
+      }
+    });
+  });
+
+  describe('Seitenwechsel', () => {
+    // Dokumenttitel und Hauptüberschrift der Seite sagen dasselbe
+    it.each<[string, Role, string]>([
+      ['/', 'USER', 'Räume'],
+      ['/buchungen', 'USER', 'Meine Buchungen'],
+      ['/verwaltung', 'ADMIN', 'Verwaltung'],
+      ['/verwaltung/tags', 'ADMIN', 'Tags'],
+      ['/verwaltung/buchungen', 'ADMIN', 'Alle Buchungen'],
+      ['/verwaltung/gibt-es-nicht', 'ADMIN', 'Seite nicht gefunden'],
+      ['/statistik', 'ADMIN', 'Statistik'],
+      ['/gibt-es-nicht', 'USER', 'Seite nicht gefunden'],
+      ['/verwaltung', 'STUDENT', 'Kein Zugriff'],
+      ['/verwaltung/tags', 'STUDENT', 'Kein Zugriff'],
+    ])('setzt auf %s als %s den Titel „%s“', async (path, role, title) => {
+      renderAt(path, tokenFor(role));
+
+      expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument();
+      await waitFor(() => expect(document.title).toBe(`${title} – MCI Raumbuchung`));
+    });
+
+    // Die Titeltabelle kennt den Raum nicht; die Seite setzt seinen Namen, sobald er geladen ist
+    it('nennt auf den Raumdetails den Raum in Überschrift und Dokumenttitel, im Header „Raum“', async () => {
+      renderAt('/raeume/12', tokenFor('STUDENT'));
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'I-2.01 Konferenz' }),
+      ).toBeInTheDocument();
+      await waitFor(() => expect(document.title).toBe('I-2.01 Konferenz – MCI Raumbuchung'));
+      expect(within(screen.getByRole('banner')).getByText('Raum')).toBeInTheDocument();
+    });
+
+    it.each(['/login', '/buchungen'])(
+      'setzt für Abgemeldete auf %s den Titel „Anmelden“',
+      async (path) => {
+        renderAt(path);
+
+        expect(
+          await screen.findByRole('heading', { level: 1, name: 'Anmelden' }),
+        ).toBeInTheDocument();
+        await waitFor(() => expect(document.title).toBe('Anmelden – MCI Raumbuchung'));
+      },
+    );
+
+    it('lässt Fokus und Scrollposition beim ersten Laden unberührt', async () => {
+      renderAt('/', tokenFor('USER'));
+
+      expect(await screen.findByRole('main')).not.toHaveFocus();
+      expect(window.scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('setzt beim Wechsel den Titel, scrollt nach oben und legt den Fokus auf den Inhalt', async () => {
+      const user = userEvent.setup();
+      renderAt('/', tokenFor('USER'));
+      const nav = await screen.findByRole('navigation', { name: 'Hauptnavigation' });
+
+      await user.click(within(nav).getByRole('link', { name: 'Meine Buchungen' }));
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Meine Buchungen' }),
+      ).toBeInTheDocument();
+      expect(document.title).toBe('Meine Buchungen – MCI Raumbuchung');
+      expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
+      expect(screen.getByRole('main')).toHaveFocus();
+    });
+
+    it('legt den Fokus nach dem Abmelden auf den Inhalt der Login-Seite', async () => {
+      const user = userEvent.setup();
+      renderAt('/', tokenFor('USER'));
+
+      await user.click(await screen.findByRole('button', { name: 'Abmelden' }));
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Anmelden' }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('main')).toHaveFocus();
+      expect(document.title).toBe('Anmelden – MCI Raumbuchung');
+    });
+
+    it('legt den Fokus nach dem Anmelden auf den Inhalt der ersten Seite', async () => {
+      const user = userEvent.setup();
+      renderAt('/login');
+
+      await signIn(user, users.USER.email);
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'Räume' })).toBeInTheDocument();
+      expect(screen.getByRole('main')).toHaveFocus();
+      expect(document.title).toBe('Räume – MCI Raumbuchung');
+    });
+  });
+});
+
+describe('navItemsFor', () => {
+  const labelsFor = (role: Role | undefined) => navItemsFor(role).map((item) => item.label);
+
+  it('gibt Admins alle Bereiche', () => {
+    expect(labelsFor('ADMIN')).toEqual(['Räume', 'Meine Buchungen', 'Verwaltung', 'Statistik']);
+  });
+
+  it.each<Role>(['USER', 'STUDENT'])('gibt %s nur Räume und Meine Buchungen', (role) => {
+    expect(labelsFor(role)).toEqual(['Räume', 'Meine Buchungen']);
+  });
+
+  it('gibt ohne Rolle nur die Bereiche für alle Angemeldeten', () => {
+    expect(labelsFor(undefined)).toEqual(['Räume', 'Meine Buchungen']);
+  });
+});
+
+describe('areaFor und canSee', () => {
+  it.each([
+    ['/', 'Räume'],
+    ['/buchungen/', 'Meine Buchungen'],
+    ['/verwaltung/raeume', 'Verwaltung'],
+    ['/Verwaltung', 'Verwaltung'],
+    ['/%76erwaltung', 'Verwaltung'],
+    ['/STATISTIK', 'Statistik'],
+  ])('ordnet %s dem Bereich „%s“ zu', (pathname, label) => {
+    expect(areaFor(pathname)?.label).toBe(label);
+  });
+
+  it.each(['/statistik/x', '/buchungen/7', '/gibt-es-nicht', '/%E0%A4%A'])(
+    'kennt hinter %s keinen Bereich',
+    (pathname) => {
+      expect(areaFor(pathname)).toBeUndefined();
+    },
+  );
+
+  it('lässt Admin-Bereiche nur Admins sehen, alle anderen Bereiche jede Rolle', () => {
+    const admin = areaFor('/verwaltung');
+    const rooms = areaFor('/');
+    expect(admin && canSee(admin, 'ADMIN')).toBe(true);
+    expect(admin && canSee(admin, 'USER')).toBe(false);
+    expect(admin && canSee(admin, 'STUDENT')).toBe(false);
+    expect(admin && canSee(admin, undefined)).toBe(false);
+    expect(rooms && canSee(rooms, 'STUDENT')).toBe(true);
+    expect(rooms && canSee(rooms, undefined)).toBe(true);
+  });
+});
+
+describe('pageTitleFor', () => {
+  it.each([
+    ['/', 'Räume'],
+    ['/buchungen', 'Meine Buchungen'],
+    ['/verwaltung', 'Verwaltung'],
+    ['/verwaltung/', 'Verwaltung'],
+    ['/verwaltung/tags', 'Tags'],
+    ['/verwaltung/buchungen', 'Alle Buchungen'],
+    ['/verwaltung/gebaeude', 'Seite nicht gefunden'],
+    ['/statistik', 'Statistik'],
+    ['/login', 'Anmelden'],
+    ['/raeume/12', 'Raumdetails'],
+    ['/buchungen/7', 'Seite nicht gefunden'],
+    ['/gibt-es-nicht', 'Seite nicht gefunden'],
+  ])('nennt %s „%s“', (pathname, title) => {
+    expect(pageTitleFor(pathname, 'ADMIN')).toBe(title);
+  });
+
+  it('nennt Bereiche, die die Rolle nicht sehen darf, „Kein Zugriff“', () => {
+    expect(pageTitleFor('/statistik', 'STUDENT')).toBe('Kein Zugriff');
+    expect(pageTitleFor('/verwaltung/gebaeude', 'USER')).toBe('Kein Zugriff');
+  });
+
+  it('erkennt Bereiche wie der Router auch in anderer Schreibweise', () => {
+    expect(pageTitleFor('/Verwaltung', 'ADMIN')).toBe('Verwaltung');
+    expect(pageTitleFor('/%76erwaltung/tags', 'ADMIN')).toBe('Tags');
+    expect(pageTitleFor('/Verwaltung/Tags', 'ADMIN')).toBe('Tags');
+    expect(pageTitleFor('/STATISTIK', 'STUDENT')).toBe('Kein Zugriff');
+  });
+
+  it('nennt Admin-Bereiche ohne Rolle beim Namen, solange die Anmeldung noch geprüft wird', () => {
+    expect(pageTitleFor('/verwaltung')).toBe('Verwaltung');
+  });
+
+  it('nennt geschützte Seiten ohne Serverantwort „Server nicht erreichbar“, die Login-Seite nicht', () => {
+    expect(pageTitleFor('/buchungen', undefined, true)).toBe('Server nicht erreichbar');
+    expect(pageTitleFor('/gibt-es-nicht', undefined, true)).toBe('Server nicht erreichbar');
+    expect(pageTitleFor('/login', undefined, true)).toBe('Anmelden');
+  });
+
+  it('hängt für den Dokumenttitel den Namen der App an', () => {
+    expect(documentTitleFor('/buchungen')).toBe('Meine Buchungen – MCI Raumbuchung');
+  });
+});
+
+describe('headerTitleFor', () => {
+  it.each([
+    ['/', 'Räume'],
+    ['/buchungen', 'Buchungen'],
+    ['/verwaltung/tags', 'Tags'],
+    ['/verwaltung/buchungen', 'Alle Buchungen'],
+    ['/verwaltung/gebaeude', 'Nicht gefunden'],
+    ['/statistik', 'Statistik'],
+    ['/raeume/12', 'Raum'],
+    ['/buchungen/7', 'Nicht gefunden'],
+    ['/gibt-es-nicht', 'Nicht gefunden'],
+  ])('nennt %s im Header am Handy „%s“', (pathname, title) => {
+    expect(headerTitleFor(pathname, 'ADMIN')).toBe(title);
+  });
+
+  it('nennt Bereiche, die die Rolle nicht sehen darf, auch im Header „Kein Zugriff“', () => {
+    expect(headerTitleFor('/statistik', 'STUDENT')).toBe('Kein Zugriff');
+    expect(headerTitleFor('/Verwaltung', 'USER')).toBe('Kein Zugriff');
+  });
+
+  it('kürzt nur den Header: Hauptüberschrift und Dokumenttitel bleiben beim vollen Namen', () => {
+    expect(headerTitleFor('/buchungen', 'USER')).toBe('Buchungen');
+    expect(pageTitleFor('/buchungen', 'USER')).toBe('Meine Buchungen');
+    expect(documentTitleFor('/gibt-es-nicht', 'USER')).toBe(
+      'Seite nicht gefunden – MCI Raumbuchung',
+    );
   });
 });

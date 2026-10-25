@@ -685,6 +685,75 @@ und Installation als PWA in einem echten Browser.
 
 ---
 
+## 2026-10-13 · Julian · INT-56 (Login-Nacharbeiten und UI-Grundlage härten)
+
+**Dauer:** KI-Läufe ca. 5 h über den 12. und 13.10. · **Branch:** aj8725/int-56-frontend-login-nacharbeiten-und-ui-grundlage-harten · **Commits/PR:** PR #23
+**KI:** Claude Code
+
+**Ziel:** Einstieg ins Frontend: Design-Grundlage (PR #13) und Login (PR #20) prüfen und die bestätigten Mängel beheben, bevor weitere Seiten darauf aufbauen.
+
+**Gemacht:**
+- Projekt lokal eingerichtet (Node 22, Abhängigkeiten, Lint/Tests/Build auf main geprüft).
+- UI-Grundlage aus PR #13 durch drei unabhängige Prüfungen mit Gegenprüfung am Code untersucht, Login aus PR #20 durch vier. Beide PRs wurden währenddessen gemergt, deshalb Folge-Story INT-56 in Linear angelegt.
+- INT-56 umgesetzt: Login-Nacharbeiten, Härtung der Grundlage, Seitentitel und Fokus bei Seitenwechsel, neuer Baustein `Notice`. Einzelheiten in TASKS.md.
+- `docs/design/README.md` und `docs/design/tokens.md` an den Code angepasst.
+
+**Entscheidungen:**
+- Token-Ablage sessionStorage (Julian, deckt sich mit Maksyms Entscheidung vom 13.10.). In CLAUDE.md eingetragen: nein (Story-Detail).
+- Aktiver Bereich in Tab-Leiste und Header mit Akzentbalken statt getönter Pille, weil ein Farbton allein gegen „Farbe ist nie das einzige Merkmal“ verstößt. In CLAUDE.md eingetragen: nein, steht in docs/design/README.md.
+- Ladezustand der Schaltfläche ohne Beschriftung: Ohne Unschärfe lag der Spinner über lesbarem Text. In docs/design/README.md geändert.
+- Neue Gestaltungsrichtung (Schrift, Statusdarstellung, Radien, Palette) bewusst nicht in dieser Story; braucht einen Teamentscheid.
+
+**Probleme / Erkenntnisse:**
+- Regeln für reduzierte Bewegung in `@layer base` verlieren gegen Utilities; sie müssen außerhalb der Layer stehen.
+- `check:contrast` prüft nur Token-Paare. Rohe Tailwind-Farben auf Seiten sieht es nicht (der Text der drei Platzhalterseiten war im Dunkelmodus kaum lesbar).
+- Windows mit `core.autocrlf=true`: `prettier --check .` meldet unveränderte Dateien wegen CRLF.
+- INT-13 war in Linear niemandem zugewiesen, Maksym und Julian wollten es am selben Abend angehen. Stories vor dem Start in Linear zuweisen.
+
+**KI-Einsatz:**
+- Wofür: Prüfung beider PRs, Umsetzung mit mehreren Agenten auf getrennten Dateien, unabhängige Gegenprüfung mit Wegwerf-Tests, Browserprüfung, diese Einträge.
+- Selbst geprüft/angepasst: Story-Zuschnitt, Token-Ablage und Reihenfolge entschieden. Der Code ist von Julian noch nicht Zeile für Zeile gelesen; das steht vor dem Pull Request an.
+
+**Getestet:** lint, tsc, 163 Tests, check:contrast, build grün; im eingebetteten Browser gegen einen lokalen API-Ersatz (siehe TASKS.md INT-56). Nicht getestet: echtes Backend, echte Handys, Safari/iOS/Firefox, Screenreader.
+
+**Nächste Schritte:**
+- Julian liest den Diff, dann Commit und Pull Request.
+- Einmal gegen das echte Backend prüfen (`docker compose up --build`).
+- Gestaltungsrichtung als eigene Story mit dem Team klären.
+
+---
+
+## 2026-10-13 · Julian · INT-57 (Neue Gestaltung „Leitsystem“)
+
+**Dauer:** KI-Läufe ca. 4 h · **Branch:** aj8725/int-57-frontend-neue-gestaltung-leitsystem-hell-mci-bezug-fur · **Commits/PR:** PR #24
+**KI:** Claude Code, Claude Design
+
+**Ziel:** Die Oberfläche soll wie ein hochwertiges Buchungssystem aussehen: weiß, modern, mit Bezug zum MCI.
+
+**Gemacht:**
+- Entwurf auf einer Design-Leinwand: 16 Zeichenflächen für Desktop, Tablet und Handy, dazu Grundlagen, Breakpoints und drei Logo-Kandidaten.
+- Umsetzung für Grundlage, Rahmen und Login (Einzelheiten in TASKS.md, INT-57): Tokens, Noto Sans in zwei Stimmen, Bausteine, Header und Tab-Leiste, neue Marke, Login.
+- Testzugänge von der Login-Seite entfernt, samt Schalter in Compose, Dockerfile und `.env.example`.
+
+**Entscheidungen:**
+- Bezug zum MCI (Blau, Orange, Noto Sans) statt eigenständiger Gestaltung, und Hell als Standard – beides weicht von den Entscheidungen vom 08.10. ab und braucht die Zustimmung des Teams. In CLAUDE.md eingetragen: nein, erst nach dem Teamentscheid.
+- Logo: ein M als Linie mit orangem Punkt (Julian). Das MCI-Logo selbst wird nicht verwendet.
+- Keine Testzugänge auf dem Anmeldebildschirm (Julian).
+
+**Probleme / Erkenntnisse:**
+- Drei Farbpaare erreichen mit den Entwurfsfarben den Mindestkontrast nicht; sie werden nicht verwendet und stehen dokumentiert im Kontrast-Skript.
+- Die Raumliste (INT-21) entsteht parallel auf einem anderen Branch und nutzt dieselben Bausteine. Hinweise zum Mergen stehen in TASKS.md bei INT-57.
+
+**KI-Einsatz:**
+- Wofür: Entwurf, Umsetzung mit mehreren Agenten auf getrennten Dateien, unabhängige Prüfung gegen den Entwurf (Abmessungen, Kontrast, Regressionen), Browserprüfung, diese Einträge.
+- Selbst geprüft/angepasst: Richtung, Logo und Login-Entscheidung vorgegeben, Entwurf auf der Leinwand angesehen. Der Code ist von Julian noch nicht Zeile für Zeile gelesen.
+
+**Getestet:** lint, tsc, 243 Tests, check:contrast, build grün; im Browser gegen einen lokalen API-Ersatz (siehe TASKS.md INT-57). Nicht getestet: echtes Backend, Docker-Build, echte Handys, Safari/Firefox, Screenreader.
+
+**Nächste Schritte:**
+- Pull Requests für INT-56 und INT-57 öffnen, das Team stimmt über die neue Gestaltung ab.
+- Einmal gegen das echte Backend prüfen (`docker compose up --build`).
+- Fachseiten nach dem Entwurf: Raumdetail und Timeline (INT-22, INT-23), Verwaltung (INT-17, INT-18).
 ## 2026-10-13 · Josef · INT-21 (Raumliste mit Filterleiste und Statusbadges)
 
 **Dauer:** ca. 2 h · **Branch:** wj5336/int-21-frontend-raumliste-mit-filterleiste-und-statusbadges · **Commits/PR:** ein Commit auf dem Branch, noch nicht gepusht, kein PR
@@ -753,6 +822,744 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Folge-Commit pushen, PR mergen, danach INT-21 auf ✅ (TASKS.md und Linear).
+## 2026-10-13 · Maksym · Review PR #21 (INT-21), Vorbereitung Zwischenstand
+
+**Dauer:** ca. 1,5 h · **Branch:** maksymgulenko/sitzungsende-2026-10-13 · **Commits/PR:** keine Codeänderung; Review von PR #21
+**KI:** Claude Code
+
+**Ziel:** Neue PRs prüfen und den Zwischenstand am 14.10. vorbereiten.
+
+**Gemacht:**
+- INT-13 nach Merge von PR #20 (durch Josef) in TASKS.md und Linear auf fertig gesetzt, gemergte Branches gelöscht.
+- PR #21 (INT-21 Raumliste, Josef) geprüft: lint, tsc, 47 Tests, build, check:contrast grün; lokal mit Docker die 12 Prüfpunkte aus dem PR durchgeklickt (Mitarbeiterin, Studentin, Testbuchungen für „reserviert“ und „belegt“). Review mit Antworten auf die offenen Fragen formuliert.
+- Neue Stories von Julian gesichtet: INT-56 (Nacharbeiten Login/UI-Grundlage) und INT-57 (Redesign „Leitsystem“, ändert die Entscheidungen aus INT-55 und braucht Teamentscheid).
+- Sprechtext pro Folie für die Zwischenpräsentation geschrieben (Word-Datei, nicht im Repo), mit Demo-Ablauf und Befehl für Testbuchungen.
+
+**Entscheidungen:**
+- Empfehlung: INT-57 erst nach dem Zwischenstand mergen. In CLAUDE.md eingetragen: nein (Teamentscheid offen).
+
+**Probleme / Erkenntnisse:**
+- Nach dem Login gehen Filter-Parameter aus einem Link verloren (nur der Pfad wird gemerkt); an Julian für INT-56 weitergegeben.
+
+**KI-Einsatz:**
+- Wofür: PR-Prüfung, Testumgebung mit Testbuchungen, Sprechtext und Rückfragen für die Präsentation.
+- Selbst geprüft/angepasst: PR #21 selbst im Browser durchgeklickt und freigegeben.
+
+**Getestet:** PR #21 lokal (siehe oben). Keine eigene Codeänderung.
+
+**Nächste Schritte:**
+- 14.10.: Stack frisch starten (`docker compose down -v`, `docker compose up --build`), Testbuchungen anlegen, Demo einmal durchspielen.
+- Nach dem Zwischenstand: Teamentscheid zu INT-57, danach Buchungslogik (INT-24/25).
+---
+
+## 2026-10-14 · Julian · INT-56 (main mit INT-21 gemergt)
+
+**Dauer:** ca. 0,5 h · **Branch:** aj8725/int-56-frontend-login-nacharbeiten-und-ui-grundlage-harten · **Commits/PR:** Merge-Commit, PR #23
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** PR #23 wieder mergebar machen, nachdem Josefs Raumliste (INT-21) auf main ist.
+
+**Gemacht:**
+- `origin/main` in den Branch gemergt. Konflikte gelöst: `App.tsx` (Route `/raeume/:roomId` übernommen), `RoomsPage.tsx` (Josefs Raumliste), `test/fakeApi.ts` (Raumdaten und Raumsuche von main, Overrides für Fehlerfälle aus INT-56; Handler bekommen jetzt ein `URL`-Objekt), `docs/design/README.md` (Zeilen für `SelectField` und `Checkbox` ergänzt).
+- Seitentitel für die Raumdetails: `navigation.ts` kennt Unterseiten (`pages`), `/raeume/:roomId` heißt „Raumdetails“ und gehört zum Bereich Räume; vorher stand dort „Seite nicht gefunden“. 2 Testfälle dazu.
+
+**Entscheidungen:**
+- Override `other` greift vor Gebäuden, Tags und Raumsuche, damit Fehlerfall-Tests weiter für alle übrigen Pfade gelten – Julian.
+
+**Probleme / Erkenntnisse:**
+- Lokaler Build schlug fehl, weil `node_modules` noch die Schrift aus dem INT-57-Branch hatte; `npm install` nach dem Branchwechsel behebt das.
+
+**KI-Einsatz:**
+- Wofür: Konflikte lösen, Seitentitel, Tests.
+- Selbst geprüft/angepasst: Ergebnis jedes Konflikts gegen beide Seiten gelesen.
+
+**Getestet:** `tsc -b`, `npm run lint`, `npm test` (196 grün), `npm run build`, `npm run check:contrast`. Nicht getestet: Raumliste gegen das echte Backend (Docker fehlt noch).
+
+**Nächste Schritte:**
+- PR #23 reviewen und mergen; danach INT-57 (PR #24) mit main abgleichen und Josefs Raumliste an die neuen Bausteine anpassen.
+---
+
+## 2026-10-14 · Julian · INT-57 (INT-56 und INT-21 gemergt, Raumliste im neuen Look)
+
+**Dauer:** ca. 1 h · **Branch:** aj8725/int-57-frontend-neue-gestaltung-leitsystem-hell-mci-bezug-fur · **Commits/PR:** Merge-Commit, PR #24
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** PR #24 wieder mergebar machen und Josefs Raumliste (INT-21) an die Bausteine aus INT-57 anpassen.
+
+**Gemacht:**
+- INT-56-Branch (enthält main mit INT-21) gemergt. Konflikte: `navigation.ts` (Unterseiten aus INT-56 mit Header-Titeln aus INT-57 verbunden), `RoomsPage.tsx` (Josefs Liste mit `PageTitle`), `docs/design/README.md` (Zeilen für `SelectField` und `Checkbox` im Ton von INT-57).
+- Raumliste im Leitsystem-Look: Datum und Uhrzeit im Titelblock, am Handy „Filter“ daneben; Raum- und Gebäudenamen in der Schildstimme; Ausstattung als eckige Marken; `SelectField` und `Checkbox` wie `TextField` (44/48 px, `line-strong`, gemeinsamer Fokusrahmen, Radius 4 px).
+- Raumdetails: Titel „Raumdetails“ im Header, „Räume“ bleibt in Header und Tab-Leiste markiert.
+- `Scrim` mit `forwardRef`: die Warnung beim Öffnen des Sheets (von Josef am 13.10. notiert) ist weg; neuer Test `ui/Sheet.test.tsx`, der mit dem alten `Scrim` fehlschlägt.
+
+**Entscheidungen:**
+- Karten bleiben vorerst; Zeilen mit Tagesspur aus dem Entwurf kommen mit INT-22/INT-23, sobald die API die Buchungen des Tages liefert – Julian.
+
+**Probleme / Erkenntnisse:**
+- Die Uhr im Titelblock muss per CSS (`hidden md:block`) ausgeblendet werden, nicht per `useMediaQuery`, sonst fehlt sie beim ersten Rendern und der Test für den Tageswechsel schlägt fehl.
+
+**KI-Einsatz:**
+- Wofür: Konflikte, Anpassung der Raumliste, Scrim-Fix, Tests, Sichtprüfung im Browser.
+- Selbst geprüft/angepasst: Schriftgrößen nach der Sichtprüfung verkleinert (lange Raumnamen brachen in zwei Spalten um).
+
+**Getestet:** `tsc -b`, `npm run lint`, `npm test` (279 grün), `npm run build`, `npm run check:contrast`; Raumliste, Filter-Sheet und Raumdetails im Browser bei 1024 px und 375 px gegen einen lokalen API-Ersatz. Nicht getestet: echtes Backend, Safari, echte Handys.
+
+**Nächste Schritte:**
+- PR #23 mergen, danach PR #24 (Teamentscheid zum Look nötig).
+
+---
+
+## 2026-10-14 · Julian · INT-23 (Timeline-Komponente mit Listen-Alternative)
+
+**Dauer:** ca. 3 h (inkl. Prüfung) · **Branch:** aj8725/int-23-frontend-timeline-komponente-tagwoche-mit-ampelstatus-und · **Commits/PR:** Commits „Fixes INT-23“ und „Part of INT-23: Nacharbeit aus der Prüfung“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Kernansicht „Wann ist der Raum frei?“: Timeline für Tag und Woche, bedienbar mit Tastatur, mit gleichwertiger Liste, eingebaut in Raumliste und Raumdetails.
+
+**Gemacht:**
+- `timeline/slots.ts`: Viertelstunden in der Öffnungszeit, Blöcke, freie Lücken, Jetzt-Linie, Vorauswahl; Tagesgrenzen nach der Wanduhr, auch über die Zeitumstellung. `timeline/fromApi.ts` und `api/timeline.ts` für die beiden Timeline-Endpunkte aus INT-20.
+- `timeline/Timeline` mit `TimelineGrid` (CSS-Grid, `role="grid"`, roving tabindex, Pfeiltasten, Pos1/Ende, Eingabe) und `TimelineList` (gleichwertige Liste mit „Buchen“), Legende, Zeichen in den Blöcken.
+- `timeline/BuildingSchedule` auf der Raumliste (Umschalter „Ansicht: Liste | Zeitplan“, ein Gebäude auf einmal, Filter gelten mit), `timeline/RoomSchedule` (Woche oder Tag) auf `/raeume/:id`; beide per `lazy`.
+- `booking/BookingSheet` „Raum buchen“ mit vorausgefüllter Zeit, ohne Absenden (Buchungs-API fehlt noch).
+- `test/fakeApi.ts` um `GET /rooms/{id}` und die Timelines erweitert, `vite.config.ts`: Tests laufen in Europe/Vienna. Schaufenster `/ui` mit Abschnitt „Zeitplan“, `docs/design/README.md` um `Timeline` und `BookingSheet` ergänzt.
+- Tests: 58 neu (`slots.test.ts` 31, `Timeline.test.tsx` 12, `RoomSchedule.test.tsx` 4, `BookingSheet.test.tsx` 4, `RoomsPageSchedule.test.tsx` 7).
+- Nacharbeit nach einer kritischen Prüfung des eigenen Stands (zweiter Commit): Spaltenköpfe im Raster (`columnheader` je Stunde mit `aria-colspan`), Leertaste wählt beim Loslassen, gehaltene Eingabetaste nur einmal; Darstellung Raster/Liste bleibt bei Gebäude-, Filter- und Wochenwechsel; „Heute“ mit `aria-disabled` statt `disabled` (Fokusverlust); „Vorbei“ an vergangenen Tagen; Liste ohne eine Landmarke je Zeile und mit „Keine freie Zeit mehr …“/„Dieser Tag ist vorbei.“; Legende mit den Zeichen der Blöcke; Blockname als `title` an den Zellen; Überschneidungen in `blocksFor` abschnittsweise; Beginn hinter der freien Lücke wird am Feld „Von“ gemeldet; Raumdetails nennen den Raum in der Kontextzeile (`fetchRoom`), 404 ohne „stehen bald hier“. 13 Tests dazu (`slots.test.ts` 4, `Timeline.test.tsx` 3, `RoomSchedule.test.tsx` 1, `BookingSheet.test.tsx` 1, `RoomsPageSchedule.test.tsx` 1, neu `RoomDetailPage.test.tsx` 3).
+
+**Entscheidungen:**
+- Annahmen der KI, im Review bestätigen: Ansicht in der URL (`?ansicht=zeitplan`); im Zeitplan gelten die übrigen Filter mit; Vorauswahl eine Stunde; abgeschlossene Buchungen zählen nur bis jetzt; „Deine Buchung“ statt „meine Buchung“; Viertelstunden mit Maus ab 768 px schmaler als 24 px, die Liste ist die Alternative; Raumdetails zeigen die Woche schon vor INT-22. In CLAUDE.md eingetragen: nein (Story-Details, stehen in TASKS.md).
+
+**Probleme / Erkenntnisse:**
+- Der Rechner läuft in America/Los_Angeles; ohne feste Zeitzone wären Tests mit Tagesgrenzen von Ort zu Ort verschieden. Deshalb `TZ=Europe/Vienna` für alle Vitest-Tests.
+- Zwei Umschalter mit „Liste“ auf der Raumliste im Zeitplan: beide bekommen einen sichtbaren Namen („Ansicht“, „Darstellung“).
+- Der Zeitplan ließ das Hauptbundle über 500 kB wachsen; per `lazy` jetzt 479 kB.
+- Die Prüfung fand Fehler, die die Tests nicht sahen, weil die Timeline beim Laden kurz verschwindet (Darstellung zurück auf Raster) und weil `pointer-events: none` an der Spur den `title` der Blöcke schluckte. Offen geblieben (klein, in TASKS.md): Am Handy liegt der Anfang eines Blocks und die erste Stundenzahl beim Scrollen unter dem stehenden Zeilenkopf.
+
+**KI-Einsatz:**
+- Wofür: Umsetzung, Tests, Sichtprüfung mit Playwright gegen einen lokalen API-Ersatz, Doku; danach eine Prüfung als kritischer Reviewer (Akzeptanzkriterien, Rechnung an den Rändern, Tastatur und Screenreader, Entwurf) mit Nacharbeit.
+- Selbst geprüft/angepasst: nach der Sichtprüfung Fokusfläche für freie Viertelstunden, sichtbare Namen der Umschalter, Startposition beim Scrollen („jetzt“ statt erste freie Zeit) und Laden ohne Ende bei gescheiterter Suche korrigiert; Funde der Prüfung siehe „Gemacht“.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (nach der Nacharbeit 350 grün in 24 Dateien), `npm run build`, `npm run check:contrast`; im Browser (Chromium) bei 1280, 1024, 768, 375 und 320 px gegen einen lokalen API-Ersatz; nach der Nacharbeit nur das Schaufenster `/ui` (headless Chromium) bei 375, 768 und 1280 px. Nicht getestet: echtes Backend, echte Handys, Safari/iOS, Firefox, Screenreader (auch nicht die neuen Spaltenköpfe), Kontrastmodus, Geräte außerhalb von Europe/Vienna; die Nacharbeit auf Raumliste und Raumseite nur in Vitest.
+
+**Nächste Schritte:**
+- Julian: Code und diesen Eintrag gegenlesen, pushen, PR anlegen (nach INT-57).
+- INT-27 baut das Absenden in `BookingSheet` ein, INT-22 die übrige Raumseite um `RoomSchedule`.
+---
+
+## 2026-10-14 · Julian · INT-23 und INT-22 (Sichtprüfung nach der Umsetzung)
+
+**Dauer:** ca. 0,5 h · **Branch:** aj8725/int-23-frontend-timeline-komponente-tagwoche-mit-ampelstatus-und, danach INT-22 neu darauf gesetzt · **Commits/PR:** Folge-Commit zu INT-23, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Timeline und Raumseite im Browser prüfen, bevor sie ins Review gehen.
+
+**Gemacht:**
+- Raumseite, Woche, Belegung der Raumliste bei 1280 und 375 px gegen einen lokalen API-Ersatz angesehen (Playwright, keine Konsolenfehler, kein seitliches Scrollen der Seite).
+- Stundenzahlen am Handy: rutschten beim Scrollen halb unter die Zeilenköpfe („4“ statt „14“); jetzt je Stunde ein Spaltenkopf mit klebender Zahl.
+- Umschalter der Raumliste heißt „Räume | Belegung“ (`?ansicht=belegung`), damit er sich vom „Zeitplan | Liste“ der Timeline unterscheidet.
+- INT-22 per Rebase auf den neuen Stand von INT-23 gesetzt (nichts war gepusht).
+
+**Entscheidungen:**
+- „Räume | Belegung“ statt „Liste | Zeitplan“ – Julian.
+
+**Probleme / Erkenntnisse:**
+- Der PC läuft in der Zeitzone Pacific; die App rechnet in Gerätezeit, das Backend in Europe/Vienna. Siehe Achtung bei INT-23.
+
+**KI-Einsatz:**
+- Wofür: Sichtprüfung, beide Korrekturen, Tests angepasst.
+- Selbst geprüft/angepasst: Screenshots vor und nach der Korrektur verglichen.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (391 grün auf INT-22), `npm run build`, `npm run check:contrast`. Nicht getestet: echtes Backend, Safari/iOS, Screenreader.
+
+**Nächste Schritte:**
+- Nach PR #23 und #24 pushen und PRs für INT-23 und INT-22 öffnen.
+
+---
+
+## 2026-10-14 · Julian · INT-22 (Raumdetailseite mit Status, Ausstattung, Gehzeit, Zugangsart)
+
+**Dauer:** ca. 3,5 h (inkl. Prüfung) · **Branch:** aj8725/int-22-frontend-raumdetailseite-mit-status-ausstattung-gehzeit · **Commits/PR:** Commits „Fixes INT-22: Raumseite mit Status, Angaben, Zugang und Jetzt buchen“ und „Part of INT-22: Nacharbeit aus der Prüfung“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Den Platzhalter unter `/raeume/:id` durch die Raumseite ersetzen: alle Angaben des Raums, Zugangsart verständlich erklärt, Öffnungszeiten, Status groß mit nächster freier Zeit, „Jetzt buchen“ und „Zeit wählen“, Rückweg mit Filtern.
+
+**Gemacht:**
+- `pages/RoomDetailPage.tsx` nach den Zeichenflächen „Raum“, „Tablet-Raum“ und „Phone-Raum“: Rückweg, Kontextzeile mit Adresse, Raumcode als großes Schild (auch am Handy), Status groß (`rooms/RoomStatusNow`, inkl. „Geschlossen, öffnet …“), Angaben als Zeilen (`rooms/RoomInfo`), Abschnitte Zugang, Öffnungszeiten, Weitere Angaben, darunter die Woche aus INT-23.
+- `rooms/RoomBookPanel`: „Jetzt buchen“ (nächste Viertelstunde, 30 bis 60 Minuten, sonst `aria-disabled` mit Begründung) öffnet den `BookingSheet` aus INT-23; „Zeit wählen“ scrollt zum Wochenplan und setzt den Fokus auf dessen Überschrift (`headingRef` an `RoomSchedule`).
+- Rechnen ohne React: `timeline/roomNow.ts`, `rooms/openingHours.ts`, `rooms/roomFacts.ts`; Typen `RoomDetails` und `Building.openingHours` in `api/rooms.ts`.
+- Rückweg: `RoomCard` gibt den Suchteil der Liste als Router-State mit, `roomsListPath` in `rooms/roomFilters.ts`; ohne State zur ganzen Liste.
+- Titel: `<h1>` und Dokumenttitel nennen den Raum, der Header am Handy „Raum“ (`shortTitle` in `navigation.ts`, `withAppName`); `PageTitle` mit den optionalen Eigenschaften `back`, `heading`, `showOnPhone`. Raumseite per `lazy` (Hauptbundle wieder unter 500 kB).
+- `test/fakeApi.ts` mit allen Raumfeldern und Öffnungszeiten der Gebäude; Tests: `RoomDetailPage.test.tsx` neu geschrieben (20), `roomNow.test.ts` (9), `openingHours.test.ts` (4), `PageTitle.test.tsx` (+3), `roomFilters.test.ts` (+1), `App.test.tsx` an den neuen Titel angepasst. `docs/design/README.md` (Zeile `PageTitle`) und README (Absatz zur Raumseite) ergänzt.
+- Nacharbeit nach einer kritischen Prüfung des Stands (zweiter Commit): „Jetzt buchen“ war zu jeder vollen Viertelstunde eine Minute lang aus und nannte einen falschen Grund (Rundung in `roomNow` passte nicht zum Raster); nächste freie Zeit auch an den Folgetagen („Frei ab morgen um 07:00“, Belegung jetzt sieben Tage ab heute) und „öffnet …“ aus der Timeline-Antwort; Fokus nach dem Buchungsdialog zurück auf „Jetzt buchen“ (`components/ui/Sheet.tsx` gibt den Fokus jetzt allgemein zurück); Schlüsselbox-Text nennt den Check-in; „Frei bis“ nur bei Status frei; Schluss als Grund kurz vor Schluss; GrayText im Kontrastmodus; Belegung lädt neben dem Raum, `RoomSchedule` ohne zweites `lazy`; senkrechte Haarlinien ab dem Tablet; „Lehrende und Mitarbeitende“. 7 Tests dazu (`roomNow.test.ts` 3, `RoomDetailPage.test.tsx` 3, `Sheet.test.tsx` 1), `docs/design/README.md` (Zeile `Sheet`) ergänzt.
+
+**Entscheidungen:**
+- Annahmen der KI, im Review bestätigen: Header am Handy „Raum“ wie auf der Zeichenfläche, der Raum selbst steht als großes Schild darunter und im Dokumenttitel; „Jetzt buchen“ bleibt fokussierbar (`aria-disabled`) statt `disabled`; Status „Geschlossen“ auf der Raumseite, wenn der Server „frei“ meldet, aber außerhalb der Öffnungszeit; Kommas statt „·“ in der Kontextzeile; Öffnungszeiten je Wochentag wie im Backend (`TimelineService`). In CLAUDE.md eingetragen: nein (Story-Details, stehen in TASKS.md).
+
+**Probleme / Erkenntnisse:**
+- `roomFacts.ts` und eine Komponente `RoomFacts.tsx` vertragen sich unter Windows nicht (Groß-/Kleinschreibung); die Komponente heißt jetzt `RoomInfo.tsx`.
+- Die Raumseite zog Rechnen und Buchungsdialog der Timeline ins Hauptbundle (503 kB); per `lazy` wieder 479,65 kB.
+- Prettier über den ganzen Ordner `src/rooms` hatte vier fremde Dateien nur in den Zeilenenden geändert; zurückgesetzt.
+- Die Uhr der App (`useMinuteClock`) tickt Millisekunden nach dem Minutenwechsel; wer „jetzt“ in Minuten rundet, muss dieselbe Regel wie das Raster (Millisekunden) nehmen, sonst widersprechen sich Raumseite und Zeitplan genau zur Viertelstunde.
+- Radix gibt den Fokus nach einem Dialog nur an einen `Dialog.Trigger` zurück; ohne Trigger (unsere Sheets) fiel er auf die Seite. Behoben im `Sheet` selbst, weil es alle Sheets betrifft.
+- Vitest: Mit falschen Timern zeichnet jsdom Frames über diese Timer; ein beim Zurückschalten ausstehender Frame ließ in späteren Tests das Schließen eines Sheets hängen. Abhilfe in `afterEach` von `RoomDetailPage.test.tsx`.
+
+**KI-Einsatz:**
+- Wofür: Umsetzung, Tests, Sichtprüfung mit Playwright gegen einen lokalen API-Ersatz (auch in einer anderen Zeitzone für „geschlossen“), Doku; danach eigene Prüfung des Stands als Kritiker.
+- Selbst geprüft/angepasst: nach der Prüfung zwei fehlende Tests ergänzt („zu kurz für 30 Minuten“, Belegung von heute lädt nicht), README-Satz so geändert, dass er kein Buchen verspricht. Danach eine zweite, strengere Prüfung (Akzeptanzkriterien, Zeitrechnung, Tastatur und Fokus, Entwurf, Texte) mit der Nacharbeit oben; der Fehler zur vollen Viertelstunde und der Fokusverlust wurden vor der Behebung mit einem Test nachgestellt.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (384 grün in 26 Dateien, nach der Nacharbeit 391), `npm run build`, `npm run check:contrast`; im Browser (Chromium) bei 1280, 1024, 768, 375 und 320 px gegen einen lokalen API-Ersatz (siehe TASKS.md); die Nacharbeit im Browser-Bereich der Desktop-App bei 375, 768 und 1024 px (Haarlinien, kein seitliches Scrollen, „Frei ab morgen“, Fokus nach Escape, Rückweg mit Filter). Nicht getestet: echtes Backend, echte Handys, Safari/iOS, Firefox, Screenreader, Kontrastmodus (auch nicht das neue GrayText), Geräte außerhalb von Europe/Vienna, die Nacharbeit bei 320 px.
+
+**Nächste Schritte:**
+- Julian: Code und diesen Eintrag gegenlesen, pushen, PR anlegen (nach INT-23).
+- INT-27 baut das Absenden in den `BookingSheet` ein (gilt dann auch für „Jetzt buchen“), INT-29 den Mindestvorlauf; der Status „frei“ nach Schluss gehört zu INT-30.
+- INT-27/INT-24: entscheiden, ob eine Spontanbuchung „ab jetzt“ beginnen darf; bisher beginnt sie zur nächsten Viertelstunde (um 10:46 erst um 11:00).
+---
+
+## 2026-10-14 · Julian · INT-18 (Tag-Verwaltung im Admin-Bereich)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-18-frontend-tag-verwaltung-im-admin-bereich · **Commits/PR:** Commit „Fixes INT-18“, kein PR (nicht gepusht)
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Admin-Seite „Tags“ mit Liste, Anlegen, Umbenennen und Löschen (vordefinierte nur lesbar), Rückfrage vor dem Löschen mit der Zahl der betroffenen Räume; dazu die Verwaltung als Rahmen mit Unterseiten.
+
+**Gemacht:**
+- Verwaltung mit Unterseiten: Routen in `pages/AdminPage.tsx` (`/verwaltung` = Gebäude & Räume als Platzhalter für INT-17, `/verwaltung/tags`, sonst „Seite nicht gefunden“), Rahmen `admin/AdminSection.tsx` mit neuem Baustein `components/SubNav.tsx`, Titel „Tags“ in `navigation.ts`.
+- Seite „Tags“: `admin/TagsPage.tsx`, `TagCreateForm.tsx`, `TagRow.tsx` (Zeile und Umbenennen in der Zeile), `DeleteTagDialog.tsx`, Hilfen in `admin/tags.ts` (Prüfung des Namens, Zählung, Fehlertexte, Abfrageschlüssel), API in `api/admin.ts`.
+- Raumzahl aus `GET /admin/rooms` (alle Räume inkl. deaktivierter), weil das Löschen den Tag aus genau diesen Räumen entfernt; ohne diese Liste sagt die Seite, dass die Zahl fehlt.
+- `ui/Dialog.tsx`: Prop `onCloseAutoFocus`, damit der Fokus nach dem Dialog nicht auf `body` fällt.
+- Tests: `admin/tags.test.ts`, `admin/TagsPage.test.tsx`, `pages/AdminPage.test.tsx`, Titel in `App.test.tsx`; Testbackend `test/fakeAdminApi.ts` (Speicher je Test).
+- Doku: TASKS.md (INT-18, Notizen bei INT-16, INT-17, INT-56, INT-57), `docs/design/README.md` (Zeile `SubNav`, Satz bei `Dialog`).
+
+**Entscheidungen:**
+- Vordefinierte Tags nur lesbar im Frontend, wie das Kriterium sagt; das Backend erlaubt das Umbenennen weiter (Notiz bei INT-16) – Annahme der KI aus dem Kriterium. In CLAUDE.md eingetragen: nein.
+- Anlegen über ein Feld über der Liste, Umbenennen in der Zeile statt im Sheet; Löschen mit „Behalten“ als harmloser Aktion – Annahme der KI. In CLAUDE.md eingetragen: nein.
+- Unbekannte Adressen unter `/verwaltung` zeigen „Seite nicht gefunden“ (vorher die Verwaltung); die Titel in `navigation.ts` folgen dem – Annahme der KI, offene Notiz aus INT-56. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Radix gibt den Fokus nach `Dialog` und `Sheet` nur an einen Radix-Auslöser zurück; ohne ihn landet er auf `body`. Für den Dialog gelöst, für das Filter-Sheet notiert (INT-57).
+- Im Browser fiel auf, was jsdom nicht zeigt: `setQueryData` rendert die Seite vor dem Ende des Bearbeitens, der Fokus nach dem Umbenennen ging verloren. Jetzt wartet er, bis die Schaltfläche wieder da ist.
+- Sonner hält Toasts modulweit und spielt sie einem neuen Toaster vor; in Tests nach jedem Fall `toast.dismiss()`.
+- Die Standardantwort in `test/fakeApi.ts` beantwortet auch `/admin/rooms` mit der Raumsuche (Seitenobjekt); `fetchAdminRooms` weist das zurück.
+
+**KI-Einsatz:**
+- Wofür: Umsetzung, Tests, Prüfung im Browser (Playwright, Chromium headless, lokaler API-Ersatz), TASKS/SESSIONS/Design-Doku.
+- Selbst geprüft/angepasst: noch offen – Julian liest Code und Eintrag vor dem Push gegen.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (332 grün, 53 neu), `npm run build`, `npm run check:contrast`, `prettier --check` der geänderten Dateien. Im Browser bei 1280, 768, 375 und 320 px gegen einen lokalen API-Ersatz: Liste, Anlegen, Umbenennen, Löschen mit Toasts, Fehler am Feld, Fokus nach jeder Aktion, kein seitliches Scrollen. Nicht getestet: echtes Backend (Docker), echte Handys, Safari/iOS, Firefox, Screenreader, reduzierte Bewegung über die Systemeinstellung, Windows-Kontrastmodus.
+
+**Nächste Schritte:**
+- Julian: Code gegenlesen, pushen, PR nach PR #24 anlegen; im Team klären, ob das Kernset auch über die API fest sein soll (INT-16).
+- INT-17 füllt `admin/FacilitiesPage.tsx` und weist Räumen Tags zu.
+---
+
+## 2026-10-14 · Julian · INT-18 (Nacharbeit aus der Prüfung)
+
+**Dauer:** ca. 1 h · **Branch:** aj8725/int-18-frontend-tag-verwaltung-im-admin-bereich · **Commits/PR:** Folge-Commit „Part of INT-18“ zu fcb7cb4, kein PR (nicht gepusht)
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Den Stand von INT-18 kritisch gegen die Kriterien, das Backend und den Leitsystem-Look prüfen und gefundene Fehler beheben.
+
+**Gemacht:**
+- Kriterien geprüft: Liste, Anlegen, Umbenennen, Löschen erfüllt; vordefinierte Tags lassen sich über keinen Weg der Oberfläche ändern (keine Schaltflächen, Bearbeiten nur für eigene Tags, keine Adresse je Tag); die Raumzahl kommt aus `GET /admin/rooms` und passt zum Löschen per ON DELETE CASCADE.
+- Behoben: späte Antwort aufs Umbenennen schloss ein anderes Bearbeiten und zog den Fokus weg (`endEdit` prüft den Tag); Dialog ließ sich während des Löschens schließen, obwohl der Tag trotzdem gelöscht wurde; Überschrift „Alle Tags“ ohne Fokusrahmen; Raumzahl beim Öffnen des Dialogs neu laden; Escape auch auf den Schaltflächen beim Umbenennen, kein Abbrechen während des Speicherns; 404 nimmt den Tag sofort aus der Liste; neu getippter Name beim Anlegen bleibt; Hinweis „Räume neu zählen“ am Handy untereinander; ungenutzte Felder aus `AdminRoom` entfernt.
+- 12 neue Tests in `admin/TagsPage.test.tsx`; TASKS.md (INT-18) nachgezogen.
+
+**Entscheidungen:**
+- Läuft das Löschen, bleibt der Dialog offen und „Behalten“ ist deaktiviert: ein Abbrechen würde den Tag nicht retten – Annahme der KI. In CLAUDE.md eingetragen: nein.
+- Lange Namen ohne Leerzeichen im Dialogtitel nicht behoben, weil dafür `ui/Dialog.tsx` geändert werden müsste; als Notiz in TASKS.md – Annahme der KI.
+
+**Probleme / Erkenntnisse:**
+- Rückrufe von TanStack-Mutationen laufen auch, wenn die Zeile schon geschlossen ist; wer danach Zustand oder Fokus ändert, muss prüfen, ob die Lage noch dieselbe ist.
+
+**KI-Einsatz:**
+- Wofür: Prüfung, Fehlerbehebung, Tests, Doku.
+- Selbst geprüft/angepasst: noch offen – Julian liest vor dem Push gegen. Die fünf Tests zu Umbenennen-Antwort, Dialog beim Löschen, Neuzählen und Escape schlagen mit dem alten Stand fehl (geprüft).
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (344 grün, 12 neu), `npm run build`, `npm run check:contrast`, `prettier --check` der geänderten Dateien. Nicht getestet: die Nacharbeit im Browser (nur jsdom), echtes Backend (Docker), echte Handys, Safari/iOS, Firefox, Screenreader, Windows-Kontrastmodus.
+
+**Nächste Schritte:**
+- Julian: gegenlesen, kurz im Browser prüfen (Fokusrahmen auf „Alle Tags“ nach dem Löschen per Tastatur), pushen, PR nach PR #24.
+
+---
+
+## 2026-10-14 · Julian · INT-17 (Admin-Bereich Gebäude/Stockwerke/Räume)
+
+**Dauer:** ca. 3 h · **Branch:** aj8725/int-17-frontend-admin-bereich-gebaudestockwerkeraume-mit-formularen (von INT-18) · **Commits/PR:** „Fixes INT-17“, kein PR (nicht gepusht)
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Seite „Gebäude & Räume“ in der Verwaltung: Baum Gebäude → Stockwerk → Raum, Formulare für alle drei mit Prüfung am Feld und Toast, Räume deaktivieren statt löschen, am Handy einspaltig.
+
+**Gemacht:**
+- Baum `admin/FacilityTree.tsx` (Gebäude aufklappbar per Schaltfläche mit `aria-expanded`, Stockwerke von unten nach oben, Räume als Schaltflächen), Seite `admin/FacilitiesPage.tsx` mit Sheet-Steuerung und Fokus nach dem Schließen, „Gebäude anlegen“ im Titelblock (`aside` an `AdminSection`).
+- Formulare im `Sheet`: `admin/BuildingSheet.tsx`, `admin/FloorSheet.tsx` (Löschen mit Rückfrage nur ohne Räume), `admin/RoomSheet.tsx` (alle Felder aus `RoomRequest`, Zugangsart mit Erklärsatz, Boxcode/Abholhinweis nur bei Schlüsselbox, Tags als Chips, eigene Öffnungszeiten), gemeinsamer Rahmen `admin/FormSheet.tsx`, Baustein `admin/OpeningHoursField.tsx`.
+- Logik ohne Oberfläche: `admin/facilityForms.ts` (Werte, Prüfung wie das Backend, Anfragen, Fehler des Servers am Feld), `admin/openingHours.ts`, `admin/facilities.ts` (Baum, Beschriftungen, Cache); API in `api/admin.ts`.
+- Bausteine: `ui/Sheet.tsx` mit `onCloseAutoFocus` (minimal, durchgereicht), neu `ui/TextAreaField.tsx`; `docs/design/README.md` nachgezogen.
+- Tests: `admin/facilityForms.test.ts` (25), `admin/FacilitiesPage.test.tsx` (31); Testbackend `test/fakeAdminApi.ts` um Gebäude, Stockwerke und Räume erweitert. TASKS.md: INT-17, Notizen bei INT-15, INT-18 und INT-57.
+
+**Entscheidungen:**
+- Alle Formulare im Sheet statt Raumformular neben dem Baum wie im Entwurf – so beauftragt; in TASKS.md als Abweichung notiert. In CLAUDE.md eingetragen: nein.
+- Deaktivieren nur über `DELETE` (Backend prüft dort die Buchungen); Speichern schickt immer den bisherigen `active`-Wert, „Wieder aktivieren“ speichert mit `active: true`. Die Lücke, dass PUT mit `active: false` die Prüfung umgeht, steht bei INT-15 – Annahme der KI aus dem Backend-Code. In CLAUDE.md eingetragen: nein.
+- Zugangsart ohne Vorauswahl beim Anlegen, Boxcode optional wie im Backend, neue Gebäude mit Vorschlag Mo–Fr 07:00–22:00, Sa 08:00–18:00 – Annahmen der KI. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Chrome fügt beim Namen für Screenreader zwischen Flex-Elementen eigene Leerzeichen ein („MCI I , Adresse“), jsdom schneidet dagegen Leerzeichen am Rand von Kindelementen ab. Zeilen mit mehreren Teilen haben deshalb ein `aria-label`, das mit dem sichtbaren Namen beginnt; Leerzeichen vor versteckten Teilen stehen im Elternelement.
+- Am Handy schob ein langer Straßenname die Zahl der Räume zur Seite; Adresse und Zahl stehen dort jetzt unter dem Namen.
+- Ein Raum-Eintrag bei den Öffnungszeiten überschreibt das Gebäude je Wochentag; „geschlossen“ für einen einzelnen Raum gibt das Datenmodell nicht her.
+- Docker lief nicht; geprüft wurde im Browser gegen den Vite-Entwicklungsserver mit dem Testbackend als Middleware (nur lokal, nicht im Repo).
+
+**KI-Einsatz:**
+- Wofür: Umsetzung, Tests, Prüfung im Browser (Playwright, Chromium headless), Doku; danach eigene Prüfung mit Nacharbeit (Namen für Screenreader, Handy-Layout, Hinweistexte).
+- Selbst geprüft/angepasst: noch offen – Julian liest Code und Eintrag vor dem Push gegen.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (400 grün, 56 neu), `npm run build`, `npm run check:contrast`, `prettier --check` der geänderten Dateien. Im Browser bei 1280, 768, 375 und 320 px: Baum ohne seitliches Scrollen, Formulare, Speichern und Anlegen mit Fokus auf der Zeile, 409 beim Deaktivieren, Stockwerk löschen mit Rückfrage, Escape. Nicht getestet: echtes Backend (Docker), echte Handys, Safari/iOS, Firefox, Screenreader, Wischen am Sheet, reduzierte Bewegung über die Systemeinstellung, Windows-Kontrastmodus.
+
+**Nächste Schritte:**
+- Julian: gegenlesen, im Docker-Stack gegen das echte Backend prüfen, pushen, PR nach PR #24 und INT-18.
+- Im Team (INT-15, Patrick): Buchungsprüfung auch bei PUT mit `active: false`; Text der 409 beim Stockwerk.
+
+---
+
+## 2026-10-14 · Julian · INT-17 (Nacharbeit aus der Prüfung)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-17-frontend-admin-bereich-gebaudestockwerkeraume-mit-formularen · **Commits/PR:** Folge-Commit „Part of INT-17“ zu 7f1a1b9, kein PR (nicht gepusht)
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Den Stand von INT-17 kritisch gegen die Kriterien aus Linear, die DTOs und Services im Backend, die Entwürfe `Verwaltung.dc.html`/`Phone-Verwaltung.dc.html` und die Barrierefreiheit prüfen und gefundene Fehler beheben.
+
+**Gemacht:**
+- Kriterien geprüft: Baum (aufklappbar, per Tab/Enter/Leertaste bedienbar, jede Schaltfläche mit dem Objekt im Namen), Formulare für Gebäude, Stockwerk und Raum, Fehler am Feld, Erfolgs-Toast, Deaktivieren statt Löschen mit Hinweis, einspaltig unter 768 px: erfüllt. Anfragen gegen `BuildingRequest`, `FloorRequest`, `RoomRequest` und die Services verglichen (Feldnamen, Enums, Zeiten als „HH:MM“, `null` statt leerer Texte, Boxcode nur bei KEYBOX, PUT ersetzt Tags und Öffnungszeiten): passt.
+- Behoben: Meldungen des Servers zu Feldern ohne Fehlerzeile gingen verloren (jetzt im Hinweis); Fokus nach Fehlern übersprang keine ausgeblendeten Felder; Meldung zu allen Öffnungszeiten des Gebäudes ohne Fokusziel; Fehler der Zugangsart nur an der Gruppe, jetzt auch an jeder Option; Hinweis zum Wegfall von Boxcode/Abholhinweis auch für eingetippte Werte; gelöschter Tag beim Speichern mit verständlichem Text, neu geladener Liste und Weglassen beim nächsten Speichern; lange Namen ohne Leerzeichen im Baum (`min-w-0`); liegengebliebenes Fokusziel; Text unter „Wieder aktivieren“ beim Gebäude; ungenutztes `treeIds.heading`.
+- 8 neue Tests (`admin/facilityForms.test.ts` 2, `admin/FacilitiesPage.test.tsx` 6), zwei bestehende erweitert bzw. angepasst; TASKS.md (INT-17) nachgezogen.
+
+**Entscheidungen:**
+- Eine 400 zu `tagIds` heißt im Formular immer „Tag inzwischen gelöscht“, weil es nur Tags aus der geladenen Liste schickt – Annahme der KI. In CLAUDE.md eingetragen: nein.
+- Fehler zu Anzeige und Fensterseite stehen im Hinweis statt am Feld, weil `SelectField` keine Fehlerzeile hat und der Baustein dafür nicht geändert werden sollte – Annahme der KI. In CLAUDE.md eingetragen: nein.
+- Nicht geändert, als Notiz in TASKS.md: Rückfrage bei ungespeicherten Eingaben, Fokus beim Öffnen des Sheets, Ladezustand von `Button` (Fokus fällt heraus), ein `role="alert"` je Feldfehler, doppeltes `roomCountLabel` (Datei von INT-21), Auswahlfeld statt zwei Zeilen bei den Öffnungszeiten des Raums.
+
+**Probleme / Erkenntnisse:**
+- `aria-invalid` ist an `role="radio"` nicht erlaubt (jsx-a11y meldet es zu Recht); `role="radiogroup"` an einem `fieldset` lehnt die Regel `no-noninteractive-element-to-interactive-role` ab. Der Fehler hängt deshalb über `aria-describedby` an Gruppe und Optionen.
+- `overflow-wrap: break-word` verkleinert die Mindestbreite eines Flex-Elements nicht; ohne `min-w-0` bricht ein langes Wort nicht um, sondern schiebt die Zeile über den Rand.
+
+**KI-Einsatz:**
+- Wofür: Prüfung, Fehlerbehebung, Tests, Doku.
+- Selbst geprüft/angepasst: noch offen – Julian liest vor dem Push gegen. Die neuen Tests zu den Fehlern (alle außer dem zum Wechsel des Stockwerks) schlagen mit dem alten Stand fehl (geprüft).
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (408 grün, 8 neu), `npm run build`, `npm run check:contrast`, `prettier --check` der geänderten Dateien. Nicht getestet: die Nacharbeit im Browser (nur jsdom; das Umbrechen langer Namen ist aus den Klassen abgeleitet), echtes Backend (Docker), echte Handys, Safari/iOS, Firefox, Screenreader, Windows-Kontrastmodus.
+
+**Nächste Schritte:**
+- Julian: gegenlesen, im Docker-Stack gegen das echte Backend prüfen (auch einen sehr langen Raumnamen bei 320 px), pushen, PR nach PR #24 und INT-18.
+- Im Team: ob Formulare bei ungespeicherten Eingaben nachfragen sollen und ob `ui/Button.tsx` im Ladezustand fokussierbar bleiben soll (betrifft die ganze App).
+---
+
+## 2026-10-14 · Julian · INT-18 und INT-17 (Sichtprüfung nach der Umsetzung)
+
+**Dauer:** ca. 0,5 h · **Branch:** aj8725/int-17-frontend-admin-bereich-gebaudestockwerkeraume-mit-formularen · **Commits/PR:** Folge-Commit zu INT-17, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Verwaltung (Tags, Gebäude & Räume) im Browser prüfen, bevor sie ins Review geht.
+
+**Gemacht:**
+- Tags und Gebäudebaum bei 1280 und 375 px angesehen; Raumformular durchgespielt (Zugangsart wechseln blendet Boxcode und Abholhinweis aus, leerer Name zeigt den Fehler am Feld); Tag per Tastatur angelegt und gelöscht (Fokus erst auf „Behalten“, danach sichtbar auf „Alle Tags“, Toast).
+- Fehlerfokus im Sheet: Das Feld landete am Handy am oberen Rand, die Beschriftung war abgeschnitten; `focusFirstError` scrollt es jetzt in die Mitte.
+
+**Entscheidungen:**
+- Trennpunkte „·“ in der Verwaltung bleiben, weil die Zeichenfläche „Verwaltung“ sie so zeigt (die Raumseite nutzt Kommas) – im Review klären – Julian.
+
+**Probleme / Erkenntnisse:**
+- Keine neuen; offene Backend-Lücken stehen bei INT-15 und INT-16.
+
+**KI-Einsatz:**
+- Wofür: Sichtprüfung per Playwright, eine Korrektur.
+- Selbst geprüft/angepasst: Screenshot vor und nach der Korrektur verglichen.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (408 grün), `npm run build`, `npm run check:contrast`. Nicht getestet: echtes Backend, Safari/iOS, Screenreader.
+
+**Nächste Schritte:**
+- Nach PR #23 und #24 pushen und PRs für INT-18 und INT-17 öffnen.
+
+---
+
+## 2026-10-15 · Julian · INT-45 (Playwright-E2E-Tests mit axe-core)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-45-playwright-e2e-tests-mit-axe-core-fur-die-hauptflusse · **Commits/PR:** „Part of INT-45“ (vor dem Push von „Fixes“ umbenannt), kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Playwright mit axe-core einrichten; Hauptflüsse (Anmelden, Raum suchen, buchen, einchecken, auschecken; Admin legt Raum an; Studierende sehen nur freigegebene Räume) und axe auf allen Hauptseiten, Testdaten aus dem Seed, Lauf in der CI gegen Docker Compose.
+
+**Gemacht:**
+- `@playwright/test` 1.64.1 und `@axe-core/playwright` 4.14.0 (exakt), `frontend/playwright.config.ts`, Skript `npm run e2e`, `tsconfig.e2e.json` (läuft mit `tsc -b`), ESLint für `e2e/`, Vitest lässt `e2e/**` aus.
+- Hilfen in `frontend/e2e/support/`: `seed.ts` (Testnutzer und Räume aus `DemoDataSeeder`, Zugangsdaten aus der Umgebung), `auth.ts` (Anmeldung über die API plus Token per `addInitScript`, Anmeldung über das Formular), `api.ts`, `names.ts` (Namen der Zeilen in der Verwaltung), `axe.ts` (WCAG-Tags, lesbare Fehlerliste, Bericht als Anhang, Warten auf ruhige Sheets), `clock.ts` (Uhr im Browser auf dem nächsten Werktag 09:50).
+- Tests: `login.spec.ts` (Formular je Rolle, falsches Passwort), `room-booking.spec.ts` (Filter, Raumseite, „Jetzt buchen“ und „Zeit wählen“ öffnen den Dialog vorausgefüllt; Buchen, Einchecken, Auschecken als `test.fixme` mit Story-Nummern), `admin-room.spec.ts` (Raum anlegen, in der Raumliste sehen, deaktivieren), `student-rooms.spec.ts` (Liste, Belegung, direkter Link), `a11y.spec.ts` (axe auf allen Hauptseiten, Räume und Raumseite auch bei 375 px).
+- axe-Befund behoben: `label-content-name-mismatch` an den Zeilen der Verwaltung (`admin/FacilityTree.tsx`: Leerzeichen zwischen den Flex-Teilen, Reihenfolge im Namen eines deaktivierten Gebäudes wie sichtbar), dazu ein Vitest-Test.
+- `.github/workflows/e2e.yml` (nur von Hand): Compose hoch, warten, `npm ci`, Chromium installieren, `npm run e2e`, Report als Artefakt, Compose runter.
+- README-Abschnitt „E2E-Tests (Playwright mit axe-core)“; TASKS.md: INT-45, Notizen bei INT-9, INT-11, INT-17, INT-19, INT-21, INT-24, INT-26, INT-27, INT-31, INT-32.
+
+**Entscheidungen:**
+- Anmeldung in den Tests über die API und ein Init-Skript, weil `storageState` den sessionStorage nicht speichert; das Formular prüft je Rolle ein eigener Test – Annahme der KI. In CLAUDE.md eingetragen: nein.
+- Uhr im Browser angehalten (nächster Werktag 09:50), damit „Jetzt buchen“ unabhängig von Tageszeit und Wochentag geht; der Server behält die echte Zeit – Annahme der KI. In CLAUDE.md eingetragen: nein.
+- Workflow nur mit `workflow_dispatch` auf dem GitHub-Spiegel; automatischer Start und Gitea oder GitHub bleiben Teamentscheidung (INT-9). In CLAUDE.md eingetragen: nein.
+- Der Admin-Test deaktiviert seinen Raum am Ende (löschen kann man Räume nicht); je Lauf bleibt ein deaktivierter Raum in der Datenbank. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Docker lief nicht (Neustart ausstehend). Geprüft wurde gegen den Vite-Entwicklungsserver mit einem lokalen Ersatz für die API, der Seed-Daten und die Regeln der Services nachbildet (nicht im Repo).
+- axe vergleicht den sichtbaren Text eines Elements mit seinem Namen; Flex-Elemente ohne Leerzeichen dazwischen ergeben für axe ein Wort („MCI IUniversitätsstraße“). Chrome fügt beim Namen eigene Leerzeichen ein, axe nicht.
+- Unter Last (zehn parallele Browser) gingen in der Raumliste Filter verloren, wenn zwei Änderungen kurz hintereinander kamen: `BrowserRouter` rendert Adressänderungen als Transition, die Filterform rechnet mit dem Stand des letzten Renders. Nur notiert (INT-21), der Test wartet nach jedem Filter auf die Liste.
+- Das Hauptbundle ist seit dem Zusammenführen 537 kB (Vite warnt ab 500 kB); nicht von INT-45, Notiz bei INT-17.
+
+**KI-Einsatz:**
+- Wofür: Einrichtung, Tests, lokaler API-Ersatz, Fehlersuche, Behebung des axe-Befunds, Doku.
+- Selbst geprüft/angepasst: noch offen – Julian liest Code und Eintrag vor dem Push gegen und lässt die Tests nach dem Neustart gegen Docker Compose laufen.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (521 grün, 1 neu), `npm run build`, `npm run check:contrast`, Prettier der geänderten Dateien. E2E mit Chrome 155 gegen den Vite-Server und den API-Ersatz: 20 grün, 3 `fixme` übersprungen, mit `--repeat-each=4` 80 von 80 grün. Nicht getestet: Lauf gegen Docker Compose mit echtem Backend, der GitHub-Workflow, das Chromium von Playwright (`CI=true`), Firefox, WebKit, echte Handys, die `fixme`-Schritte.
+
+**Nächste Schritte:**
+- Julian: nach dem Neustart `docker compose up -d --build` und `npm run e2e`; danach den Workflow auf dem Spiegel einmal von Hand starten; pushen und PR.
+- Im Team (INT-9): automatischer Start der E2E-Tests, Gitea Actions oder GitHub-Spiegel.
+- Später: `fixme` entfernen, wenn INT-24/INT-27 und INT-31/INT-32/INT-26 fertig sind.
+
+---
+
+## 2026-10-15 · Julian · INT-45 (Prüfung und Nacharbeit)
+
+**Dauer:** ca. 1 h · **Branch:** aj8725/int-45-playwright-e2e-tests-mit-axe-core-fur-die-hauptflusse · **Commits/PR:** „Part of INT-45: Nacharbeit aus der Prüfung“, kein PR (nicht gepusht)
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** INT-45 kritisch gegen die Akzeptanzkriterien, das Backend (Seed, Endpunkte, Rechte) und die Teamregeln prüfen und Befunde beheben.
+
+**Gemacht:**
+- Kriterien geprüft: Playwright mit axe eingerichtet (erfüllt); Abläufe teilweise (Suchen und Buchungsdialog laufen, Buchen/Einchecken/Auschecken nur als `fixme`, Backend fehlt); axe ohne Verstöße, scheitert bei Verstoß (erfüllt, mit einer Probe nachgewiesen); CI gegen Compose eingerichtet, nie gelaufen; Testdaten aus dem Seed (erfüllt).
+- Abgeglichen mit dem Backend: Antworten von Login, Raumsuche (`size` ≤ 100), `GET /admin/rooms` (Liste), `DELETE /admin/rooms/{id}` (204), 404 für gesperrte Räume, eindeutiger Raumname je Stockwerk auch für deaktivierte Räume, kein Login-Limit, Seed-Buchungen relativ zu „heute“ in Wien. Versionen `actions/checkout@v7`, `setup-node@v7`, `upload-artifact@v7` gibt es; `e2e.yml` ist gültiges YAML.
+- Behoben: Ablauf Buchen/Einchecken/Auschecken in eigenem Raum (II-1.09 Teamraum) statt I-2.01, sonst hätte er nach dem Einschalten die parallelen Tests gestört; toter Parameter `pinClock` entfernt; Rolle im Header genau geprüft (für den Admin war die Prüfung durch den Namen „Admin Demo“ immer wahr); neuer Raum im Admin-Test ausdrücklich nicht für Studierende; Studierende: Verwaltung in Oberfläche und API gesperrt (403); axe zusätzlich auf „Kein Zugriff“, Räume bei 768 px, Anmeldung, Meine Buchungen und Verwaltung bei 375 px; Kommentar zu den Öffnungszeiten des Seeds korrigiert. `e2e.yml` startet vorerst auch bei Push auf Branches mit `int-45` im Namen: `workflow_dispatch` bietet GitHub erst an, wenn die Datei auf `main` liegt, sonst ginge der erste Lauf, den die bisherige Doku vor dem Merge vorsah, gar nicht.
+- README-Tabelle, TASKS.md (INT-45, Notizen bei INT-5 und INT-11) nachgezogen.
+
+**Entscheidungen:**
+- Raum für den späteren Buchungsablauf: II-1.09 Teamraum (offen, im Seed ohne Buchungen) – Annahme der KI. In CLAUDE.md eingetragen: nein.
+- Zusätzlicher `push`-Auslöser in `e2e.yml`, eng auf Branches von INT-45 begrenzt, bis INT-9 entscheidet – Annahme der KI. In CLAUDE.md eingetragen: nein.
+- Commit 677cb4a („Fixes INT-45“) vor dem Push in „Part of INT-45“ umbenannt (Julian, 15.10.).
+
+**Probleme / Erkenntnisse:**
+- „Fixes INT-45“ widerspricht CLAUDE.md, solange zwei Kriterien offen sind; Linear würde die Story beim Merge schließen.
+- Der Spiegel braucht für Workflow-Dateien ein Token mit Scope `workflow`; ob `GH_PUSH_TOKEN` ihn hat, ist unbekannt (Notiz bei INT-5).
+- Lena hat im Seed schon zwei künftige Buchungen bei einem Limit von zwei; der Buchungsablauf braucht beim Einschalten eventuell ein anderes Konto (je nachdem, wie INT-24 „parallel“ zählt).
+- Ein erster Versuch mit `vite preview` auf Port 5194 traf einen fremden, schon laufenden Server einer anderen Arbeitskopie (andere App-Version, 10 Fehler); verworfen und auf Port 5197 wiederholt. Die Tests haben dort nichts angelegt (der Admin-Test scheiterte vor dem Anlegen).
+
+**KI-Einsatz:**
+- Wofür: Prüfung von Code, Workflow und Doku gegen Backend und Kriterien, Nacharbeit, Testläufe.
+- Selbst geprüft/angepasst: noch offen – Julian liest die Änderungen vor dem Push gegen.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (521 grün), `npm run build`, `npm run check:contrast`, Prettier der geänderten Dateien. E2E mit Chrome gegen den API-Ersatz (Port 8193): Vite-Server 26 grün, 3 `fixme`; `--repeat-each=3` 78 von 78; `CI=true` (ein Worker) 26 grün; Produktionsbuild über `vite preview` 26 grün. Nicht getestet: Docker Compose mit echtem Backend und PostgreSQL, der GitHub-Workflow, das Chromium von Playwright, Firefox, WebKit, echte Handys, die `fixme`-Schritte.
+
+**Nächste Schritte:**
+- Julian: Commit-Schlüsselwort von 677cb4a klären, Token-Scope des Spiegels prüfen lassen (Maksym), nach dem Neustart gegen Docker Compose laufen lassen, dann pushen und PR.
+
+---
+
+## 2026-10-15 · Julian · INT-43 (Kiosk-Seite „Türanzeige“ pro Raum)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-43-kiosk-seite-turanzeige-pro-raum · **Commits/PR:** Commit „Fixes INT-43: Türanzeige für ein Tablet an der Tür, ohne Login“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** `/display/{roomId}` als Türschild für ein beliebiges Tablet: ohne Login, nur Raum, Status, Zeiten und nächste Buchung, Ampel als Fläche, aktualisiert sich selbst; dazu ein öffentlicher Endpunkt ohne Personendaten und ein Hinweis fürs Manual.
+
+**Gemacht:**
+- Backend: `GET /api/v1/display/rooms/{id}` (`booking/DisplayController`, `DisplayService`, `DisplayRoomResponse`), in `SecurityConfig` nur GET unter `/api/v1/display/**` ohne Login. Status und nächste Buchung aus `RoomService.getVisible` (Statusberechnung der Raumsuche), Öffnungszeiten und Buchungen aus `TimelineService.roomTimeline` (sieben Tage ab heute, ohne Nutzer), neu nur `BookingRepository.findRunningCheckinDeadlines`. Antwort ohne Nutzer, IDs, `mine`, PIN, Boxcode, Schlüsselhinweis; 404 als Problem Details für unbekannte und deaktivierte Räume.
+- Backend-Tests: `booking/DisplayServiceTest` (7, ohne Datenbank), `DisplaySecurityTest` (4, Web-Schicht mit echter Sicherheitskonfiguration), `DisplayIntegrationTest` (7, Testcontainers).
+- Frontend: Route `display/*` außerhalb von `RequireAuth` und `Layout` (lazy), `api/display.ts` ohne Token, `pages/DisplayPage.tsx` (Ampel über die ganze Breite, Raumcode und Uhr, Status groß mit Zeit und Check-in-Frist, „Heute“ mit nächster Buchung, `DayTrack`, Legende, Marke; Vollbild-Meldungen für Laden, unbekannten Raum und fehlende Verbindung), `display/displayNow.ts` (Rechnen ohne React), `display/useWakeLock.ts`. Polling 15 s plus `visibilitychange`/`online`, Hinweis „Stand 10:42, keine Verbindung“ bei gescheiterter Aktualisierung. Titel „Türanzeige“ in `navigation.ts`. Admin-Link „Türanzeige öffnen (neuer Tab)“ auf der Raumseite; `StatusGlyph` exportiert.
+- Frontend-Tests: `display/displayNow.test.ts` (16), `pages/DisplayPage.test.tsx` (20: alle Zustände, falsche Adressen, Polling, veralteter Stand, Fokus und Netz, kein Login in der App, 401 meldet niemanden ab, Titel, Wake Lock), `pages/RoomDetailPage.test.tsx` (+3, Link nur für Admins). `test/fakeApi.ts` kennt die Türanzeige (`displayRoom`).
+- Doku: `docs/manual/tuerranzeige.md` (was sie zeigt, Datenschutz, Adresse, Tablet im Kiosk-Modus für Android und iPad, Bildschirm wach, Netz), README-Abschnitt, `docs/design/README.md` (Farbregel „Ausnahme Türanzeige“, Zeile `DisplayPage`), vier Kontrastpaare in `scripts/contrast.mjs` und `docs/design/tokens.md`. TASKS.md: INT-43 und Notizen bei INT-12, INT-15, INT-22, INT-30, INT-42, INT-53, INT-57.
+
+**Entscheidungen:**
+- Annahmen der KI, im Review bestätigen: öffentlicher Endpunkt unter `/api/v1/display/**` (nur GET) statt eines Tokens pro Tablet; Antwort mit `currentStart`/`currentEnd`, `checkinDeadline`, `openToday`, `nextOpening` und `todayBookings` (`status` statt eines eigenen `kind`, damit das Frontend die Blöcke der Timeline wiederverwendet); „Geschlossen“ auf dunkler Fläche (`ink`), Gelb mit Schraffur-Band; der Status steht in der Mitte der farbigen Fläche; keine Zeile „reserviert ab …“, weil der Server „reserviert“ erst ab Beginn meldet; Link auf der Raumseite nur für Admins, in einem neuen Tab. In CLAUDE.md eingetragen: nein (der öffentliche Endpunkt ist eine API-Entscheidung und wartet aufs Backend-Review, siehe TASKS.md bei INT-43, INT-15, INT-30).
+
+**Probleme / Erkenntnisse:**
+- Alle Raum-Endpunkte verlangen ein Token; ohne eigenen öffentlichen Endpunkt ginge die Türanzeige nicht. Ein ungültiges Token lehnt der Resource Server auch auf dem öffentlichen Pfad ab, deshalb fragt das Frontend ausdrücklich ohne Token.
+- „Geschlossen“ in Schildgröße passte am Tablet hoch und am Handy nicht in die Breite; das Statuswort ist jetzt zusätzlich auf 14 vw begrenzt. In der ersten Fassung scrollte „Reserviert“ mit Check-in-Satz bei 1024 × 768 um 28 px; Legende und Marke teilen sich seitdem eine Zeile.
+- Im Ersatz-Backend endet der Pfad der Türanzeige wie `/rooms/{id}`; die Route muss davor stehen.
+- TanStack Query pausiert Abfragen ohne Netz still; mit `networkMode: 'always'` scheitern sie und der Hinweis erscheint. Ein `online`-Ereignis löst nur nach einem `offline` einen Abruf aus.
+
+**KI-Einsatz:**
+- Wofür: Umsetzung Backend und Frontend, Tests, Sichtprüfung mit Playwright (installiertes Chrome, lokaler Ersatz für den Endpunkt, feste Uhr) bei sieben Bildschirmgrößen, Doku und Manual-Entwurf.
+- Selbst geprüft/angepasst: Gegenproben, dass die Tests etwas prüfen (ohne `permitAll` scheitern 2 von 4 Sicherheitstests, ohne `auth: false` 2 Seitentests); nach der Sichtprüfung Größen und Abstände für 1024 × 768 und 768 × 1024 nachgezogen, Status mittig gesetzt, Meldung für „Server antwortet nicht“ von „keine Verbindung“ getrennt.
+
+**Getestet:** Frontend `npm run lint`, `npx tsc -b`, `npm test` (430 grün in 28 Dateien), `npm run build`, `npm run check:contrast`; im Browser (Chrome, Playwright, gegen einen lokalen Ersatz) bei 1024 × 768, 768 × 1024, 1366 × 1024, 1280 × 800, 1024 × 600, 375 × 667 und 320 × 568 alle Zustände ohne Scrollen, veralteter Stand, Anfragen ohne Token, Kontrastmodus und reduzierte Bewegung per Emulation. Backend mit JDK 21: Kompilieren von Code und Tests, `DisplayServiceTest` und `DisplaySecurityTest` grün. Nicht getestet: `DisplayIntegrationTest` und das übrige `./mvnw verify` (Testcontainers, Docker auf dem Rechner nicht verfügbar), echtes Backend und Docker-Stack, Swagger, echte Tablets (Bildschirmfixierung, Kiosk-Browser, Geführter Zugriff, Wake Lock über HTTPS), Safari/iOS, Firefox, Screenreader, Geräte außerhalb von Europe/Vienna, Lesbarkeit aus drei Metern an einem echten Gerät.
+
+**Nächste Schritte:**
+- Julian: Code und diesen Eintrag gegenlesen; `./mvnw verify` mit Docker laufen lassen (`DisplayIntegrationTest`); die Seite an einem echten Tablet einrichten und die Anleitung im Manual danach anpassen; pushen und PR anlegen (nach INT-22).
+- Backend-Review (Patrick, Oleksandr): öffentlichen Endpunkt bestätigen oder ändern, danach in CLAUDE.md unter „Getroffene Entscheidungen“ eintragen.
+- INT-53 übernimmt `docs/manual/tuerranzeige.md` mit Screenshots.
+
+---
+
+## 2026-10-15 · Julian · INT-43 (Prüfung der Türanzeige und Nacharbeit)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-43-kiosk-seite-turanzeige-pro-raum · **Commits/PR:** Commit „Part of INT-43: Nacharbeit aus der Prüfung“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die frisch umgesetzte Türanzeige kritisch prüfen (Kriterien aus Linear, API gegen Backend, Polling, Barrierefreiheit, Gestaltung, Datenschutz, Tests) und alles Wesentliche gleich beheben.
+
+**Gemacht:**
+- Prüfung von `git diff aj8725/int-22-…..HEAD` (Backend, Frontend, Doku) und Sichtprüfung im Browser gegen einen lokalen Ersatz mit dem Endpunkt (Chrome per Playwright, feste Uhr Montag 10:42, Europe/Vienna, sieben Bildschirmgrößen, Kontrastmodus, Token im Tab, Hintergrund, hängende Antwort, 503 über Minuten).
+- Behoben: Ohne Verbindung stand der letzte Stand beliebig lange da („Frei bis 13:00“ auch um 15:00). Neu `validUntil` je Anzeige und `withoutConnection` in `display/displayNow.ts`: Ist die angezeigte Zeit vorbei oder der Stand älter als fünf Minuten, steht „Unbekannt seit 10:42“ (durchgestrichene Wolke, `ink` auf `surface-2`), ohne nächste Buchung und ohne Tagesleiste.
+- Behoben: Ein hängender Abruf hielt alle weiteren auf (im Browser 2 Abrufe in 96 s); `api/display.ts` bricht nach 10 s ab (`AbortSignal.timeout`), danach 7 Abrufe in derselben Zeit.
+- Behoben: `SecurityConfig` erlaubt ohne Login nur noch `GET /api/v1/display/rooms/*` statt `/api/v1/display/**`; neuer Test in `DisplaySecurityTest`.
+- Behoben: Gegen Einbrennen rückt der Inhalt der beiden Flächen jede Minute um 2 px (`screenShift`, CSS-Variable `--display-shift`); die Flächen selbst stehen still, kein seitliches Scrollen.
+- Behoben: Der Titel mit dem Raum wird nach jedem Abruf neu gesetzt (vorher überschrieb `RouteAnnouncer` ihn, wenn `/me` erst nach den Daten antwortete). `laterDay` nutzt vorhandene Helfer statt eigener `Intl`-Formate.
+- Tests: `displayNow.test.ts` +11, `DisplayPage.test.tsx` +4 (Unbekannt, Zeitlimit, Pause im Hintergrund, Titel), `DisplaySecurityTest` +1. Manual (`docs/manual/tuerranzeige.md`: „Unbekannt“, Zeitlimit, Einbrennen/OLED), `docs/design/README.md`, TASKS.md (INT-43, Notiz bei INT-12) nachgezogen.
+
+**Entscheidungen:**
+- Annahmen der KI, im Review bestätigen: „Unbekannt“ nach fünf Minuten ohne Verbindung oder sobald die angezeigte Zeit abgelaufen ist; Zeitlimit 10 s pro Abruf; Pixelverschiebung 2 px pro Minute. In CLAUDE.md eingetragen: nein (keine Architektur- oder API-Entscheidung; der Matcher ist nur enger).
+- Nicht geändert, sondern als „Achtung“ in TASKS.md: Das Kriterium nennt „nur Raumname, Status, nächste Buchung“, die Seite zeigt zusätzlich Gebäude, Stockwerk und die Tagesleiste (ohne Personen). Bei der Abnahme bestätigen oder Tagesleiste und `todayBookings` entfernen.
+
+**Probleme / Erkenntnisse:**
+- TanStack Query startet keinen neuen Abruf, solange einer läuft; ohne Zeitlimit blockiert eine tote Verbindung die Anzeige, bis der Browser selbst aufgibt.
+- „Unbekannt“ kommt erst mit dem nächsten Minutentakt der Uhr, also nach fünf bis sechs Minuten.
+- Die Node-Prozesse dieses Rechners laufen in America/Los_Angeles; der Ersatz für den Endpunkt setzt `process.env.TZ` deshalb selbst auf Europe/Vienna (die Umgebungsvariable von außen greift unter Windows hier nicht).
+
+**KI-Einsatz:**
+- Wofür: Prüfung von Code und Doku, Ersatz-Endpunkt und Playwright-Skripte (außerhalb des Repos), Nacharbeit in Backend und Frontend, Tests, Doku.
+- Selbst geprüft/angepasst: Jede neue Prüfung mit einer Gegenprobe (Fehler absichtlich wieder eingebaut, Test scheitert): Titel, „Unbekannt“, Zeitlimit, Pause im Hintergrund, Matcher (404 statt 401). Den Hänger und die Pause im Hintergrund vor und nach der Änderung im Browser gezählt.
+
+**Getestet:** Frontend `npm run lint`, `npx tsc -b`, `npm test` (445 grün in 28 Dateien), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Dateien. Backend mit JDK 21: `DisplaySecurityTest` (5) und `DisplayServiceTest` (7) grün. Browser (Chrome, Playwright, lokaler Ersatz): alle Zustände bei 768×1024, 1280×800, 1024×768, 1024×600, 800×1280, 375×667, 320×568 ohne seitliches Scrollen (auch in allen Ecken der Pixelverschiebung), Kontrast aller Texte auf den Flächen ≥ 5,02:1, Statuswort 108 px hoch bzw. 128 px quer, keine Anfrage mit `Authorization`, keine Weiterleitung zum Login, keine Abrufe im Hintergrund, „Unbekannt“ auch im Kontrastmodus. Nicht getestet: `DisplayIntegrationTest` und das übrige `./mvnw verify` (Testcontainers, Docker hier nicht verfügbar), echtes Backend, echte Tablets (Kiosk-Modus, Wake Lock, OLED-Einbrennen), Safari/iOS und Firefox, Browser ohne `AbortSignal.timeout`, Screenreader (Ansage von „Unbekannt“ in der Live-Region).
+
+**Nächste Schritte:**
+- Julian: Änderungen gegenlesen; mit Docker `./mvnw verify` laufen lassen (`DisplayIntegrationTest`); an einem echten Tablet einrichten.
+- Bei der Abnahme klären, ob die Tagesleiste über das Kriterium „nur Raumname, Status, nächste Buchung“ hinaus bleiben darf; Backend-Review zum öffentlichen Endpunkt (Ratenbegrenzung, fortlaufende IDs).
+
+---
+
+## 2026-10-16 · Julian · INT-46 (Bug INT-58: Zeiten fest in Wiener Zeit)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit · **Commits/PR:** Commit „Fixes INT-58: Zeiten fest in Europe/Vienna“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Erster Mangel aus dem WCAG-Durchgang: Die App rechnete Tage und Uhrzeiten in der Zeitzone des Geräts, das Backend in Europe/Vienna. Auf diesem Rechner (America/Los_Angeles) zeigte sie deshalb US-Zeit und fragte falsche Tage ab. Als eigenes Bug-Issue (INT-58) anlegen und beheben, so dass Tests beweisen, dass die Zone des Geräts keine Rolle spielt.
+
+**Gemacht:**
+- Lokaler Ersatz für die API ohne Docker (Port 8195, außerhalb des Repos): Daten wie `DemoDataSeeder` aus dem Ersatz von INT-45, dazu die öffentliche Türanzeige wie `DisplayService`. Vorher-Lauf der E2E-Tests dagegen: 26 grün, 3 `fixme`.
+- Linear: Bug INT-58 „Bug: App rechnet in Gerätezeit statt in Wiener Zeit“ (Bug, Frontend, Qualität; Projekt 09; verknüpft mit INT-46, INT-21, INT-22, INT-23, INT-43). Vorher geprüft: noch kein Issue mit „Bug:“ im Team.
+- Neu `frontend/src/lib/zone.ts`: Zeitpunkt ↔ Wiener Wanduhr über `Intl.DateTimeFormat` mit `timeZone: 'Europe/Vienna'` (Abstand je UTC-Stunde zwischengespeichert), `viennaTime`, `wallClock`, Kalendertage (`startOfDay`, `addDays`, `startOfWeek`, `isSameDay`, `isoDate`, `parseIsoDate`, `weekIndex`), Minuten nach der Wanduhr (`minutesInDay`, `atMinutes`) und Zeitfelder (`atClockTime`). `lib/time.ts` bekommt `zonedFormat`; jedes Format läuft darüber.
+- Umgestellt: Raumliste und Filter (`roomTime.ts`, `roomFilters.ts`, `RoomFilterForm`, `RoomsPage`), Timeline (`slots.ts`, `fromApi.ts`, `labels.ts`, `RoomSchedule`, `BuildingSchedule`, Schaufenster), Raumseite (`openingHours.ts`, `RoomInfo`, `RoomDetailPage`), Buchungsdialog (Zeitfelder), Türanzeige (`displayNow.ts`), Anmeldung (Tageslinie), `test/fakeApi.ts`. Doppelte Helfer zusammengelegt (`slots.isoDate` und `roomFilters.todayIso`, `isSameDay`, eigene Formate).
+- ESLint sperrt in `src/` Getter, Setter und Konstruktoren in Ortszeit und `new Intl.DateTimeFormat` außerhalb von `lib/`. Vitest läuft jede Testdatei als Gerät in America/Los_Angeles und in Asia/Tokyo (Projekte in `vite.config.ts`, vorher fest Europe/Vienna); Tests auf `viennaTime` umgestellt. Neu `lib/zone.test.ts` (12) sowie je 2 Tests in `roomFilters.test.ts` und `displayNow.test.ts`. Playwright: Projekt `los-angeles` für den Suchablauf neben `wien`.
+- Doku: README (Filter-Parameter in Wiener Zeit, Tests in zwei Zonen, E2E-Projekte), `docs/design/README.md` (Zeile `Clock`), Manual der Türanzeige (das Tablet muss nicht mehr auf Wien stehen). TASKS.md: INT-46 mit Bug INT-58, Notizen bei INT-21, INT-22, INT-23, INT-43, INT-45, INT-57.
+
+**Entscheidungen:**
+- Annahmen der KI, im Review bestätigen: Die App zeigt und rechnet immer Wiener Zeit, auch für Nutzende im Ausland (wie das Backend; keine Anzeige der Gerätezeit). Doppelte Uhrzeiten bei der Umstellung gelten als die frühere, fehlende rücken vor (wie `new Date`). Die ESLint-Sperre gilt für das ganze Team. In CLAUDE.md eingetragen: nein (CLAUDE.md sagt schon „Umrechnung in lokale Zeit erst im Frontend“; gemeint ist die Zeit des MCI, die Entscheidung des Backends für Europe/Vienna steht bei INT-20).
+
+**Probleme / Erkenntnisse:**
+- Die Tests liefen fest in Europe/Vienna und konnten den Fehler deshalb nie zeigen; erst eine fremde Zone im Test macht ihn sichtbar.
+- `import.meta.env.TZ` liefert in Vitest die Zone des Projekts; `process` ist im App-Tsconfig nicht typisiert.
+- Wien stellt die Uhr zur vollen UTC-Stunde um; der Abstand lässt sich deshalb je UTC-Stunde zwischenspeichern, sonst bräuchte eine Woche im Raster Tausende `formatToParts`.
+
+**KI-Einsatz:**
+- Wofür: Ersatz-API, Umsetzung, Umstellung der Tests, Gegenproben, Sichtprüfung per Playwright in zwei Zonen, Doku, Bug-Issue in Linear.
+- Selbst geprüft/angepasst: Gegenproben, dass die Tests den Fehler finden: Rechnet `lib/zone.ts` in Gerätezeit, scheitern 144 Vitest-Tests und der E2E-Ablauf im Projekt `los-angeles`; ohne `timeZone` in den Formaten scheitern 119 Tests.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (1182 grün in 68 Dateien, 591 je Zone), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Frontend-Dateien. E2E gegen den Ersatz (Port 8195) und Vite (Port 5195) mit dem installierten Chrome: 27 grün, 3 `fixme` übersprungen. Im Browser (Chrome per Playwright) mit Zone Los Angeles und Tokio: Raumseite und Türanzeige zeigen Wiener Zeit, Anfragen mit dem Wiener Tag. Nicht getestet: echtes Backend und Docker-Stack, echte Geräte mit anderer Zone, Safari/iOS und Firefox, die Zeitumstellung live (nur gerechnet), die Vitest-Projekte außerhalb von Windows, die CI-Vorlage `docs/ci/e2e.yml` mit zwei Playwright-Projekten.
+
+**Nächste Schritte:**
+- Julian: Änderungen gegenlesen, besonders die ESLint-Sperre (gilt für alle im Team) und die Vitest-Laufzeit (rund 65 s statt 40 s).
+- INT-46 weiter: Tastatur, Screenreader, 200 % Zoom, Kontrastmodus; Prüfprotokoll `docs/wcag-pruefung.md`.
+
+---
+
+## 2026-10-16 · Julian · INT-46 (offene Mängel aus den Prüfungen)
+
+**Dauer:** ca. 1,75 h · **Branch:** aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit · **Commits/PR:** ein Commit je Bug („Fixes INT-59: …“ usw.), noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Mängel, die frühere Prüfungen (INT-17, INT-18, INT-21, INT-22, INT-23, INT-43, INT-45, INT-56, INT-57) gefunden und offen gelassen hatten, im Gesamtstand nachprüfen und beheben; jeder als eigenes Bug-Issue in Linear mit eigenem Commit.
+
+**Gemacht:**
+- Vorher: E2E gegen den lokalen Ersatz der API (Port 8195) und Vite (Port 5195) mit dem installierten Chrome: 27 grün, 3 `fixme`. Linear: außer INT-58 kein Issue mit „Bug:“ im Team.
+- Bug INT-59 (schnelle Filteränderungen überschreiben sich): neu `lib/useLatestSearchParams.ts`, `RoomsPage` und `RoomFilterForm` melden Änderungen als Funktion des aktuellen Stands; 2 neue Tests in `RoomsPage.test.tsx`.
+- Bug INT-60 (Formulare verlieren Fokus und melden Fehler unruhig): `Button` beim Laden mit `aria-disabled` statt `disabled`; Feldfehler ohne `role="alert"`; neuer Baustein `ErrorSummary` in Anmeldung, Gebäude-, Stockwerk- und Raumformular; höfliche Live-Regionen für Fehler beim Tippen (Raumfilter, Buchungsdialog); Notbehelf in der Anmeldung entfernt.
+- Bug INT-61 (lange Namen sprengen Dialog und Zeilen): Playwright-Skript außerhalb des Repos legt einen Tag (50 Zeichen), ein Gebäude (100) und einen Raum mit langen Namen an und misst bei 320, 375 und 768 px, was hinausragt; `wrap-anywhere` an allen gefundenen Stellen, `ToggleButton` mit `wrap`, Umbenennen mit dem Namen über dem Feld; neu `e2e/long-names.spec.ts`.
+- Bug INT-62 (Überschriften und Landmarken): `EmptyState` mit `headingLevel`; Stockwerke der Verwaltung sowie Gebäude und Stockwerke der Raumliste als Gruppe statt Landmarke; Landmarke der Toasts deutsch. Landmarken und Überschriften je Seite per Playwright aus dem Barrierefreiheitsbaum gezählt (Skript außerhalb des Repos). Vitest-Zeitlimit 15 s.
+- Bug INT-63 (Timeline am Handy, Fehlertext der Belegung): Blöcke mit `overflow-clip` und klebender Beschriftung; 404 der Gebäude-Timeline mit eigenem Text und neu geladenen Gebäuden; neu `e2e/timeline-phone.spec.ts`.
+- Bug INT-64 (Türanzeige mit zu frühem Ende): `chainEnd` in `displayNow.ts`; im Backend ein Zeitpunkt für Status, Timeline und Frist (`Clock` in `DisplayService`, Überladungen mit `Instant now`), Mockito-Test ohne Docker.
+- Bug INT-65 (Raumseite): Rückweg im Verlauf, eigener Dokumenttitel über `useOwnDocumentTitle` (auch Türanzeige), „Jetzt buchen“ mit dem angezeigten Vorschlag, Gehzeit 0 als „Direkt am Haupteingang“; im Browser mit BrowserRouter nachgeprüft.
+- Bug INT-66 (Verwaltung verwirft Eingaben): Rückfrage „Änderungen verwerfen?“ in `FormSheet` bei geänderten Werten; 409 nur dann „Name vergeben“, wenn die Meldung des Servers den Namen nennt; `roomCountLabel` an einer Stelle.
+
+**Entscheidungen:**
+- Annahmen der KI, im Review bestätigen: Statt `<BrowserRouter useTransitions={false}>` (gilt für die ganze App, ändert das Laden der nachgeladenen Seiten) ein eigener Hook nur für die Raumliste. In CLAUDE.md eingetragen: nein.
+- Annahme der KI (INT-64): Die Kette rechnet das Frontend aus `todayBookings`, statt `currentEnd` im Backend umzudeuten (keine API-Änderung ohne Team). Eine Kette über Mitternacht sieht die Anzeige deshalb nicht; bei den Öffnungszeiten am MCI kommt das nicht vor. In CLAUDE.md eingetragen: nein.
+- Annahme der KI (INT-60): Feldfehler werden nicht mehr als Warnung vorgelesen, sondern mit dem Fokus; mehrere Fehler fasst ein höflicher, unsichtbarer Satz zusammen. Ein sichtbarer Fehlerkasten über dem Formular (wie bei GOV.UK) wäre die Alternative; bewusst nicht, weil Sheets am Handy wenig Platz haben.
+
+**Probleme / Erkenntnisse:**
+- `wrap-break-word` hilft in Flex- und Grid-Zellen nicht: die Mindestbreite bleibt das ganze Wort. Erst `wrap-anywhere` lässt die Zelle schmaler werden.
+- Seit jede Testdatei in zwei Zonen läuft, scheiterten lange userEvent-Abläufe in der Verwaltung unter voller Last zeitweise an den 5 s von Vitest (allein rund 2 s); daher 15 s.
+- Der Ersatz der API hält Daten im Speicher; nach Sichtprüfungen, die Daten anlegen, vor dem E2E-Lauf neu starten (sonst zählt der Student-Test einen Raum zu viel).
+- `setSearchParams((prev) => …)` ist in react-router 7.18 keine echte Funktionsform wie bei `useState`: `prev` ist der Stand des letzten Renders. Darum hilft sie gegen den Fehler nicht.
+- `toHaveTextContent('…')` vergleicht nur Teilstrings; für die Adresse im Test braucht es einen genauen Vergleich, sonst ist die Gegenprobe wirkungslos.
+
+**KI-Einsatz:**
+- Wofür: Nachprüfung der Mängel im Code, Umsetzung, Tests, Gegenproben, Doku, Bug-Issues in Linear.
+- Selbst geprüft/angepasst: Jeder neue Test zuerst gegen den alten Stand (scheitert), dann gegen den neuen (grün). Zwei Gegenproben deckten schwache Tests auf und wurden nachgeschärft (Teilstring-Vergleich der Adresse; Zurück erst nach dem Rendern geprüft). Die Linear-Issues INT-59 bis INT-66 beschreiben Fundort, WCAG-Kriterium, Schritte, Ursache und Behebung.
+
+**Getestet:** Vor jedem Commit `npm run lint`, `npx tsc -b`, `npm test` (zuletzt 1244 grün in 78 Dateien, 622 je Zone), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Dateien und E2E gegen den Ersatz der API mit Chrome (zuletzt 30 grün, 3 `fixme`; neu `long-names.spec.ts` und `timeline-phone.spec.ts`). Jeder neue Test gegen den alten Stand (scheitert) und den neuen (grün). Backend mit JDK 21: `DisplayServiceTest` (8) und `DisplaySecurityTest` (5) grün. Sichtprüfungen per Playwright (Chrome): Fokus beim Anmelden mit verzögerter Antwort, lange Namen bei 320/375/768 px, Landmarken je Seite, Rückweg im Verlauf mit BrowserRouter, Rückfrage beim Verwerfen. Nicht getestet: echtes Backend und Docker-Stack (auch nicht die Testcontainers-Tests nach der Änderung an `RoomService`, `TimelineService`, `DisplayService`), Screenreader (Fehleransagen, `ErrorSummary`, Rückfrage), echte Handys (Wischen mit Rückfrage, Touch-Scrollen im Raster), Safari/iOS und Firefox, eine echte Kette von Buchungen an der Türanzeige im Browser.
+
+**Nächste Schritte:**
+- Julian: die acht Commits gegenlesen, besonders die Annahmen oben (Hook statt `useTransitions={false}`, ruhige Fehleransagen, Kette an der Türanzeige im Frontend) und die neue Rückfrage in der Verwaltung; mit Docker `./mvnw verify` laufen lassen.
+- Beobachtet, nicht behoben (Notiz bei INT-46): zeitweises Zeitlimit im E2E-Test „Raumseite mit Buchungsdialog“ (2 von rund 8 vollen Läufen), abgeschnittene Zeitfelder der Öffnungszeiten bei 12-Stunden-Format, Header bei 320 px innen 8 px zu eng.
+- INT-46 weiter: der eigentliche Durchgang mit Tastatur, NVDA/VoiceOver, 200 % Zoom und Kontrastmodus; Prüfprotokoll `docs/wcag-pruefung.md`.
+
+---
+
+## 2026-10-16 · Julian · INT-46 (WCAG-Durchgang mit Prüfprotokoll)
+
+**Dauer:** ca. 3,5 h · **Branch:** aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit · **Commits/PR:** acbea8e (INT-67), a652637 (INT-68), a3717cc (INT-69), 140c3a5 (INT-70), e4ef407 (INT-71), 7444268 (INT-73), Abschluss „Part of INT-46: …“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Der eigentliche Durchgang von INT-46: alle Seiten nur mit der Tastatur, bei 200 % und 400 % Zoom, mit Textabständen, im Kontrastmodus und mit reduzierter Bewegung prüfen, so nah an „von Hand“ wie möglich; jeden Mangel als Bug-Issue mit eigenem Commit beheben; Prüfprotokoll, Checkliste für die Screenreader und Demo-Skript „Bedienung ohne Maus“ schreiben.
+
+**Gemacht:**
+- Prüfskripte (Playwright, installiertes Chrome, außerhalb des Repos) gegen den Ersatz der API (Port 8195) und Vite (Port 5195): Tab-Lauf vorwärts und rückwärts je Seite bei 1280 × 800, 960 × 475 (Faktor 2) und 390 × 844 mit Fokusrahmen, Verdeckung und Bildausschnitt je Schritt, Übersichtsbild mit nummerierter Reihenfolge; Abläufe (Skip-Link, Filter, Zurücksetzen, Auf-/Zuklappen, Raster mit Pfeiltasten, Sheets und Dialoge mit Escape, Formulare der Verwaltung, Tags, Anmeldung mit Fehlern, abgelaufene Sitzung, Server weg); Zoom 640/320 px und 150/175 %; Textabstände; `forced-colors` hell und dunkel; reduzierte Bewegung; Barrierefreiheitsbaum per CDP, Live-Regionen 35 s, Beschriftung im Namen, Zielgrößen; Türanzeige in allen Zuständen (Antworten der API im Browser ergänzt). Bilder selbst angesehen.
+- Bug INT-67 (Fokus verdeckt): `ui/Checkbox` legt das unsichtbare Kästchen über die ganze Beschriftung statt `sr-only` (in Sheets scrollte nichts mit); Filterspalte der Raumliste scrollt in sich, wenn sie höher als das Fenster ist (200 % in Full HD).
+- Bug INT-68 (getippte Filterwerte gingen verloren, Datum nicht eintippbar): `useLatestSearchParams` gibt die zuletzt gesetzte Adresse sofort zurück, bis der Router auf einem anderen Verlaufseintrag steht.
+- Bug INT-69 (Fokus nach „Filter zurücksetzen“ und „Alle aufklappen“ weg): Fokus auf das erste Filterfeld bzw. „Filter“, auf die Gegen-Schaltfläche.
+- Bug INT-70 (Tab lief nach einem Toast im Kreis): Toasts aus der Tab-Reihenfolge, Fokusrahmen für Alt+T.
+- Bug INT-71 (Kontrastmodus): Rahmen um Sheet und Dialog, keine Strichellinien im Raster.
+- Bug INT-73 (Titel von Sheets doppelt angesagt): ohne `description` keine Beschreibung.
+- Bug INT-72 (Sitzung endet nach 12 h ohne Warnung, 2.2.1) nur angelegt: Todo, ohne Zuständigen, Entscheidung im Team.
+- Neu `e2e/keyboard.spec.ts` (5 Tests: Weg ohne Maus bis zum Buchungsdialog, schnelles Tippen, Raumformular, Tags mit Toast, Filterspalte bei 200 %), `e2e/support/focus.ts`, `e2e/forced-colors.spec.ts`; Unit-Tests zu jedem Bug.
+- Doku: `docs/wcag-pruefung.md`, `docs/wcag-screenreader-checkliste.md`, `docs/demo-ohne-maus.md` (per Skript nachgespielt); README, `docs/design/README.md` (Checkbox, Toaster, Sheet, Dialog, Timeline); TASKS.md bei INT-46 und Notizen bei INT-55, INT-17, INT-21, INT-23, INT-12.
+- Linear: vorher geprüft, dass es kein passendes „Bug:“-Issue gab; INT-67 bis INT-73 angelegt (Bug, Frontend bzw. Backend, Qualität; Projekt 09; verknüpft mit INT-46 und der Story).
+
+**Entscheidungen:**
+- Annahmen der KI, im Review bestätigen: 2.2.2 (Polling alle 15 s) als bestanden mit der Ausnahme „wesentlich“ gewertet. Toasts nicht mehr per Tab erreichbar (nur Alt+T), Toasts deshalb ohne Schaltflächen. Nach „Filter zurücksetzen“ geht der Fokus ins erste Filterfeld. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Ein `sr-only`-Feld ohne `relative` Elternteil hängt am nächsten positionierten Vorfahren; liegt der außerhalb eines scrollenden Bereichs, scrollt der Browser beim Fokus nichts ins Bild.
+- Felder, deren Wert aus der Adresse kommt, verlieren mit Router-Transitionen Tastendrücke: React setzt das Feld sofort auf den alten Wert zurück. Nachstellen im Test geht nur ohne `act` (zwischen zwei Tasten nur Microtasks).
+- Sonner gibt Toasts `tabIndex={0}` und holt den Fokus beim Verlassen zurück; ohne Gegenmittel entsteht am Seitenende eine Schleife.
+- Im Kontrastmodus werden auch durchsichtige Rahmen sichtbar; Schatten fallen weg.
+- Ein voller E2E-Lauf hing einmal nach Test 35 von 36 über 20 Minuten (Ursache offen); seitdem mit `--global-timeout`.
+
+**KI-Einsatz:**
+- Wofür: Prüfskripte, Messung und Auswertung, Umsetzung der Bugs, Tests und Gegenproben, Prüfprotokoll, Checkliste, Demo-Skript, Bug-Issues in Linear.
+- Selbst geprüft/angepasst: Jeder neue Test gegen den alten Stand (scheitert) und den neuen (grün); zwei Tests waren zunächst wirkungslos (Toast-Test lief durch eigene Testdaten nie bis ans Seitenende; Rasterzelle mehrdeutig) und wurden nachgeschärft. Bilder der Fokusschritte, Zoomstufen und des Kontrastmodus angesehen.
+
+**Getestet:** Vor jedem Commit Prettier, `npm run lint`, `npx tsc -b`, `npm test` (zuletzt 1270 grün in 80 Dateien), `npm run build`, `npm run check:contrast` und E2E gegen den Ersatz der API mit Chrome (zuletzt 36 grün, 3 `fixme`). Nach allen Behebungen alle Tab-Läufe und Abläufe erneut ohne Befund. Nicht getestet: Screenreader (NVDA, VoiceOver), echte Geräte, Safari/iOS und Firefox, echtes Windows-Kontrastdesign (nur emuliert), Chrome mit deutscher Oberfläche, Sprachsteuerung, echtes Backend und Docker-Stack.
+
+**Nächste Schritte:**
+- Julian: Screenreader-Checkliste abarbeiten (rund 30 Minuten) und das Prüfprotokoll nachtragen; die sechs Commits gegenlesen, besonders den Hook (INT-68) und den Toaster (INT-70).
+- Team: INT-72 entscheiden (Lebensdauer des Tokens oder Warnung mit Verlängerung).
+- Demo-Skript vor der Präsentation einmal am Präsentationsrechner durchspielen; Fallback-Video mit `npx playwright test e2e/keyboard.spec.ts --headed` aufnehmen (INT-51).
+
+---
+
+## 2026-10-16 · Julian · INT-46 (Gegenprüfung der Bugs INT-58 bis INT-73 und des Prüfprotokolls)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit · **Commits/PR:** 25ccfac (Part of INT-58), 90a6257 (Part of INT-62), 99e61bc (Fixes INT-74), 1fdb363 (Fixes INT-75), Abschluss „Part of INT-46: Nacharbeit aus der Prüfung“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Arbeit dieses Zweigs seit 3341a35 (Zeitzone, Bugs INT-59 bis INT-73, Prüfprotokoll, Checkliste, Demo-Skript) mit der Annahme gegenprüfen, dass Fehler drin sind; Gefundenes beheben, Doku ehrlich machen.
+
+**Gemacht:**
+- Zeitzone (INT-58): Vitest zusätzlich in Europe/Vienna, Asia/Kolkata, Pacific/Kiritimati, America/St_Johns; E2E komplett mit Browser in America/Los_Angeles und Pacific/Honolulu; Raster und Türanzeige mit echter Uhr in fremden Zonen; Gegenprobe (Rechnen in Gerätezeit: 156 Tests rot); grep über alle `new Date`, Getter und Formate. Gefunden: Die ESLint-Sperre ließ `` new Date(`${datum}T${uhrzeit}`) `` (das Muster des alten Fehlers), `Date.parse` mit Text ohne Zone, `Intl.DateTimeFormat()` ohne `new`, `toDateString`, `toTimeString`, `toLocaleString` durch. Nachgearbeitet in `eslint.config.js`. Die INT-58-Notiz zu `lib/time.ts` stand in TASKS.md unter „02 Auth & Rollen“, jetzt bei INT-57.
+- Barrierefreiheitsbaum mit offenem Sheet (CDP): jedes Sheet legte „banner“ und „contentinfo“ an (`header`/`footer` in `ui/Sheet`), axe meldete es nicht. Nachgearbeitet unter INT-62 (`div`, Test, Regel in `docs/design/README.md`).
+- Neuer Bug INT-74 (behoben): Mit englischer Oberfläche von Chrome schnitten Zeitfelder „AM“/„PM“ ab (Öffnungszeiten 112 px, Von/Bis in der Filterspalte 122 px, nötig 133 px). `min-w-fit`, Von/Bis umbrechend; neu `e2e/time-fields.spec.ts` (Chrome mit `--lang=en-US`).
+- Neuer Bug INT-75 (behoben): Ein Tab in den rund 0,3 s, in denen Sheet oder Dialog nach Escape ausblenden, ging verloren (Fokus sprang danach auf die auslösende Stelle). Neu `ui/useFocusReturn.ts`, genutzt von `Sheet` und `Dialog`; Tests in `Sheet.test.tsx` und `Dialog.test.tsx`.
+- Bugs INT-59 bis INT-73 im Code gegengelesen (Hook `useLatestSearchParams`, `Button` beim Laden, `FormSheet` mit Rückfrage, `Toaster`, `Checkbox`, `chainEnd`, Rückweg im Verlauf, Dokumenttitel) und, wo möglich, im Browser nachgestellt: Demo-Skript zweimal nur mit Tastendrücken, Tab-Reihenfolge aller Seiten (deutsch und englisch), Türanzeige 100 s ohne Netz, Pfeiltasten im Wochenraster.
+- Linear: INT-58 bis INT-73 je einmal vorhanden, Beschreibungen passen zu den Commits; INT-74 und INT-75 neu (vorher geprüft, dass es kein passendes „Bug:“-Issue gab); Kommentare zur Nacharbeit an INT-58 und INT-62.
+- Doku: `docs/wcag-pruefung.md` (Abschnitt „Gegenprüfung“, neue Zeilen 1.3.1, 1.4.10, 2.4.3 und Sprache von Chrome, „angesehen“ heißt „von der KI ausgewertet“, Handy-Tastatur als Chrome-Fenster gekennzeichnet, Tab-Zahlen mit Teilfeldern der Datums- und Zeitfelder), `docs/wcag-screenreader-checkliste.md` (Trefferzahl im echten Format, Bereich der Raumseite, Prüfpunkte zu INT-62 und INT-75), `docs/demo-ohne-maus.md` (Tab-Zahl deutsch/englisch), Kommentare in `e2e/support/seed.ts` und `playwright.config.ts` sowie README (welche Tests Tags anlegen), TASKS.md bei INT-46, INT-17, INT-21, INT-55, INT-57.
+
+**Entscheidungen:**
+- Annahmen der KI, im Review bestätigen: Von/Bis stehen in englischem Chrome in der Filterspalte untereinander statt abgeschnitten nebeneinander (deutsch unverändert). Bei INT-75 wird nur Tab abgefangen, nicht jede Taste. `toLocaleString` ist in `src/` gesperrt, auch für Zahlen (dafür `Intl.NumberFormat`). In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Die E2E-Projekte mit fixer Uhr (09:50 in Wien) liegen in Los Angeles noch auf demselben Kalendertag; ein Fehler nur beim Datum fiele dort nicht auf. Abgedeckt ist das in Vitest (00:30 und 23:30 in Wien in Los Angeles bzw. Tokio); zusätzlich lief die Suite einmal in Honolulu (Vortag).
+- Das Format von Datums- und Zeitfeldern kommt von der Sprache des Browsers (`--lang`), nicht vom `locale` der Seite; Tab-Zahlen und Breiten hängen davon ab.
+- Chrome macht `header`/`footer` innerhalb eines Dialogs zu Landmarken der Seite; axe meldet das nicht.
+- Node nennt Asia/Kolkata „Asia/Calcutta“; die Zonenprüfung in `zone.test.ts` schlägt deshalb dort fehl (nur in der Prüfung benutzt).
+- Einmal stürzte das von Playwright gestartete Chrome beim Offline-Test der Türanzeige ab; nicht wiederholbar.
+
+**KI-Einsatz:**
+- Wofür: Gegenprüfung (Code lesen, Prüfskripte mit Playwright außerhalb des Repos, Barrierefreiheitsbaum per CDP, Vitest- und Playwright-Läufe in fremden Zonen), Umsetzung der Nacharbeit und von INT-74 und INT-75, Tests mit Gegenprobe, Doku, Linear.
+- Selbst geprüft/angepasst: Jeder neue Test gegen den alten Stand (scheitert) und den neuen (grün); ein E2E-Test maß zunächst während der Einblend-Animation (110 statt 112 px) und wartet jetzt, bis das Sheet still steht. Die ESLint-Regel gegen eine Probedatei mit neun Stellen in Ortszeit und drei unbedenklichen geprüft. Prettier formatierte `docs/design/README.md` komplett um; zurückgenommen, nur die zwei geänderten Zeilen behalten.
+
+**Getestet:** Vor jedem Commit Prettier auf den geänderten Code-Dateien, `npm run lint`, `npx tsc -b`, `npm test` (zuletzt 1276 grün in 80 Dateien, 638 je Zone), `npm run build`, `npm run check:contrast` und E2E gegen den Ersatz der API (Port 8195) und Vite (Port 5195) mit dem installierten Chrome (zuletzt 41 Tests: 38 grün, 3 `fixme`); zum Abschluss zusätzlich die ganze E2E-Suite mit `timezoneId` America/Los_Angeles. Nicht getestet: Screenreader (auch nicht die Fokusrückgabe von INT-75, während die Seite noch `aria-hidden` ist), echtes deutsches Windows (nur `--lang`), Firefox und Safari, echte Geräte, echtes Backend und Docker-Stack (Backend in dieser Sitzung nicht geändert), die Zeitumstellung live.
+
+**Nächste Schritte:**
+- Julian: die fünf Commits gegenlesen, besonders `useFocusReturn` (INT-75) und das Umbrechen von Von/Bis (INT-74); die Screenreader-Checkliste abarbeiten (neue Prüfpunkte zu INT-62 und INT-75); ein paar Zeilen des Prüfprotokolls stichprobenartig selbst ansehen.
+- Team: INT-72 entscheiden; 2.2.2 (Polling) im Review bestätigen.
+
+---
+
+## 2026-10-16 · Julian · INT-76 (Feinschliff nach der Gesamtprüfung)
+
+**Dauer:** ca. 4 h · **Branch:** aj8725/int-76-frontend-feinschliff-nach-gesamtprufung-gestaltung · **Commits/PR:** a9d2b8d (INT-77), 566a35f (INT-78), e412df2 (INT-79), a10855d (INT-80), 55059f1 (INT-81), cb4d265 (INT-82), d965160 (INT-83), 9332f01 (INT-84), 8261d15, 1c2f210 (INT-85), dbfc68e (INT-86), 8a43644 (INT-87), e0f4731, 71eb08d, b677cea, a2d786e (INT-88), 036e9f5, d42eac5, 7eb5e7d (Doku), 4a200d0 (Nachprüfung: „Heute“ nach Mitternacht); noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Funde dreier unabhängiger Prüfungen (Gestaltung gegen die Zeichenflächen, Grenzfälle mit Extremdaten, Code-Durchsicht) nachprüfen und entscheiden: echte Fehler als Bug-Issues mit eigenem Commit beheben, Feinschliff und Aufräumen unter INT-76, den Rest begründet ablehnen oder als Folgearbeit notieren.
+
+**Gemacht:**
+- Jeden Fund nachgeprüft: im Browser (Playwright, installiertes Chrome) gegen den Ersatz der API (Seed auf 8196, Uhr 10:42 mit Buchungen auf 8201, Grenzfälle `worst`/`huge` auf 8199), im Code oder mit einem Test, der vorher scheitert. Vorher gemessen: Raumseite mit langem Code 2064 px seitlich bei 390 px, Filterspalte 145 px, Türanzeige 266 bis 304 px zu hoch.
+- Zwölf Bugs (INT-77 bis INT-88) angelegt und behoben: lange Codes und Tags, Türanzeige mit langen Namen, nächste Buchung nach der Kette, Zeitlimit für Anfragen, Fehlergrenze, alle Seiten der Suche, Stockwerk ohne Namen, „geschlossen“ und „bis …“ in der Raumliste, eindeutige Gebäudewahl der Belegung, Bidi, fehlende Gebäude/Tags im Filter, Text der Ladefehler.
+- Raumliste wie die Zeichenfläche: Zeilen mit Tagesleiste, alles offen, Kennzahl, Legende, Stundenkopf, Filterspalte erst ab 1024 px. Raumseite mit Plan neben „Buchen“ und Woche ab heute.
+- Feinschliff: Ghost deaktiviert ohne Fläche, Chip gewählt in `ink`, Sheet-Titel in der Schildstimme, Toasts unter dem Header, Titel springt nicht, 404 ohne Doppelung, Verwaltung mit einer Form für „Bearbeiten“, `optgroup` im Raumformular, kyrillische Schrift.
+- Code: eine `splitRoomName`, Neuladen nach Änderungen in der Verwaltung, kein `window` als Name (ESLint), Kommentare berichtigt, Test der ESLint-Sperre gegen Ortszeit.
+- Eigene Änderungen danach wie ein Kritiker nachgeprüft: Über Mitternacht blieb „Heute“ im Zeitplan aus (die Woche ab heute begann dann gestern, dieselbe Bedingung sperrte Zurückblättern und „Heute“); getrennt, mit Test.
+- Doku: `docs/design/README.md`, README, Demo-Skript, Screenreader-Checkliste, Nachtrag im Prüfprotokoll; TASKS.md bei INT-76 und Notizen bei INT-13, INT-17, INT-18, INT-21, INT-22, INT-23, INT-43, INT-57.
+- Linear: vorher geprüft, dass es keine passenden „Bug:“-Issues gab; INT-77 bis INT-88 (Bug, Frontend, Qualität; Projekt 09; verknüpft mit INT-76 und der Story).
+
+**Entscheidungen:**
+- Annahmen der KI, im Review bestätigen: „Buchen“ in der Raumzeile sekundär statt blau wie auf der Zeichenfläche (Teil des Zeilenlinks, führt zur Raumseite; README: eine primäre je Ansicht). Raumliste lädt je Gebäude die Tagesbelegung alle 15 s (für Tagesleiste und „bis …“, `GET /rooms` liefert das Ende der laufenden Buchung nicht). Suche mit Zeitfenster filtert geschlossene Räume im Frontend, bis INT-24 das im Backend tut. Die Woche der Raumseite beginnt heute und blättert nicht zurück. „Alle zuklappen“ am Handy ausgeblendet. In CLAUDE.md eingetragen: nein.
+- Abgelehnt bzw. ins Team gegeben (Begründung in TASKS.md bei INT-76): senkrechter Tagesplan mit Buchungsformular (INT-27), „Meine Buchungen“ und Statistik ohne API, zufälliger Schlüssel für die Türanzeige (API-Entscheidung), Ordnerumbau, Kommentar-Konvention.
+
+**Probleme / Erkenntnisse:**
+- Ein Ersatz der API mit verschobener Uhr läuft weiter; die Browser-Uhr der Sichtprüfung stand fest. Nach einer Stunde widersprachen sich Server und Browser („Frei“ ohne Zeit). Vor jeder Sichtprüfung den Ersatz neu starten.
+- Ein Text in einem `<span>` innerhalb eines Kästchens, das als unsichtbares Feld darüber liegt, ist für Playwright nicht klickbar („intercepts pointer events“); `wrap-anywhere` am `label` reicht, weil es die Mindestbreite des anonymen Flex-Elements ändert.
+- `cn` ist `clsx`, nicht `tailwind-merge`: `block` und `line-clamp-2` zugleich heben sich nicht auf, `display: block` gewann.
+- Der erste `lintText` von ESLint lädt Konfiguration und Parser und braucht unter voller Last über 15 s; Aufwärmen in `beforeAll`.
+
+**KI-Einsatz:**
+- Wofür: Nachprüfung der Funde, Umsetzung, Tests mit Gegenprobe, Sichtprüfung per Playwright mit Auswertung der Bilder, Doku, Bug-Issues in Linear.
+- Selbst geprüft/angepasst: Jeder Bug-Test gegen den alten Stand (scheitert) und den neuen (grün); zwei Tests nachgeschärft (Türanzeige am geschlossenen Tag lief zuerst auch gegen den alten Stand durch; die Kennzahl im Filter-Sheet brauchte eine verzögerte Antwort). Bilder vor und nach jeder sichtbaren Änderung angesehen.
+
+**Getestet:** Vor jedem Commit Prettier, `npm run lint`, `npx tsc -b`, `npm test` (zuletzt 1360 grün in 88 Dateien), `npm run build`, `npm run check:contrast` und E2E gegen den Ersatz der API (8196) und Vite (5196) mit Chrome (zuletzt 41 grün, 3 `fixme`). Abschließend alle 11 Routen bei 320, 375, 768, 1024 und 1280 px mit Seed und Grenzfalldaten: kein seitliches Scrollen, keine Fehler in der Konsole (ein Fund dabei: `div` in `p` beim Laden der Kennzahl, behoben). Nicht getestet: echtes Backend und Docker-Stack (auch nicht die zusätzliche Last durch die Gebäude-Timelines der Liste), Screenreader, echte Geräte, Safari/iOS und Firefox, Silbentrennung, die Fehlergrenze nach einem echten Deployment.
+
+**Nächste Schritte:**
+- Julian: die Commits gegenlesen, besonders die Annahmen oben; Raumliste und Raumseite am echten Handy ansehen; Screenreader-Checkliste mit den neuen Zeilen abarbeiten.
+- Team: „Meine Buchungen“ und Statistik bis zu ihren APIs (Platzhalter zeigen oder aus der Navigation nehmen); Schlüssel der Türanzeige; Ersatz der API ins Repo für alle ohne Docker; Folgearbeiten aus TASKS.md bei INT-76 als Storys.
+
+---
+
+## 2026-10-16 · Julian · INT-76 (Gegenprüfung des Feinschliffs)
+
+**Dauer:** ca. 2 h · **Branch:** aj8725/int-76-frontend-feinschliff-nach-gesamtprufung-gestaltung · **Commits/PR:** af35c79 (Nacharbeit Bug INT-84), 8bd5c7f (Nacharbeit INT-76), 923d222 (Nacharbeit Bug INT-80), „Part of INT-76: Nacharbeit aus der Prüfung (Türanzeige, Doku)“; noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Behebungen von INT-76 (Diff `ce31ae3..HEAD`, Bugs INT-77 bis INT-88 und der Feinschliff) wie ein Kritiker nachprüfen: Ist jeder Fund wirklich behoben, hat die Änderung Nachbarn beschädigt (andere Seiten, Tastatur, Kontrastmodus, 320 px, Wiener Zeit), prüfen die Tests das Richtige, tragen die Ablehnungen; Gefundenes beheben.
+
+**Gemacht:**
+- Ausgangsstand geprüft: Lint, tsc, 1360 Tests, Build, Kontrast, E2E 41 grün und 3 `fixme` gegen den Ersatz der API (8196) und Vite (5196).
+- Durchlauf mit Grenzfalldaten über alle 26 Raumseiten und Türanzeigen bei fünf Breiten: Die Angaben der Raumseite sprengten ab 1024 px die Seite, wenn „Ausstattung“ lang ist (bis 644 px seitlich). Der Durchlauf der Behebung hatte nur `/raeume/1` und `/raeume/3` angesehen. Behoben (drei Spalten bis 1279 px, ab 1280 px ein Raster, das umbricht), E2E neu.
+- Kontrastmodus emuliert: Der gewählte Tag-Chip war unlesbar (Fläche des Browsers hinter `HighlightText`), Folge des Wechsels auf `ink`. Behoben wie beim `ToggleButton`, E2E neu. „Vorige Woche“ und „Heute“ zeigen dort jetzt `GrayText`, wenn sie nicht gehen.
+- Raumliste ohne Belegung von heute (Timeline 500 oder noch beim Laden): „frei“ nannte die Buchung von morgen als Ende; jetzt höchstens der Schluss heute (Nacharbeit Bug INT-84, eigener Commit). Nach Schluss nennt die Legende kein „Jetzt“ mehr ohne Linie; ein umbrochener Raumname am Handy steht nicht mehr eingerückt.
+- Hängende Anfrage im Browser nachgemessen: Die Fehlermeldung kam nach 41 s, nicht nach 20 s, weil TanStack Query einmal wiederholt (zwei Anfragen). Nach dem Zeitlimit wird jetzt nicht wiederholt (Nacharbeit Bug INT-80, eigener Commit): 21 s, eine Anfrage.
+- Türanzeige: Nach Schluss stand „Jetzt“ in der Legende ohne Linie (wie in der Liste); jetzt nur, solange die Linie zu sehen ist.
+- Gegenprobe der Bug-Tests durch Rückbau im Code (INT-79 bis INT-88, „Heute“ nach Mitternacht): alle rot. Fehlerfälle mit Ersatz der API (500, hängende Anfrage), Nachladefehler der Raumseite, 135 Räume, Textabstände, Raumliste um 10:42 und nach Schluss angesehen.
+- Linear: INT-77 bis INT-88 je einmal, passend zu ihren Commits; die abgelehnten Funde nachgelesen.
+- TASKS.md bei INT-76 (Gegenprüfung) und Notizen bei INT-13, INT-21, INT-22, INT-23, INT-43, INT-57; `docs/design/README.md` (Angaben der Raumseite, Chip im Kontrastmodus, Legende).
+
+**Entscheidungen:**
+- Annahmen der KI, im Review bestätigen: Die Angaben der Raumseite stehen von 1024 bis 1279 px in drei Spalten wie am Tablet (wie die Raumzeilen), erst ab 1280 px in einer Zeile. Abfragen werden nach dem Zeitlimit nicht wiederholt (ein zweiter Versuch hätte den Fehler um weitere 20 s verzögert; „Erneut laden“ und das Polling versuchen es wieder). Die neuen Fehler stammen alle aus Commits dieses Branches und sind deshalb Nacharbeit unter INT-76 bzw. INT-84, keine eigenen Bug-Issues. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Ein Durchlauf „alle Routen“ ist nur so gut wie die Daten der gewählten Räume: Der Grenzfallraum mit zehn Tags lag nicht unter den geprüften Adressen.
+- Im Kontrastmodus behält Chrome Systemfarben des Autors, legt aber hinter Text eine Fläche in `Canvas`, solange `forced-color-adjust` nicht `none` ist: `HighlightText` auf `Highlight` reicht allein nicht.
+- Eine halbe Mutation kann grün bleiben, ohne dass der Test schwach ist: Bei INT-85 zeigt die Auswahl ohne passende Option die erste, hier zufällig dasselbe Gebäude.
+- Ersatz der API mit verschobener Uhr und eine fest gestellte Uhr im Browser laufen nach einiger Zeit auseinander (Status und Leiste widersprechen sich); für Sichtprüfungen neu starten.
+
+**KI-Einsatz:**
+- Wofür: Code lesen, Prüfskripte mit Playwright außerhalb des Repos (Durchlauf, Kontrastmodus, Fehlerfälle, Textabstände), Gegenproben durch Rückbau, Umsetzung, Tests, Doku.
+- Selbst geprüft/angepasst: Jeder neue Test gegen den alten Stand (scheitert) und den neuen (grün). Die erste Fassung der Angaben (sechs `auto`-Spalten schon ab 1024 px) ließ bei 1024 px jede Angabe umbrechen; nach dem Bild auf drei Spalten bis 1279 px umgestellt.
+
+**Getestet:** Vor jedem Commit Prettier, `npm run lint`, `npx tsc -b`, `npm test` (zuletzt 1370 grün), `npm run build`, `npm run check:contrast` und E2E gegen den Ersatz der API (8196) und Vite (5196) mit Chrome (zuletzt 43 grün, 3 `fixme`). Nicht getestet: echtes Backend und Docker-Stack, Screenreader, echte Geräte, Safari/iOS und Firefox, ein echtes Windows-Kontrastdesign (nur in Chrome emuliert), die Aufteilung der Angaben zwischen 1024 und 1279 px außerhalb von Chrome.
+
+**Nächste Schritte:**
+- Julian: die beiden Commits der Gegenprüfung mitlesen, besonders die Angaben der Raumseite ab 1024 px; danach weiter wie im Eintrag davor (Commits gegenlesen, Handy, Screenreader-Checkliste).
+- Team: wie im Eintrag davor (Meine Buchungen, Statistik, Schlüssel der Türanzeige, Ersatz der API ins Repo).
 
 ---
 
@@ -849,3 +1656,455 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Pushen, PR anlegen; Annahmen im Review klären.
 - INT-28 baut das Frontend auf diese Endpoints; INT-30 sperrt im Freigabe-Job ebenfalls die Buchung.
+
+---
+
+## 2026-10-21 · Julian · INT-27 (Grundlage: Ersatz-Backend im Repo und Buchungs-Client)
+
+**Dauer:** ca. 3 h · **Branch:** aj8725/int-27-frontend-buchungsdialog-mit-vorschau-alternativen-und · **Commits/PR:** „Part of INT-27: Ersatz-Backend im Repo, Buchungs-Client und Ersatz für Vitest“ auf d5aa6e3 (Zusammenführung des Frontends aus INT-76 mit Josefs INT-26/INT-24); kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Gemeinsame Grundlage für INT-27 und INT-28, ohne Docker: den API-Ersatz aus den Prüfskripten ins Repo holen und um Josefs Buchungs-API erweitern (gleiche DTOs, Regeln und Fehler), Startskripte für Entwicklung und E2E, einen typisierten Buchungs-Client mit Ersatz für Vitest und Tests.
+
+**Gemacht:**
+- Backend als Quelle der Wahrheit gelesen: `BookingController`, `AdminBookingController`, die DTOs, `BookingService`, `BookingListService`, `BookingRepository`, `BookingSpecifications`, `TimeSlot`, `BookingExceptionHandler`, `ApiExceptionHandler`, `BookingProperties` und `application.yml`, `DemoDataSeeder`, die Facility-Services und Josefs Integrationstests; TASKS.md zu INT-24 und INT-26.
+- `frontend/e2e/fake-api/`: `server.cjs` (alle Routen, Regeln, Problem Details, Steuerung `/__fake`), `seed.cjs` (Demo-Daten wie der Seeder, 13 Buchungen rund um heute), `time.cjs` (Wiener Zeit ohne `process.env.TZ`), `launch.cjs` (`npm run dev:fake`, `npm run e2e:fake`). Abweichungen des alten Prüfskripts vom Backend berichtigt (Liste in TASKS.md bei INT-27).
+- `frontend/src/api/bookings.ts` (Typen, Aufrufe, `bookingConflictCode`, `bookingKeys`, `refreshAfterBookingChange`) und `bookings.test.ts`; `src/test/fakeApi.ts` mit `createFakeBookingApi`, `seedFakeBookings`, `fakeBooking` und Override `bookings`; `/me` antwortet nur noch auf genau `/api/v1/me`.
+- ESLint prüft `e2e/fake-api/*.cjs`; README „Ohne Docker ausprobieren“ und Variable `E2E_FAKE_API_URL`; `docs/design/README.md`; TASKS.md bei INT-27 und Notizen bei INT-24, INT-25, INT-26, INT-28, INT-29, INT-30, INT-31, INT-35, INT-45.
+- Nach diesem Commit: Worktree für INT-28 (`C:\Users\amort\Dev\Projects\mrb-j`, Branch `aj8725/int-28-frontend-meine-buchungen-und-admin-buchungsubersicht`) von hier abzweigen, dort `npm ci`.
+
+**Entscheidungen:**
+- Annahmen der KI, im Review bestätigen: Der Ersatz liegt als CommonJS ohne Pakete unter `frontend/e2e/fake-api/` und läuft im Prozess des Startskripts; `E2E_BASE_URL` bleibt Compose, nur `e2e:fake` setzt es. Die Steuerung `/__fake` (reset, clock, Buchung ohne Regelprüfung) gibt es nur im Ersatz und außerhalb von `/api`. Abfrage-Schlüssel `['bookings', 'me', von, bis]` und `['admin', 'bookings', {Filter}]`; nach jeder Buchungsänderung laden Raumsuche, Raumseiten, Timelines, Türanzeigen, eigene und Admin-Buchungen neu, Verwaltung und Tags nicht. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Lücken der Buchungs-API für das Frontend (Notizen in TASKS.md, Fragen an Josef): Eine Reservierung mit abgelaufener Frist sperrt ihren Zeitraum über den Constraint bis zum Freigabe-Job (INT-30), die Oberfläche zeigt den Raum aber frei, Buchen gibt 409. `POST /bookings` liefert keinen Zutritt, und `GET /bookings/{id}` gibt es nicht. Ohne Standort-Pop-up (INT-29) gelten 60 Minuten Vorlauf, Spontanbuchungen gehen also nicht. Der Seeder setzt keine Boxcodes.
+- `endsWith('/me')` im Vitest-Ersatz hätte `/bookings/me` als Profil beantwortet.
+- Die Uhr des Ersatzes läuft weiter: Ein Prüffall „genau 60 Minuten Vorlauf“ braucht eine Startzeit knapp davor (im Prüfskript 07:59:58).
+- Strg+C lässt sich unter Windows nicht per Skript an einen einzelnen Prozess senden; geprüft ist das Beenden über den Prozessbaum.
+
+**KI-Einsatz:**
+- Wofür: Backend lesen, Ersatz-Backend und Startskripte, Client, Vitest-Ersatz, Tests, ein Prüfskript mit Josefs Fällen (außerhalb des Repos), Doku.
+- Selbst geprüft/angepasst: Gegenprobe der neuen Tests (zwei Rückbauten im Client, beide Male rot). Die fünf roten Prüfungen im ersten Lauf des Prüfskripts lagen am Skript (laufende Uhr, ein Raum doppelt verplant), nicht am Ersatz.
+
+**Getestet:** Prettier für die geänderten Dateien, `npm run lint`, `npx tsc -b`, `npm test` (1386 grün in 98 Dateien), `npm run build` (größtes Paket 437 kB), `npm run check:contrast`. `npm run e2e:fake` mit dem installierten Chrome: 46 Tests, 43 grün, 3 `fixme` übersprungen; Exit-Code 1 bei einer falschen Testdatei; danach keine Prozesse und Ports mehr offen. Ersatz-Backend mit dem Prüfskript: 115 von 115 Prüfungen grün (Anlegen mit jeder Regel, Limit und Überschneidung, Netz-Regel, Meine Buchungen mit Zutritt, Storno, Auschecken, Admin-Liste, Verwaltung, Steuerung). `npm run dev:fake`: `/api` über Vite erreicht den Ersatz. Nicht getestet: Strg+C in einem echten Terminal, macOS und Linux, der Vergleich mit echten Antworten des Backends (Docker fehlt, verglichen nur mit Code und Josefs Tests), Docker-Stack; der Buchungsdialog selbst ist noch nicht gebaut.
+
+**Nächste Schritte:**
+- INT-27: Buchungsdialog (Absenden, Vorschau, Fehler an Feldern und bei 409, Bestätigung mit Zutritt, Spontanbuchung) und E2E „Buchen“; mit dem Team klären, wie es ohne INT-29 weitergeht.
+- INT-28 im Worktree `mrb-j`: Meine Buchungen und Admin-Übersicht auf dieser Grundlage.
+- Josef: Zutritt in der Antwort von `POST /bookings`? Abgelaufene Reservierung und Constraint bis INT-30?
+
+---
+
+## 2026-10-21 · Julian · INT-27 (Buchungsdialog mit Vorschau, Alternativen und Spontanbuchung)
+
+**Dauer:** ca. 4 h · **Branch:** aj8725/int-27-frontend-buchungsdialog-mit-vorschau-alternativen-und · **Commits/PR:** „Part of INT-27: Buchungsdialog mit Vorschau, Alternativen und Spontanbuchung“; kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Den Buchungsdialog fertig bauen: Raum → Zeit → Bestätigen, Live-Vorschau mit verständlichen Regelverstößen, Alternativen bei 409, Bestätigung mit Zugang und Check-in-Frist, „Jetzt buchen“, alle Fehler per Live-Region; E2E „Buchen“ einschalten und einen Konflikt testen.
+
+**Gemacht:**
+- Backend gelesen (`BookingService`, DTOs, `BookingExceptionHandler`, `ApiExceptionHandler`, `BookingProperties`, `application.yml`, Timeline) und die Zeichenflächen „Raum“, „Raum am Handy“, „Meine Buchungen“ und „Einchecken“.
+- `frontend/src/booking/`: `BookingSheet.tsx` (Sheet mit Formular, Absenden, Bestätigung), `BookingForm.tsx` (Datum, Beginn, Ende, Dauer-Schnellwahl, Standort, Vorschau, Fehler, Live-Region), `BookingAlternatives.tsx` (drei Gruppen), `BookingDone.tsx` (Zugang je Zugangsart, Check-in-Frist), ohne React `rules.ts` (Spiegel von `booking.*`, Regeln in der Reihenfolge des Backends mit der frühesten Zeit, Limit pro Zeitpunkt), `preview.ts`, `alternatives.ts`, `drafts.ts`, `network.ts` (Standort für die Netzwerk-Regel, pro Tab).
+- „Jetzt buchen“ rechnet mit dem Vorlauf (`roomNow` mit `earliest`, `RoomDetailPage`, `RoomBookPanel`); „Buchen“ in der Raumzeile ist eine eigene Schaltfläche (`RoomRow`, `RoomGroups`, `RoomsPage`); Timeline-Einstiege ohne `freeFrom`/`freeUntil`; `AuthContext` vergisst den Standort beim Abmelden.
+- Tests: neu `booking/rules.test.ts`, `rules.backend.test.mjs` (liest `application.yml` und `BookingService.java`), `preview.test.ts`, `alternatives.test.ts`, `network.test.ts`, `drafts.test.ts`, `BookingSheet.test.tsx` neu (15 Abläufe); angepasst Raumseite, Raumliste (2 neu), Belegung, Zeitplan, `roomNow` (1 neu). E2E: „Buchen“ eingeschaltet, „Konflikt“ neu, `keyboard.spec.ts` und `expectBookingSheet` auf „Beginn“/„Ende“.
+- Doku: TASKS.md (INT-27 und Notizen bei INT-21, INT-22, INT-24, INT-25, INT-28, INT-29, INT-30, INT-31, INT-32, INT-35, INT-45), `docs/design/README.md`, README (E2E-Tabelle), Kommentare zu den Testdaten.
+
+**Entscheidungen:**
+- Annahmen der KI, im Review bestätigen (Liste in TASKS.md bei INT-27): Sheet (Radix-Dialog) statt zentriertem Dialog; ohne Wahl gilt als Standort das Gebäude des Raums, Wahl pro Tab; eine Minute Luft bei Vorschlägen; „Buchen“ in der Raumzeile nur ab 768 px; bei belegter Zeit, Limit oder Regelverstoß sendet „Buchen“ nicht; „andere Zeit“ höchstens drei, nächstgelegen; kein Toast nach dem Buchen. „Anderer Raum“ und „größerer Raum“ führen bis INT-25 nur in die Raumsuche, ohne vorgetäuschte Vorschläge. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Die Regeln gibt es nur im Backend; das Frontend muss sie spiegeln. Ändert jemand sie zur Laufzeit per Umgebungsvariable, merkt der Spiegel das nicht (Frage an Josef nach einem Endpunkt, Notiz bei INT-24).
+- 30 Tage Vorlauf sind im Backend 30 × 24 Stunden: über die Zeitumstellung wird aus 10:42 Sommerzeit 09:42 Winterzeit. Der Dialog nennt deshalb Tag und Uhrzeit.
+- Ein Vorschlag „ab jetzt“ mit minutengenauer Uhr war in der Minute vor einer Viertelstunde beim Klick schon zu früh für den Server; deshalb eine Minute Luft bei Vorschlägen, und der Dialog prüft beim Absenden mit der genauen Uhr.
+- jsdom berechnet Namen ohne das Leerzeichen am Ende eines Elements („12:00 bis 13:00,Übernehmen“); das Leerzeichen steht jetzt außerhalb.
+- Ein Konflikt lässt sich im E2E-Test nur zuverlässig nachstellen, wenn die Seite die neue Buchung noch nicht kennt: `holdTimelines` friert die Timeline-Antworten ein (sonst hängt der Test am 15-s-Polling).
+
+**KI-Einsatz:**
+- Wofür: Lesen von Backend und Zeichenflächen, Entwurf und Umsetzung von Dialog, Regeln und Tests, E2E-Tests, Bilder bei 375/768/1280 px zur Sichtprüfung, Doku.
+- Selbst geprüft/angepasst: Gegenprobe der neuen Tests (Regelwert geändert, Neuladen nach dem Buchen entfernt, Fehler am Feld nach der genauen Prüfung entfernt: jeweils rot); nach den Bildern zwei Korrekturen (Alternativen als Zeilen statt Kacheln, Leerzeichen beim Gebäude).
+
+**Getestet:** Prettier für die geänderten Dateien, `npm run lint`, `npx tsc -b`, `npm test` (1474 grün in 110 Dateien), `npm run build` (größtes Paket 437 kB), `npm run check:contrast`, `npm run e2e:fake` mit dem installierten Chrome (47 Tests: 45 grün, 2 `fixme` für Einchecken und Auschecken; in einem von vier Läufen zwei Zeitüberschreitungen beim Laden unter Last in `a11y.spec.ts`, Raumseite und Tags, die Wiederholung ohne Änderung grün). Bilder des Dialogs (frei, belegt mit Alternativen, Bestätigung) und der Raumliste gegen `npm run dev:fake` (Ersatz 8202, Vite 5202, danach beendet). Nicht getestet: echter Screenreader (nur Rollen, Namen und Live-Text in Tests und axe), echte Handys, Firefox und WebKit, Chrome mit deutscher Oberfläche, Docker-Stack mit echtem Backend (Docker fehlt), der Dialog am Tag der Zeitumstellung.
+
+**Nächste Schritte:**
+- Josef: Endpunkt für die Buchungsregeln, Zutritt in der Antwort von `POST /bookings`, Format der Alternativen (INT-25).
+- INT-29 (Pop-up) ersetzt `booking/network.ts`; INT-35 bringt den PIN in die Bestätigung; INT-28 ergänzt den E2E-Test um „Meine Buchungen“.
+- Pushen, PR, Review der Annahmen; „Fixes INT-27“ erst, wenn die drei Gruppen mit Vorschlägen des Servers gefüllt sind.
+
+---
+
+## 2026-10-21 · Julian · INT-27 (Prüfung des Buchungsdialogs und Nacharbeit)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-27-frontend-buchungsdialog-mit-vorschau-alternativen-und · **Commits/PR:** „Part of INT-27: Nacharbeit aus der Prüfung“; kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Den Buchungsdialog als strenger Prüfer gegen Josefs Backend-Code und im Browser wie ein Nutzer prüfen (Tastatur, Handy-Breite, Fehlerfälle) und gefundene Fehler beheben.
+
+**Gemacht:**
+- Gelesen: `BookingService`, `CreateBookingRequest`, `BookingResponse`, `MyBookingResponse`, `BookingListService`, `BookingExceptionHandler`, `ApiExceptionHandler`, `BookingProperties`, `application.yml`, `TimelineService`, Constraint `ex_booking_no_overlap`; dazu der Diff von INT-27 (Dialog, Regeln, Vorschau, Alternativen, Einstiege, Ersatz-Backend).
+- Im Browser (Playwright mit installiertem Chrome gegen `npm run dev:fake`, Ersatz 8202, Vite 5202): „Jetzt buchen“ per Tastatur bei 375 px bis zur Bestätigung, Doppelklick, abgebrochene Antwort nach dem Anlegen, 409 bei veralteter Belegung, Standort außerhalb, belegte Zeit mit Übernehmen per Tastatur, „Buchen“ in der Raumliste mit und ohne Zeitfenster, Kontrastmodus mit reduzierter Bewegung.
+- Behoben: Doppelklick schickte zwei Buchungen (Sperre in `BookingSheet`); eine verlorene Antwort hieß „nicht geklappt“, obwohl gebucht war, und der zweite Versuch zeigte die eigene Buchung als Konflikt (`bookRoom` in `api/bookings.ts` sieht nach; offener Ausgang wird ehrlich gesagt); „andere Zeit“ ohne Zeiten, an denen das Limit greift; „Frühester Beginn“ nur am Tag, an dem er gilt; „Spontan ab jetzt“ fällt nach einer Änderung weg.
+- Tests: 9 neue Tests (je Zone) in `BookingSheet.test.tsx`, `api/bookings.test.ts`, `alternatives.test.ts`. Doku: TASKS.md (INT-27, Notiz bei INT-24), `docs/design/README.md`.
+
+**Entscheidungen:**
+- Nach einem Fehler ohne verwertbare Antwort und nach 409 `ROOM_TAKEN`/`LIMIT_REACHED` sieht das Frontend unter `GET /bookings/me` nach, ob genau diese Buchung steht, statt eine Idempotenz im Backend vorauszusetzen (Frage an Josef bei INT-24). In CLAUDE.md eingetragen: nein (Frontend-Detail).
+
+**Probleme / Erkenntnisse:**
+- `isPending` von TanStack Query kommt erst nach dem nächsten Zeichnen an; `loading` am Button allein schützt nicht vor einem schnellen zweiten Klick.
+- Das Backend prüft das Limit vor der Überschneidung: ein wiederholtes Absenden derselben Buchung kann 409 `LIMIT_REACHED` ergeben, nicht `ROOM_TAKEN`.
+- Offen gelassen (in TASKS.md): Check-in-Text verweist auf die Platzhalterseite „Meine Buchungen“; Text auf der Raumseite nach dem eigenen Buchen; gespeicherter Standort mit deaktiviertem Gebäude; Uhr des Geräts gegen die des Servers.
+
+**KI-Einsatz:**
+- Wofür: Prüfung gegen den Backend-Code, Browser-Skripte zum Durchspielen der Fälle, Korrekturen, Tests, Doku.
+- Selbst geprüft/angepasst: Gegenprobe (ohne Sperre zwei POSTs im Test, mit `createBooking` statt `bookRoom` drei rote Tests); Bildschirmfotos bei 375 und 1280 px angesehen.
+
+**Getestet:** Prettier für die geänderten Dateien, `npm run lint`, `npx tsc -b`, `npm test` (1492 grün in 110 Dateien), `npm run build` (größtes Paket 437 kB), `npm run check:contrast`, `npm run e2e:fake` (47 Tests: 45 grün, 2 `fixme`). Im Browser: Doppelklick 1 POST statt vorher 2, abgebrochene Antwort zeigt „Buchung bestätigt“ statt Fehler. Nicht getestet: echtes Zeitlimit von 20 s und Proxy-5xx gegen das echte Backend, echter Screenreader, echte Handys, Firefox/WebKit, Docker-Stack (Docker fehlt).
+
+**Nächste Schritte:**
+- Josef: Idempotenz von `POST /bookings` oder `GET /bookings/{id}`, Regeln-Endpunkt, Zutritt in der Antwort (INT-24); Alternativen (INT-25).
+- INT-28 im Worktree `mrb-j` (Meine Buchungen, Admin-Übersicht), danach INT-32 (Check-in-Oberfläche); pushen und PRs, sobald der Gitea-Login geht.
+## 2026-10-21 · Julian · INT-28 (Meine Buchungen und Admin-Buchungsübersicht)
+
+**Dauer:** ca. 3 h · **Branch:** aj8725/int-28-frontend-meine-buchungen-und-admin-buchungsubersicht (vom Grundlagen-Commit e0f118a) · **Commits/PR:** „Part of INT-28: Meine Buchungen mit Reitern, Stornieren und Auschecken; Alle Buchungen in der Verwaltung“; kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** „Meine Buchungen“ statt des Platzhalters (Reiter Aktuell, Kommend, Vergangen, je Buchung Raum, Gebäude, Zeit, Status, Zutritt und Aktionen, Stornieren mit Rückfrage, leere Reiter mit Link zur Raumsuche) und die Admin-Seite „Alle Buchungen“ mit Filtern (Raum, Zeitraum, Person), Seiten und Stornieren, auf Josefs API aus INT-26.
+
+**Gemacht:**
+- Josefs Code gelesen (`BookingService`, `BookingListService`, `BookingController`, `AdminBookingController`, DTOs, `BookingExceptionHandler`, `Booking.isActiveAt`), dazu TASKS.md bei INT-24/INT-26, die Zeichenflächen „Buchungen“, „Phone-Buchungen“, „Phone-Checkin“ und „Verwaltung“.
+- `pages/MyBookingsPage.tsx` mit `components/ui/Tabs.tsx` (WAI-ARIA-Muster, Reiter in der Adresse), `booking/MyBookingItems.tsx` (Fläche für „Aktuell“, Zeilen für „Kommend“ und „Vergangen“), `booking/AccessInfo.tsx`, `booking/BookingStatusBadge.tsx`, `booking/bookingState.ts` (Status und Reiter mit der Uhr der Seite, weil `/bookings/me` den gespeicherten Status liefert).
+- Stornieren und Auschecken mit Rückfrage für beide Seiten: `booking/BookingActionDialog.tsx`, `booking/useBookingActions.ts` (Cache sofort umstellen, alles neu laden, Fokus, Fehler in Worten statt Statuscodes). „Einchecken“ steht im offenen Check-in-Fenster gesperrt mit Begründung da (Endpoint fehlt, INT-31).
+- `admin/AdminBookingsPage.tsx`, `AdminBookingRow.tsx`, `adminBookingSearch.ts`: dritte Unterseite der Verwaltung, Filter genau wie die API, alles in der Adresse, Person über den Namen in einer Zeile (keine Nutzerliste, INT-14).
+- „Meine Buchung“ statt „Deine Buchung“ in Timeline und Raumstatus, passend zur Navigation; Regel in `docs/design/README.md`.
+- Tests: neu `bookingState.test.ts`, `MyBookingsPage.test.tsx`, `AdminBookingsPage.test.tsx`; `App.test.tsx` und die Tests mit „Deine Buchung“ angepasst. E2E: neu `my-bookings.spec.ts`, Erweiterungen in `a11y.spec.ts` und `forced-colors.spec.ts`, Helfer in `support/api.ts` und `support/clock.ts`, die `fixme` zu Einchecken/Auschecken in `room-booking.spec.ts` an die Oberfläche angepasst.
+- Doku: `docs/design/README.md`, README (E2E), `docs/wcag-screenreader-checkliste.md`; TASKS.md bei INT-28 und Notizen bei INT-14, INT-26, INT-27, INT-31, INT-32, INT-33, INT-35, INT-45, INT-46.
+
+**Entscheidungen:**
+- Annahmen der KI, im Review bestätigen (Liste in TASKS.md bei INT-28): „Vergangen“ = nicht mehr aktiv, 30 Tage zurück; eingecheckte Buchung nur mit „Auschecken“; Auschecken mit Rückfrage; vergangene ohne Zutritt; keine Kennzahl „2 von 2“; Admin-Liste ab heute; Person über den Namen in einer Zeile; „Meine Buchung“ in der Timeline; „Einchecken“ gesperrt sichtbar statt weggelassen. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Lücken der API für die Oberfläche (Notizen in TASKS.md): `MyBookingResponse` ohne Ebene des Stockwerks (ein Stockwerk ohne Namen fehlt), Admin-Filter `user` ohne Nutzerliste, 409-Meldungen mit Statuscode, kein Check-in (INT-31), kein Tür-PIN (INT-35), keine Benachrichtigung bei Storno durch Admins (INT-33).
+- Mit `page.clock.setFixedTime` blieb die Einblendung des Dialogs (motion) im vollen E2E-Lauf bei Deckkraft 0 stehen; allein lief derselbe Test grün. Die Prüfungen von „Meine Buchungen“ laufen deshalb ohne angehaltene Uhr (Notiz INT-45).
+- `long-names.spec.ts`: Derselbe Worker führte `beforeAll` zweimal aus, der deaktivierte Raum vom ersten Mal blockierte den Namen (409). Mit der neuen Testdatei kam das öfter vor; der Name zählt jetzt je Lauf hoch.
+- Python schreibt unter Windows CRLF; Prettier stellt es wieder auf LF. Prettier auf einen ganzen Ordner (`src/booking`) fasste auch `BookingSheet` an (nur Zeilenenden, zurückgesetzt).
+
+**KI-Einsatz:**
+- Wofür: Backend lesen, Umsetzung, Tests, Gegenprobe durch zehn Rückbauten (jeder rot), E2E, Sichtprüfung per Playwright (Ersatz-Backend 8203, Vite 5203) mit Auswertung der Bilder, Fehlersuche beim Dialog mit angehaltener Uhr über Spuren (Trace) des Laufs, Doku.
+- Selbst geprüft/angepasst: Erste Fassung von „Einchecken“ war höher als die anderen Schaltflächen (52 statt 44 px), nach dem Bild angeglichen. Der Reiter-Bereich hatte `tabIndex=0`; ESLint (`no-noninteractive-tabindex`) meldete es, jetzt ohne eigenen Tab-Stopp (jeder Bereich hat ein Bedienelement). Zwei E2E-Annahmen waren falsch (gleiche Zeit mehrmals nach Wiederholungen, Rahmenstil des Preflight) und sind berichtigt.
+
+**Getestet:** Prettier, `npm run lint`, `npx tsc -b`, `npm test` (1468 grün in 104 Dateien), `npm run build` (größtes Paket `vendor` 438 kB), `npm run check:contrast`; `npm run e2e:fake` mit Chrome dreimal: 51 Tests, 48 grün, 3 `fixme`. Sichtprüfung bei 320, 375, 768 und 1280 px, im emulierten Kontrastmodus und mit Browser in Los Angeles. Nicht getestet: echtes Backend und Docker-Stack, Screenreader, echte Geräte, Safari/iOS und Firefox, echtes Windows-Kontrastdesign, Polling über längere Zeit im Browser.
+
+**Nächste Schritte:**
+- Julian: Annahmen oben gegenlesen, Screenreader-Abschnitt der Checkliste abarbeiten, Branch pushen und PR anlegen.
+- Josef: Ebene des Stockwerks in `MyBookingResponse`? Lesbare 409-Meldungen?
+- INT-31/INT-32: Einchecken freischalten (Schaltfläche steht bereit), danach `Fixes INT-28`.
+
+---
+
+## 2026-10-21 · Julian · INT-28 (Prüfung: Meine Buchungen und Alle Buchungen)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-28-frontend-meine-buchungen-und-admin-buchungsubersicht · **Commits/PR:** „Part of INT-28: Nacharbeit aus der Prüfung“; kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Den Stand von INT-28 (5f23bd9) streng prüfen: Reiter und Aktionen gegen Josefs Regeln (`Booking.isActiveAt`, `BookingService`, `BookingListService`, Controller, Fehlerbehandlung), Grenzfälle der Zeit, alle 403/409, Filter und Seiten der Admin-Liste, Zutritt (kein fremder Code in der Admin-Liste), Neuladen, Polling, Fokus, Wortlaut der Rückfrage, leere Reiter, 375 px, Tastatur, Namen für Screenreader, Kontrastmodus. Gefundenes beheben.
+
+**Gemacht:**
+- Backend-Code gelesen und gegen `booking/bookingState.ts`, `useBookingActions`, `AdminBookingsPage` und `adminBookingSearch` abgeglichen; Ersatz-Backend auf 8203 mit Vite auf 5203 gestartet, per Skript Grenzfälle angelegt (Boxcode über die Verwaltung, laufend eingecheckt, Check-in-Fenster offen, Beginn in 5 Minuten, Frist abgelaufen, vor 1 Minute geendet, morgen storniert, fremd eingecheckt) und als Lena, Tom und Admin mit Playwright (Chrome) durchgespielt, dazu die Zeichenflächen „Buchungen“, „Phone-Buchungen“ und „Phone-Checkin“.
+- Behoben: Fokus fiel nach der Personenwahl und nach „Alle Personen zeigen“ auf `body` (jetzt Überschrift der Liste); veraltete Trefferzahl bei „Bis“ vor „Von“; Rückfrage nennt eine fremde eingecheckte Buchung als solche und die eigene des Admins ohne „gebucht von“; Stornieren sagt, dass es nicht rückgängig geht; Buchung als Satzteil („… heute von 13:00 bis 14:00“) in Rückfrage, Toast und Namen; „Auschecken“ mit Raum im Namen; „Stornieren“ für eine eingecheckte Buchung vor ihrem Beginn; `aria-controls` nur am gewählten Reiter; keine Platzhalter-Zeilen beim Schlüsselwechsel um Mitternacht.
+- Tests: Vitest in `AdminBookingsPage.test.tsx` (mit `AuthProvider` wie in der App), `MyBookingsPage.test.tsx`, `bookingState.test.ts`; E2E neu „Alle Buchungen: Person per Tastatur“ in `e2e/my-bookings.spec.ts`.
+- Doku: `docs/design/README.md` (Tabs, Rückfrage), `docs/wcag-screenreader-checkliste.md`; TASKS.md bei INT-28 und Notizen bei INT-26, INT-31, INT-39, INT-45.
+
+**Entscheidungen:**
+- Annahme der KI, im Review bestätigen: Eine eingecheckte Buchung vor ihrem Beginn bekommt „Stornieren“ (Auschecken gäbe 409). Die übrigen Annahmen (1) bis (8) bei INT-28 bleiben offen. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Lücke im Backend (Notiz bei INT-26 und INT-39): Admins dürfen eingecheckte Buchungen stornieren, die Person sitzt dann im Raum und wird nicht benachrichtigt; danach steht die Buchung als CANCELLED mit `checked_in_at`, was die Statistik regeln muss.
+- Die Datumsfelder zeigen in Chrome mit englischer Oberfläche „mm/dd/yyyy“; das richtet sich nach der Sprache des Browsers, nicht der Seite.
+- Git Bash wandelt ein Argument mit führendem „/“ in einen Windows-Pfad um; die Prüfskripte bekommen Pfade ohne Schrägstrich.
+
+**KI-Einsatz:**
+- Wofür: Backend lesen, Prüfung im laufenden Ersatz-Backend per Playwright mit Auswertung der Bilder, Korrekturen, Tests, Gegenprobe, Doku.
+- Selbst geprüft/angepasst: Gegenprobe mit sieben Rückbauten (jeder macht Vitest rot) und einem Rückbau gegen den neuen E2E-Test (rot). Ein erster eigener Testfall hatte das Ende vor dem Beginn und wurde berichtigt.
+
+**Getestet:** Prettier für die geänderten Dateien, `npm run lint`, `npx tsc -b`, `npm test` (1474 grün in 104 Dateien), `npm run build` (größtes Paket `vendor` 438 kB), `npm run check:contrast`, `npm run e2e:fake` dreimal (52 Tests, 49 grün, 3 `fixme`). Sichtprüfung bei 375 und 1280 px und im emulierten Kontrastmodus. Nicht getestet: echtes Backend und Docker-Stack, Screenreader, echte Geräte, Safari/iOS, Firefox, echtes Windows-Kontrastdesign, Mitternacht im Browser, 403 beim Stornieren in der Oberfläche.
+
+**Nächste Schritte:**
+- Julian: Annahmen (1) bis (9) bei INT-28 gegenlesen, Screenreader-Abschnitt der Checkliste abarbeiten, Branch pushen und PR anlegen.
+- Josef: Admin-Storno eingecheckter Buchungen gewollt? Wie zählt so eine Buchung in der Statistik (INT-39)? Dazu die offenen Fragen aus der vorigen Sitzung (Ebene des Stockwerks, lesbare 409-Meldungen).
+- INT-31/INT-32: Einchecken freischalten, danach `Fixes INT-28`.
+
+---
+
+## 2026-10-21 · Julian · INT-27, INT-28 (Entscheidungen vom 21.10.: Standort nur über das MCI-Netz, Admin-Storno, kein Zutritt in POST)
+
+**Dauer:** ca. 1 h · **Branch:** aj8725/int-28-frontend-meine-buchungen-und-admin-buchungsubersicht · **Commits/PR:** 6d258ee „Part of INT-28: Entscheidungen vom 21.10. festgehalten“, „Part of INT-27: Standort nur über das MCI-Netz, sonst längerer Vorlauf“ (dieser Eintrag); kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Julians Antworten vom 21.10. umsetzen und festhalten: (1) Standort über das MCI-Intranet, sonst längere Sperre beim Buchen; (2) Admins dürfen stornieren; (3) `POST /bookings` ohne Zutritt, weil das Zutrittskonzept noch offen ist (Favorit: PIN-Code für einen Schlüsselsafe vor dem jeweiligen Raum).
+
+**Gemacht:**
+- CLAUDE.md „Getroffene Entscheidungen“: drei Einträge (21.10.2026, Julian); der Schlüsselsafe steht als „noch offen, Favorit“ und zusätzlich unter „Offene Fragen“, nicht als Entscheidung. TASKS.md: Fragen bei INT-24, INT-26 und INT-27 als beantwortet markiert, Notizen bei INT-28, INT-35 (Schlüsselsafe, betroffene Texte zu DIGITAL/KEYBOX) und INT-54 (ADR-006 nachziehen).
+- Frontend (INT-27): ohne Wahl „nicht im MCI-Netz“ statt des Gebäudes des Raums (`booking/network.ts`), Feld im Dialog „MCI-Netz (Simulation)“ mit „Nicht im MCI-Netz“ zuerst und vorgewählt, Hinweis mit Vorlauf, frühestem Beginn und „Im Betrieb erkennt das MCI-Intranet den Standort selbst.“ (`booking/BookingForm.tsx`, `remoteLeadText` in `booking/rules.ts`). „Jetzt buchen“ und die Raumzeile schlagen ohne Wahl ab jetzt plus 60 Minuten vor; die Raumseite sagt, wenn nur der längere Vorlauf „Jetzt buchen“ verhindert (`rooms/RoomBookPanel.tsx`). Beschreibung „Spontan, so früh wie möglich …“ statt „Spontan ab jetzt …“.
+- Tests: Vitest (`network`, `rules`, `BookingSheet`, `RoomDetailPage`, `RoomsPage`; Abläufe vor Ort setzen die Simulation jetzt ausdrücklich), E2E (`room-booking.spec.ts`, neuer Helfer `e2e/support/network.ts`, `buildingIdFor` in `support/api.ts`).
+- Doku: `docs/design/README.md`, README, `docs/wcag-screenreader-checkliste.md`, `docs/demo-ohne-maus.md`; TASKS.md bei INT-27, INT-29 (Pop-up ersetzt das Feld; für Josef: im Betrieb Netz aus der Anfrage-IP statt `networkBuildingId` vom Client) und INT-45.
+
+**Entscheidungen:**
+- Von Julian (21.10.): siehe oben, in CLAUDE.md eingetragen: ja (Commit 6d258ee, vor dem Code).
+- Annahmen der KI, im Review bestätigen: „Spontan, so früh wie möglich“ als neue Beschreibung; der Satz zum Vorlauf bei „Jetzt buchen“ und der neue Grund, wenn nur der Vorlauf „Jetzt buchen“ verhindert; ein gespeichertes Gebäude, das es nicht mehr gibt, zählt im Dialog als „nicht im MCI-Netz“; ein Vorschlag aus „Jetzt buchen“ rückt beim Wechsel des Netzes im Dialog nicht von selbst nach (das Pop-up aus INT-29 fragt vorher). In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Mit dem neuen Standard sagte die Raumseite um 21:00 „Der Raum schließt um 22:00, das reicht nicht mehr für 30 Minuten.“, obwohl eine Stunde frei ist; der Grund ist der Vorlauf. Jetzt eigener Satz (siehe oben).
+- Arbeitskopie mit `core.autocrlf=true`: Skripte, die Text ersetzen, müssen CRLF beachten (eine erste Fassung fand ihre Anker deshalb nicht); Prettier stellt die Codedateien wieder auf LF, Git normalisiert beim Commit.
+- Das Bild des offenen Dialogs bei angehaltener Uhr (`page.clock.setFixedTime`) zeigte bei 1280 px einmal noch die Seite dahinter (Einblendung nicht fertig, wie bei INT-28 beobachtet); das Bild nach der Wahl des Netzes war vollständig.
+
+**KI-Einsatz:**
+- Wofür: Entscheidungen einordnen und in CLAUDE.md/TASKS.md eintragen, Umsetzung, Tests mit Gegenprobe, E2E, Sichtprüfung per Playwright mit Auswertung der Bilder, Doku.
+- Selbst geprüft/angepasst: Gegenprobe (Standard „vor Ort“ zurück → 14 Vitest-Fehlschläge und der erste E2E-Test rot; ohne neuen Zweig in `RoomBookPanel` und ohne Rückfall für gelöschte Gebäude je der passende Test rot). Ein erster Text für den Vorlauf-Grund („Ab 11:30 bleiben keine 30 Minuten frei“) stimmte nicht, wenn danach wieder freie Zeit kommt; jetzt „Buchungen gehen also frühestens ab …“.
+
+**Getestet:** Prettier für die geänderten Dateien unter `frontend/`, `npm run lint`, `npx tsc -b`, `npm test` (1596 grün in 116 Dateien), `npm run build` (größtes Paket `vendor` 438 kB), `npm run check:contrast`, `npm run e2e:fake` dreimal (53 Tests: 51 grün, 2 `fixme`); vor dem Commit der Entscheidungen dieselben Prüfungen auf dem unveränderten Code (1582 grün, E2E 51 grün, 2 `fixme`). Sichtprüfung bei 375 und 1280 px gegen `dev:fake` ohne seitliches Scrollen und ohne Konsolenfehler. Nicht getestet: echtes Backend und Docker-Stack, Screenreader, echte Geräte, Safari/iOS, Firefox.
+
+**Nächste Schritte:**
+- Julian: Annahmen oben gegenlesen; Branch pushen und PR anlegen.
+- Josef: Bei INT-29 bzw. im Bericht festhalten, dass das Backend im Betrieb das Netz aus der Anfrage ableitet statt `networkBuildingId` zu trauen; Endpunkt für die Regeln (Notiz bei INT-24) weiter offen.
+- Team: Zutrittskonzept (Schlüsselsafe mit PIN pro Buchung oder pro Raum?) vor INT-35 entscheiden.
+
+---
+
+## 2026-10-21 · Julian · INT-27 (Prüfung: Standort nur über das MCI-Netz)
+
+**Dauer:** ca. 1 h · **Branch:** aj8725/int-28-frontend-meine-buchungen-und-admin-buchungsubersicht · **Commits/PR:** „Part of INT-27: Nacharbeit aus der Prüfung“ (dieser Eintrag), geprüft wurden 6d258ee und d633f9f; kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Umsetzung der Entscheidungen vom 21.10. (6d258ee, d633f9f) streng prüfen und Gefundenes beheben: nirgends still „vor Ort“ annehmen, Simulation klar gekennzeichnet und bedienbar, ruhige Texte mit der konkreten frühesten Zeit, 60 nur aus `BOOKING_RULES`, `networkBuildingId` nur nach der Simulation, CLAUDE.md nicht überzogen.
+
+**Gemacht:**
+- Alle Einstiege durchgesehen („Jetzt buchen“, „Buchen“ in der Raumzeile, Zeitplan, Links aus „Meine Buchungen“, gespeicherte Wahl, deaktiviertes Gebäude): keiner nimmt still an, dass jemand vor Ort ist.
+- Behoben: Raumseite und Dialog sagen am Abend nicht mehr „frühestens ab 22:00“ bei Schluss um 22:00, sondern „Frühester Beginn wäre 22:00, der Raum ist heute aber nur bis 22:00 offen.“; nach der Simulation nennt die Raumseite den Grund für den kurzen Vorlauf („Im Netz von MCI I (Simulation) reicht die Gehzeit als Vorlauf.“); ein gespeichertes, inzwischen deaktiviertes Gebäude zählt jetzt auch auf Raumseite und Raumliste als „nicht im MCI-Netz“ (`effectiveNetworkChoice`); Beispielsatz der UI-Übersicht angepasst.
+- Doku: CLAUDE.md (Admin-Entscheidung: zum Auschecken fremder Buchungen nichts entschieden; IP-Ableitung als Ausblick), TASKS.md (INT-26, INT-27, INT-28), `docs/design/README.md`, Screenreader-Checkliste.
+
+**Entscheidungen:**
+- Keine neuen. Korrigiert: Julian hat zu Admins nur das Stornieren beantwortet; „Admins dürfen fremde Buchungen nicht auschecken“ (INT-26) stand als bestätigt da und ist jetzt wieder offen. In CLAUDE.md eingetragen: ja (Wortlaut korrigiert, keine neue Entscheidung).
+- Annahmen der KI, im Review bestätigen: die neuen Sätze (Schluss vor dem frühesten Beginn, Grund „(Simulation)“ auf der Raumseite).
+
+**Probleme / Erkenntnisse:**
+- Der Test zu 21:00 aus d633f9f hielt den irreführenden Satz („frühestens ab 22:00“ bei Schluss 22:00) als erwartet fest; Tests mit fertigen Sätzen prüfen nur, dass sich nichts ändert, nicht, ob der Satz stimmt.
+- Bilder des offenen Dialogs mit `page.clock.install` zeigten bei 1280 px wieder die Seite dahinter (wie schon beobachtet); bei 375 px war der Dialog vollständig.
+
+**KI-Einsatz:**
+- Wofür: Prüfung der beiden Commits gegen die Entscheidung, Korrekturen, Tests mit Gegenprobe, Lauf gegen `dev:fake` per Playwright, Doku.
+- Selbst geprüft/angepasst: Gegenprobe (ohne die drei Korrekturen 6 neue Tests rot); Buchung als Lena ohne und mit Simulation gegen das Ersatz-Backend mit gleich gestellter Uhr, dazu ein direkter API-Aufruf, den der Server mit 400 ablehnt.
+
+**Getestet:** Prettier für die geänderten Dateien unter `frontend/`, `npm run lint`, `npx tsc -b`, `npm test` (1604 grün in 116 Dateien, vorher 1596), `npm run build`, `npm run check:contrast`, `npm run e2e:fake` (53 Tests: 51 grün, 2 `fixme`). Lauf gegen `npm run dev:fake` als Lena (Ergebnisse in TASKS.md bei INT-27). Nicht getestet: echtes Backend und Docker-Stack, Screenreader, echte Geräte, Safari/iOS, Firefox.
+
+**Nächste Schritte:**
+- Julian: neue Sätze gegenlesen; Branch pushen und PR anlegen.
+- Team: Dürfen Admins fremde Buchungen auch auschecken? Zutrittskonzept (Schlüsselsafe mit PIN pro Buchung oder pro Raum?) vor INT-35.
+## 2026-10-16 · Julian · INT-53 (Benutzer-Manual als Markdown mit Bildgenerator und PDF)
+
+**Dauer:** ca. 3 h · **Branch:** aj8725/int-53-benutzer-manual-fur-nutzer-student-und-admin-mit-screenshots · **Commits/PR:** 6a005e3 und eine Nacharbeit aus der eigenen Prüfung (beide „Part of INT-53: …“), noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Das Benutzer-Manual jetzt schon mit fester Gliederung schreiben (für alle, Studierende, Admins, Technik), alles Vorhandene genau nach der echten Oberfläche, Fehlendes als Platzhalter mit dem geplanten Ablauf aus Linear; Bilder per Skript erzeugen, damit sie nach dem Feature-Freeze (ab 23.11.) mit einem Befehl neu entstehen; PDF ohne neue Abhängigkeiten.
+
+**Gemacht:**
+- `docs/manual/README.md`, `nutzer.md`, `studierende.md`, `admin.md`, `technik.md`; `tuerranzeige.md` bleibt (Einleitung verlinkt aufs Manual). Beschriftungen aus dem Code gelesen, Linear-Stories INT-24, -26, -27, -28, -29, -31 bis -36, -38 bis -41 und -14 für die Platzhalter gelesen.
+- PWA geprüft, was es wirklich gibt: `vite-plugin-pwa` mit `autoUpdate`, Manifest „MCI Raumbuchung“/„Raumbuchung“, `standalone`, Start bei `/`, Apple-Touch-Icon, Workbox-Precache ohne `/api/`, kein eigener Installationshinweis und noch kein Push. Danach die Anleitung für Android, Computer und iPhone (Safari, Teilen, Zum Home-Bildschirm) mit dem Hinweis, dass Installieren nur über HTTPS (oder localhost) geht und an echten Geräten noch nicht ausprobiert ist.
+- Bildgenerator `frontend/e2e/manual/screenshots.spec.ts` (+ `support.ts`, `playwright.manual.config.ts`, `npm run manual:screenshots`), aus dem normalen E2E-Lauf ausgenommen (`testIgnore` in `playwright.config.ts`). 16 Bilder in `docs/manual/bilder/` (rund 1,0 MB).
+- PDF-Skript `frontend/scripts/manual-pdf.mjs` (`npm run manual:pdf`): 19 Seiten A4, Abbruch über 20 Seiten; PDF nicht im Repository (`.gitignore`).
+- README (Abschnitt „Benutzer-Manual“), TASKS.md bei INT-53 sowie Notizen bei INT-45 und INT-43.
+- Danach die eigene Arbeit gegengeprüft: Ein Lauf des Generators nach den E2E-Tests (ohne frische Daten) erzeugte drei Admin-Bilder mit dem deaktivierten Testraum. Neu: Abbruch zu Beginn, wenn `E2E…`-Räume oder -Tags da sind (Gegenprobe nach `admin-room.spec.ts`: scheitert mit dem Namen des Testraums), und Warten auf die Antwort der Raumsuche nach einer Filteränderung (vorher hätte das Bild die alte Zahl zeigen können, wenn die Antwort langsamer ist als der Screenshot).
+
+**Entscheidungen:**
+- Annahmen der KI, im Review bestätigen: ein Kapitel „für alle“ statt eines nur für die Rolle USER; die Türanzeige gehört zum Admin-Teil; Markdown ist die Quelle, das PDF wird nur erzeugt und nicht eingecheckt; der Bildgenerator gleicht Status und nächste Buchung an die angehaltene Uhr an (siehe unten). In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Mit angehaltener Uhr im Browser (nächster Werktag, 09:50) und echter Uhr auf dem Server stand in der Raumliste „Frei bis Sa., 17.10.“ auf einer Seite vom Montag. Lösung im Generator: `status` und `nextBooking` der Raumsuche und der Raumseite sowie die Antwort der Türanzeige zur angehaltenen Zeit aus der Belegung nachrechnen; alles andere bleibt die Antwort des Servers.
+- Ohne `--lang=de-AT` zeigte das installierte Chrome Datums- und Zeitfelder englisch („mm/dd/yyyy“, „10:00 AM“), obwohl die Seite `de-AT` hat (wie schon bei INT-74 gesehen).
+- Ein Raum mit Buchung zeigt auf der Raumseite „Jetzt buchen“ ausgegraut; für das Bild der Raumseite deshalb der immer freie Raum, für den Wochenplan der mit den meisten Buchungen.
+- Das Seitenbudget ist knapp (zuerst 21 Seiten): Bilder auf 0,12 mm je Pixel, neue Seite nur je Zielgruppe, Technik-Kapitel kürzer.
+- In der Bash dieses Rechners werden Backslashes in Heredocs umgedeutet; Hilfsskripte deshalb als Dateien geschrieben.
+- Ein Chrome mit eigenem Profil (`launchPersistentContext`) stürzte bei der Prüfung der Installierbarkeit zweimal ab; geprüft wurde deshalb im normalen Testkontext (dort meldet Chrome nur „in-incognito“).
+
+**KI-Einsatz:**
+- Wofür: Texte nach dem Code und den Linear-Stories, Bildgenerator, PDF-Umsetzer, Prüfung der Bilder und PDF-Seiten, Satzlängen gezählt, TASKS/SESSIONS.
+- Selbst geprüft/angepasst: Jedes Bild und jede PDF-Seite angesehen; dabei gefunden und behoben: englische Datumsfelder, „Frei bis“ mit falschem Tag, ausgegrautes „Jetzt buchen“ im Bild der Raumseite, verschachtelte Anführungszeichen, zwei zu lange Sätze, die Aussage „Bis springt eine Stunde weiter“ (stimmt nur, wenn Bis leer ist).
+
+**Getestet:** Bildgenerator gegen den lokalen Ersatz der API (Port 8198) und Vite (Port 5198) mit Chrome: 12 grün, 5 `fixme`; mehrere Läufe auf frischen Daten, 15 Bilder byteweise gleich, beim Wochenplan in späteren Läufen 87 Pixel einer Strichellinie um einen Farbwert verschieden (Kantenglättung). PDF erzeugt (19 Seiten) und im PDF-Viewer von Chrome Seite für Seite angesehen. Produktionsbuild mit `vite preview` (Port 4198): Service Worker aktiv, Manifest ohne Fehler, Installierbarkeit laut Chrome nur durch das Inkognito-Profil des Testbrowsers verhindert. Prettier auf den Code-Dateien, `npm run lint`, `npx tsc -b`, `npm test` (1276 grün in 80 Dateien), `npm run build`, `npm run check:contrast`, E2E gegen den Ersatz (38 grün, 3 `fixme`). Nicht getestet: echtes Backend und Docker Compose (Generator und PDF), Installation an echten Geräten, Darstellung der Markdown-Dateien in Gitea, PDF mit Edge oder Chromium, Druck auf Papier, Verständlichkeit mit Menschen aus der Zielgruppe.
+
+**Nächste Schritte:**
+- Julian: Texte gegenlesen (besonders die Platzhalter gegen die Linear-Stories und die Annahmen oben), Markdown einmal in Gitea ansehen.
+- Nach dem Feature-Freeze (ab 23.11.): Platzhalter ersetzen, `fixme` im Generator einschalten, Bilder gegen frische Demo-Daten neu erzeugen, Alternativtexte abgleichen, PDF erzeugen und Seitenzahl prüfen; dann „Fixes INT-53“.
+- Wer INT-27, INT-28, INT-32, INT-34, INT-36 oder INT-40 umsetzt: den passenden Platzhalter im Manual gleich mit anpassen (Liste in `docs/manual/README.md`).
+
+---
+
+## 2026-10-16 · Julian · INT-53 (Prüfung des Benutzer-Manuals mit Nacharbeit)
+
+**Dauer:** ca. 2,5 h · **Branch:** aj8725/int-53-benutzer-manual-fur-nutzer-student-und-admin-mit-screenshots · **Commits/PR:** „Part of INT-53: Nacharbeit aus der Prüfung“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Das Manual dieses Zweigs (seit ce31ae3) kritisch prüfen wie eine neue Nutzerin: jeden Schritt gegen die echte Oberfläche, einfache Sprache, Seitenzahl, Bilder und Alternativtexte, Platzhalter, Technik-Kapitel, gleiche Bilder bei jedem Lauf, Links. Gefundenes beheben.
+
+**Gemacht:**
+- Alle Anleitungen mit einem Playwright-Skript außerhalb des Repos Schritt für Schritt nachgegangen (Ersatz der API auf 8198, Vite auf 5198, Chrome, Uhr wie im Generator auf Montag 09:50), am Computer, am Handy, als Studentin und als Admin (Gebäude, Stockwerk und Raum mit Schlüsselbox angelegt, Rückfrage beim Schließen, Tag angelegt und Löschen-Frage). Das meiste stimmte. Abweichungen und Lücken behoben: Schritt 5 „Buchen“ als funktionierender Schritt (Schaltfläche ist aus), Legende der Belegung („Geschlossen“ und „Jetzt“ nur, wenn vorhanden), welches Gebäude die Belegung zuerst zeigt.
+- `tuerranzeige.md` in einfacher Sprache neu geschrieben (vorher 13,5 Wörter je Satz, 23 Sätze über 15 Wörter; jetzt 7,6 und 2), `technik.md` gekürzt; Sätze per Skript gezählt.
+- `technik.md`: Die Buchungsregeln lassen sich mit Docker Compose nicht über `.env` ändern (`docker-compose.yml` reicht `BOOKING_…` nicht weiter); steht jetzt so da, Notiz bei INT-6. `/actuator/info` als öffentlich ergänzt.
+- Platzhalter ohne Dateinamen fürs Team; iPhone-Hinweis auf „Teilen“ hinter den drei Punkten; Satz, dass die Installationsschritte an Geräten nicht ausprobiert sind.
+- Bildgenerator: `shoot` über `toHaveScreenshot` mit `updateSnapshots: 'changed'` (Bild wird nur bei sichtbarer Änderung geschrieben; vorher wich der Wochenplan bei 2 von 8 Läufen um einen Farbwert ab und erschien als Änderung in Git). Prüfung auf Testdaten jetzt gegen den ganzen Seed (`differencesFromSeed`) statt nur `E2E…`. Anmeldung, „Gebäude anlegen“ und „Raum anlegen“ als Ausschnitt.
+- PDF: mit den Korrekturen zuerst 21 Seiten; mit den Ausschnitten, „Raum anlegen“ und „Zugangsart“ nebeneinander und dem Kapitel für Studierende ohne neue Seite jetzt 18.
+- TASKS.md: INT-53 (Nacharbeit, Tests, Seitenbudget), Notizen bei INT-43 (Text der Türanzeige neu), INT-45 (Seed-Vergleich, falsche Zeile in der README-Tabelle) und INT-6 (`BOOKING_…`).
+
+**Entscheidungen:**
+- Annahmen der KI, im Review bestätigen: Kapitel für Studierende ohne eigene Seite im PDF; Ausschnitte statt ganzer Fenster; Bilder als Vergleichsbilder von Playwright (Datei bleibt bei unsichtbaren Abweichungen). In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Chrome zeichnet die gestrichelten Stundenlinien nicht bei jedem Lauf gleich. `--disable-gpu` machte den Wochenplan gleich, dafür vier andere Bilder wechselnd; `--num-raster-threads=1` half nicht. Der Vergleich mit Schwelle löst es ohne Browser-Schalter.
+- `toHaveScreenshot` schreibt im Modus `changed` fehlende und sichtbar geänderte Bilder und bleibt grün; geprüft mit einem gelöschten und einem vertauschten Bild.
+- Jede Korrektur am Text kostet Platz: Kurze Sätze und Aufzählungen sind länger als Schachtelsätze. Mit den Korrekturen allein kam das PDF auf 21 Seiten.
+- MiKTeX-`pdftoppm` läuft auf diesem Windows nicht; die PDF-Seiten wurden im PDF-Viewer von Chrome angesehen.
+
+**KI-Einsatz:**
+- Wofür: Prüfskripte (Ablauf, Satzlängen, Links, Pixelvergleich), Änderungen an Texten, Generator und PDF-Skript, TASKS/SESSIONS.
+- Selbst geprüft/angepasst: Jede geänderte Seite des PDFs und jedes neue Bild angesehen; die Abbruchprüfung mit einem eigenen Tag und nach dem E2E-Lauf gegengeprobt; die Behauptung zu `BOOKING_…` nur aus `docker-compose.yml` und `.env.example` abgeleitet.
+
+**Getestet:** Generator dreimal auf frischen Daten: 12 grün, 5 `fixme`, alle 16 Bilder byteweise gleich. Gegenproben (gelöschtes Bild, vertauschtes Bild, zusätzlicher Tag, Testraum nach E2E-Lauf) wie erwartet. `npx playwright test --list` ohne `e2e/manual`. PDF 18 Seiten, Seiten angesehen. 39 Links ohne Fehler. Prettier (Code-Dateien), `npm run lint`, `npx tsc -b`, `npm test` (1276 grün in 80 Dateien), `npm run build`, `npm run check:contrast`, E2E gegen den Ersatz (38 grün, 3 `fixme`). Nicht getestet: echtes Backend und Docker Compose (auch nicht die fehlenden `BOOKING_…` im Container), Safari in iOS 26 am Gerät, Darstellung in Gitea, Druck auf Papier, Lesbarkeit mit Menschen aus der Zielgruppe.
+
+**Nächste Schritte:**
+- Julian: die geänderten Kapitel gegenlesen, besonders `tuerranzeige.md` (neu formuliert) und die Annahmen oben; Markdown in Gitea ansehen (zwei Bilder nebeneinander im Admin-Kapitel).
+- Maksym oder wer INT-6 übernimmt: `BOOKING_…` in `docker-compose.yml` durchreichen, dann `technik.md` anpassen.
+- Nach dem Feature-Freeze wie geplant: Platzhalter ersetzen, `fixme` einschalten, Bilder neu erzeugen (der Lauf schreibt nur geänderte), PDF prüfen.
+## 2026-10-16 · Julian · INT-54 (Architecture Decision Records)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-54-architecture-decision-records-adr-001-bis-adr-010-laufend · **Commits/PR:** ein Commit „Fixes INT-54: …“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die zehn ADRs aus der Story anlegen, mit Quellen statt aus dem Gedächtnis; die Entscheidungen dieser Woche aus der Frontend-Arbeit als eigene ADRs festhalten; Index in `docs/adr/`, vom README verlinkt.
+
+**Gemacht:**
+- Quellen gelesen: CLAUDE.md samt Git-Verlauf (erste Fassung vom 14.09., Team-Entscheidungen mit Commit 1dcbc04 / PR #1 am 04.10.), `docs/Projekt_Idee_2026.pdf` (5 Seiten), `docs/MCI_Raumbuchung_Analyse_und_Vorschlag.pdf` (15 Seiten), README, TASKS.md, SESSIONS.md, Linear (INT-54 und die betroffenen Stories, u. a. INT-7, INT-9, INT-10, INT-12, INT-13, INT-24, INT-29 bis INT-31, INT-33 bis INT-37, INT-42 bis INT-45, INT-55, INT-57, INT-58, INT-72) und den Code (Packages, Migrationen, `application.yml`, `BookingProperties`, `SecurityConfig`, Polling-Intervalle, `vite.config.ts`, `timeline/`, `auth/tokenStore.ts`, `lib/zone.ts`, `docs/ci/e2e.yml`).
+- `docs/adr/README.md` (Index, Status, Ablauf „laufend pflegen“, nächste ADRs), `docs/adr/vorlage.md`, ADR-001 bis ADR-015 je eine Seite. README: Link in „Projektstruktur“ und Abschnitt „Architekturentscheidungen (ADRs)“.
+- TASKS.md: INT-54; Notizen bei INT-37 (Port/Adapter-ADR als nächste Nummer) und INT-45 (veraltete README-Zeile zu `.github/workflows/`).
+
+**Entscheidungen:**
+- Status „Angenommen“ nur mit Beleg (Teamabsprache in SESSIONS.md, CLAUDE.md per PR, ausdrückliche Zustimmung im Review); ein gemergter PR allein reicht nicht. Daraus: ADR-001 bis ADR-010 „Angenommen“, ADR-011 bis ADR-015 „Vorgeschlagen“, auch ADR-012 (Token im sessionStorage), obwohl es auf main ist. Regel steht in `docs/adr/README.md` – Annahme der KI, im Review bestätigen. In CLAUDE.md eingetragen: nein.
+- Datum eines ADR = Tag der Entscheidung laut Quelle (03.10. Teamabsprache, 04.10. CLAUDE.md), sonst Tag des Eintrags. Dateinamen `adr-NNN-kurzname.md`, Nummern werden nie neu vergeben.
+- Kostenrechnung in ADR-004 nur mit Zahlen aus den Quellen; was fehlt (Lizenz je Tür, Zahl der Räume, Schlüsselboxen, Tablets, Personal), steht als „Annahme, mit Team klären“ in der Formel.
+
+**Probleme / Erkenntnisse:**
+- Das Analyse-PDF (03.10.) und CLAUDE.md (04.10.) weichen dreimal voneinander ab: Keycloak → eigene Benutzertabelle, SSE Must → Should, Check-in-Standard 10 → 5 Minuten. Für die ersten beiden steht nirgends ein Grund; in ADR-007 und ADR-008 vermerkt.
+- Die Türkosten in CLAUDE.md stammen laut SESSIONS.md aus einer KI-gestützten Abschätzung, nicht aus einem Angebot.
+- Kleine Widersprüche: Kiosk-Seite in CLAUDE.md einmal Could, einmal Should; Kriterium von INT-13 „Memory“ gegen sessionStorage; `docs/design/README.md` stellt den Leitsystem-Vorschlag als entschieden dar. In TASKS.md notiert, nicht geändert.
+- `frontend/.prettierrc` lässt sich für Dateien unter `../docs` nicht als Konfiguration laden („YAML Error“); dieselben Optionen auf der Kommandozeile gehen.
+- Im Arbeitsverzeichnis fehlen `frontend/node_modules`; Prettier lief aus einem anderen Worktree (nur gelesen, dort nichts geändert).
+
+**KI-Einsatz:**
+- Wofür: Quellen auswerten, ADRs, Index und Vorlage schreiben, Kostenrechnung aufstellen, kritische Gegenlesung (Behauptungen ohne Quelle als „Einschätzung“ gekennzeichnet oder entfernt, z. B. ein frei erfundenes Zitat in ADR-006 und eine unsichere Aussage zu Hibernate in ADR-003).
+- Selbst geprüft/angepasst: noch nicht; Julian liest die ADRs vor dem PR gegen, besonders die Status von ADR-001, ADR-003, ADR-007, ADR-008 und die Kostenrechnung in ADR-004.
+
+**Getestet:** Prettier auf `docs/adr/*.md`; relative Links in `docs/adr/` und README per Skript geprüft (alle vorhanden); genannte Code-Pfade im Arbeitsverzeichnis nachgesehen. Kein Code geändert, daher kein Lint und keine Tests. Nicht getestet: Darstellung in Gitea.
+
+**Nächste Schritte:**
+- Julian: ADRs gegenlesen, pushen, PR öffnen.
+- Team: Status von ADR-001 bis ADR-010 bestätigen, ADR-011 bis ADR-015 entscheiden (PR #24, Token, Wiener Zeit, öffentliche Türanzeige, CI mit INT-9); Gründe für ADR-007 und ADR-008 nachtragen; Vorschlag zu CLAUDE.md („Entscheidungen auch als ADR festhalten“) entscheiden.
+- INT-37 schreibt das nächste ADR (Geräte hinter Port/Adapter).
+
+---
+
+## 2026-10-16 · Julian · INT-54 (Prüfung der ADRs und Nacharbeit)
+
+**Dauer:** ca. 2 h · **Branch:** aj8725/int-54-architecture-decision-records-adr-001-bis-adr-010-laufend · **Commits/PR:** ein Commit „Part of INT-54: Nacharbeit aus der Prüfung“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die ADRs aus dem letzten Commit (`ce31ae3..HEAD`) wie ein Gutachter prüfen: jede Behauptung gegen Quelle und Code, Status ehrlich, Alternativen fair, Nachteile genannt, eine Seite, keine erfundenen Zahlen; dann beheben.
+
+**Gemacht:**
+- Beide PDFs Seite für Seite ausgelesen (`pdftotext`), Verlauf von CLAUDE.md (erste Fassung 14.09., 1dcbc04 und Merge 3e62eb8 am 04.10.), SESSIONS.md 03.10./04.10./08.10., TASKS.md, Linear (INT-13, INT-24, INT-29, INT-31, INT-42, INT-43, INT-45, INT-54, INT-57, INT-58), Code (Imports zwischen den Modulen, Migrationen, `application.yml`, Polling-Intervalle, `vite.config.ts`, `nginx.conf`, `contrast.mjs`, Auth, Türanzeige), PostgreSQL-Doku zu `btree_gist`.
+- Gefunden und behoben: kein ADR passte auf eine Seite (1,03 bis 1,69 A4-Seiten); PR #1 wurde von Maksym zwei Minuten nach dem Commit selbst gemergt, die ADRs mit „nur CLAUDE.md“ als Beleg sagten das nicht; ADR-003 „nur mit Superuser“ falsch; ADR-011 „drei Farbpaare“ statt sechs; ADR-007 „14 Abfragen“ ohne Einheit und „Demo geht so nicht“ überzogen; ADR-010 „öffnet den Buchungsdialog“ ohne Hinweis, dass Buchen noch nicht geht; ADR-012 missverständliche Alternative zum Kriterium von INT-13; ADR-006 Gehzeit-Regel ungenau gegenüber INT-29; mehrere Alternativen nur mit Gegenargument. Einzelheiten in TASKS.md, INT-54.
+- Alle 15 ADRs gekürzt und korrigiert, Index mit Abschnitt „Belege für „Angenommen““ und geschärfter Statusregel, Vorlage und Index mit der Regel „ein A4-Blatt“. TASKS.md: INT-54, Notizen bei INT-6 (`btree_gist`) und INT-57 (Farbpaare).
+
+**Entscheidungen:**
+- ADR-001, ADR-003, ADR-007 und ADR-008 bleiben „Angenommen“, mit offen gelegtem schwachem Beleg (CLAUDE.md ist laut eigener Regel die einzige Quelle der Wahrheit, andere im Team bauen darauf); Annahme der KI, im Review bestätigen. In CLAUDE.md eingetragen: nein.
+- „Eine Seite“ heißt: ausgedruckt ein A4-Blatt (10,5 pt, 2 cm Rand). Annahme der KI, steht im Index.
+
+**Probleme / Erkenntnisse:**
+- Prettier macht aus einer Zeile, die in einem Listenpunkt mit „+ “ beginnt, eine Unterliste („Spring Boot + JPA“ im Index); umgebrochen, damit kein „+“ am Zeilenanfang steht.
+- Chrome 155 übernimmt `sessionStorage` nur bei `window.open` und `rel="opener"` in einen neuen Tab; Strg+Klick und `target="_blank"` starten leer (Testseite, nicht die App).
+- Die README im Wurzelverzeichnis ist schon seit vor INT-54 nicht Prettier-sauber.
+
+**KI-Einsatz:**
+- Wofür: Quellen gegen die ADRs geprüft, Korrekturen und Kürzungen geschrieben, Seitenlänge und Tab-Verhalten per Playwright in Chrome gemessen, Links und Pfade per Skript geprüft.
+- Selbst geprüft/angepasst: noch nicht; Julian liest die ADRs und den Abschnitt „Belege“ vor dem PR gegen.
+
+**Getestet:** Prettier 3.9.9 (`--print-width 100`) auf `docs/adr/*.md`; Seitenlänge aller ADRs in Chrome als A4 gemessen (alle 15 auf einem Blatt); Links, Dateipfade und Testklassen per Skript; Index gegen Titel, Status und Datum der ADRs. Kein Code geändert, daher kein Lint und keine Tests. Nicht getestet: Darstellung in Gitea, sessionStorage beim Duplizieren eines Tabs und in Safari/Firefox, `btree_gist` mit einem Nutzer ohne Superuser (nur Doku).
+
+**Nächste Schritte:**
+- Julian: geänderte ADRs gegenlesen, pushen, PR öffnen.
+- Team: Belege für ADR-001, ADR-003, ADR-007, ADR-008 bestätigen oder Status auf „Vorgeschlagen“; Gründe für ADR-007 und ADR-008 nachtragen; ADR-011 bis ADR-015 entscheiden.
+
+---
+
+## 2026-10-21 · Julian · INT-54 (Entscheidungen vom 21.10. in ADR-004/006)
+
+**Dauer:** ca. 1 h · **Branch:** aj8725/int-54-architecture-decision-records-adr-001-bis-adr-010-laufend · **Commits/PR:** ein Commit „Part of INT-54: Entscheidungen vom 21.10. in ADR-004/006“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Julians Antworten vom 21.10. auf offene Fragen ehrlich in die ADRs übernehmen (Netzwerk-Regel, Stornieren durch Admins, Zutrittsinfo), jedes ADR weiter auf einem A4-Blatt.
+
+**Gemacht:**
+- Julians Antwort im Wortlaut (Quelle für ADR-006, ADR-016 und CLAUDE.md): „1 standort sollte über das mci intranet gebucht werden, sonst greift eine längere sperre für das buchen; aber ansich; admin darf stornieren, zuganginfo enthält es nicht, da wir im fall der fälle da noch darüber nachdenken müssen wie das funktioniert, am sinnvollsten wäre ein pin code für einen schlüsselsafe vor dem jeweiligen raum“
+- Code gelesen (nur `git show`, nichts geändert): `BookingService.checkLeadTime` und `CreateBookingRequest.networkBuildingId` auf Josefs Branch INT-24, `BookingService.cancel` und `BookingListService.access` auf INT-26, `frontend/src/booking/network.ts` auf dem Branch INT-27.
+- `docs/adr/adr-006-netzwerk-regel.md`: Klarstellung vom 21.10. als datierter Punkt unter „Entscheidung“ (ohne Wahl „nicht im MCI-Netz“, „im Netz“ nur als gekennzeichnete Simulation, im echten Betrieb bestimmt allein das Backend das Netz); „Umgesetzt“ nachgeführt (Body-Feld `networkBuildingId` statt Header, Branch INT-24, nicht in `main`); gestrafft, damit es auf ein Blatt passt, ohne Aussage zu streichen.
+- Neu `docs/adr/adr-016-schluesselsafe-mit-pin.md` (Vorgeschlagen): Schlüsselsafe mit PIN vor dem jeweiligen Raum, Varianten PIN pro Raum oder pro Buchung, Alternativen, Konsequenzen. ADR-004 verweist in der Statuszeile darauf; ein Nachtrag in ADR-004 selbst hätte das Blatt gesprengt (960 von 971 px).
+- `docs/adr/README.md`: Zeile ADR-016, Absatz zum 21.10., Regel 4 (datierte Klarstellungen und offene Punkte nachführen erlaubt), „Was als Nächstes ein ADR braucht“ um den Zutritt ergänzt.
+- CLAUDE.md: Klarstellung beim Eintrag „Netzwerk-Regel simuliert“, Zutritt als Frage ans Team unter „Offene Fragen“.
+- TASKS.md: INT-54; Notizen bei INT-29 (Frontend-Standard „nicht im MCI-Netz“, Hinweis für Josef zum echten Betrieb), INT-35 (Zutritt offen, ADR-016) und INT-37 (nächste freie Nummer ADR-017).
+
+**Entscheidungen:**
+- Netzwerk-Regel (Julian, 21.10.): Standort über das MCI-Intranet, sonst greift der längere Vorlauf. Daraus abgeleitet (KI, im Review bestätigen): Die App nimmt nie an, dass jemand vor Ort ist; ohne Wahl gilt „nicht im MCI-Netz“; im echten Betrieb leitet das Backend das Netz aus der Anfrage ab (IP-Bereiche) statt `networkBuildingId` vom Client zu glauben. ADR-006 bleibt „Angenommen im Team“; ob der Auftraggeber die Simulation akzeptiert, ist weiter nicht festgehalten. In CLAUDE.md eingetragen: ja.
+- Admins dürfen stornieren (Julian, 21.10.): bestätigt CLAUDE.md („Rollenmodell“) und Josefs INT-26 (jede aktive Buchung, auch fremde eingecheckte). Kein ADR. In CLAUDE.md eingetragen: nein, steht dort schon.
+- Zutritt (Julian, 21.10.): `POST /bookings` enthält bewusst keine Zutrittsinfo, weil das Team erst durchdenken muss, wie der Zutritt im echten Betrieb funktioniert. Julians Favorit: PIN für einen Schlüsselsafe vor dem jeweiligen Raum; pro Raum oder pro Buchung offen. Kein Teamentscheid, daher ADR-016 „Vorgeschlagen“. In CLAUDE.md eingetragen: als offene Frage.
+- Regel 4 im ADR-Index erweitert (Annahme der KI, im Review bestätigen).
+
+**Probleme / Erkenntnisse:**
+- ADR-004 und ADR-006 waren schon fast voll (960 bzw. 957 von 971 px); ADR-006 ließ sich nur durch Straffen ergänzen, für ADR-004 brauchte es ADR-016.
+- ADR-006 nannte den Header `X-Simulated-Location` (Plan aus INT-29); Josef hat das Body-Feld `networkBuildingId` gebaut. Steht jetzt unter „Umgesetzt“, die Entscheidung selbst bleibt unverändert.
+- `GET /bookings/me` (INT-26) gibt den Boxcode schon aus, solange die Buchung aktiv ist; „ohne Zutrittsinfo“ betrifft nur die Antwort von `POST /bookings`.
+- `frontend/src/booking/network.ts` (Branch INT-27) nimmt ohne Wahl das Gebäude des Raums an und widerspricht damit der Klarstellung; nicht hier geändert (anderer Branch), Notiz bei INT-29.
+- In diesem Arbeitsverzeichnis gibt es kein `frontend/node_modules`; Prettier und Playwright aus dem Arbeitsverzeichnis von INT-27 aufgerufen, dort nichts geändert.
+
+**KI-Einsatz:**
+- Wofür: Antworten ausgewertet, Code auf den Branches gelesen, ADR-006 ergänzt und gestrafft, ADR-016 geschrieben, Index, CLAUDE.md, TASKS.md und dieser Eintrag; Seitenlänge in Chrome gemessen.
+- Selbst geprüft/angepasst: noch nicht; Julian liest ADR-006, ADR-016 und den CLAUDE.md-Eintrag vor dem PR gegen, besonders die abgeleiteten Folgerungen.
+
+**Getestet:** Prettier 3.9.9 (`--single-quote --trailing-comma all --print-width 100`) auf `docs/adr/*.md`, alle sauber; Seitenlänge aller ADRs mit dem Skript vom 16.10. in Chrome als A4 (alle 16 je ein Blatt; ADR-004 960 px, ADR-006 957 px, ADR-016 954 px von 971 px); relative Links in `docs/adr/` per Skript (keiner kaputt); genannte Pfade im Arbeitsverzeichnis bzw. per `git show` auf den Branches nachgesehen. Kein Code geändert, daher kein Lint und keine Tests. Nicht getestet: Darstellung in Gitea.
+
+**Nächste Schritte:**
+- Julian: gegenlesen, pushen, PR öffnen.
+- Team: ADR-016 entscheiden (Safe vor jedem Raum, PIN pro Raum oder pro Buchung, wer PINs wechselt), danach INT-35.
+- INT-27/INT-29: `booking/network.ts` auf „nicht im MCI-Netz“ als Standard umstellen; Josef: Feld `networkBuildingId` als reine Simulation kennzeichnen.
+
+## 2026-10-25 · Maksym · Sammel-Merge aller offenen Branches (außerhalb von Stories)
+
+**Dauer:** ca. 1 h · **Branch:** maksymgulenko/sammel-merge-2026-10-25 · **Commits/PR:** Merge-Commits plus „Sammel-Merge: Status und Protokoll“, Sammel-PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Seit 14.10. war nichts mehr auf `main` gemergt. Alles Fertige sollte zusammenkommen, damit das Team an Sprint 4 weiterarbeiten kann.
+
+**Gemacht:**
+- Alle offenen Branches gegen `main` und gegeneinander geprüft: Julians `int-28` enthält die ganze Kette (INT-17, 18, 22, 23, 27, 43, 45, 46, 56, 57, 76 sowie Josefs INT-24/26). `int-53` und `int-54` hängen daneben.
+- Lokal zusammengeführt: PR #22 (Sitzungsprotokoll 13.10.), `int-28`, `int-53`, `int-54`, danach das neue `main` (Josef hatte #25/#26 inzwischen gemergt).
+- Konflikte gelöst, jeweils beide Seiten behalten: TASKS.md, `frontend/package.json` (Skripte `e2e:fake` und `manual:*`), `frontend/playwright.config.ts` (`testIgnore` plus neuer Kommentar), README.md (Verweise auf ADR-Index und Manual). In CLAUDE.md die Fassung aus INT-54 zur Zutrittsfrage übernommen, weil sie auf ADR-016 verweist.
+- Branch-Schutz: Maksym hat die erforderlichen Zustimmungen in Gitea auf 0 gestellt (Wunsch von Josef). In CLAUDE.md als Entscheidung eingetragen.
+
+**Probleme / Erkenntnisse:**
+- `DisplayIntegrationTest` (7 Tests) scheitert auf dem Mac: `hibernate.jdbc.time_zone: UTC` verschiebt `LocalTime` (00:00 → 23:00 in MEZ). Den Fehler gab es schon vorher, das Mergen hat ihn nicht ausgelöst. Notiz in TASKS.md unter „Außerhalb von Stories“.
+
+**KI-Einsatz:**
+- Wofür: Branch-Analyse, Merges, Konfliktlösung, Testläufe, Einträge in CLAUDE.md, TASKS.md und SESSIONS.md, PR über den Browser.
+- Selbst geprüft/angepasst: Maksym hat das Vorgehen freigegeben und den Branch-Schutz selbst umgestellt.
+
+**Getestet:** Frontend auf dem Gesamtstand: `npm ci`, Lint, `tsc`, Vitest (116 Dateien, 1.604 Tests grün), `npm run build` erfolgreich. Backend `./mvnw verify` mit Testcontainers: 115 Tests, 108 grün, 7 Fehler in `DisplayIntegrationTest` (Zeitzone, siehe oben); zweiter Lauf mit `TZ=UTC` (Stand inkl. neuem main): 115 Tests, alle grün, bestätigt die Zeitzone als Ursache. Nicht getestet: Playwright-E2E, `docker compose up` des Gesamtstands.
+
+**Nächste Schritte:**
+- Alle: `git switch main && git pull`, eigene Branches auf das neue `main` bringen.
+- Zeitzonen-Bug als Story anlegen und beheben.
+- Sprint 4: Check-in (INT-31), Status/Freigabe-Job (INT-30), Türsystem-Simulator, Web Push.
