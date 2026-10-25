@@ -472,6 +472,7 @@ const CONFLICT_TITLES: Record<BookingConflictCode, string> = {
   ROOM_TAKEN: 'Raum bereits gebucht',
   LIMIT_REACHED: 'Buchungslimit erreicht',
   INVALID_STATUS: 'Im aktuellen Status nicht möglich',
+  CHECKIN_NOT_OPEN: 'Check-in noch nicht möglich',
 };
 
 function conflict(code: BookingConflictCode, detail: string) {
@@ -513,6 +514,8 @@ function maxConcurrent(slots: { start: Date; end: Date }[], span: { start: Date;
  *   belegten Block aus `timelineBookings` (409 `ROOM_TAKEN`).
  * - `GET /bookings/me` mit `from`/`to` (Überschneidung, `to` nach `from`), Zutritt je Zugangsart.
  * - `DELETE /bookings/{id}`: eigene oder als Admin; nur aktiv vor dem Ende (409 `INVALID_STATUS`).
+ * - `POST /bookings/{id}/checkin`: nur die eigene RESERVED (403 auch für Admins), ab Beginn (409
+ *   `CHECKIN_NOT_OPEN`) bis vor der Frist (danach und bei RELEASED 410 `CHECKIN_EXPIRED`).
  * - `POST /bookings/{id}/checkout`: nur die eigene eingecheckte, laufende (403 auch für Admins).
  * - `GET /admin/bookings`: nur Admins, Filter `room`, `user`, `from`, `to`, Seiten.
  */
@@ -542,6 +545,7 @@ export function createFakeBookingApi({
       end: iso(booking.end),
       status: booking.status,
       checkinDeadline: iso(booking.checkinDeadline),
+      ...(booking.checkedInAt ? { checkedInAt: iso(booking.checkedInAt) } : {}),
     };
   }
 
@@ -755,7 +759,7 @@ export function createFakeBookingApi({
       });
     }
 
-    const match = /^\/bookings\/(\d+)(\/checkout)?$/.exec(path);
+    const match = /^\/bookings\/(\d+)(\/checkout|\/checkin)?$/.exec(path);
     if (!match) return json(404, {});
     const booking = state.bookings.find((candidate) => candidate.id === Number(match[1]));
     if (!booking) return problem(404, `Buchung ${match[1]} existiert nicht.`);
@@ -775,7 +779,36 @@ export function createFakeBookingApi({
       booking.status = 'CANCELLED';
       return new Response(null, { status: 204 });
     }
-    if (match[2] && method === 'POST') {
+    if (match[2] === '/checkin' && method === 'POST') {
+      const at = new Date(Math.floor(now.getTime() / 1000) * 1000);
+      if (booking.userId !== user.id) {
+        return problem(403, 'Nur die buchende Person kann einchecken.');
+      }
+      const expired = () =>
+        problem(
+          410,
+          `Die Check-in-Frist ist abgelaufen (bis ${iso(booking.checkinDeadline)}), der Raum wurde freigegeben.`,
+          { title: 'Check-in-Frist abgelaufen', code: 'CHECKIN_EXPIRED' },
+        );
+      if (booking.status === 'CHECKED_IN')
+        return conflict('INVALID_STATUS', 'Bereits eingecheckt.');
+      if (booking.status === 'RELEASED') return expired();
+      if (booking.status !== 'RESERVED') {
+        return conflict(
+          'INVALID_STATUS',
+          `Einchecken ist nicht möglich (Status ${booking.status}).`,
+        );
+      }
+      if (at < booking.start) {
+        return conflict('CHECKIN_NOT_OPEN', 'Einchecken ist erst ab Beginn der Buchung möglich.');
+      }
+      if (at >= booking.checkinDeadline) return expired();
+      booking.status = 'CHECKED_IN';
+      booking.checkedInAt = at;
+      booking.checkinSource = 'APP';
+      return json(200, bookingResponse(booking));
+    }
+    if (match[2] === '/checkout' && method === 'POST') {
       const at = new Date(Math.floor(now.getTime() / 1000) * 1000);
       if (booking.userId !== user.id) {
         return problem(403, 'Nur eigene Buchungen können ausgecheckt werden.');

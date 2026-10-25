@@ -107,6 +107,7 @@ const BOOKING_TITLES = {
   ROOM_TAKEN: 'Raum bereits gebucht',
   LIMIT_REACHED: 'Buchungslimit erreicht',
   INVALID_STATUS: 'Im aktuellen Status nicht möglich',
+  CHECKIN_NOT_OPEN: 'Check-in noch nicht möglich',
 };
 /** `BookingConflictException` über `BookingExceptionHandler`: 409 mit `code`. */
 const bookingConflict = (code, detail) =>
@@ -697,6 +698,7 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
       end: iso(booking.end),
       status: booking.status,
       checkinDeadline: iso(booking.checkinDeadline),
+      ...(booking.checkedInAt ? { checkedInAt: iso(booking.checkedInAt) } : {}),
     };
   }
 
@@ -895,6 +897,45 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     }
     booking.status = 'CANCELLED';
     return noContent();
+  }
+
+  /**
+   * Einchecken über die App (`CheckInService`): nur die eigene RESERVED-Buchung (auch nicht als
+   * Admin), ab Beginn (409 `CHECKIN_NOT_OPEN`) bis vor der Frist (danach und bei RELEASED 410).
+   */
+  function checkInBooking({ match, user }) {
+    const id = longParam('id', match[1]);
+    const at = new Date(Math.floor(now().getTime() / 1000) * 1000);
+    const booking = bookingFor(id);
+    if (booking.userId !== user.id) {
+      throw new Problem(403, 'Nur die buchende Person kann einchecken.');
+    }
+    const expired = () =>
+      new Problem(
+        410,
+        `Die Check-in-Frist ist abgelaufen (bis ${iso(booking.checkinDeadline)}), der Raum wurde freigegeben.`,
+        { title: 'Check-in-Frist abgelaufen', code: 'CHECKIN_EXPIRED' },
+      );
+    if (booking.status === 'CHECKED_IN')
+      throw bookingConflict('INVALID_STATUS', 'Bereits eingecheckt.');
+    if (booking.status === 'RELEASED') throw expired();
+    if (booking.status !== 'RESERVED') {
+      throw bookingConflict(
+        'INVALID_STATUS',
+        `Einchecken ist nicht möglich (Status ${booking.status}).`,
+      );
+    }
+    if (at < booking.start) {
+      throw bookingConflict(
+        'CHECKIN_NOT_OPEN',
+        'Einchecken ist erst ab Beginn der Buchung möglich.',
+      );
+    }
+    if (at >= booking.checkinDeadline) throw expired();
+    booking.status = 'CHECKED_IN';
+    booking.checkedInAt = at;
+    booking.checkinSource = 'APP';
+    return ok(bookingResponse(booking));
   }
 
   /** Vorzeitig auschecken: nur die eigene, eingecheckte, laufende Buchung (auch nicht als Admin). */
@@ -1404,6 +1445,7 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     ['POST', /^\/api\/v1\/bookings$/, 'user', createBooking],
     ['GET', /^\/api\/v1\/bookings\/me$/, 'user', myBookings],
     ['DELETE', /^\/api\/v1\/bookings\/([^/]+)$/, 'user', cancelBooking],
+    ['POST', /^\/api\/v1\/bookings\/([^/]+)\/checkin$/, 'user', checkInBooking],
     ['POST', /^\/api\/v1\/bookings\/([^/]+)\/checkout$/, 'user', checkoutBooking],
     ['GET', /^\/api\/v1\/admin\/bookings$/, 'admin', adminBookings],
     [

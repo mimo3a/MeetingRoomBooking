@@ -2138,3 +2138,34 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - INT-93/94 Serienbuchungen vergeben (Sprint 5), Datenmodell im Team bestätigen.
 - Sprint 4: INT-31 Check-in-Endpoint, INT-30 Freigabe-Job (Josef; Auto-Storno für Serien später dort einbauen).
+
+## 2026-10-25 · Maksym · INT-31 (Check-in-Endpoint)
+
+**Dauer:** ca. 1 h · **Branch:** maksymgulenko/int-31-backend-check-in-endpoint-mit-zeitfenster-und-check-in-quelle · **Commits/PR:** „Fixes INT-31: …“, ein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Check-in über die App (`POST /bookings/{id}/checkin`) und einen Service, den später der Türsystem-Simulator nutzt.
+
+**Gemacht:**
+- Backend: `CheckInService` (App mit Personenprüfung, Türsystem ohne), Endpoint im `BookingController`, Event `CheckedIn`, 410 über `CheckinExpiredException`, neuer 409-Code `CHECKIN_NOT_OPEN`, `BookingResponse.checkedInAt`.
+- Frontend (nur Grundlage, laut Notizen bei INT-31): Client `checkInBooking`/`isCheckinExpired`, Check-in in beiden Ersatz-Backends; Oberfläche bleibt INT-32.
+- CLAUDE.md: Entscheidung „Check-in erst ab Buchungsbeginn“. TASKS.md: INT-31, Notiz bei INT-32, INT-90 auf ✅. Linear: Akzeptanzkriterium zum Fenster angepasst.
+
+**Entscheidungen:**
+- Fenster [Beginn, Frist) statt [Beginn − 10 Min, Frist] wie in Linear (Maksym): Die Tür soll nicht während der vorherigen Buchung öffnen, und Auschecken vor dem Beginn bleibt ausgeschlossen. In CLAUDE.md eingetragen: ja.
+- Zu spät → 410 auch dann, wenn der Freigabe-Job die Buchung noch nicht auf RELEASED gesetzt hat (gleiche Regel wie `Booking.isActiveAt`). Annahme der KI, im Review bestätigen.
+- Admins dürfen fremde Buchungen nicht einchecken (wie beim Auschecken). Annahme der KI, im Review bestätigen.
+
+**Probleme / Erkenntnisse:**
+- Im Hauptordner fehlten `frontend/node_modules`; mit `npm ci` installiert.
+
+**KI-Einsatz:**
+- Wofür: Implementierung, Tests, Ersatz-Backends, Doku.
+- Selbst geprüft/angepasst: Maksym hat das Fenster entschieden.
+
+**Getestet:** `CheckInIntegrationTest` (9 Tests) und eine Gegenprobe (Frist absichtlich inklusiv → 1 Test rot, danach zurückgesetzt). `./mvnw verify`: 126 Tests grün. Frontend: Lint, `tsc`, Prettier, Vitest 1.606 Tests grün (neu: Check-in im Client-Test). Nicht getestet: Docker-Stack per Swagger-UI, Playwright-E2E.
+
+**Nächste Schritte:**
+- INT-32: „Einchecken“ in „Meine Buchungen“ freischalten, Countdown.
+- INT-36: Türsystem-Simulator ruft `CheckInService.checkIn(id, DOOR_SYSTEM)`.
+- INT-30 (Josef): Freigabe-Job; `CheckedIn` für Status-Events nutzen.

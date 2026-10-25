@@ -20,9 +20,11 @@ export type CheckinSource = 'APP' | 'DOOR_SYSTEM';
 /**
  * `code` einer 409-Antwort (`BookingConflictException.Code`): Raum im Zeitraum schon gebucht,
  * Limit gleichzeitiger Buchungen erreicht, Aktion passt nicht zum Status (z. B. Auschecken ohne
- * Check-in, Stornieren nach dem Ende oder nach Ablauf der Check-in-Frist).
+ * Check-in, Stornieren nach dem Ende oder nach Ablauf der Check-in-Frist), Einchecken vor dem
+ * Beginn.
  */
-export type BookingConflictCode = 'ROOM_TAKEN' | 'LIMIT_REACHED' | 'INVALID_STATUS';
+export type BookingConflictCode =
+  'ROOM_TAKEN' | 'LIMIT_REACHED' | 'INVALID_STATUS' | 'CHECKIN_NOT_OPEN';
 
 /** Neue Buchung (`CreateBookingRequest`); der Beginn liegt auf einer vollen Viertelstunde. */
 export interface NewBooking {
@@ -37,7 +39,7 @@ export interface NewBooking {
   networkBuildingId?: number | null;
 }
 
-/** `BookingResponse`: Antwort auf Anlegen (201) und vorzeitiges Auschecken (200). */
+/** `BookingResponse`: Antwort auf Anlegen (201), Einchecken und vorzeitiges Auschecken (200). */
 export interface Booking {
   id: number;
   roomId: number;
@@ -48,6 +50,8 @@ export interface Booking {
   status: BookingStatus;
   /** Bis hierhin muss eingecheckt werden, sonst gilt der Raum als frei. */
   checkinDeadline: string;
+  /** Nur nach dem Check-in. */
+  checkedInAt?: string;
 }
 
 /** Zutritt je Zugangsart des Raums (`MyBookingResponse.Access`). */
@@ -257,6 +261,20 @@ export function cancelBooking(id: number): Promise<void> {
 }
 
 /**
+ * Checkt über die App ein (`POST /bookings/{id}/checkin`): Status CHECKED_IN, Quelle APP. Nur die
+ * buchende Person (auch Admins nicht fremd: 403), ab Beginn bis vor der Frist; davor 409
+ * `CHECKIN_NOT_OPEN`, danach 410 (siehe `isCheckinExpired`), schon eingecheckt 409 `INVALID_STATUS`.
+ */
+export function checkInBooking(id: number): Promise<Booking> {
+  return apiFetch<Booking>(`/bookings/${id}/checkin`, { method: 'POST' });
+}
+
+/** 410 vom Check-in: Frist abgelaufen, die Buchung ist freigegeben. */
+export function isCheckinExpired(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 410;
+}
+
+/**
  * Checkt vorzeitig aus (`POST /bookings/{id}/checkout`): Status COMPLETED, Ende = jetzt, Raum frei.
  * Nur die eigene eingecheckte, laufende Buchung (auch Admins nicht fremde: 403).
  */
@@ -283,7 +301,12 @@ export interface BookingProblem extends Problem {
   code?: BookingConflictCode;
 }
 
-const CONFLICT_CODES: readonly string[] = ['ROOM_TAKEN', 'LIMIT_REACHED', 'INVALID_STATUS'];
+const CONFLICT_CODES: readonly string[] = [
+  'ROOM_TAKEN',
+  'LIMIT_REACHED',
+  'INVALID_STATUS',
+  'CHECKIN_NOT_OPEN',
+];
 
 /** Konfliktcode einer 409-Antwort der Buchungs-API, sonst `undefined`. */
 export function bookingConflictCode(error: unknown): BookingConflictCode | undefined {

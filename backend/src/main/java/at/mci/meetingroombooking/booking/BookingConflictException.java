@@ -9,7 +9,9 @@ public class BookingConflictException extends RuntimeException {
         /** {@code booking.max-parallel-per-user} aktive Buchungen erreicht. */
         LIMIT_REACHED,
         /** Die Aktion passt nicht zum Status (z. B. Auschecken ohne Check-in, Stornieren nach dem Ende). */
-        INVALID_STATUS
+        INVALID_STATUS,
+        /** Einchecken vor dem Beginn der Buchung. */
+        CHECKIN_NOT_OPEN
     }
 
     private final Code code;
