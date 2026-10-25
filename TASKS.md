@@ -918,4 +918,7 @@ Kleinere Aufgaben, die keiner Story zugeordnet sind (Format: Datum · Name · Au
 - 04.10. · Maksym · Gitea: Issues-Tab auf Linear umgeleitet (externer Tracker, alphanumerisch) · ✅
 - 04.10. · Maksym · GitHub-Organisation mci-meetingroombooking, Linear-GitHub-Integration, Webhook „Link commits to issues“ · ✅
 - offen · Maksym · Teammitglieder in Linear einladen · ⬜
-- offen · Josef · Branch-Schutz für main in Gitea aktivieren (1 Genehmigung) · ⬜
+- 08.10. · Maksym · Branch-Schutz für main in Gitea aktiviert (1 Genehmigung) · ✅
+- 25.10. · Maksym · Branch-Schutz auf 0 Zustimmungen gestellt (Entscheidung in CLAUDE.md) · ✅
+- 25.10. · Maksym · Sammel-Merge: Julians Branch-Kette (INT-17, 18, 22, 23, 27, 28, 43, 45, 46, 56, 57, 76) sowie INT-53 und INT-54 auf main; Konflikte nur in TASKS.md, CLAUDE.md, README.md, `frontend/package.json` und `frontend/playwright.config.ts` (beide Seiten behalten) · ✅
+- offen · – · Bug: `spring.jpa.properties.hibernate.jdbc.time_zone: UTC` (INT-7) verschiebt `LocalTime` (Öffnungszeiten) um den Offset der JVM-Zeitzone. Auf einem Mac in Europe/Vienna rechnet Hibernate 00:00 in 23:00 um; dadurch scheitern alle 7 Tests in `DisplayIntegrationTest` (`ck_opening_hours_range`). In Docker läuft die JVM in UTC, deshalb fällt es dort nicht auf. Lösung prüfen: `@JdbcTypeCode(SqlTypes.TIME)` bzw. `hibernate.type.preferred_..._jdbc_type` oder JVM fest auf UTC; Story in Linear anlegen · ⬜

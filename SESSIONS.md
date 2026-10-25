@@ -2081,3 +2081,30 @@ und Installation als PWA in einem echten Browser.
 - Julian: gegenlesen, pushen, PR öffnen.
 - Team: ADR-016 entscheiden (Safe vor jedem Raum, PIN pro Raum oder pro Buchung, wer PINs wechselt), danach INT-35.
 - INT-27/INT-29: `booking/network.ts` auf „nicht im MCI-Netz“ als Standard umstellen; Josef: Feld `networkBuildingId` als reine Simulation kennzeichnen.
+
+## 2026-10-25 · Maksym · Sammel-Merge aller offenen Branches (außerhalb von Stories)
+
+**Dauer:** ca. 1 h · **Branch:** maksymgulenko/sammel-merge-2026-10-25 · **Commits/PR:** Merge-Commits plus „Sammel-Merge: Status und Protokoll“, Sammel-PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Seit 14.10. war nichts mehr auf `main` gemergt. Alles Fertige sollte zusammenkommen, damit das Team an Sprint 4 weiterarbeiten kann.
+
+**Gemacht:**
+- Alle offenen Branches gegen `main` und gegeneinander geprüft: Julians `int-28` enthält die ganze Kette (INT-17, 18, 22, 23, 27, 43, 45, 46, 56, 57, 76 sowie Josefs INT-24/26). `int-53` und `int-54` hängen daneben.
+- Lokal zusammengeführt: PR #22 (Sitzungsprotokoll 13.10.), `int-28`, `int-53`, `int-54`, danach das neue `main` (Josef hatte #25/#26 inzwischen gemergt).
+- Konflikte gelöst, jeweils beide Seiten behalten: TASKS.md, `frontend/package.json` (Skripte `e2e:fake` und `manual:*`), `frontend/playwright.config.ts` (`testIgnore` plus neuer Kommentar), README.md (Verweise auf ADR-Index und Manual). In CLAUDE.md die Fassung aus INT-54 zur Zutrittsfrage übernommen, weil sie auf ADR-016 verweist.
+- Branch-Schutz: Maksym hat die erforderlichen Zustimmungen in Gitea auf 0 gestellt (Wunsch von Josef). In CLAUDE.md als Entscheidung eingetragen.
+
+**Probleme / Erkenntnisse:**
+- `DisplayIntegrationTest` (7 Tests) scheitert auf dem Mac: `hibernate.jdbc.time_zone: UTC` verschiebt `LocalTime` (00:00 → 23:00 in MEZ). Den Fehler gab es schon vorher, das Mergen hat ihn nicht ausgelöst. Notiz in TASKS.md unter „Außerhalb von Stories“.
+
+**KI-Einsatz:**
+- Wofür: Branch-Analyse, Merges, Konfliktlösung, Testläufe, Einträge in CLAUDE.md, TASKS.md und SESSIONS.md, PR über den Browser.
+- Selbst geprüft/angepasst: Maksym hat das Vorgehen freigegeben und den Branch-Schutz selbst umgestellt.
+
+**Getestet:** Frontend auf dem Gesamtstand: `npm ci`, Lint, `tsc`, Vitest (116 Dateien, 1.604 Tests grün), `npm run build` erfolgreich. Backend `./mvnw verify` mit Testcontainers: 115 Tests, 108 grün, 7 Fehler in `DisplayIntegrationTest` (Zeitzone, siehe oben); zweiter Lauf mit `TZ=UTC` siehe PR. Nicht getestet: Playwright-E2E, `docker compose up` des Gesamtstands.
+
+**Nächste Schritte:**
+- Alle: `git switch main && git pull`, eigene Branches auf das neue `main` bringen.
+- Zeitzonen-Bug als Story anlegen und beheben.
+- Sprint 4: Check-in (INT-31), Status/Freigabe-Job (INT-30), Türsystem-Simulator, Web Push.

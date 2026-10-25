@@ -357,6 +357,12 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
 - **Serienbuchungen nicht im MVP.** Hauptquelle für Ghost-Meetings; nur mit automatischer
   Serienstornierung sinnvoll (Could).
 
+- **Keine Pflicht-Review mehr auf `main` (25.10.2026, Josef und Maksym).** Der Branch-Schutz bleibt
+  (kein direkter Push, alles über Pull Requests), verlangt aber 0 Zustimmungen. Wer fertig ist, mergt
+  seinen PR selbst, sobald Build und Tests lokal grün sind. Grund: Die Reviews blockierten seit 14.10.
+  alle Merges, die Branches stapelten sich (rund 40.000 Zeilen ungemergt). Review bleibt erwünscht,
+  ist aber freiwillig.
+
 ## Offene Fragen
 
 - Beim Auftraggeber (Termin Mitte Oktober): Netzwerk-Regel in der simulierten Form
@@ -402,7 +408,8 @@ Wochensprints, jeder Schritt eigenständig testbar, als eigener Merge Request.
 
 - Bei architektonischen Entscheidungen (z. B. wie Zutritt/Geräte real angebunden würden)
   vorher Rückfrage im Team; Entscheidung hier eintragen.
-- Jede Story als eigener Branch und Merge Request, Review durch eine zweite Person.
+- Jede Story als eigener Branch und Merge Request; Review durch eine zweite Person freiwillig
+  (siehe Entscheidung vom 25.10.2026).
 - `main` ist immer lauffähig (`docker compose up` startet alles).
 - Keine Secrets im Repo; `.env.example` pflegen.
 - `TASKS.md` und `SESSIONS.md` werden in jeder Sitzung gepflegt (siehe „Pflicht für jede
