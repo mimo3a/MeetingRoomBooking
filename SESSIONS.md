@@ -2102,7 +2102,7 @@ und Installation als PWA in einem echten Browser.
 - Wofür: Branch-Analyse, Merges, Konfliktlösung, Testläufe, Einträge in CLAUDE.md, TASKS.md und SESSIONS.md, PR über den Browser.
 - Selbst geprüft/angepasst: Maksym hat das Vorgehen freigegeben und den Branch-Schutz selbst umgestellt.
 
-**Getestet:** Frontend auf dem Gesamtstand: `npm ci`, Lint, `tsc`, Vitest (116 Dateien, 1.604 Tests grün), `npm run build` erfolgreich. Backend `./mvnw verify` mit Testcontainers: 115 Tests, 108 grün, 7 Fehler in `DisplayIntegrationTest` (Zeitzone, siehe oben); zweiter Lauf mit `TZ=UTC` siehe PR. Nicht getestet: Playwright-E2E, `docker compose up` des Gesamtstands.
+**Getestet:** Frontend auf dem Gesamtstand: `npm ci`, Lint, `tsc`, Vitest (116 Dateien, 1.604 Tests grün), `npm run build` erfolgreich. Backend `./mvnw verify` mit Testcontainers: 115 Tests, 108 grün, 7 Fehler in `DisplayIntegrationTest` (Zeitzone, siehe oben); zweiter Lauf mit `TZ=UTC` (Stand inkl. neuem main): 115 Tests, alle grün, bestätigt die Zeitzone als Ursache. Nicht getestet: Playwright-E2E, `docker compose up` des Gesamtstands.
 
 **Nächste Schritte:**
 - Alle: `git switch main && git pull`, eigene Branches auf das neue `main` bringen.
