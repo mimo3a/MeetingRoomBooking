@@ -39,12 +39,12 @@ mit Namen und Datum ergänzen.
 |---|---|---|
 | 1 | 05.–11.10. | INT-5, INT-6, INT-7, INT-8, INT-9, INT-10, INT-11, INT-12, INT-13, INT-50, INT-55 |
 | 2 | 12.–18.10. | INT-15, INT-16, INT-17, INT-18, INT-19, INT-21, INT-49, INT-54, INT-56, INT-57 |
-| 3 | 19.–25.10. | INT-20, INT-22, INT-23, INT-24, INT-25, INT-26 |
+| 3 | 19.–25.10. | INT-20, INT-22, INT-23, INT-24, INT-25, INT-26, INT-90 |
 | 4 | 26.10.–01.11. | INT-27, INT-28, INT-29, INT-30, INT-31, INT-32 |
-| 5 | 02.–08.11. | INT-33, INT-34, INT-35, INT-36, INT-37, INT-38 |
+| 5 | 02.–08.11. | INT-33, INT-34, INT-35, INT-36, INT-37, INT-38, INT-89, INT-93, INT-94 |
 | 6 | 09.–15.11. | INT-14, INT-39, INT-40, INT-41, INT-42 |
 | 7 | 16.–22.11. | INT-43, INT-45, INT-46, INT-47, INT-48, INT-76 |
-| 8 | 23.–29.11. | INT-51 |
+| 8 | 23.–29.11. | INT-51, INT-91, INT-92 |
 | 9 | 30.11.–06.12. | INT-53 |
 | 10 | 07.–13.12. | INT-52 |
 | – | ohne Sprint | INT-44 |
@@ -589,6 +589,14 @@ Status: ⬜ Offen · Zuständig: – · Branch: – · Backend/Frontend · Must 
 - (noch keine Notizen)
 - Achtung (Julian, 21.10., INT-54): Klarstellung zur Netzwerk-Regel (ADR-006, CLAUDE.md „Getroffene Entscheidungen“): Der Standort kommt über das MCI-Intranet, sonst greift der längere Vorlauf (`booking.min-lead-minutes-remote`). Folgen: (1) Die App nimmt nie an, dass jemand vor Ort ist: Ohne Wahl gilt „nicht im MCI-Netz“ (kein `networkBuildingId`), „im Netz von Gebäude X“ ist im Pop-up eine ausdrücklich als Simulation gekennzeichnete Wahl. `frontend/src/booking/network.ts` (Branch INT-27, Stand 9387207) nimmt ohne Wahl noch das Gebäude des Raums an (Annahme (2) von INT-27) und muss auf „nicht im MCI-Netz“ umgestellt werden. (2) Für Josef: Im echten Betrieb leitet das Backend das Netz aus der Anfrage ab (IP-Bereiche des MCI-Intranets pro Gebäude) und vertraut keinem Wert vom Client; `networkBuildingId` in `CreateBookingRequest` gibt es nur für die Simulation. Vorschlag: das in der Swagger-Beschreibung des Felds und im Bericht (INT-52) so sagen.
 
+### INT-93 · Backend: Serienbuchungen (wöchentlich/14-tägig) mit Konfliktvorschau und Auto-Storno nach 2 No-Shows
+Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 5
+- Regeln: CLAUDE.md, Entscheidung „Serienbuchungen im Must-Umfang“ (25.10.). Datenmodell und API in Linear nur als Vorschlag, im Team bestätigen.
+
+### INT-94 · Frontend: Serienbuchung im Buchungsdialog mit Terminvorschau und Serienstornierung
+Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprint 5
+- Blockiert durch INT-93 (API). Fake-API in `frontend/e2e/fake-api/` nachziehen.
+
 ## 06 Check-in, Status & Benachrichtigungen
 
 ### INT-30 · Backend: Statusberechnung, Status-Events und Freigabe-Job (ShedLock)
@@ -697,9 +705,9 @@ Status: 🟡 In Arbeit · Zuständig: Julian · Branch: aj8725/int-43-kiosk-seit
 - Achtung (Julian, 16.10., Gegenprüfung INT-76): Die Legende (`DisplayLegend`) nennt „Jetzt“ nur, solange die Linie auf der Leiste liegt; nach Schluss (z. B. 23:30, „Geschlossen“) stand „Jetzt“ ohne Linie da. Ohne Arten und ohne Linie entfällt die Legende. Test in `DisplayPage.test.tsx`.
 - Achtung (Julian, 16.10., INT-53): `docs/manual/tuerranzeige.md` ist jetzt Teil des Benutzer-Manuals und landet im PDF. Nach der Prüfung von INT-53 ist der Text in einfacher Sprache neu geschrieben (kurze Sätze, du-Form, Aufzählungen; vorher im Schnitt 13,5 Wörter je Satz, 23 Sätze über 15 Wörter, bis 32), mit denselben Angaben wie vorher; der Rückverweis aufs Manual steht nur noch in Gitea (`pdf:aus`). Wer an der Türanzeige etwas ändert, zieht den Text dort nach. Das Bild der Türanzeige (`docs/manual/bilder/admin-tueranzeige.png`) macht `frontend/e2e/manual/screenshots.spec.ts`; weil die Uhr dort angehalten ist, rechnet es die Antwort von `GET /display/rooms/{id}` aus dem Tag des Raums nach (`displayAt` in `e2e/manual/support.ts`). Ändert sich `DisplayRoomResponse`, dort nachziehen.
 
-### INT-44 · Could: Stockwerksplan (Kacheln) und Serienbuchungen
+### INT-44 · Could: Stockwerksplan (Kacheln)
 Status: ⬜ Offen · Zuständig: – · Branch: – · Backend/Frontend · Could · kein Sprint
-- (noch keine Notizen)
+- Achtung (Maksym, 25.10.): Serienbuchungen sind seit 25.10. Must und als INT-93/INT-94 ausgelagert (Abschnitt 05).
 
 ## 09 Qualität, WCAG & Stabilisierung
 
@@ -833,6 +841,16 @@ Status: ⬜ Offen · Zuständig: – · Branch: – · Qualität/Doku · Must ·
 Status: ⬜ Offen · Zuständig: – · Branch: – · Qualität/Backend · Should · Sprint 7
 - (noch keine Notizen)
 
+### INT-90 · Bug: Öffnungszeiten (LocalTime) werden mit hibernate.jdbc.time_zone=UTC um den JVM-Offset verschoben
+Status: 🔵 Review · Zuständig: Maksym · Branch: maksymgulenko/int-90-bug-offnungszeiten-localtime-werden-mit · Backend · Bug · Sprint 3
+- Erledigt: `spring.jpa.properties.hibernate.jdbc.time_zone` aus `application.yml` entfernt. `Instant` bindet Hibernate 6.6 ohnehin als UTC (`TIMESTAMP_UTC`), die Einstellung hat nur noch `LocalTime` (Spalten `open_time`/`close_time`) um den JVM-Offset verschoben. Neuer Test `TimeZoneIntegrationTest`: stellt die JVM auf Europe/Vienna und prüft die Rohwerte in der DB (Öffnungszeit 00:00–23:59 unverändert, Buchungsbeginn als UTC).
+- Achtung: Wer neue Zeitspalten anlegt: Zeitpunkte als `Instant` + `timestamptz`, reine Uhrzeiten als `LocalTime` + `TIME`; `java.sql.Timestamp`/`LocalDateTime` vermeiden. Backend-Tests laufen jetzt ohne `TZ=UTC`.
+- KI: Claude Code (Opus 5.5), Ursache, Test, Fix, Testläufe in drei Zeitzonen.
+
+### INT-89 · Backend: KNX-Adapter (HTTP an Raspberry Pi) für die Live-Demo der Lichtsteuerung
+Status: ⬜ Offen · Zuständig: Oleksandr · Branch: – · Backend · Should · Sprint 5 (Abschnitt 07 gehört inhaltlich dazu)
+- Idee Josef/Oleksandr (Chat 23.10.). Offen: Endpunkte und IPs vom Pi (Josef), Freigabe 230-V-Aufbau (Andrea). Blockiert durch INT-37.
+
 ## 10 Präsentation & Portfolio
 
 ### INT-49 · Zwischenstand 14.10.: Folien, Demo-Durchstich, Fragen an Auftraggeber
@@ -910,6 +928,14 @@ Status: 🟡 In Arbeit · Zuständig: Julian · Branch: aj8725/int-54-architectu
 - Offen (21.10.): Team entscheidet ADR-016 (Safe vor jedem Raum, PIN pro Raum oder pro Buchung, wer PINs wechselt); `booking/network.ts` auf „nicht im MCI-Netz“ umstellen (INT-27/INT-29); pushen, PR.
 - KI (21.10.): Claude Code (Opus 5.5) – Julians Antworten ausgewertet, Code auf Josefs Branches gelesen, ADR-006 ergänzt und gestrafft, ADR-016 geschrieben, Index, CLAUDE.md, Notizen, Seitenlänge gemessen.
 
+### INT-91 · Use-Case-Diagramme sowie Kontroll- und Informationsfluss für Präsentation und Bericht
+Status: ⬜ Offen · Zuständig: – · Branch: – · Doku · Must · Sprint 8
+- Wunsch des Auftraggebers beim Zwischenstand 14.10.: Abläufe in der echten Welt statt Technik, Entscheidungen begründen (Andrea).
+
+### INT-92 · Doku und Testlauf: Hardware-Demo (KNX-Aufbau) für Bericht und Präsentation
+Status: ⬜ Offen · Zuständig: – · Branch: – · Doku · Should · Sprint 8
+- Gehört zu INT-89. Freigabe des 230-V-Aufbaus durch Andrea/MCI nötig.
+
 ## Außerhalb von Stories
 
 Kleinere Aufgaben, die keiner Story zugeordnet sind (Format: Datum · Name · Aufgabe · Status).
@@ -921,4 +947,4 @@ Kleinere Aufgaben, die keiner Story zugeordnet sind (Format: Datum · Name · Au
 - 08.10. · Maksym · Branch-Schutz für main in Gitea aktiviert (1 Genehmigung) · ✅
 - 25.10. · Maksym · Branch-Schutz auf 0 Zustimmungen gestellt (Entscheidung in CLAUDE.md) · ✅
 - 25.10. · Maksym · Sammel-Merge: Julians Branch-Kette (INT-17, 18, 22, 23, 27, 28, 43, 45, 46, 56, 57, 76) sowie INT-53 und INT-54 auf main; Konflikte nur in TASKS.md, CLAUDE.md, README.md, `frontend/package.json` und `frontend/playwright.config.ts` (beide Seiten behalten) · ✅
-- offen · – · Bug: `spring.jpa.properties.hibernate.jdbc.time_zone: UTC` (INT-7) verschiebt `LocalTime` (Öffnungszeiten) um den Offset der JVM-Zeitzone. Auf einem Mac in Europe/Vienna rechnet Hibernate 00:00 in 23:00 um; dadurch scheitern alle 7 Tests in `DisplayIntegrationTest` (`ck_opening_hours_range`). In Docker läuft die JVM in UTC, deshalb fällt es dort nicht auf. Lösung prüfen: `@JdbcTypeCode(SqlTypes.TIME)` bzw. `hibernate.type.preferred_..._jdbc_type` oder JVM fest auf UTC; Story in Linear anlegen · ⬜
+- 25.10. · Maksym · (jetzt Story INT-90, siehe Abschnitt 09) Bug: `spring.jpa.properties.hibernate.jdbc.time_zone: UTC` (INT-7) verschiebt `LocalTime` (Öffnungszeiten) um den Offset der JVM-Zeitzone. Auf einem Mac in Europe/Vienna rechnet Hibernate 00:00 in 23:00 um; dadurch scheitern alle 7 Tests in `DisplayIntegrationTest` (`ck_opening_hours_range`). In Docker läuft die JVM in UTC, deshalb fällt es dort nicht auf. Behoben in INT-90 · ✅
