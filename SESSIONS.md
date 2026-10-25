@@ -1972,3 +1972,112 @@ und Installation als PWA in einem echten Browser.
 - Julian: die geänderten Kapitel gegenlesen, besonders `tuerranzeige.md` (neu formuliert) und die Annahmen oben; Markdown in Gitea ansehen (zwei Bilder nebeneinander im Admin-Kapitel).
 - Maksym oder wer INT-6 übernimmt: `BOOKING_…` in `docker-compose.yml` durchreichen, dann `technik.md` anpassen.
 - Nach dem Feature-Freeze wie geplant: Platzhalter ersetzen, `fixme` einschalten, Bilder neu erzeugen (der Lauf schreibt nur geänderte), PDF prüfen.
+## 2026-10-16 · Julian · INT-54 (Architecture Decision Records)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-54-architecture-decision-records-adr-001-bis-adr-010-laufend · **Commits/PR:** ein Commit „Fixes INT-54: …“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die zehn ADRs aus der Story anlegen, mit Quellen statt aus dem Gedächtnis; die Entscheidungen dieser Woche aus der Frontend-Arbeit als eigene ADRs festhalten; Index in `docs/adr/`, vom README verlinkt.
+
+**Gemacht:**
+- Quellen gelesen: CLAUDE.md samt Git-Verlauf (erste Fassung vom 14.09., Team-Entscheidungen mit Commit 1dcbc04 / PR #1 am 04.10.), `docs/Projekt_Idee_2026.pdf` (5 Seiten), `docs/MCI_Raumbuchung_Analyse_und_Vorschlag.pdf` (15 Seiten), README, TASKS.md, SESSIONS.md, Linear (INT-54 und die betroffenen Stories, u. a. INT-7, INT-9, INT-10, INT-12, INT-13, INT-24, INT-29 bis INT-31, INT-33 bis INT-37, INT-42 bis INT-45, INT-55, INT-57, INT-58, INT-72) und den Code (Packages, Migrationen, `application.yml`, `BookingProperties`, `SecurityConfig`, Polling-Intervalle, `vite.config.ts`, `timeline/`, `auth/tokenStore.ts`, `lib/zone.ts`, `docs/ci/e2e.yml`).
+- `docs/adr/README.md` (Index, Status, Ablauf „laufend pflegen“, nächste ADRs), `docs/adr/vorlage.md`, ADR-001 bis ADR-015 je eine Seite. README: Link in „Projektstruktur“ und Abschnitt „Architekturentscheidungen (ADRs)“.
+- TASKS.md: INT-54; Notizen bei INT-37 (Port/Adapter-ADR als nächste Nummer) und INT-45 (veraltete README-Zeile zu `.github/workflows/`).
+
+**Entscheidungen:**
+- Status „Angenommen“ nur mit Beleg (Teamabsprache in SESSIONS.md, CLAUDE.md per PR, ausdrückliche Zustimmung im Review); ein gemergter PR allein reicht nicht. Daraus: ADR-001 bis ADR-010 „Angenommen“, ADR-011 bis ADR-015 „Vorgeschlagen“, auch ADR-012 (Token im sessionStorage), obwohl es auf main ist. Regel steht in `docs/adr/README.md` – Annahme der KI, im Review bestätigen. In CLAUDE.md eingetragen: nein.
+- Datum eines ADR = Tag der Entscheidung laut Quelle (03.10. Teamabsprache, 04.10. CLAUDE.md), sonst Tag des Eintrags. Dateinamen `adr-NNN-kurzname.md`, Nummern werden nie neu vergeben.
+- Kostenrechnung in ADR-004 nur mit Zahlen aus den Quellen; was fehlt (Lizenz je Tür, Zahl der Räume, Schlüsselboxen, Tablets, Personal), steht als „Annahme, mit Team klären“ in der Formel.
+
+**Probleme / Erkenntnisse:**
+- Das Analyse-PDF (03.10.) und CLAUDE.md (04.10.) weichen dreimal voneinander ab: Keycloak → eigene Benutzertabelle, SSE Must → Should, Check-in-Standard 10 → 5 Minuten. Für die ersten beiden steht nirgends ein Grund; in ADR-007 und ADR-008 vermerkt.
+- Die Türkosten in CLAUDE.md stammen laut SESSIONS.md aus einer KI-gestützten Abschätzung, nicht aus einem Angebot.
+- Kleine Widersprüche: Kiosk-Seite in CLAUDE.md einmal Could, einmal Should; Kriterium von INT-13 „Memory“ gegen sessionStorage; `docs/design/README.md` stellt den Leitsystem-Vorschlag als entschieden dar. In TASKS.md notiert, nicht geändert.
+- `frontend/.prettierrc` lässt sich für Dateien unter `../docs` nicht als Konfiguration laden („YAML Error“); dieselben Optionen auf der Kommandozeile gehen.
+- Im Arbeitsverzeichnis fehlen `frontend/node_modules`; Prettier lief aus einem anderen Worktree (nur gelesen, dort nichts geändert).
+
+**KI-Einsatz:**
+- Wofür: Quellen auswerten, ADRs, Index und Vorlage schreiben, Kostenrechnung aufstellen, kritische Gegenlesung (Behauptungen ohne Quelle als „Einschätzung“ gekennzeichnet oder entfernt, z. B. ein frei erfundenes Zitat in ADR-006 und eine unsichere Aussage zu Hibernate in ADR-003).
+- Selbst geprüft/angepasst: noch nicht; Julian liest die ADRs vor dem PR gegen, besonders die Status von ADR-001, ADR-003, ADR-007, ADR-008 und die Kostenrechnung in ADR-004.
+
+**Getestet:** Prettier auf `docs/adr/*.md`; relative Links in `docs/adr/` und README per Skript geprüft (alle vorhanden); genannte Code-Pfade im Arbeitsverzeichnis nachgesehen. Kein Code geändert, daher kein Lint und keine Tests. Nicht getestet: Darstellung in Gitea.
+
+**Nächste Schritte:**
+- Julian: ADRs gegenlesen, pushen, PR öffnen.
+- Team: Status von ADR-001 bis ADR-010 bestätigen, ADR-011 bis ADR-015 entscheiden (PR #24, Token, Wiener Zeit, öffentliche Türanzeige, CI mit INT-9); Gründe für ADR-007 und ADR-008 nachtragen; Vorschlag zu CLAUDE.md („Entscheidungen auch als ADR festhalten“) entscheiden.
+- INT-37 schreibt das nächste ADR (Geräte hinter Port/Adapter).
+
+---
+
+## 2026-10-16 · Julian · INT-54 (Prüfung der ADRs und Nacharbeit)
+
+**Dauer:** ca. 2 h · **Branch:** aj8725/int-54-architecture-decision-records-adr-001-bis-adr-010-laufend · **Commits/PR:** ein Commit „Part of INT-54: Nacharbeit aus der Prüfung“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die ADRs aus dem letzten Commit (`ce31ae3..HEAD`) wie ein Gutachter prüfen: jede Behauptung gegen Quelle und Code, Status ehrlich, Alternativen fair, Nachteile genannt, eine Seite, keine erfundenen Zahlen; dann beheben.
+
+**Gemacht:**
+- Beide PDFs Seite für Seite ausgelesen (`pdftotext`), Verlauf von CLAUDE.md (erste Fassung 14.09., 1dcbc04 und Merge 3e62eb8 am 04.10.), SESSIONS.md 03.10./04.10./08.10., TASKS.md, Linear (INT-13, INT-24, INT-29, INT-31, INT-42, INT-43, INT-45, INT-54, INT-57, INT-58), Code (Imports zwischen den Modulen, Migrationen, `application.yml`, Polling-Intervalle, `vite.config.ts`, `nginx.conf`, `contrast.mjs`, Auth, Türanzeige), PostgreSQL-Doku zu `btree_gist`.
+- Gefunden und behoben: kein ADR passte auf eine Seite (1,03 bis 1,69 A4-Seiten); PR #1 wurde von Maksym zwei Minuten nach dem Commit selbst gemergt, die ADRs mit „nur CLAUDE.md“ als Beleg sagten das nicht; ADR-003 „nur mit Superuser“ falsch; ADR-011 „drei Farbpaare“ statt sechs; ADR-007 „14 Abfragen“ ohne Einheit und „Demo geht so nicht“ überzogen; ADR-010 „öffnet den Buchungsdialog“ ohne Hinweis, dass Buchen noch nicht geht; ADR-012 missverständliche Alternative zum Kriterium von INT-13; ADR-006 Gehzeit-Regel ungenau gegenüber INT-29; mehrere Alternativen nur mit Gegenargument. Einzelheiten in TASKS.md, INT-54.
+- Alle 15 ADRs gekürzt und korrigiert, Index mit Abschnitt „Belege für „Angenommen““ und geschärfter Statusregel, Vorlage und Index mit der Regel „ein A4-Blatt“. TASKS.md: INT-54, Notizen bei INT-6 (`btree_gist`) und INT-57 (Farbpaare).
+
+**Entscheidungen:**
+- ADR-001, ADR-003, ADR-007 und ADR-008 bleiben „Angenommen“, mit offen gelegtem schwachem Beleg (CLAUDE.md ist laut eigener Regel die einzige Quelle der Wahrheit, andere im Team bauen darauf); Annahme der KI, im Review bestätigen. In CLAUDE.md eingetragen: nein.
+- „Eine Seite“ heißt: ausgedruckt ein A4-Blatt (10,5 pt, 2 cm Rand). Annahme der KI, steht im Index.
+
+**Probleme / Erkenntnisse:**
+- Prettier macht aus einer Zeile, die in einem Listenpunkt mit „+ “ beginnt, eine Unterliste („Spring Boot + JPA“ im Index); umgebrochen, damit kein „+“ am Zeilenanfang steht.
+- Chrome 155 übernimmt `sessionStorage` nur bei `window.open` und `rel="opener"` in einen neuen Tab; Strg+Klick und `target="_blank"` starten leer (Testseite, nicht die App).
+- Die README im Wurzelverzeichnis ist schon seit vor INT-54 nicht Prettier-sauber.
+
+**KI-Einsatz:**
+- Wofür: Quellen gegen die ADRs geprüft, Korrekturen und Kürzungen geschrieben, Seitenlänge und Tab-Verhalten per Playwright in Chrome gemessen, Links und Pfade per Skript geprüft.
+- Selbst geprüft/angepasst: noch nicht; Julian liest die ADRs und den Abschnitt „Belege“ vor dem PR gegen.
+
+**Getestet:** Prettier 3.9.9 (`--print-width 100`) auf `docs/adr/*.md`; Seitenlänge aller ADRs in Chrome als A4 gemessen (alle 15 auf einem Blatt); Links, Dateipfade und Testklassen per Skript; Index gegen Titel, Status und Datum der ADRs. Kein Code geändert, daher kein Lint und keine Tests. Nicht getestet: Darstellung in Gitea, sessionStorage beim Duplizieren eines Tabs und in Safari/Firefox, `btree_gist` mit einem Nutzer ohne Superuser (nur Doku).
+
+**Nächste Schritte:**
+- Julian: geänderte ADRs gegenlesen, pushen, PR öffnen.
+- Team: Belege für ADR-001, ADR-003, ADR-007, ADR-008 bestätigen oder Status auf „Vorgeschlagen“; Gründe für ADR-007 und ADR-008 nachtragen; ADR-011 bis ADR-015 entscheiden.
+
+---
+
+## 2026-10-21 · Julian · INT-54 (Entscheidungen vom 21.10. in ADR-004/006)
+
+**Dauer:** ca. 1 h · **Branch:** aj8725/int-54-architecture-decision-records-adr-001-bis-adr-010-laufend · **Commits/PR:** ein Commit „Part of INT-54: Entscheidungen vom 21.10. in ADR-004/006“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Julians Antworten vom 21.10. auf offene Fragen ehrlich in die ADRs übernehmen (Netzwerk-Regel, Stornieren durch Admins, Zutrittsinfo), jedes ADR weiter auf einem A4-Blatt.
+
+**Gemacht:**
+- Julians Antwort im Wortlaut (Quelle für ADR-006, ADR-016 und CLAUDE.md): „1 standort sollte über das mci intranet gebucht werden, sonst greift eine längere sperre für das buchen; aber ansich; admin darf stornieren, zuganginfo enthält es nicht, da wir im fall der fälle da noch darüber nachdenken müssen wie das funktioniert, am sinnvollsten wäre ein pin code für einen schlüsselsafe vor dem jeweiligen raum“
+- Code gelesen (nur `git show`, nichts geändert): `BookingService.checkLeadTime` und `CreateBookingRequest.networkBuildingId` auf Josefs Branch INT-24, `BookingService.cancel` und `BookingListService.access` auf INT-26, `frontend/src/booking/network.ts` auf dem Branch INT-27.
+- `docs/adr/adr-006-netzwerk-regel.md`: Klarstellung vom 21.10. als datierter Punkt unter „Entscheidung“ (ohne Wahl „nicht im MCI-Netz“, „im Netz“ nur als gekennzeichnete Simulation, im echten Betrieb bestimmt allein das Backend das Netz); „Umgesetzt“ nachgeführt (Body-Feld `networkBuildingId` statt Header, Branch INT-24, nicht in `main`); gestrafft, damit es auf ein Blatt passt, ohne Aussage zu streichen.
+- Neu `docs/adr/adr-016-schluesselsafe-mit-pin.md` (Vorgeschlagen): Schlüsselsafe mit PIN vor dem jeweiligen Raum, Varianten PIN pro Raum oder pro Buchung, Alternativen, Konsequenzen. ADR-004 verweist in der Statuszeile darauf; ein Nachtrag in ADR-004 selbst hätte das Blatt gesprengt (960 von 971 px).
+- `docs/adr/README.md`: Zeile ADR-016, Absatz zum 21.10., Regel 4 (datierte Klarstellungen und offene Punkte nachführen erlaubt), „Was als Nächstes ein ADR braucht“ um den Zutritt ergänzt.
+- CLAUDE.md: Klarstellung beim Eintrag „Netzwerk-Regel simuliert“, Zutritt als Frage ans Team unter „Offene Fragen“.
+- TASKS.md: INT-54; Notizen bei INT-29 (Frontend-Standard „nicht im MCI-Netz“, Hinweis für Josef zum echten Betrieb), INT-35 (Zutritt offen, ADR-016) und INT-37 (nächste freie Nummer ADR-017).
+
+**Entscheidungen:**
+- Netzwerk-Regel (Julian, 21.10.): Standort über das MCI-Intranet, sonst greift der längere Vorlauf. Daraus abgeleitet (KI, im Review bestätigen): Die App nimmt nie an, dass jemand vor Ort ist; ohne Wahl gilt „nicht im MCI-Netz“; im echten Betrieb leitet das Backend das Netz aus der Anfrage ab (IP-Bereiche) statt `networkBuildingId` vom Client zu glauben. ADR-006 bleibt „Angenommen im Team“; ob der Auftraggeber die Simulation akzeptiert, ist weiter nicht festgehalten. In CLAUDE.md eingetragen: ja.
+- Admins dürfen stornieren (Julian, 21.10.): bestätigt CLAUDE.md („Rollenmodell“) und Josefs INT-26 (jede aktive Buchung, auch fremde eingecheckte). Kein ADR. In CLAUDE.md eingetragen: nein, steht dort schon.
+- Zutritt (Julian, 21.10.): `POST /bookings` enthält bewusst keine Zutrittsinfo, weil das Team erst durchdenken muss, wie der Zutritt im echten Betrieb funktioniert. Julians Favorit: PIN für einen Schlüsselsafe vor dem jeweiligen Raum; pro Raum oder pro Buchung offen. Kein Teamentscheid, daher ADR-016 „Vorgeschlagen“. In CLAUDE.md eingetragen: als offene Frage.
+- Regel 4 im ADR-Index erweitert (Annahme der KI, im Review bestätigen).
+
+**Probleme / Erkenntnisse:**
+- ADR-004 und ADR-006 waren schon fast voll (960 bzw. 957 von 971 px); ADR-006 ließ sich nur durch Straffen ergänzen, für ADR-004 brauchte es ADR-016.
+- ADR-006 nannte den Header `X-Simulated-Location` (Plan aus INT-29); Josef hat das Body-Feld `networkBuildingId` gebaut. Steht jetzt unter „Umgesetzt“, die Entscheidung selbst bleibt unverändert.
+- `GET /bookings/me` (INT-26) gibt den Boxcode schon aus, solange die Buchung aktiv ist; „ohne Zutrittsinfo“ betrifft nur die Antwort von `POST /bookings`.
+- `frontend/src/booking/network.ts` (Branch INT-27) nimmt ohne Wahl das Gebäude des Raums an und widerspricht damit der Klarstellung; nicht hier geändert (anderer Branch), Notiz bei INT-29.
+- In diesem Arbeitsverzeichnis gibt es kein `frontend/node_modules`; Prettier und Playwright aus dem Arbeitsverzeichnis von INT-27 aufgerufen, dort nichts geändert.
+
+**KI-Einsatz:**
+- Wofür: Antworten ausgewertet, Code auf den Branches gelesen, ADR-006 ergänzt und gestrafft, ADR-016 geschrieben, Index, CLAUDE.md, TASKS.md und dieser Eintrag; Seitenlänge in Chrome gemessen.
+- Selbst geprüft/angepasst: noch nicht; Julian liest ADR-006, ADR-016 und den CLAUDE.md-Eintrag vor dem PR gegen, besonders die abgeleiteten Folgerungen.
+
+**Getestet:** Prettier 3.9.9 (`--single-quote --trailing-comma all --print-width 100`) auf `docs/adr/*.md`, alle sauber; Seitenlänge aller ADRs mit dem Skript vom 16.10. in Chrome als A4 (alle 16 je ein Blatt; ADR-004 960 px, ADR-006 957 px, ADR-016 954 px von 971 px); relative Links in `docs/adr/` per Skript (keiner kaputt); genannte Pfade im Arbeitsverzeichnis bzw. per `git show` auf den Branches nachgesehen. Kein Code geändert, daher kein Lint und keine Tests. Nicht getestet: Darstellung in Gitea.
+
+**Nächste Schritte:**
+- Julian: gegenlesen, pushen, PR öffnen.
+- Team: ADR-016 entscheiden (Safe vor jedem Raum, PIN pro Raum oder pro Buchung, wer PINs wechselt), danach INT-35.
+- INT-27/INT-29: `booking/network.ts` auf „nicht im MCI-Netz“ als Standard umstellen; Josef: Feld `networkBuildingId` als reine Simulation kennzeichnen.
