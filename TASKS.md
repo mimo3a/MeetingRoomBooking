@@ -285,16 +285,45 @@ Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprin
 ## 05 Buchungslogik
 
 ### INT-24 · Backend: Buchung anlegen mit Regelprüfung, Limits und Doppelbuchungsschutz
-Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 3
-- (noch keine Notizen)
+Status: 🔵 Review · Zuständig: Josef · Branch: wj5336/int-24-backend-buchung-anlegen-mit-regelprüfung-limits-und-doppelbuchungsschutz · Backend · Must · Sprint 3
+- Erledigt (19.10.): `POST /api/v1/bookings` (`BookingController`) mit `CreateBookingRequest` {`roomId`, `start`, `end`, `networkBuildingId`} → 201 + `BookingResponse` (`id`, `roomId`, `roomName`, `start`, `end`, `status` RESERVED, `checkinDeadline`). Logik in `BookingService.create`.
+- Erledigt: Prüfungen im Service: Ende > Beginn, Beginn auf 15-Minuten-Raster (volle Viertelstunde, keine Sekunden), Dauer ≤ `max-duration-minutes`, Beginn ≤ jetzt + `max-advance-days`, Raum aktiv in aktivem Gebäude, Student nur bei `student_bookable` (Rolle aus der DB, nicht aus dem Token), Mindestvorlauf laut Netzwerk-Regel, Öffnungszeiten (Raum-Eintrag überschreibt Gebäude, Buchung muss am selben Tag in einem Intervall liegen, kein Eintrag = geschlossen).
+- Erledigt: Netzwerk-Regel (Vorgabe Josef, 19.10.): Im Pop-up wählt man das Gebäude, in dessen Netz man ist; das Frontend schickt es als `networkBuildingId`. Liegt der Raum in genau diesem Gebäude, gilt die Gehzeit (`walk_minutes`) als Vorlauf; sonst (anderes Gebäude oder leer) `min-lead-minutes-remote`. Spontanbuchung geht damit nur im eigenen Gebäude.
+- Erledigt: Paralleles Limit: `UserRepository.findByIdForUpdate` (`@Lock(PESSIMISTIC_WRITE)`, `SELECT … FOR UPDATE`) zu Beginn der Transaktion, dann `BookingRepository.countActiveByUser` (CHECKED_IN bis Ende, RESERVED solange die Frist läuft; abgelaufene Reservierungen zählen wie in der Statusberechnung nicht). **Ersetzt am 19.10., siehe nächster Punkt.**
+- Erledigt (19.10., Korrektur nach Hinweis von Josef): Das Limit gilt **pro Zeitpunkt**, nicht für alle künftigen Buchungen. `BookingRepository.findActiveSlotsOfUser` lädt nur aktive Buchungen der Person, die sich mit dem gewünschten Zeitraum überschneiden; `TimeSlot.maxConcurrent` ermittelt, wie viele davon höchstens gleichzeitig laufen. Erreicht das schon `max-parallel-per-user`, folgt 409 `LIMIT_REACHED`. Angrenzende Buchungen laufen nicht gleichzeitig (10:00–10:30 und 10:30–11:00 zählen als je 1, daneben ist eine dritte von 10:00 bis 11:00 erlaubt). Entscheidung in CLAUDE.md eingetragen; die Sperre auf dem Nutzer bleibt.
+- Getestet (19.10., nach der Korrektur): 3 Limit-Tests statt einem (Überschneidung → 409, angrenzend davor/danach und anderer Tag → 201; Buchungen direkt hintereinander; nur aktive Status zählen, eingecheckte schon); Race-Test gleiche Person unverändert (6 parallel zur selben Zeit → genau 2). `./mvnw verify` grün (83 Tests, `BookingIntegrationTest` 15). Im Docker-Stack per Swagger **nicht getestet**; die Swagger-Anleitung aus der Sitzung (Fall 4 „Limit“) galt noch für die alte Regel.
+- Getestet (19.10., Josef, manuell): im Docker-Stack mit Demo-Daten per Swagger-UI, Stand bebe69d (Backend neu gebaut). Laut Josef alle Fälle erfolgreich: Buchung anlegen, Doppelbuchung 409 `ROOM_TAKEN`, angrenzende Buchung, Limit pro Zeitpunkt (dritter Raum im selben Zeitraum 409 `LIMIT_REACHED`, direkt anschließend 201), Raster, Dauer, Öffnungszeiten, Samstag, Vorlauf 30 Tage, Netzwerk-Regel mit/ohne/falschem Gebäude, Student-Flag. Der Punkt „Nicht getestet: Docker-Stack/Swagger“ ist damit erledigt; parallele Zugriffe nur über die Race-Tests geprüft.
+- Erledigt: Doppelbuchung: `saveAndFlush` fängt `DataIntegrityViolationException` mit Constraint `ex_booking_no_overlap` ab → `BookingConflictException` → 409 Problem Details mit `code: ROOM_TAKEN` (`BookingExceptionHandler`). Limit → 409 mit `code: LIMIT_REACHED`. Andere Integritätsfehler gehen weiter an `ApiExceptionHandler`.
+- Erledigt: `checkin_deadline = start + checkin-window-minutes`; Event `BookingCreated` (`bookingId`, `roomId`, `userId`, `start`, `end`, `checkinDeadline`) per `ApplicationEventPublisher`, innerhalb der Transaktion.
+- Erledigt: `config/ClockConfig` stellt einen `Clock`-Bean bereit (UTC); `BookingService` nutzt ihn, Tests setzen damit eine feste Uhrzeit.
+- Getestet (19.10.): `BookingIntegrationTest` (13 Tests, Testcontainers, feste Uhr Montag 08:00 Wien): Happy Path inkl. DB-Zeile und Event; jede Regel einzeln (inaktiver Raum/Gebäude/unbekannt 404, Student-Flag, Öffnungszeiten inkl. Raum-Überschreibung und Samstag, Dauer 240 ok/255 nicht, Ende ≤ Beginn, Raster Minute und Sekunde, Vorlauf 30 Tage, Netzwerk-Regel mit eigenem/anderem/keinem Gebäude, Limit mit nicht zählenden Status, Überschneidung 409 und angrenzend ok, fehlende Felder 400, ohne Token 401); zwei Race-Tests mit 6 parallelen Threads gegen PostgreSQL (gleicher Raum → genau 1 Gewinner, 5× ROOM_TAKEN; gleiche Person in 6 Räumen → genau 2, 4× LIMIT_REACHED). Gegenprobe: ohne `FOR UPDATE` schlägt der Limit-Race-Test fehl (6 statt 2 Buchungen). `./mvnw verify` grün (81 Tests).
+- Nicht getestet: im laufenden Docker-Stack und per Swagger-UI. (Erledigt 19.10., siehe unten.)
+- Offen: pushen, PR anlegen, Review; Annahmen unten bestätigen lassen. Danach 🔵 Review, nach dem Merge ✅.
+- Achtung: Annahmen der KI, **im Review bestätigen** (Fragen dazu blieben in der Sitzung offen): (1) Zeitregeln → 400 mit `errors` (Feld `start` bzw. `end`), Raum inaktiv/für Students gesperrt → 404 wie `GET /rooms/{id}`, Limit und Doppelbuchung → 409 mit `code`; (2) Raster nur für den **Beginn** (wie in der Story), das Ende ist frei; (3) Admins unterliegen denselben Limits; (4) kein `Location`-Header, weil es `GET /bookings/{id}` erst mit INT-26 gibt; (5) deaktiviertes Konto mit gültigem Token → 401.
+- Achtung: Mit Raster und Vorlauf kann eine Spontanbuchung „jetzt“ erst zur nächsten Viertelstunde beginnen, die mindestens die Gehzeit entfernt ist. Das Frontend (INT-27) muss den Beginn entsprechend aufrunden.
+- Achtung: `BookingCreated` wird vor dem Commit publiziert; Listener für Push/Geräte (INT-33/37) sollten `@TransactionalEventListener(phase = AFTER_COMMIT)` verwenden.
+- KI: Claude Code (Opus 5.5): Implementierung, Tests, Gegenprobe ohne Sperre, Doku. Netzwerk-Regel von Josef vorgegeben.
 
 ### INT-25 · Backend: Alternativvorschläge bei Konflikt (Zeit, Raum, Größe)
 Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 3
-- (noch keine Notizen)
+- Achtung (Josef, 19.10.): Die 409-Antwort kommt aus `booking/BookingExceptionHandler` (`code: ROOM_TAKEN`, geworfen in `BookingService.create`); die Alternativen dort als zusätzliche Property ergänzen.
 
 ### INT-26 · Backend: Meine Buchungen, Stornieren, vorzeitiges Auschecken, Admin-Buchungsliste
-Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 3
-- (noch keine Notizen)
+Status: 🔵 Review · Zuständig: Josef · Branch: wj5336/int-26-backend-meine-buchungen-stornieren-vorzeitiges-auschecken-admin-buchungsliste · Backend · Must · Sprint 3
+- Erledigt (20.10.): `GET /api/v1/bookings/me?from=&to=` (`BookingController.mine` → `BookingListService.mine`): alle eigenen Buchungen in allen Status, chronologisch; `from`/`to` optional (UTC), Filter nach Überschneidung (`end > from`, `start < to`), `to <= from` → 400. Antwort `MyBookingResponse` mit Raum, Stockwerk, Gebäude, Gehzeit, Status, Frist, `checkedInAt` und `access` {`type`, `code`, `keyPickupInfo`}.
+- Erledigt: `DELETE /api/v1/bookings/{id}` → 204, Status CANCELLED (`BookingService.cancel`). Stornierbar sind aktive Buchungen vor ihrem Ende: RESERVED mit laufender Frist und CHECKED_IN (Vorgabe Josef). Eigene Buchung oder Admin (Rolle aus der DB); fremd → 403, unbekannt → 404, sonst 409 `code: INVALID_STATUS`.
+- Erledigt: `POST /api/v1/bookings/{id}/checkout` → 200 + `BookingResponse` (`BookingService.checkout`): nur eigene CHECKED_IN-Buchung vor dem Ende; `end_ts` = jetzt (auf Sekunden gekürzt), Status COMPLETED, Raum sofort frei (Constraint greift nicht mehr). Fremd → 403 (auch für Admins), nicht eingecheckt/beendet → 409 `INVALID_STATUS`.
+- Erledigt: Events `BookingCancelled` (`bookingId`, `roomId`, `userId`, `start`, `end`, `cancelledBy`) und `BookingCompleted` (`bookingId`, `roomId`, `userId`, `start`, `end`), wie `BookingCreated` innerhalb der Transaktion publiziert.
+- Erledigt: `GET /api/v1/admin/bookings?room=&user=&from=&to=&page=&size=` (`AdminBookingController` → `BookingListService.forAdmin`) → `AdminBookingPageResponse` (wie `RoomPageResponse`), Einträge `AdminBookingResponse` mit Nutzername/E-Mail, ohne PIN/Boxcode. `room`/`user` sind IDs (Vorgabe Josef), Sortierung Beginn aufsteigend, dann ID (Vorgabe Josef); `size` 1–100, sonst 400.
+- Erledigt: `BookingRepository` erweitert um `JpaSpecificationExecutor` + `@EntityGraph` (Raum, Stockwerk, Gebäude, Nutzer in einer Abfrage), `findByIdForUpdate` (`SELECT … FOR UPDATE` auf der Buchung, damit Storno/Checkout/Freigabe-Job nicht gleichzeitig den Status ändern). Filter in `BookingSpecifications`. `Booking.isActiveAt(now)` bündelt die Regel „blockiert den Raum“.
+- Getestet (20.10.): `BookingManagementIntegrationTest` (12 Tests: Liste inkl. Zugangsinfo und Zeitfilter, Storno eigen/eingecheckt/fremd 403/Admin, Storno nur aktiv vor Ende, Checkout inkl. Raum frei und Event, Checkout fremd 403 auch als Admin, Admin-Liste Filter/Pagination/403/400). `./mvnw verify` grün (95 Tests).
+- Nicht getestet: im laufenden Docker-Stack per Swagger-UI. (Erledigt 20.10., siehe unten.)
+- Getestet (20.10., Josef, manuell): im Docker-Stack per Swagger-UI (Stand 851bfd7, frische Demo-Daten; Boxcode und eine laufende CHECKED_IN-Buchung per SQL angelegt, weil es noch keinen Check-in-Endpoint gibt). Laut Josef alle Fälle erfolgreich: `/me` Inhalt inkl. Boxcode nur bei aktiver Buchung und Zeitfilter (400/401), Storno eigen (204, erneut 409, Raum danach buchbar), fremd 403 bzw. Admin 204, RELEASED/COMPLETED 409, unbekannt 404, Checkout fremd 403 (auch Admin), eigen 200 mit Ende = jetzt, erneut 409, Raum danach buchbar (vorher 409 `ROOM_TAKEN`), Checkout ohne Check-in 409, Admin-Liste mit Filtern, Pagination, 400 bei ungültigen Parametern und 403 für User/Student.
+- Annahmen der KI, im Review bestätigen: (1) RESERVED mit abgelaufener Frist ist nicht mehr stornierbar (409), damit sie als No-Show in der Ghost-Rate bleibt; (2) `access.code` (Boxcode, später Tür-PIN) nur solange die Buchung aktiv ist, `keyPickupInfo` immer (bei KEYBOX); (3) Admins dürfen fremde Buchungen stornieren, aber nicht auschecken; (4) `/me` liefert den gespeicherten Status, keine berechnete Anzeige (kommt mit INT-30); (5) DELETE antwortet 204 ohne Body.
+- Achtung: Tür-PIN für DIGITAL gibt es erst mit INT-35; bis dahin ist `access.code` bei DIGITAL leer. Boxcode wird über den Platzhalter-`SecretCipher` entschlüsselt.
+- Erledigt (20.10.): committet (`Fixes INT-26`), noch nicht gepusht.
+- Offen: pushen, PR anlegen, Review; Annahmen bestätigen lassen. Danach 🔵 Review, nach dem Merge ✅.
+- KI: Claude Code (Opus 5.5): Implementierung, Tests, Doku. API-Details (user-Filter, Storno eingecheckter Buchungen, Sortierung) von Josef vorgegeben.
 
 ### INT-27 · Frontend: Buchungsdialog mit Vorschau, Alternativen und Spontanbuchung
 Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprint 4
@@ -302,16 +331,17 @@ Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprin
 
 ### INT-28 · Frontend: Meine Buchungen und Admin-Buchungsübersicht
 Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprint 4
-- (noch keine Notizen)
+- Achtung (Josef, 20.10.): Backend aus INT-26: `GET /api/v1/bookings/me`, `DELETE /api/v1/bookings/{id}`, `POST /api/v1/bookings/{id}/checkout`, `GET /api/v1/admin/bookings` (Details und Fehlercodes bei INT-26 bzw. in Swagger). Admin-Filter `user` ist eine Nutzer-ID; einen Admin-Endpoint für die Nutzerliste gibt es noch nicht.
 
 ### INT-29 · Netzwerk-Regel als Pop-up-Simulation: Standortwahl und Mindestvorlauf
 Status: ⬜ Offen · Zuständig: – · Branch: – · Backend/Frontend · Must · Sprint 4
-- (noch keine Notizen)
+- Achtung (Josef, 19.10.): Die Prüfung im Backend gibt es seit INT-24 (`BookingService.checkLeadTime`). Das Pop-up muss nur das gewählte Gebäude als `networkBuildingId` in `POST /api/v1/bookings` mitschicken (leer = nicht im MCI-Netz). Gehzeit gilt nur, wenn der Raum in genau diesem Gebäude liegt.
 
 ## 06 Check-in, Status & Benachrichtigungen
 
 ### INT-30 · Backend: Statusberechnung, Status-Events und Freigabe-Job (ShedLock)
 Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 4
+- Achtung (Josef, 20.10.): Seit INT-26 gibt es `BookingRepository.findByIdForUpdate` und `Booking.isActiveAt`; der Freigabe-Job sollte die Buchung ebenfalls sperren, damit er nicht mit Storno/Checkout kollidiert. `BookingCompleted` wird bisher nur beim vorzeitigen Auschecken publiziert; beim regulären Ende (CHECKED_IN → COMPLETED durch den Job) hier ergänzen.
 - Achtung (Josef, 14.10.): Die Raumliste (INT-21) kann bei reservierten/belegten Räumen nicht „Belegt bis …“ anzeigen, weil `RoomResponse` nur `nextBooking` (nächste Buchung **nach** jetzt) liefert. Laut Maksym (PR INT-21, 14.10.) hier mit erledigen: Ende der laufenden Buchung mitliefern, Frontend in `rooms/roomTime.ts` (`availabilityText`) anpassen.
 
 ### INT-31 · Backend: Check-in-Endpoint mit Zeitfenster und Check-in-Quelle

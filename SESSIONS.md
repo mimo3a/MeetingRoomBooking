@@ -781,3 +781,99 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - 14.10.: Stack frisch starten (`docker compose down -v`, `docker compose up --build`), Testbuchungen anlegen, Demo einmal durchspielen.
 - Nach dem Zwischenstand: Teamentscheid zu INT-57, danach Buchungslogik (INT-24/25).
+
+---
+
+## 2026-10-19 · Josef · INT-24 (Buchung anlegen mit Regelprüfung, Limits, Doppelbuchungsschutz)
+
+**Dauer:** ca. 1 h · **Branch:** wj5336/int-24-backend-buchung-anlegen-mit-regelprüfung-limits-und-doppelbuchungsschutz · **Commits/PR:** ein Commit auf dem Branch, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** `POST /api/v1/bookings` mit allen fachlichen Regeln, parallelem Limit unter Sperre und 409 bei Doppelbuchung, inklusive Race-Tests gegen PostgreSQL.
+
+**Gemacht:**
+- `booking/BookingService`, `BookingController`, `CreateBookingRequest`, `BookingResponse`, `BookingCreated`, `BookingConflictException`, `BookingExceptionHandler`; `BookingRepository.countActiveByUser`, `UserRepository.findByIdForUpdate`; `config/ClockConfig`.
+- `BookingIntegrationTest` mit 13 Tests (Happy Path, jede Regel einzeln, zwei Race-Tests mit 6 Threads).
+- TASKS.md: INT-24 eingetragen, Hinweise bei INT-25 und INT-29.
+
+**Entscheidungen:**
+- Netzwerk-Regel: Pop-up liefert das Gebäude (`networkBuildingId`); Gehzeit als Vorlauf nur im Gebäude des Raums, sonst `min-lead-minutes-remote` – Josef. In CLAUDE.md eingetragen: nein (Detail der Netzwerk-Regel, steht in TASKS.md; ggf. im Review entscheiden).
+- Annahmen der KI, noch **nicht** bestätigt (Fragen in der Sitzung unbeantwortet): Statuscodes 400/404/409 mit `code`, Raster nur für den Beginn, gleiche Limits für Admins. Stehen in TASKS.md bei INT-24.
+
+**Probleme / Erkenntnisse:**
+- `git pull` in der KI-Shell wieder nicht möglich (Gitea fragt nach Zugangsdaten); gearbeitet auf lokalem `main`-Stand 3e5a291.
+- PostgreSQL meldet die Überschneidung als SQLState 23P01; Hibernate liefert den Constraint-Namen, der Service prüft zusätzlich die Meldung.
+- Gegenprobe: Ohne `FOR UPDATE` kommen 6 von 6 parallelen Buchungen derselben Person durch; der Race-Test erkennt das.
+
+**KI-Einsatz:**
+- Wofür: gesamte Umsetzung, Tests, Gegenprobe, TASKS/SESSIONS.
+- Selbst geprüft/angepasst: Netzwerk-Regel vorgegeben; Code und diesen Eintrag liest Josef vor dem Commit gegen.
+
+**Getestet:** `./mvnw verify` grün (81 Tests, 13 neu). Nicht getestet: laufender Docker-Stack, Swagger-UI.
+
+**Nächste Schritte:**
+- `git pull`, committen, pushen, PR anlegen; Annahmen (Statuscodes, Raster) im Review klären.
+- INT-25 hängt die Alternativen an die 409-Antwort, INT-27 baut den Buchungsdialog darauf auf.
+
+---
+
+## 2026-10-19 · Josef · INT-24 (Nacharbeit: paralleles Limit pro Zeitpunkt)
+
+**Dauer:** ca. 0,5 h · **Branch:** wj5336/int-24-backend-buchung-anlegen-mit-regelprüfung-limits-und-doppelbuchungsschutz · **Commits/PR:** Folge-Commit zu 6930856, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** `max-parallel-per-user` so umsetzen, wie es gemeint ist: höchstens 2 Buchungen gleichzeitig, nicht 2 künftige insgesamt.
+
+**Gemacht:**
+- `BookingRepository.findActiveSlotsOfUser` (nur überschneidende aktive Buchungen) statt `countActiveByUser`; neuer Record `booking/TimeSlot` mit `maxConcurrent`; Prüfung in `BookingService.create` umgestellt, Sperre `FOR UPDATE` unverändert.
+- `BookingIntegrationTest`: alter Limit-Test ersetzt durch drei Tests (Überschneidung vs. außerhalb, direkt hintereinander, nur aktive Status).
+- CLAUDE.md: Parameterbeschreibung und neue Entscheidung; TASKS.md bei INT-24.
+
+**Entscheidungen:**
+- Limit gilt pro Zeitpunkt, außerhalb des Zeitraums bestehender Buchungen darf weiter gebucht werden – Josef. In CLAUDE.md eingetragen: ja.
+- Gezählt wird die höchste Zahl **gleichzeitig** laufender Buchungen im Zeitraum; zwei Buchungen direkt hintereinander zählen damit nicht doppelt – Annahme der KI (folgt aus „parallel“), im Review bestätigen.
+
+**Probleme / Erkenntnisse:**
+- Der erste Stand zählte alle aktiven künftigen Buchungen; das hat Josef beim Testen per Swagger bemerkt.
+
+**KI-Einsatz:**
+- Wofür: Umbau der Limit-Prüfung, Tests, Doku.
+- Selbst geprüft/angepasst: Regel von Josef präzisiert.
+
+**Getestet:** `./mvnw verify` grün (83 Tests). Danach von Josef manuell im Docker-Stack per Swagger-UI (Stand bebe69d, Demo-Daten): laut Josef alle Fälle erfolgreich, inkl. Limit pro Zeitpunkt, Doppelbuchung, Netzwerk-Regel und Student-Flag (Liste in TASKS.md bei INT-24). Parallele Zugriffe nur über die Race-Tests.
+
+**Nächste Schritte:**
+- Pushen, PR anlegen; Annahmen (Statuscodes, Raster nur Beginn, Zählung gleichzeitiger Buchungen) im Review klären.
+
+---
+
+## 2026-10-20 · Josef · INT-26 (Meine Buchungen, Stornieren, vorzeitiges Auschecken, Admin-Buchungsliste)
+
+**Dauer:** ca. 1 h · **Branch:** wj5336/int-26-backend-meine-buchungen-stornieren-vorzeitiges-auschecken-admin-buchungsliste · **Commits/PR:** ein Commit auf dem Branch, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Endpoints für eigene Buchungen, Stornieren, vorzeitiges Auschecken und die Admin-Buchungsliste inkl. Events und Rechteprüfung.
+
+**Gemacht:**
+- `booking/BookingController` um `GET /me`, `DELETE /{id}`, `POST /{id}/checkout` erweitert; neu `AdminBookingController` (`GET /api/v1/admin/bookings`).
+- `BookingService.cancel`/`checkout` mit Zeilensperre (`BookingRepository.findByIdForUpdate`); neu `BookingListService`, `BookingSpecifications`, `MyBookingResponse`, `AdminBookingResponse`, `AdminBookingPageResponse`, Events `BookingCancelled`, `BookingCompleted`; `Booking.isActiveAt`; Konfliktcode `INVALID_STATUS`.
+- `BookingManagementIntegrationTest` mit 12 Tests.
+- TASKS.md: INT-26 eingetragen, Hinweise bei INT-28 und INT-30. CLAUDE.md: Entscheidung zu Storno und Admin-Liste.
+
+**Entscheidungen:**
+- Admin-Filter `user` ist eine Nutzer-ID; Storno auch für eingecheckte Buchungen; Admin-Liste nach Beginn aufsteigend – Josef. In CLAUDE.md eingetragen: ja.
+- Annahmen der KI, noch **nicht** bestätigt: abgelaufene Reservierung nicht stornierbar (409), Boxcode/PIN nur bei aktiver Buchung, Admin darf fremde Buchungen nicht auschecken, `/me` liefert gespeicherten Status, DELETE → 204. Stehen in TASKS.md bei INT-26.
+
+**Probleme / Erkenntnisse:**
+- `git fetch` in der KI-Shell wieder nicht möglich (Gitea fragt nach Zugangsdaten); Branch basiert auf dem INT-24-Stand (24ee7cc), INT-24 ist noch nicht in `main`.
+- Erster Testlauf scheiterte, weil Docker noch nicht bereit war; zweiter Lauf ohne Änderung grün.
+
+**KI-Einsatz:**
+- Wofür: Implementierung, Tests, TASKS/SESSIONS/CLAUDE.md.
+- Selbst geprüft/angepasst: API-Details (user-Filter, Storno eingecheckter Buchungen, Sortierung) von Josef vorgegeben; Code und diesen Eintrag liest Josef vor dem Commit gegen.
+
+**Getestet:** `./mvnw verify` grün (95 Tests, 12 neu). Danach von Josef manuell im Docker-Stack per Swagger-UI (Stand 851bfd7, frische Demo-Daten, Boxcode und laufende eingecheckte Buchung per SQL; Anleitung von der KI): laut Josef alle Fälle erfolgreich (Liste inkl. Zugangsinfo und Filter, Storno eigen/fremd/Admin/ungültig, Checkout eigen/fremd/ungültig mit Gegenprobe Raum frei, Admin-Liste mit Filtern, Pagination und Rechteprüfung; Liste in TASKS.md bei INT-26). Parallele Zugriffe nicht manuell getestet.
+
+**Nächste Schritte:**
+- Pushen, PR anlegen; Annahmen im Review klären.
+- INT-28 baut das Frontend auf diese Endpoints; INT-30 sperrt im Freigabe-Job ebenfalls die Buchung.

@@ -1,0 +1,21 @@
+package at.mci.meetingroombooking.booking;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.Instant;
+
+@Schema(description = "Buchung der angemeldeten Person; Zeiten in UTC")
+public record BookingResponse(
+        @Schema(example = "42") Long id,
+        @Schema(example = "1") Long roomId,
+        @Schema(example = "1.04 Besprechung") String roomName,
+        @Schema(example = "2026-10-20T08:00:00Z") Instant start,
+        @Schema(example = "2026-10-20T09:00:00Z") Instant end,
+        @Schema(example = "RESERVED") BookingStatus status,
+        @Schema(description = "Bis hierhin muss eingecheckt werden, sonst wird der Raum freigegeben",
+                example = "2026-10-20T08:05:00Z") Instant checkinDeadline) {
+
+    static BookingResponse of(Booking booking) {
+        return new BookingResponse(booking.getId(), booking.getRoom().getId(), booking.getRoom().getName(),
+                booking.getStart(), booking.getEnd(), booking.getStatus(), booking.getCheckinDeadline());
+    }
+}

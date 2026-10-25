@@ -1,13 +1,39 @@
 package at.mci.meetingroombooking.booking;
 
+import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-public interface BookingRepository extends JpaRepository<Booking, Long> {
+public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpecificationExecutor<Booking> {
+
+    /** Listen laden Raum, Stockwerk, Gebäude und Nutzer in derselben Abfrage (kein N+1). */
+    @Override
+    @EntityGraph(attributePaths = {"room.floor.building", "user"})
+    List<Booking> findAll(Specification<Booking> spec, Sort sort);
+
+    @Override
+    @EntityGraph(attributePaths = {"room.floor.building", "user"})
+    Page<Booking> findAll(Specification<Booking> spec, Pageable pageable);
+
+    /**
+     * Sperrt die Buchung bis zum Ende der Transaktion ({@code SELECT … FOR UPDATE}), damit Stornieren,
+     * Auschecken und der Freigabe-Job nicht gleichzeitig denselben Status ändern.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select b from Booking b where b.id = :id")
+    Optional<Booking> findByIdForUpdate(@Param("id") Long id);
 
     /**
      * Buchungen, die in der Timeline als belegt erscheinen: alle mit {@code visible}-Status sowie
@@ -27,4 +53,19 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
             @Param("rangeStart") Instant rangeStart, @Param("rangeEnd") Instant rangeEnd,
             @Param("visible") Collection<BookingStatus> visible, @Param("reserved") BookingStatus reserved,
             @Param("now") Instant now);
+
+    /**
+     * Aktive Buchungen einer Person, die sich mit dem Zeitraum überschneiden (für das parallele Limit):
+     * CHECKED_IN sowie RESERVED, solange die Check-in-Frist läuft (abgelaufene Reservierungen gelten wie in der
+     * Statusberechnung als frei). Angrenzende Buchungen überschneiden sich nicht.
+     */
+    @Query("""
+            select new at.mci.meetingroombooking.booking.TimeSlot(b.start, b.end) from Booking b
+            where b.user.id = :userId
+              and b.start < :rangeEnd and b.end > :rangeStart
+              and (b.status = :checkedIn or (b.status = :reserved and b.checkinDeadline > :now))
+            """)
+    List<TimeSlot> findActiveSlotsOfUser(@Param("userId") Long userId, @Param("rangeStart") Instant rangeStart,
+            @Param("rangeEnd") Instant rangeEnd, @Param("now") Instant now,
+            @Param("reserved") BookingStatus reserved, @Param("checkedIn") BookingStatus checkedIn);
 }
