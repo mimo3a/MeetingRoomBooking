@@ -355,6 +355,11 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   Zutritt im echten Betrieb funktionieren soll, muss das Team erst noch klären; bis dahin steht der
   Zutritt nur in `GET /bookings/me`. Noch offen, Favorit von Julian: ein PIN-Code für einen
   Schlüsselsafe vor dem jeweiligen Raum (siehe „Offene Fragen“).
+- **Check-in erst ab Buchungsbeginn (INT-31, 25.10.2026, Maksym).** Fenster [Beginn, `checkin_deadline`),
+  die Frist ist exklusiv. Vorher 409 `CHECKIN_NOT_OPEN`, damit eine Tür (DIGITAL) nicht während der
+  vorherigen Buchung öffnet; nach der Frist oder bei RELEASED 410 Gone (`CHECKIN_EXPIRED`), auch wenn der
+  Freigabe-Job noch nicht gelaufen ist. In der App checkt nur die buchende Person ein (auch Admins nicht);
+  das Türsystem ruft `CheckInService.checkIn(id, DOOR_SYSTEM)` nach eigener PIN-Prüfung auf.
 - **Serienbuchungen im Must-Umfang (25.10.2026, Maksym; ersetzt „Serienbuchungen nicht im MVP“).**
   Andrea hat beim Zwischenstand Serienbuchungen für Lehrende genannt. Regeln: anlegen dürfen User und
   Admin, keine Students; Rhythmus wöchentlich oder 14-tägig, höchstens `series-max-weeks` (16) Wochen,

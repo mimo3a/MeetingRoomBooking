@@ -29,10 +29,13 @@ public class BookingController {
 
     private final BookingService bookingService;
     private final BookingListService bookingListService;
+    private final CheckInService checkInService;
 
-    public BookingController(BookingService bookingService, BookingListService bookingListService) {
+    public BookingController(BookingService bookingService, BookingListService bookingListService,
+            CheckInService checkInService) {
         this.bookingService = bookingService;
         this.bookingListService = bookingListService;
+        this.checkInService = checkInService;
     }
 
     @PostMapping
@@ -80,6 +83,20 @@ public class BookingController {
                             + "storniert, freigegeben oder Check-in-Frist abgelaufen")})
     public void cancel(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
         bookingService.cancel(id, userId(jwt));
+    }
+
+    @PostMapping("/{id}/checkin")
+    @Operation(summary = "Einchecken über die App (Status CHECKED_IN, Quelle APP), ab Beginn bis zur Check-in-Frist",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Eingecheckt, Buchung mit checkedInAt"),
+                    @ApiResponse(responseCode = "403", description = "Fremde Buchung (auch für Admins)"),
+                    @ApiResponse(responseCode = "404", description = "Buchung existiert nicht"),
+                    @ApiResponse(responseCode = "409", description = "code CHECKIN_NOT_OPEN: vor dem Beginn; "
+                            + "code INVALID_STATUS: bereits eingecheckt, storniert oder abgeschlossen"),
+                    @ApiResponse(responseCode = "410", description = "code CHECKIN_EXPIRED: Frist abgelaufen, "
+                            + "Buchung freigegeben")})
+    public BookingResponse checkIn(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        return checkInService.checkInAsOwner(id, userId(jwt));
     }
 
     @PostMapping("/{id}/checkout")

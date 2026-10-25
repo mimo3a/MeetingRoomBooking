@@ -7,10 +7,12 @@ import {
   bookingKeys,
   bookRoom,
   cancelBooking,
+  checkInBooking,
   checkoutBooking,
   createBooking,
   fetchAdminBookings,
   fetchMyBookings,
+  isCheckinExpired,
   refreshAfterBookingChange,
 } from '@/api/bookings';
 import { ApiError } from '@/api/client';
@@ -18,6 +20,7 @@ import { tokenStore } from '@/auth/tokenStore';
 import { viennaTime } from '@/lib/zone';
 import {
   createFakeBookingApi,
+  fakeBooking,
   installFakeApi,
   json,
   networkError,
@@ -238,6 +241,28 @@ describe('Buchungs-Client (api/bookings)', () => {
     // Saras Buchung: fremd, auch zum Auschecken
     expect((await failure(checkoutBooking(507))).status).toBe(403);
     expect((await failure(cancelBooking(999))).status).toBe(404);
+  });
+
+  it('checkt ab Beginn bis vor der Frist ein; zu früh 409, zu spät 410, fremd 403', async () => {
+    const userId = users.USER.id;
+    store.bookings.push(
+      fakeBooking({ id: 700, roomId: 11, userId, start: at(7, 58), end: at(9) }),
+      fakeBooking({ id: 701, roomId: 12, userId, start: at(8, 30), end: at(9) }),
+      fakeBooking({ id: 702, roomId: 13, userId, start: at(7, 50), end: at(9) }),
+    );
+
+    const booking = await checkInBooking(700);
+    expect(lastCall()).toMatchObject({ method: 'POST', path: '/api/v1/bookings/700/checkin' });
+    expect(booking).toMatchObject({ status: 'CHECKED_IN', checkedInAt: NOW.toISOString() });
+    expect(store.bookings.find((b) => b.id === 700)?.checkinSource).toBe('APP');
+    expect(bookingConflictCode(await failure(checkInBooking(700)))).toBe('INVALID_STATUS');
+
+    expect(bookingConflictCode(await failure(checkInBooking(701)))).toBe('CHECKIN_NOT_OPEN');
+    const late = await failure(checkInBooking(702));
+    expect(isCheckinExpired(late)).toBe(true);
+    expect(bookingConflictCode(late)).toBeUndefined();
+    // Saras Buchung
+    expect((await failure(checkInBooking(507))).status).toBe(403);
   });
 
   it('Admin-Liste: Filter und Seite als Parameter, leere Werte fehlen; nur für Admins', async () => {
