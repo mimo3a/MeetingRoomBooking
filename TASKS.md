@@ -857,7 +857,68 @@ Status: ✅ Fertig · Zuständig: Maksym · Branch: maksymgulenko/int-90-bug-off
 
 ### INT-89 · Backend: KNX-Adapter (HTTP an Raspberry Pi) für die Live-Demo der Lichtsteuerung
 Status: ⬜ Offen · Zuständig: Oleksandr · Branch: – · Backend · Should · Sprint 5 (Abschnitt 07 gehört inhaltlich dazu)
-- Idee Josef/Oleksandr (Chat 23.10.). Offen: Endpunkte und IPs vom Pi (Josef), Freigabe 230-V-Aufbau (Andrea). Blockiert durch INT-37.
+- Idee Josef/Oleksandr (Chat 23.10.). Offen: ~~Endpunkte und IPs vom Pi (Josef)~~ (erledigt 26.10., siehe unten), Freigabe 230-V-Aufbau (Andrea). Blockiert durch INT-37.
+- Erledigt (Josef, 26.10., nur Doku, kein Code in diesem Repo): Schnittstelle des Pi-Projekts `KnxWebMeetingRoomBooking` (liegt nicht in diesem Repo, läuft auf dem Raspberry Pi) aus dessen Code gelesen und hier festgehalten. Branch der Doku: `wj5336/int-89-backend-KNX-adapter-TASKS-md`.
+
+  **Netz für die Präsentation:** Laptop und Pi direkt per LAN-Kabel, ohne Router und DHCP, beide Adressen fest eingestellt.
+
+  | Gerät | IP-Adresse | Subnetzmaske | Gateway |
+  |---|---|---|---|
+  | Laptop (Ethernet-Adapter) | `10.0.0.11` | `255.255.255.0` (/24) | `10.0.0.138` |
+  | Raspberry Pi (`eth0`) | `10.0.0.12` | `255.255.255.0` (/24) | `10.0.0.138` |
+
+  Basis-URL des Pi: `http://10.0.0.12:8080` (Port `HTTP_PORT`, Standard 8080, Server lauscht auf `0.0.0.0`). Kein HTTPS, kein Login.
+  Gruppenadressen (`config.py`, per Umgebungsvariable `SEND_GA`/`STATUS_GA` änderbar): **schreiben auf `1/1/1`** (`SEND_GA`), **Rückmeldung von `1/1/2`** (`STATUS_GA`). Beide 1 Bit (DPT 1.x): `0` = AUS, `1` = EIN.
+
+  **1. Auf 1/1/1 schreiben (EIN/AUS)**
+
+  ```http
+  POST http://10.0.0.12:8080/api/send
+  Content-Type: application/json
+
+  {"value": 1}
+  ```
+
+  | Antwort | Body | Bedeutung |
+  |---|---|---|
+  | 200 | `{"ok": true, "error": ""}` | Telegramm über knxd (`knxtool groupswrite`) auf 1/1/1 geschrieben. Heißt nur „gesendet“, nicht „Licht ist an“; das sagt erst 1/1/2. |
+  | 400 | `{"ok": false, "error": "value muss 0 oder 1 sein"}` | Body fehlt, kein JSON oder Wert ≠ 0/1 |
+  | 502 | `{"ok": false, "error": "<Meldung von knxtool>"}` | `knxtool` fehlt, Zeitüberschreitung (10 s) oder knxd/Bus nicht erreichbar |
+
+  Pfad genau `/api/send`, ohne Query-String (sonst 404). `{"value": 0}` schaltet aus.
+
+  **2. Rückmeldung von 1/1/2 empfangen** (zwei Wege, beide liefern dasselbe JSON)
+
+  a) Abfragen (Polling, passt zum Polling im Frontend):
+
+  ```http
+  GET http://10.0.0.12:8080/api/state
+  ```
+
+  200 `{"status": 1, "send": 1, "knxd": true}`
+  - `status`: letzter Wert auf **1/1/2** (`0`, `1`, oder `null` = noch kein Telegramm gesehen). Das ist die Rückmeldung.
+  - `send`: letzter Wert auf 1/1/1 (eigenes Senden oder Telegramm eines anderen Teilnehmers), `null` = unbekannt.
+  - `knxd`: `true`, wenn der Pi mit knxd verbunden ist.
+
+  Der Pi liest den Bus dauerhaft mit (`knxtool groupsocketlisten`) und übernimmt jedes Write- und Response-Telegramm auf 1/1/2; beim Start fragt er 1/1/2 einmal per `groupread` ab. `/api/state` liefert also den zuletzt gesehenen Wert und löst keine neue Abfrage am Bus aus.
+
+  b) Live (Server-Sent Events):
+
+  ```http
+  GET http://10.0.0.12:8080/events
+  Accept: text/event-stream
+  ```
+
+  Sofort nach dem Verbinden und bei jeder Änderung eine Nachricht `data: {"status": 1, "send": 1, "knxd": true}` mit Leerzeile danach (gleiches JSON wie `/api/state`); ohne Änderung alle 15 s ein Kommentar `: ping`. Im Browser: `new EventSource(url)`, in `onmessage` `JSON.parse(e.data)`.
+
+  Zusätzlich (nur zur Anzeige): `GET http://10.0.0.12:8080/api/config` → `{"send_ga": "1/1/1", "status_ga": "1/1/2"}`.
+
+  **Ablauf in der Demo:** `POST /api/send` mit `{"value": 1}` → 200 `ok: true` → Aktor schaltet und meldet auf 1/1/2 → `/events` bzw. das nächste `/api/state` liefert `"status": 1`. Bleibt `status` gleich, hat der Aktor nicht geschaltet oder meldet nicht auf 1/1/2.
+- **Entscheidung (Josef, 26.10.): Das Backend spricht den Pi an, nicht das Frontend.** Das Backend ruft die Requests oben (`POST /api/send`, `GET /api/state` bzw. `GET /events`) serverseitig auf, als KNX-Adapter hinter `RoomDeviceController` im Package `devices` (INT-37); das Frontend spricht nur mit dem eigenen Backend (`/api/v1/…`) und kennt den Pi nicht. Damit sind CORS und Mixed Content kein Thema, und die Buchungslogik bleibt unberührt (Architektur in CLAUDE.md: echter Adapter implementiert nur die Interfaces in `devices`). Basis-URL des Pi gehört in die Konfiguration des Backends (z. B. `application.yml`/Umgebungsvariable, Default `http://10.0.0.12:8080`), nicht in den Code; Namen der Parameter legt die Umsetzung fest.
+  - Hinweise für die Umsetzung: `POST /api/send` kann bis zu 10 s blockieren (Timeout von `knxtool`), das Lese-Timeout im Backend daher größer wählen (z. B. 15 s). Der Pi antwortet mit HTTP/1.0 und schließt die Verbindung nach jeder Antwort; `/events` streamt ohne Länge bis zum Abbruch. Vorschlag der KI, nicht entschieden: Fällt der Pi aus (Verbindungsfehler, 502), sollte das Buchen und Einchecken nicht scheitern, sondern den Fehler loggen und im Ereignislog vermerken (Leitgedanke „ohne Hardware vollständig funktionieren“).
+- Achtung (Josef, 26.10.): Auf dem Pi müssen knxd (`KNXD_URL`, Standard `local:/run/knx`) und `python3 app.py` laufen. Läuft das Backend in Docker Compose, muss der Container `10.0.0.12` erreichen (Docker Desktop leitet ausgehende Verbindungen über den Laptop weiter, nicht getestet). Nutzt das WLAN des Laptops ebenfalls ein Netz `10.0.0.x`, gibt es zwei Wege ins selbe Netz; dann WLAN für die Demo trennen. Der Pi prüft nichts: Wer im Netz ist, kann schalten. Für die Demo am Kabel in Ordnung, nicht für den Betrieb.
+- Nicht getestet: Die Requests oben sind aus dem Code des Pi-Projekts gelesen (`app.py`, `backend/knx.py`, `backend/state.py`, `config.py`, `frontend/app.js`), nicht gegen den Pi ausgeführt; die Verbindung mit `10.0.0.11`/`10.0.0.12` ebenfalls nicht.
+- KI (26.10.): Claude Code (Opus 5.5) – Pi-Projekt gelesen, Schnittstelle, Netz und Stolpersteine hier dokumentiert. Nichts im Projekt MeetingRoomBooking implementiert (Wunsch Josef).
 
 ## 10 Präsentation & Portfolio
 

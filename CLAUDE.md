@@ -372,6 +372,15 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   seinen PR selbst, sobald Build und Tests lokal grün sind. Grund: Die Reviews blockierten seit 14.10.
   alle Merges, die Branches stapelten sich (rund 40.000 Zeilen ungemergt). Review bleibt erwünscht,
   ist aber freiwillig.
+- **KNX-Demo: Das Backend spricht den Raspberry Pi an, nicht das Frontend (INT-89, 26.10.2026,
+  Josef).** Der KNX-Adapter im Backend implementiert `RoomDeviceController` im Package `devices`
+  (INT-37) und ruft die HTTP-Schnittstelle des Pi serverseitig auf (`POST /api/send` schreibt auf
+  1/1/1, `GET /api/state` bzw. `GET /events` liefert die Rückmeldung von 1/1/2). Das Frontend
+  spricht nur mit `/api/v1` und kennt den Pi nicht. Die Basis-URL des Pi ist Konfiguration des
+  Backends (Demo: Laptop `10.0.0.11`, Pi `10.0.0.12`, direkt per LAN-Kabel, `http://10.0.0.12:8080`).
+  Grund: Der Pi-Server sendet keine CORS-Header, und die Buchungslogik bleibt unberührt (Architektur
+  oben). Verworfen: Proxy im Frontend, CORS am Pi. Das Pi-Projekt (`KnxWebMeetingRoomBooking`, außerhalb
+  des Repos) braucht dafür keine Änderung. Details und Requests in `TASKS.md` unter INT-89.
 
 ## Offene Fragen
 

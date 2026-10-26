@@ -2169,3 +2169,31 @@ und Installation als PWA in einem echten Browser.
 - INT-32: „Einchecken“ in „Meine Buchungen“ freischalten, Countdown.
 - INT-36: Türsystem-Simulator ruft `CheckInService.checkIn(id, DOOR_SYSTEM)`.
 - INT-30 (Josef): Freigabe-Job; `CheckedIn` für Status-Events nutzen.
+
+## 2026-10-26 · Josef · INT-89 (Schnittstelle des KNX-Pi dokumentiert)
+
+**Dauer:** ca. 15 min · **Branch:** wj5336/int-89-backend-KNX-adapter-TASKS-md · **Commits/PR:** noch nicht committet
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Für den KNX-Adapter festhalten, wie Laptop und Pi in der Präsentation verbunden sind und welche HTTP-Requests nötig sind, um auf 1/1/1 zu schreiben und die Rückmeldung von 1/1/2 zu empfangen. Noch nichts implementieren.
+
+**Gemacht:**
+- Pi-Projekt `KnxWebTestSimple` gelesen (`app.py`, `config.py`, `backend/knx.py`, `backend/state.py`, `frontend/app.js`).
+- TASKS.md, INT-89: Netz (Laptop `10.0.0.11`, Pi `10.0.0.12`, direkt per LAN-Kabel), Basis-URL `http://10.0.0.12:8080`, `POST /api/send`, `GET /api/state`, `GET /events` (SSE), `GET /api/config` mit Bodies und Statuscodes, Ablauf in der Demo.
+
+**Entscheidungen:**
+- Josef: Das Backend spricht den Pi an (KNX-Adapter hinter `RoomDeviceController`, INT-37), nicht das Frontend. Verworfen: Proxy im Frontend, CORS am Pi. In TASKS.md unter INT-89 eingetragen; in CLAUDE.md eingetragen: ja („Getroffene Entscheidungen“).
+- Pi-Projekt: Für diese Lösung keine Änderungen nötig. Die Kopie `KnxWebMeetingRoomBooking` ist identisch mit `KnxWebTestSimple` (`diff -r`) und bleibt unverändert.
+
+**Probleme / Erkenntnisse:**
+- Der Pi-Server sendet keine CORS-Header und kennt kein `OPTIONS`; ein direkter Aufruf aus dem Browser-Frontend von MeetingRoomBooking wird deshalb blockiert.
+
+**KI-Einsatz:**
+- Wofür: Code des Pi-Projekts lesen, Schnittstelle in TASKS.md beschreiben.
+- Selbst geprüft/angepasst: IP-Adressen und Gruppenadressen von Josef vorgegeben.
+
+**Getestet:** Nichts ausgeführt. Requests aus dem Code abgeleitet, nicht gegen den Pi geprüft. Subnetzmaske /24 ist eine Annahme.
+
+**Nächste Schritte:**
+- Oleksandr (INT-89, nach INT-37): KNX-Adapter im Backend, Basis-URL des Pi als Konfiguration.
+- Josef: Requests am Pi mit `curl` gegen `10.0.0.12` prüfen, sobald der Aufbau steht.
