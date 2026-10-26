@@ -2270,3 +2270,34 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Josef: committen (`Fixes INT-30: …`), PR anlegen, mergen; Linear-Kriterium zur Grenze (`<=`) anpassen.
 - INT-33: Benachrichtigung bei `BookingReleased`. INT-93: Auto-Storno in `BookingReleaseService.run`. INT-39: Statistik auf `room_state_event`.
+## 2026-10-26 · Oleksandr · INT-89 (KNX-Adapter, HTTP an Raspberry Pi) und Nachbesserungen INT-37
+
+**Dauer:** ca. 2 h · **Branch:** oleksandrdemianov/int-89-backend-knx-adapter-http-an-raspberry-pi · **Commits/PR:** siehe Branch
+**KI:** Claude Code
+
+**Ziel:** Licht des KNX-Demoraums über den Raspberry Pi schalten; vorher zwei Punkte aus dem Review von INT-37 beheben.
+
+**Gemacht:**
+- Review INT-37: Abgleich höchstens einmal in der Warteschlange des Geräte-Threads; abweichende Rückmeldung bleibt im Abgleich und wird neu gelesen.
+- `KnxLightAdapter` (nur LIGHT im Demoraum), `KnxStartupCheck`, Parameter `devices.knx.*` in `application.yml`, `.env.example`, `docker-compose.yml`, CLAUDE.md, Smoke-Test.
+- README-Abschnitt zur KNX-Demo (Demoraum I-0.12 Besprechung), ADR-017 Nachtrag, TASKS.md (INT-37 fertig, INT-89).
+- Tests mit nachgebautem Pi (JDK-HTTP-Server): `KnxLightAdapterTest`, `KnxStartupCheckTest`, `DeviceServiceTest`, `KnxDevicesIntegrationTest`.
+
+**Entscheidungen:**
+- HTTP-Client `java.net.http.HttpClient` (HTTP/1.1) statt `HttpURLConnection`, damit kein POST still wiederholt wird. In CLAUDE.md eingetragen: nein (TASKS.md, ADR-017).
+- Kurz nach einem Befehl liest der Adapter eine abweichende Rückmeldung bis zu zweimal nach (500 ms), statt eine feste Pause zu machen.
+- Demoraum `I-0.12 Besprechung` (DIGITAL, MCI I) aus den vorhandenen Demo-Daten, Seed unverändert.
+
+**Probleme / Erkenntnisse:**
+- Ein Test scheiterte nur im Verbund: Der Test-Pi beantwortete einen abgebrochenen Request noch im nächsten Test. `FakePi.reset()` verwirft solche späten Antworten jetzt.
+- `ApplicationReadyEvent` für die Startprüfung, weil sie nach den Demo-Daten laufen muss.
+
+**KI-Einsatz:**
+- Wofür: Implementierung, Tests, Fehlersuche, Doku.
+- Selbst geprüft/angepasst: Vorgaben (Review-Punkte, Parameter, Verhalten bei Fehlern) von Oleksandr; Code vor dem Merge gegenlesen.
+
+**Getestet:** `./mvnw verify` grün (157 Tests, davon 22 neu; auch mit `-Duser.timezone=UTC`), darunter eine Antwort mit HTTP/1.0 ohne Content-Length wie beim Pi. **Nicht getestet:** echter Pi mit knxd, Aktor und Lampe, Netz 10.0.0.11/10.0.0.12, Docker-Container zum Pi (INT-92 mit Josef).
+
+**Nächste Schritte:**
+- INT-92 mit Josef: Aufbau, Test am echten Pi, Freigabe 230 V (Andrea).
+- INT-38: Gerätepanel im Frontend.
