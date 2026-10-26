@@ -511,7 +511,8 @@ function maxConcurrent(slots: { start: Date; end: Date }[], span: { start: Date;
  *   240 Minuten, 30 Tage Vorlauf, Raum sichtbar (Students nur mit Flag, sonst 404), Netz-Regel
  *   (Gehzeit nur im Gebäude des Raums, sonst 60 Minuten), Öffnungszeiten, höchstens 2 Buchungen
  *   gleichzeitig (409 `LIMIT_REACHED`), Überschneidung im Raum mit einer aktiven Buchung oder einem
- *   belegten Block aus `timelineBookings` (409 `ROOM_TAKEN`).
+ *   belegten Block aus `timelineBookings` (409 `ROOM_TAKEN`). Reservierungen mit abgelaufener Frist
+ *   im Zeitraum werden freigegeben (RELEASED) statt zu sperren.
  * - `GET /bookings/me` mit `from`/`to` (Überschneidung, `to` nach `from`), Zutritt je Zugangsart.
  * - `DELETE /bookings/{id}`: eigene oder als Admin; nur aktiv vor dem Ende (409 `INVALID_STATUS`).
  * - `POST /bookings/{id}/checkin`: nur die eigene RESERVED (403 auch für Admins), ab Beginn (409
@@ -674,11 +675,22 @@ export function createFakeBookingApi({
         `In diesem Zeitraum sind höchstens ${BOOKING_RULES.maxParallelPerUser} Buchungen gleichzeitig möglich.`,
       );
     }
+    // Reservierungen mit abgelaufener Frist gibt das Backend beim Buchen frei (INT-30), statt bis
+    // zum Freigabe-Job 409 zu antworten; bei einem anderen Konflikt bleibt alles, wie es war
+    const expired = (booking: FakeBooking) =>
+      booking.roomId === room.id &&
+      booking.status === 'RESERVED' &&
+      booking.checkinDeadline <= now &&
+      booking.start < end &&
+      start < booking.end;
     const taken = [
-      ...state.bookings.filter((booking) => booking.roomId === room.id && holdsRoom(booking)),
+      ...state.bookings.filter(
+        (booking) => booking.roomId === room.id && holdsRoom(booking) && !expired(booking),
+      ),
       ...timelineBlocks(room, start),
     ].some((block) => block.start < end && start < block.end);
     if (taken) return conflict('ROOM_TAKEN', 'Der Raum ist in diesem Zeitraum bereits gebucht.');
+    for (const booking of state.bookings.filter(expired)) booking.status = 'RELEASED';
 
     const booking = fakeBooking({
       id: nextId++,

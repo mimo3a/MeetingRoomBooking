@@ -2233,3 +2233,40 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - INT-89: KNX-Adapter als `DeviceRoute` für das Licht des Demoraums, Parameter `devices.knx.*`.
 - INT-38 (Frontend-Gerätepanel) kann auf `GET /api/v1/rooms/{id}/devices` aufbauen.
+
+---
+
+## 2026-10-26 · Josef · INT-30 (Statusberechnung, Status-Events, Freigabe-Job)
+
+**Dauer:** ca. 1,5 h · **Branch:** wj5336/int-30-backend-statusberechnung-status-events-und-freigabe-Job-(shedlock) · **Commits/PR:** noch nicht committet
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Raumstatus als Service, `room_state_event` bei jedem Statuswechsel, Freigabe-Job mit ShedLock (RESERVED → RELEASED, CHECKED_IN → COMPLETED), idempotent, Tests mit fester Uhr. Dazu die Notizen bei INT-30 in TASKS.md.
+
+**Gemacht:**
+- `roomstate`: `RoomStateSql` (Statusregel als SQL, auch von der Raumsuche genutzt), `RoomStateService` (`currentState`, `record`, `syncAll`), `RoomStateCause`, `RoomStateListener` (nach dem Commit auf `CheckedIn`, `BookingCompleted`, `BookingReleased`, `BookingCancelled`), Abfragen in `RoomStateEventRepository`.
+- `booking`: `BookingReleaseService` (Freigabe, Abschluss, Abgleich; Freigabe beim Buchen), `BookingReleaseJob` (`@Scheduled` + `@SchedulerLock`, Profil `!test`), Ereignis `BookingReleased`, Feld `checkedOut` in `BookingCompleted`, drei Abfragen in `BookingRepository`; `BookingService.create` gibt abgelaufene Reservierungen im Zeitraum frei.
+- „Belegt bis …“: `RoomResponse.currentBooking` (`facility/CurrentBooking`), Frontend `listStatus` nutzt es ohne Timeline; Ersatz-Backends (`server.cjs`, `fakeApi.ts`, `e2e/manual/support.ts`) nachgezogen.
+- Tests: `RoomStateIntegrationTest` (neu, 9), `BookingIntegrationTest` +2, `RoomSearchIntegrationTest` +1, `roomStatus.test.ts` +2; Aufräumen von `room_state_event` in drei Testklassen.
+- Doku: TASKS.md (INT-30 und Notizen bei INT-24, INT-33, INT-37, INT-39, INT-45, INT-93), CLAUDE.md (Entscheidung, Datenmodell), README (Ersatz-Backend).
+
+**Entscheidungen:**
+- Josef: Abgelaufene Reservierungen gibt auch `POST /bookings` sofort frei (statt bis zu 30 s 409). In CLAUDE.md eingetragen: ja.
+- Josef: „Belegt bis …“ (Notiz Maksym 14.10.) in dieser Story mit erledigen, als neues Feld `currentBooking` in `RoomResponse`. In CLAUDE.md eingetragen: ja.
+- Josef: Status-Events aus Buchungsereignissen mit fachlichem Zeitpunkt plus Abgleich im Job (statt Schnappschuss alle 30 s). In CLAUDE.md eingetragen: ja.
+- KI, mit Josef besprochen: Grenze `<=` statt `<` aus Linear, weil die Frist seit INT-31 exklusiv ist; sonst gäbe es eine Sekunde, in der Check-in 410 sagt, der Job aber noch nicht freigibt. Linear-Kriterium entsprechend anpassen (nicht gemacht).
+
+**Probleme / Erkenntnisse:**
+- Mit IDENTITY-Schlüsseln schreibt Hibernate ein `INSERT` sofort, die Statusänderung einer Buchung aber erst beim Flush. Deshalb `bookings.flush()` nach der Freigabe beim Buchen, sonst scheitert die neue Buchung am Constraint.
+- Neue Status-Events verweisen per FK RESTRICT auf den Raum; Tests mit `rooms.deleteAll()` müssen sie vorher löschen.
+- Im Hauptordner fehlten `frontend/node_modules`; mit `npm ci` installiert. Prettier meldet auf diesem Rechner alle Dateien wegen CRLF (`core.autocrlf=true`); mit `--end-of-line auto` geprüft.
+
+**KI-Einsatz:**
+- Wofür: Lesen von Code und Notizen, Entwurf, Implementierung Backend und Frontend, Tests, Gegenproben, Doku.
+- Selbst geprüft/angepasst: Die drei Entscheidungen oben hat Josef getroffen; Code vor dem Commit gegenlesen.
+
+**Getestet:** `./mvnw verify` zweimal grün (147 Tests). Gegenproben: ohne Freigabe beim Buchen 1 Test rot, ohne Vergleich mit dem letzten Event 2 Tests rot, danach zurückgesetzt. Frontend: `npx tsc -b`, `npm run lint`, `npm test` (1.610 grün), Prettier auf den geänderten Dateien. Ersatz-Backend per HTTP-Skript gegen `createFakeApi` (eingecheckt → `currentBooking`, Freigabe beim Buchen, 409 bei offener Frist). Danach von Josef manuell im Docker-Stack per Swagger-UI und Frontend geprüft, laut Josef erfolgreich (Anleitung aus der Sitzung): Status reserviert/belegt mit `currentBooking`, „bis …“ in der Raumliste, Check-in, No-Show-Freigabe durch den Job, Auschecken, `room_state_event` per `psql`. Der optionale Test „Freigabe beim Buchen“ ist nicht ausdrücklich bestätigt. Nicht getestet: mehrere Instanzen (ShedLock), Playwright-E2E (Browser nicht installiert).
+
+**Nächste Schritte:**
+- Josef: committen (`Fixes INT-30: …`), PR anlegen, mergen; Linear-Kriterium zur Grenze (`<=`) anpassen.
+- INT-33: Benachrichtigung bei `BookingReleased`. INT-93: Auto-Storno in `BookingReleaseService.run`. INT-39: Statistik auf `room_state_event`.

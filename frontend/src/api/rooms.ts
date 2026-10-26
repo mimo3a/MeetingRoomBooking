@@ -53,6 +53,11 @@ export interface Room {
   openingHours: OpeningHours[];
   /** Aktueller, vom Backend berechneter Status (nur aus Buchungen, ohne Öffnungszeiten). */
   status: RoomStatus;
+  /**
+   * Buchung, aus der „reserviert“ oder „belegt“ folgt (UTC); fehlt bei „frei“. Nur ihr Ende, keine
+   * Kette anschließender Buchungen.
+   */
+  currentBooking?: { start: string; end: string };
   /** Nächste Buchung, die nach jetzt beginnt (UTC); fehlt, wenn keine ansteht. */
   nextBooking?: { start: string; end: string };
 }

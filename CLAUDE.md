@@ -173,7 +173,8 @@ Raum, WCAG-konform.
   (`RESERVED`, `CHECKED_IN`, `COMPLETED`, `CANCELLED`, `RELEASED`), door_pin (verschlüsselt,
   nur DIGITAL), checkin_deadline, checked_in_at, checkin_source
   (`APP`, `DOOR_SYSTEM`), created_at
-- **RoomStateEvent:** room_id, state, cause, at (Quelle für Statistik)
+- **RoomStateEvent:** room_id, state, cause, at (Quelle für Statistik; nur Wechsel des berechneten
+  Status, `cause` aus `RoomStateCause`, `at` = fachlicher Zeitpunkt; ohne Event gilt ein Raum als frei, INT-30)
 - **DeviceEvent:** room_id, device, action, actor (`SYSTEM`/`USER`), at (Ereignislog: jeder bestätigt
   gesendete Befehl, dazu abweichende Rückmeldungen `REPORTED_ON/OFF`)
 - **RoomDeviceState:** room_id + device (Schlüssel), desired, desired_by (`SYSTEM`/`USER`), confirmed,
@@ -396,6 +397,17 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   einzelne Geräte einzelner Räume gehen an einen echten Adapter (KNX: nur das Licht des Demoraums, INT-89),
   alles andere an die Simulation; deshalb kein globaler Schalter `devices.simulation.enabled` mehr.
   Begründung und Alternativen in ADR-017.
+- **Freigabe-Job, Status-Events und „Belegt bis …“ (INT-30, 26.10.2026, Josef).** (1) Der Job setzt
+  RESERVED mit `checkin_deadline <= now` auf RELEASED (Ereignis `BookingReleased`) und CHECKED_IN mit
+  `end_ts <= now` auf COMPLETED (`BookingCompleted`); die Grenze ist wie beim Check-in exklusiv (INT-31).
+  Jede Buchung in eigener Transaktion mit Zeilensperre, idempotent. (2) `POST /bookings` gibt abgelaufene
+  Reservierungen im gewünschten Raum und Zeitraum sofort frei, statt bis zum nächsten Joblauf 409 zu
+  antworten. (3) `room_state_event` entsteht nur bei einer Änderung des berechneten Status: nach dem Commit
+  von Check-in, Auschecken, Ende, Freigabe und Storno mit deren Zeitpunkt; der Job trägt den Beginn einer
+  Reservierung nach (at = Buchungsbeginn) und fehlende Wechsel. Die Statusregel steht als SQL an einer
+  Stelle (`roomstate/RoomStateSql`). (4) `RoomResponse` liefert `currentBooking` (laufende Buchung hinter
+  „reserviert“/„belegt“). Verworfen: reiner Schnappschuss alle 30 s (bis 30 s ungenau, kurze Zustände gehen
+  verloren).
 
 ## Offene Fragen
 

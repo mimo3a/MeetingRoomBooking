@@ -1,6 +1,7 @@
 package at.mci.meetingroombooking.facility;
 
 import at.mci.meetingroombooking.roomstate.RoomState;
+import at.mci.meetingroombooking.roomstate.RoomStateSql;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -19,15 +20,18 @@ import org.springframework.stereotype.Repository;
  * Raumsuche als native SQL gegen {@code room} und {@code booking} (CLAUDE.md, Persistenz-Leitplanken).
  * Liefert nur IDs, Status und nächste Buchung; die Räume selbst lädt der Service über JPA.
  *
- * <p>Der Status wird berechnet, nicht gespeichert: belegt = CHECKED_IN und läuft; reserviert = RESERVED,
- * begonnen und Check-in-Frist läuft; sonst frei. Eine RESERVED-Buchung mit abgelaufener Frist zählt
- * nirgends mehr, auch wenn der Freigabe-Job noch nicht gelaufen ist.
+ * <p>Der Status wird berechnet, nicht gespeichert; die Regel steht in {@link RoomStateSql} und gilt ebenso für
+ * {@code RoomStateService}. Eine RESERVED-Buchung mit abgelaufener Frist zählt nirgends mehr, auch wenn der
+ * Freigabe-Job noch nicht gelaufen ist.
  */
 @Repository
 class RoomSearchRepository {
 
-    /** Status jetzt und die nächste aktive Buchung, die nach jetzt beginnt (falls es eine gibt). */
-    record Occupancy(RoomState state, NextBooking nextBooking) {
+    /**
+     * Status jetzt, die laufende Buchung, aus der er folgt (bei frei leer), und die nächste aktive Buchung, die nach
+     * jetzt beginnt (falls es eine gibt).
+     */
+    record Occupancy(RoomState state, CurrentBooking currentBooking, NextBooking nextBooking) {
     }
 
     /** Eine Seite der Suche in Sortierreihenfolge; {@code total} zählt alle Treffer. */
@@ -36,29 +40,23 @@ class RoomSearchRepository {
 
     private static final String SELECT_OCCUPANCY = """
             SELECT r.id,
-                   CASE
-                       WHEN EXISTS (SELECT 1 FROM booking b
-                                    WHERE b.room_id = r.id AND b.status = 'CHECKED_IN'
-                                      AND b.start_ts <= :now AND b.end_ts > :now) THEN 'OCCUPIED'
-                       WHEN EXISTS (SELECT 1 FROM booking b
-                                    WHERE b.room_id = r.id AND b.status = 'RESERVED'
-                                      AND b.start_ts <= :now AND b.end_ts > :now
-                                      AND b.checkin_deadline > :now) THEN 'RESERVED'
-                       ELSE 'FREE'
-                   END AS state,
+                   %s AS state,
+                   cb.start_ts AS current_start,
+                   cb.end_ts AS current_end,
                    nb.start_ts AS next_start,
                    nb.end_ts AS next_end
-            """;
+            """.formatted(RoomStateSql.STATE);
 
     private static final String FROM_ROOM = """
             FROM room r
             JOIN floor f ON f.id = r.floor_id
             JOIN building bu ON bu.id = f.building_id
+            %s\
             LEFT JOIN LATERAL (SELECT b.start_ts, b.end_ts FROM booking b
                                WHERE b.room_id = r.id AND b.status IN ('RESERVED', 'CHECKED_IN')
                                  AND b.start_ts > :now
                                ORDER BY b.start_ts LIMIT 1) nb ON TRUE
-            """;
+            """.formatted(RoomStateSql.runningBookingJoin("r.id"));
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -141,9 +139,13 @@ class RoomSearchRepository {
     }
 
     private static Occupancy mapOccupancy(ResultSet rs) throws SQLException {
+        OffsetDateTime currentStart = rs.getObject("current_start", OffsetDateTime.class);
+        OffsetDateTime currentEnd = rs.getObject("current_end", OffsetDateTime.class);
+        CurrentBooking current = currentStart == null ? null
+                : new CurrentBooking(currentStart.toInstant(), currentEnd.toInstant());
         OffsetDateTime nextStart = rs.getObject("next_start", OffsetDateTime.class);
         OffsetDateTime nextEnd = rs.getObject("next_end", OffsetDateTime.class);
         NextBooking next = nextStart == null ? null : new NextBooking(nextStart.toInstant(), nextEnd.toInstant());
-        return new Occupancy(RoomState.valueOf(rs.getString("state")), next);
+        return new Occupancy(RoomState.valueOf(rs.getString("state")), current, next);
     }
 }

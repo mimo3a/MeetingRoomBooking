@@ -47,7 +47,7 @@ class DisplayServiceTest {
     private static RoomResponse room(RoomState status, NextBooking next) {
         return new RoomResponse(11L, "I-1.04 Meeting", 1L, "MCI I", 101L, 1, "1. Obergeschoss", 8, 1,
                 DisplayType.SCREEN, true, true, null, true, 4, AccessType.KEYBOX, true,
-                "Schlüsselbox neben der Tür", null, true, List.of(), List.of(), status, next);
+                "Schlüsselbox neben der Tür", null, true, List.of(), List.of(), status, null, next);
     }
 
     private static OpeningWindow open(LocalDate day, int fromHour, int toHour) {

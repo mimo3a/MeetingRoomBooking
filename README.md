@@ -151,8 +151,9 @@ Anmelden mit den Testnutzern oben. Alles liegt im Speicher: Ein Neustart gibt fr
 Was er kann: Anmeldung, Raumsuche mit Status, Raumseite, Timelines, Türanzeige, Verwaltung
 (Gebäude, Stockwerke, Räume, Tags) und die Buchungs-API von INT-24 und INT-26 (anlegen mit allen
 Regeln, Meine Buchungen mit Zutritt, Stornieren, Auschecken, Admin-Liste). Neue Buchungen stehen
-sofort in Status, Timelines und Türanzeige. Was das Backend noch nicht hat (Check-in INT-31,
-Freigabe-Job INT-30, Alternativen INT-25, Tür-PIN INT-35), hat auch der Ersatz nicht. Für Tests gibt
+sofort in Status, Timelines und Türanzeige. Was das Backend noch nicht hat (Alternativen INT-25,
+Tür-PIN INT-35), hat auch der Ersatz nicht; vom Freigabe-Job (INT-30) nur die Freigabe abgelaufener
+Reservierungen beim Buchen, keinen Lauf im Takt. Für Tests gibt
 es außerhalb von `/api` eine Steuerung, die die App nie erreicht: `POST /__fake/reset` (frische
 Daten), `GET /__fake/clock` (Uhr des Ersatzes) und `POST /__fake/bookings` (Buchung ohne
 Regelprüfung, etwa eine laufende eingecheckte); `e2e:fake` gibt die Adresse als `E2E_FAKE_API_URL`
