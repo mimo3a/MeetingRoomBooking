@@ -3,11 +3,20 @@ package at.mci.meetingroombooking.devices;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.InetAddress;
 import java.net.ServerSocket;
+import java.net.Socket;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -132,6 +141,53 @@ class KnxLightAdapterTest {
 
         assertThat(adapter.readState(ROOM, Device.LIGHT)).contains(false);
         assertThat(pi.stateRequests).hasValue(1);
+    }
+
+    /**
+     * Wie der echte Pi: Antwort mit HTTP/1.0, ohne Content-Length, danach schließt der Server die Verbindung
+     * ({@link FakePi} kann nur HTTP/1.1). Ein Thread beantwortet zwei Verbindungen: erst {@code /api/send}, dann
+     * {@code /api/state}.
+     */
+    @Test
+    void understandsHttp10ResponsesWithoutContentLength() throws Exception {
+        List<String> requestLines = new CopyOnWriteArrayList<>();
+        try (ServerSocket server = new ServerSocket(0, 2, InetAddress.getLoopbackAddress())) {
+            Thread pi = new Thread(() -> {
+                for (String body : List.of(FakePi.OK, FakePi.state(1))) {
+                    try (Socket socket = server.accept()) {
+                        BufferedReader in = new BufferedReader(
+                                new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+                        requestLines.add(in.readLine());
+                        int length = 0;
+                        for (String line = in.readLine(); line != null && !line.isEmpty(); line = in.readLine()) {
+                            if (line.toLowerCase(Locale.ROOT).startsWith("content-length:")) {
+                                length = Integer.parseInt(line.substring(15).trim());
+                            }
+                        }
+                        in.read(new char[length]);
+                        OutputStream out = socket.getOutputStream();
+                        out.write(("HTTP/1.0 200 OK\r\nContent-Type: application/json\r\n\r\n" + body)
+                                .getBytes(StandardCharsets.UTF_8));
+                        out.flush();
+                        // wie Pythons http.server: Verbindung geordnet beenden (FIN), dann schließen
+                        socket.shutdownOutput();
+                        while (in.read() != -1) {
+                            // warten, bis der Client seinerseits schließt
+                        }
+                    } catch (IOException e) {
+                        return;
+                    }
+                }
+            });
+            pi.start();
+            KnxLightAdapter http10 = adapterFor("http://127.0.0.1:" + server.getLocalPort(), Duration.ofSeconds(2));
+
+            http10.setLight(ROOM, true);
+            assertThat(http10.readState(ROOM, Device.LIGHT)).contains(true);
+
+            pi.join(2000);
+            assertThat(requestLines).containsExactly("POST /api/send HTTP/1.1", "GET /api/state HTTP/1.1");
+        }
     }
 
     @Test

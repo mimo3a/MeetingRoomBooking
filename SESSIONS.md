@@ -2262,7 +2262,7 @@ und Installation als PWA in einem echten Browser.
 - Wofür: Implementierung, Tests, Fehlersuche, Doku.
 - Selbst geprüft/angepasst: Vorgaben (Review-Punkte, Parameter, Verhalten bei Fehlern) von Oleksandr; Code vor dem Merge gegenlesen.
 
-**Getestet:** `./mvnw verify` grün (156 Tests, davon 21 neu). **Nicht getestet:** echter Pi mit knxd, Aktor und Lampe, Netz 10.0.0.11/10.0.0.12, Docker-Container zum Pi (INT-92 mit Josef).
+**Getestet:** `./mvnw verify` grün (157 Tests, davon 22 neu; auch mit `-Duser.timezone=UTC`), darunter eine Antwort mit HTTP/1.0 ohne Content-Length wie beim Pi. **Nicht getestet:** echter Pi mit knxd, Aktor und Lampe, Netz 10.0.0.11/10.0.0.12, Docker-Container zum Pi (INT-92 mit Josef).
 
 **Nächste Schritte:**
 - INT-92 mit Josef: Aufbau, Test am echten Pi, Freigabe 230 V (Andrea).
