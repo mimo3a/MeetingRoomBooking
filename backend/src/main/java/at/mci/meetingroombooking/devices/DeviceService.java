@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -59,6 +60,8 @@ public class DeviceService {
     private final TransactionTemplate tx;
     /** Geräte, deren letzter Befehl scheiterte; damit der Fehler nur einmal geloggt wird, nicht alle 30 s. */
     private final Set<RoomDeviceState.Key> failing = ConcurrentHashMap.newKeySet();
+    /** Ein Abgleich aller Räume wartet oder läuft gerade auf dem Geräte-Thread. */
+    private final AtomicBoolean reconcileQueued = new AtomicBoolean();
 
     public DeviceService(RoomDeviceStateRepository states, DeviceEventRepository events, RoomRepository rooms,
             DeviceBookingQueries bookings, RoomDeviceController controller, DeviceTaskRunner runner,
@@ -92,7 +95,24 @@ public class DeviceService {
 
     /** Abgleich-Job: alle Räume mit laufender Nutzung oder offenen Geräteaufgaben. Läuft asynchron. */
     public void scheduleReconcileAll() {
-        runner.submit(this::reconcileAndSendAll);
+        // Höchstens ein Abgleich wartend oder laufend: hängt ein Adapter (Pi nicht erreichbar), wächst die
+        // Warteschlange des Geräte-Threads sonst alle 30 s um einen weiteren Abgleich.
+        if (!reconcileQueued.compareAndSet(false, true)) {
+            log.debug("Abgleich übersprungen, der vorige wartet noch oder läuft");
+            return;
+        }
+        try {
+            runner.submit(() -> {
+                try {
+                    reconcileAndSendAll();
+                } finally {
+                    reconcileQueued.set(false);
+                }
+            });
+        } catch (RuntimeException e) {
+            reconcileQueued.set(false);
+            throw e;
+        }
     }
 
     /** Wie {@link #scheduleReconcileAll}, aber im aufrufenden Thread (Tests, Diagnose). */
@@ -201,10 +221,17 @@ public class DeviceService {
                 events.save(new DeviceEvent(room, device, action(device, target), by, sentAt));
                 return null;
             });
+            // Eine Rückmeldung direkt nach dem Befehl kann noch den alten Wert zeigen (KNX: der Aktor meldet erst
+            // später auf die Status-Adresse). Weicht sie ab, bleibt der Raum im Abgleich und wird neu gelesen,
+            // bis sie übereinstimmt (findRoomIdsNeedingAttention).
             Boolean actual = readSafely(roomId, device);
             Instant readAt = clock.instant();
             inTx(() -> {
                 states.findById(key).ifPresent(fresh -> fresh.report(actual, readAt));
+                if (actual != null && actual != target) {
+                    events.save(new DeviceEvent(rooms.getReferenceById(roomId), device, reportedAction(actual),
+                            Actor.SYSTEM, readAt));
+                }
                 return null;
             });
         }
@@ -229,8 +256,8 @@ public class DeviceService {
             inTx(() -> {
                 states.findById(key).ifPresent(fresh -> fresh.report(actual, readAt));
                 if (!actual.equals(state.getConfirmed())) {
-                    events.save(new DeviceEvent(rooms.getReferenceById(roomId), device,
-                            "REPORTED_" + (actual ? "ON" : "OFF"), Actor.SYSTEM, readAt));
+                    events.save(new DeviceEvent(rooms.getReferenceById(roomId), device, reportedAction(actual),
+                            Actor.SYSTEM, readAt));
                 }
                 return null;
             });
@@ -244,6 +271,10 @@ public class DeviceService {
             log.debug("Gerätezustand nicht lesbar: Raum {} {}: {}", roomId, device, e.getMessage());
             return null;
         }
+    }
+
+    private static String reportedAction(boolean actual) {
+        return "REPORTED_" + (actual ? "ON" : "OFF");
     }
 
     static String action(Device device, boolean on) {

@@ -136,7 +136,11 @@ Raum, WCAG-konform.
 | `booking.min-lead-minutes-remote` | 60 | Mindestvorlauf, wenn Gerät nicht im MCI-Netz (simuliert) |
 | `booking.release-job-interval-seconds` | 30 | Intervall des Freigabe-Jobs |
 | `devices.ventilation-follow-up-minutes` | 10 | Nachlauf der Lüftung nach dem Ende der Nutzung (Auschecken, Storno, Ablauf) (INT-37) |
-| `devices.knx.*` | – | Kommt mit INT-89: `enabled` (false), `base-url`, `room-id`, Timeouts; ersetzt `devices.simulation.enabled` (entfernt mit INT-37) |
+| `devices.knx.enabled` | false | Licht von `devices.knx.room-id` über den Raspberry Pi (KNX-Demo, INT-89); alles andere bleibt Simulation |
+| `devices.knx.base-url` | `http://10.0.0.12:8080` | Adresse des Pi (Demo-Netz per LAN-Kabel, TASKS.md INT-89) |
+| `devices.knx.room-id` | – | ID des KNX-Demoraums; mit `enabled` Pflicht, muss ein DIGITAL-Raum sein (sonst bricht der Start ab) |
+| `devices.knx.connect-timeout` | 2s | Verbindungsaufbau zum Pi |
+| `devices.knx.read-timeout` | 15s | Antwort des Pi (`POST /api/send` blockiert bis zu 10 s) |
 
 ## Rollenmodell
 

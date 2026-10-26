@@ -10,13 +10,15 @@ public interface RoomDeviceStateRepository extends JpaRepository<RoomDeviceState
     List<RoomDeviceState> findByRoomIdOrderByDevice(Long roomId);
 
     /**
-     * Räume, deren Geräte noch etwas zu tun haben: an, Nachlauf läuft, Befehl nicht bestätigt oder eine manuelle
-     * Übersteuerung ist noch zurückzusetzen.
+     * Räume, deren Geräte noch etwas zu tun haben: an, Nachlauf läuft, Befehl nicht bestätigt, eine manuelle
+     * Übersteuerung ist noch zurückzusetzen, oder die Rückmeldung weicht vom gesendeten Wert ab (dann wird sie
+     * bei jedem Abgleich neu gelesen, bis sie übereinstimmt; eine veraltete Rückmeldung bleibt so nicht stehen).
      */
     @Query("""
             select distinct s.roomId from RoomDeviceState s
             where s.desired = true or s.offAt is not null or s.confirmed is null or s.confirmed <> s.desired
                or s.desiredBy = at.mci.meetingroombooking.devices.Actor.USER
+               or (s.reported is not null and s.reported <> s.confirmed)
             """)
     List<Long> findRoomIdsNeedingAttention();
 

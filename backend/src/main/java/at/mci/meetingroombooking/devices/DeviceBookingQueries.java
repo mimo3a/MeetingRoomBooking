@@ -36,6 +36,12 @@ class DeviceBookingQueries {
         return new HashSet<>(ids);
     }
 
+    /** Zugangsart des Raums; leer, wenn es ihn nicht gibt. */
+    Optional<String> accessType(long roomId) {
+        return jdbc.queryForList("SELECT access_type FROM room WHERE id = :id", new MapSqlParameterSource("id", roomId),
+                String.class).stream().findFirst();
+    }
+
     boolean isDigital(long roomId) {
         Boolean digital = jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM room WHERE id = :id AND access_type = 'DIGITAL')",
                 new MapSqlParameterSource("id", roomId), Boolean.class);

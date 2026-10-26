@@ -45,9 +45,11 @@ nur nach Fehler oder Timeout; ein abweichend gemeldeter Zustand wird angezeigt u
 - **Umgesetzt:** `backend/src/main/java/at/mci/meetingroombooking/devices/` (`RoomDeviceController`,
   `RoutingDeviceController`, `SimulatedDeviceAdapter`, `DeviceService`, `DeviceReconcileJob`),
   `db/migration/V3__room_device_state.sql`, Endpunkte `GET /api/v1/rooms/{id}/devices`,
-  `POST /api/v1/rooms/{id}/devices/ventilation`, `GET /api/v1/admin/devices/events`.
-- **Offen:** KNX-Adapter und `devices.knx.*` (INT-89); `DoorSystemGateway` und Tür-Simulator (INT-35,
-  INT-36); Ereignis `BookingReleased` aus INT-30 (der Job deckt die Freigabe bis dahin ab).
+  `POST /api/v1/rooms/{id}/devices/ventilation`, `GET /api/v1/admin/devices/events`. Nachtrag 26.10.
+  (INT-89): `KnxLightAdapter` als `DeviceRoute` für das Licht von `devices.knx.room-id`, `KnxStartupCheck`;
+  der Abgleich steht höchstens einmal in der Warteschlange, abweichende Rückmeldungen werden neu gelesen.
+- **Offen:** Test mit dem echten Pi (INT-92); `DoorSystemGateway` und Tür-Simulator (INT-35, INT-36);
+  Ereignis `BookingReleased` aus INT-30 (der Job deckt die Freigabe bis dahin ab).
 
 ## Quellen
 
