@@ -8,6 +8,7 @@ import at.mci.meetingroombooking.booking.BookingStatus;
 import at.mci.meetingroombooking.booking.CheckInService;
 import at.mci.meetingroombooking.booking.CheckedIn;
 import at.mci.meetingroombooking.booking.CheckinSource;
+import at.mci.meetingroombooking.devices.DeviceEventRepository;
 import at.mci.meetingroombooking.facility.AccessType;
 import at.mci.meetingroombooking.facility.Building;
 import at.mci.meetingroombooking.facility.BuildingRepository;
@@ -95,6 +96,7 @@ class CheckInIntegrationTest {
     @Autowired PasswordEncoder passwordEncoder;
     @Autowired CheckInService checkInService;
     @Autowired EventRecorder recorder;
+    @Autowired DeviceEventRepository deviceEvents;
 
     private Room room;
     private Room otherRoom;
@@ -116,6 +118,8 @@ class CheckInIntegrationTest {
 
     @AfterEach
     void tearDown() {
+        // Check-ins in DIGITAL-Räumen schreiben das Geräte-Ereignislog (INT-37); es verweist auf den Raum
+        deviceEvents.deleteAll();
         bookings.deleteAll();
         rooms.deleteAll();
         floors.deleteAll();

@@ -135,7 +135,8 @@ Raum, WCAG-konform.
 | `booking.series-max-weeks` | 16 | maximale Länge einer Serienbuchung ab dem ersten Termin (INT-93) |
 | `booking.min-lead-minutes-remote` | 60 | Mindestvorlauf, wenn Gerät nicht im MCI-Netz (simuliert) |
 | `booking.release-job-interval-seconds` | 30 | Intervall des Freigabe-Jobs |
-| `devices.simulation.enabled` | true | Geräte-Adapter läuft als Simulation |
+| `devices.ventilation-follow-up-minutes` | 10 | Nachlauf der Lüftung nach dem Ende der Nutzung (Auschecken, Storno, Ablauf) (INT-37) |
+| `devices.knx.*` | – | Kommt mit INT-89: `enabled` (false), `base-url`, `room-id`, Timeouts; ersetzt `devices.simulation.enabled` (entfernt mit INT-37) |
 
 ## Rollenmodell
 
@@ -173,7 +174,10 @@ Raum, WCAG-konform.
   nur DIGITAL), checkin_deadline, checked_in_at, checkin_source
   (`APP`, `DOOR_SYSTEM`), created_at
 - **RoomStateEvent:** room_id, state, cause, at (Quelle für Statistik)
-- **DeviceEvent:** room_id, device, action, actor (`SYSTEM`/`USER`), at (Simulations-Log)
+- **DeviceEvent:** room_id, device, action, actor (`SYSTEM`/`USER`), at (Ereignislog: jeder bestätigt
+  gesendete Befehl, dazu abweichende Rückmeldungen `REPORTED_ON/OFF`)
+- **RoomDeviceState:** room_id + device (Schlüssel), desired, desired_by (`SYSTEM`/`USER`), confirmed,
+  reported, reported_at, off_at (Lüftungsnachlauf), updated_at; nur für DIGITAL-Räume (INT-37, ADR-017)
 - **PushSubscription:** user_id, endpoint, keys, created_at
 - Grundrisse sind optional hinterlegbar, nicht Kernbestandteil.
 
@@ -381,6 +385,17 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   Grund: Der Pi-Server sendet keine CORS-Header, und die Buchungslogik bleibt unberührt (Architektur
   oben). Verworfen: Proxy im Frontend, CORS am Pi. Das Pi-Projekt (`KnxWebMeetingRoomBooking`, außerhalb
   des Repos) braucht dafür keine Änderung. Details und Requests in `TASKS.md` unter INT-89.
+- **Geräte: Soll-/Ist-Zustand, asynchron, nur bei Änderung senden (INT-37, 26.10.2026, Oleksandr).**
+  Tabelle `room_device_state` (V3) mit Soll-Zustand (`desired`), zuletzt bestätigt gesendetem Wert
+  (`confirmed`) und gemeldetem Zustand (`reported`) pro Raum und Gerät. Geräte reagieren erst nach dem
+  Commit (`@TransactionalEventListener(AFTER_COMMIT)`) und auf einem eigenen Thread, damit ein langsamer
+  Adapter (KNX bis zu Sekunden) weder Anfrage noch DB-Verbindung aufhält. Ein Abgleich-Job (30 s, ShedLock)
+  erfasst Buchungen, die ohne Ereignis enden, und den Lüftungsnachlauf. Gesendet wird nur, was noch nicht
+  bestätigt ist; wiederholt wird nur nach Fehler oder Timeout des Adapters, nicht wenn das Gerät einen
+  anderen Zustand meldet (der wird angezeigt und geloggt, nicht erzwungen). Zusammengesetzter Adapter:
+  einzelne Geräte einzelner Räume gehen an einen echten Adapter (KNX: nur das Licht des Demoraums, INT-89),
+  alles andere an die Simulation; deshalb kein globaler Schalter `devices.simulation.enabled` mehr.
+  Begründung und Alternativen in ADR-017.
 
 ## Offene Fragen
 
