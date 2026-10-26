@@ -79,11 +79,11 @@ export function openDuring(week: (DayHours | null)[], from: Date, to: Date): boo
 
 /**
  * Status für die Raumliste. `week` sind die Öffnungszeiten (ohne sie zählt nur der Server), `today`
- * die Zeile von heute aus der Timeline des Gebäudes (ohne sie fehlt die Zeit, außer bei „frei“ bis
- * zur nächsten Buchung des Servers).
+ * die Zeile von heute aus der Timeline des Gebäudes (ohne sie kommt die Zeit vom Server: bei „frei“
+ * die nächste Buchung, bei „reserviert“/„belegt“ das Ende der laufenden).
  */
 export function listStatus(
-  room: Pick<Room, 'status' | 'nextBooking'>,
+  room: Pick<Room, 'status' | 'nextBooking' | 'currentBooking'>,
   week: (DayHours | null)[] | null,
   today: TimelineRowInput | undefined,
   now: Date,
@@ -109,8 +109,9 @@ export function listStatus(
     }
     return { kind: 'FREE', detail: null };
   }
-  // Belegt oder reserviert: bis zum Ende der laufenden Buchung, wie auf der Raumseite. Laden Liste
+  // Belegt oder reserviert: bis zum Ende der laufenden Buchung, wie auf der Raumseite. Ohne Belegung
+  // von heute (lädt noch oder scheiterte) das Ende, das der Server mitliefert (INT-30). Laden Liste
   // und Timeline kurz versetzt und widersprechen sich, steht keine Zeit da.
-  const end = state?.current?.end;
+  const end = state ? state.current?.end : room.currentBooking && new Date(room.currentBooking.end);
   return { kind: room.status, detail: end ? `bis ${timeFormat.format(end)}` : null };
 }

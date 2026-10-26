@@ -36,6 +36,32 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
     Optional<Booking> findByIdForUpdate(@Param("id") Long id);
 
     /**
+     * Freigabe-Job: Buchungen mit {@code status}, deren Zeitpunkt {@code checkin_deadline} (RESERVED) bzw.
+     * {@code end_ts} (CHECKED_IN) erreicht ist. Nur IDs; der Job sperrt und prüft jede Buchung danach einzeln.
+     */
+    @Query("select b.id from Booking b where b.status = :reserved and b.checkinDeadline <= :now"
+            + " order by b.checkinDeadline")
+    List<Long> findExpiredReservationIds(@Param("reserved") BookingStatus reserved, @Param("now") Instant now);
+
+    /** Siehe {@link #findExpiredReservationIds}: eingecheckte Buchungen, deren Ende erreicht ist. */
+    @Query("select b.id from Booking b where b.status = :checkedIn and b.end <= :now order by b.end")
+    List<Long> findEndedCheckInIds(@Param("checkedIn") BookingStatus checkedIn, @Param("now") Instant now);
+
+    /**
+     * Reservierungen eines Raums mit abgelaufener Frist, die sich mit dem Zeitraum überschneiden und ihn deshalb
+     * über {@code ex_booking_no_overlap} noch sperren, bis sie freigegeben sind. Gesperrt ({@code FOR UPDATE}).
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select b from Booking b
+            where b.room.id = :roomId and b.status = :reserved and b.checkinDeadline <= :now
+              and b.start < :rangeEnd and b.end > :rangeStart
+            """)
+    List<Booking> findExpiredReservationsForUpdate(@Param("roomId") Long roomId,
+            @Param("rangeStart") Instant rangeStart, @Param("rangeEnd") Instant rangeEnd,
+            @Param("reserved") BookingStatus reserved, @Param("now") Instant now);
+
+    /**
      * Buchungen, die in der Timeline als belegt erscheinen: alle mit {@code visible}-Status sowie
      * RESERVED, solange die Check-in-Frist nicht abgelaufen ist (danach gilt der Raum als frei,
      * auch wenn der Freigabe-Job noch nicht gelaufen ist). Eine Abfrage für beliebig viele Räume.

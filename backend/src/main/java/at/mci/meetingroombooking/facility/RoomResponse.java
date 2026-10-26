@@ -34,6 +34,9 @@ public record RoomResponse(
         List<OpeningHoursDto> openingHours,
         @Schema(description = "Aktueller, berechneter Status; nicht in Admin-Antworten enthalten", example = "FREE")
         @JsonInclude(JsonInclude.Include.NON_NULL) RoomState status,
+        @Schema(description = "Buchung, die den Raum gerade reserviert oder belegt („belegt bis …“); fehlt bei "
+                + "FREE und in Admin-Antworten")
+        @JsonInclude(JsonInclude.Include.NON_NULL) CurrentBooking currentBooking,
         @Schema(description = "Nächste Buchung nach jetzt; fehlt, wenn keine ansteht, und in Admin-Antworten")
         @JsonInclude(JsonInclude.Include.NON_NULL) NextBooking nextBooking) {
 }

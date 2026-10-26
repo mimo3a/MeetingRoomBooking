@@ -69,6 +69,31 @@ describe('listStatus', () => {
     });
   });
 
+  it('nennt ohne Timeline bei belegt und reserviert das Ende der laufenden Buchung des Servers', () => {
+    const currentBooking = { start: at(9).toISOString(), end: at(11, 30).toISOString() };
+    expect(listStatus({ status: 'OCCUPIED', currentBooking }, week, undefined, at(10))).toEqual({
+      kind: 'OCCUPIED',
+      detail: 'bis 11:30',
+    });
+    expect(listStatus({ status: 'RESERVED', currentBooking }, null, undefined, at(9, 2))).toEqual({
+      kind: 'RESERVED',
+      detail: 'bis 11:30',
+    });
+  });
+
+  it('bevorzugt mit Timeline deren laufende Buchung; widersprechen sich beide, steht keine Zeit da', () => {
+    const currentBooking = { start: at(9).toISOString(), end: at(11, 30).toISOString() };
+    expect(listStatus({ status: 'OCCUPIED', currentBooking }, week, today, at(10))).toEqual({
+      kind: 'OCCUPIED',
+      detail: 'bis 12:00',
+    });
+    // Timeline von vorhin sagt frei (12:10), Server inzwischen belegt
+    expect(listStatus({ status: 'OCCUPIED', currentBooking }, week, today, at(12, 10))).toEqual({
+      kind: 'OCCUPIED',
+      detail: null,
+    });
+  });
+
   it('nennt ohne Timeline höchstens den Schluss heute, auch wenn die nächste Buchung erst morgen ist', () => {
     // Die Belegung des Gebäudes lädt noch oder scheiterte; der Server kennt nur die Buchung morgen
     const tomorrow = { start: at(9, 0, 15).toISOString(), end: at(10, 0, 15).toISOString() };

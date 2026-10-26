@@ -19,6 +19,7 @@ import at.mci.meetingroombooking.identity.LoginResponse;
 import at.mci.meetingroombooking.identity.Role;
 import at.mci.meetingroombooking.identity.User;
 import at.mci.meetingroombooking.identity.UserRepository;
+import at.mci.meetingroombooking.roomstate.RoomStateEventRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Clock;
 import java.time.DayOfWeek;
@@ -100,6 +101,7 @@ class BookingManagementIntegrationTest {
     @Autowired BookingRepository bookings;
     @Autowired PasswordEncoder passwordEncoder;
     @Autowired EventRecorder recorder;
+    @Autowired RoomStateEventRepository roomStateEvents;
 
     private Room keyboxRoom;
     private Room openRoom;
@@ -126,6 +128,8 @@ class BookingManagementIntegrationTest {
 
     @AfterEach
     void tearDown() {
+        // Storno und Auschecken schreiben Status-Events (INT-30); sie verweisen auf den Raum
+        roomStateEvents.deleteAll();
         bookings.deleteAll();
         rooms.deleteAll();
         floors.deleteAll();
@@ -327,7 +331,7 @@ class BookingManagementIntegrationTest {
         assertThat(saved.getEnd()).isEqualTo(NOW);
         assertThat(saved.getCheckedInAt()).isEqualTo(at(7, 47));
         assertThat(recorder.events).containsExactly(new BookingCompleted(booking.getId(), openRoom.getId(),
-                uwe.getId(), at(7, 45), NOW));
+                uwe.getId(), at(7, 45), NOW, true));
         // ab jetzt frei: eine neue Buchung ab 08:00 verletzt den Exclusion Constraint nicht
         stored(openRoom, lena, NOW, at(9, 0), BookingStatus.RESERVED);
     }

@@ -210,7 +210,8 @@ public class RoomService {
                 room.getDisplayType(), room.isHasVentilation(), room.isHasShading(), room.getOrientation(),
                 room.isAccessible(), room.getWalkMinutes(), room.getAccessType(), room.isStudentBookable(),
                 room.getKeyPickupInfo(), keyboxPin, room.isActive(), tags, hours,
-                occupancy == null ? null : occupancy.state(), occupancy == null ? null : occupancy.nextBooking());
+                occupancy == null ? null : occupancy.state(), occupancy == null ? null : occupancy.currentBooking(),
+                occupancy == null ? null : occupancy.nextBooking());
     }
 
     private Room loadWithDetails(Long id) {
