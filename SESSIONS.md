@@ -2197,3 +2197,39 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Oleksandr (INT-89, nach INT-37): KNX-Adapter im Backend, Basis-URL des Pi als Konfiguration.
 - Josef: Requests am Pi mit `curl` gegen `10.0.0.12` prüfen, sobald der Aufbau steht.
+
+---
+
+## 2026-10-26 · Oleksandr · INT-37 (RoomDeviceController, Simulation, Lüftungsübersteuerung, ADR)
+
+**Dauer:** ca. 2 h · **Branch:** oleksandrdemianov/int-37-backend-roomdevicecontroller-interface-simulations-adapter · **Commits/PR:** siehe Branch
+**KI:** Claude Code
+
+**Ziel:** Geräte (Tür, Licht, Lüftung) der DIGITAL-Räume nach der Buchungslage steuern, als Grundlage für den KNX-Adapter (INT-89).
+
+**Gemacht:**
+- Port `RoomDeviceController` mit `readState`, `SimulatedDeviceAdapter`, zusammengesetzter `RoutingDeviceController` mit `DeviceRoute`.
+- Migration V3 `room_device_state` (Soll, bestätigt, gemeldet, Nachlauf); Listener nach dem Commit auf eigenem Thread; Abgleich-Job mit ShedLock.
+- Endpunkte für Gerätezustand, Lüftungsübersteuerung und Admin-Ereignislog; ADR-017; CLAUDE.md (Parameter, Datenmodell, Entscheidung).
+- `DevicesIntegrationTest` (9 Tests); `CheckInIntegrationTest` räumt das Geräte-Log auf.
+
+**Entscheidungen:**
+- Tabelle `room_device_state` und Parameter `devices.ventilation-follow-up-minutes` (10) statt `devices.simulation.enabled`; `devices.knx.*` kommt mit INT-89 (Oleksandr, 26.10.). In CLAUDE.md eingetragen: ja. Team wird von Oleksandr informiert.
+- Befehle nach dem Commit und asynchron, nur senden was nicht bestätigt ist, wiederholen nur nach Fehler/Timeout; abweichende Rückmeldung anzeigen und loggen, nicht erzwingen (Review des Entwurfs, von Oleksandr bestätigt). ADR-017, Status Vorgeschlagen.
+- Aufteilung: KNX-Klasse erst in INT-89.
+
+**Probleme / Erkenntnisse:**
+- Check-ins in DIGITAL-Räumen schreiben jetzt `device_event`; Tests, die danach Räume löschen, müssen das Log zuerst löschen (FK RESTRICT).
+- Ein Ereignis für das reguläre Ende einer Buchung gibt es nicht; der Abgleich-Job erkennt es bis zu 30 s später.
+- Docker Desktop lief zu Beginn nicht, ohne Docker scheitern alle Testcontainers-Tests.
+- Kein CRLF-Rauschen in `git status` gefunden (Index LF, Arbeitskopie CRLF über `core.autocrlf=true`); nur geänderte Dateien gezielt committet.
+
+**KI-Einsatz:**
+- Wofür: Entwurf, Implementierung, Tests, ADR und Doku.
+- Selbst geprüft/angepasst: Entwurfsentscheidungen (Tabelle, Parameter, Umgang mit Rückmeldung, Aufteilung INT-37/INT-89) von Oleksandr festgelegt; Code vor dem Merge gegenlesen.
+
+**Getestet:** `./mvnw verify` grün (135 Tests, davon 9 neu in `DevicesIntegrationTest`). Nicht getestet: laufender Docker-Stack, Swagger-UI, echter Thread-Betrieb (Tests laufen synchron).
+
+**Nächste Schritte:**
+- INT-89: KNX-Adapter als `DeviceRoute` für das Licht des Demoraums, Parameter `devices.knx.*`.
+- INT-38 (Frontend-Gerätepanel) kann auf `GET /api/v1/rooms/{id}/devices` aufbauen.

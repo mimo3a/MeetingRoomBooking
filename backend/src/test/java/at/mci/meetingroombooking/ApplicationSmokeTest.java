@@ -72,6 +72,6 @@ class ApplicationSmokeTest {
         assertThat(bookingProperties.maxAdvanceDays()).isEqualTo(30);
         assertThat(bookingProperties.minLeadMinutesRemote()).isEqualTo(60);
         assertThat(bookingProperties.releaseJobIntervalSeconds()).isEqualTo(30);
-        assertThat(devicesProperties.simulation().enabled()).isTrue();
+        assertThat(devicesProperties.ventilationFollowUpMinutes()).isEqualTo(10);
     }
 }

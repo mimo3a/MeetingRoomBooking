@@ -654,8 +654,17 @@ Status: ⬜ Offen · Zuständig: – · Branch: – · Backend/Frontend · Must 
 - (noch keine Notizen)
 
 ### INT-37 · Backend: RoomDeviceController-Interface, Simulations-Adapter, Lüftungs-Übersteuerung, ADR
-Status: ⬜ Offen · Zuständig: – · Branch: – · Backend/Doku · Must · Sprint 5
-- (noch keine Notizen)
+Status: 🟡 In Arbeit · Zuständig: Oleksandr · Branch: oleksandrdemianov/int-37-backend-roomdevicecontroller-interface-simulations-adapter · Backend/Doku · Must · Sprint 5
+- Erledigt (26.10.): Port `RoomDeviceController` (`unlockDoor`, `lockDoor`, `setLight`, `setVentilation`, `readState` als `Optional`) in `devices`; `SimulatedDeviceAdapter`; `RoutingDeviceController` (`@Primary`) leitet einzelne Geräte einzelner Räume über `DeviceRoute`-Beans an echte Adapter, Rest an die Simulation (Vorbereitung INT-89).
+- Erledigt: Migration `V3__room_device_state.sql`: Soll-Zustand `desired` (+ `desired_by`), bestätigt gesendet `confirmed`, Rückmeldung `reported`, Lüftungsnachlauf `off_at`, pro Raum und Gerät. `device_event` bekommt jeden bestätigten Befehl (`UNLOCK/LOCK`, `ON/OFF`) und abweichende Rückmeldungen (`REPORTED_ON/OFF`).
+- Erledigt: `DeviceBookingListener` (`@TransactionalEventListener(AFTER_COMMIT)`) auf `CheckedIn` (alles an), `BookingCompleted` und `BookingCancelled` (Abgleich: Tür zu, Licht aus, Lüftung nach Nachlauf); Arbeit auf eigenem Thread (`DeviceTaskRunner`), DB-Zugriffe in `REQUIRES_NEW`. `DeviceReconcileJob` alle 30 s mit ShedLock: Buchungen, die ohne Ereignis enden, Nachlauf, Wiederholung unbestätigter Befehle. Nur DIGITAL-Räume.
+- Erledigt: `GET /api/v1/rooms/{id}/devices` (alle Rollen, Students nur `student_bookable`, sonst 404), `POST /api/v1/rooms/{id}/devices/ventilation` `{"on": …}` nur für die buchende Person während CHECKED_IN (sonst 403/409, `desired_by = USER`, bleibt bis zum Ende der Nutzung), `GET /api/v1/admin/devices/events?room=&page=&size=` (neueste zuerst).
+- Erledigt: Parameter `devices.ventilation-follow-up-minutes` (10); `devices.simulation.enabled` entfernt (CLAUDE.md, `application.yml`, `.env.example`, Smoke-Test). ADR-017 (Vorgeschlagen), Index ergänzt. Entscheidung in CLAUDE.md eingetragen.
+- Getestet (26.10.): `DevicesIntegrationTest` (9 Tests: Check-in, Auschecken mit Nachlauf, Ablauf ohne Ereignis, OPEN-Raum ohne Geräte, Übersteuerung und Rechte, Students/404, Admin-Log, Storno einer anderen Reservierung, Wiederholung nach Timeout und nicht erzwungene Rückmeldung über eine Test-Route). `./mvnw verify` grün (135 Tests). Im Docker-Stack **nicht getestet**.
+- Achtung: In Tests laufen Geräte-Aufgaben synchron (`TestcontainersConfiguration.inlineDeviceTaskRunner`), der Job ist per Profil `test` aus (`src/test/resources/application.properties`). `CheckInIntegrationTest` (Maksym) löscht jetzt zuerst `device_event`, weil Check-ins in DIGITAL-Räumen das Log schreiben.
+- Achtung: Ereignis `BookingReleased` gibt es erst mit INT-30; bis dahin deckt der Job Freigaben ab (ohne Check-in waren die Geräte ohnehin nie an). Ende einer Buchung ohne Auschecken wird bis zu 30 s später erkannt.
+- Offen: KNX-Adapter und `devices.knx.*` (INT-89), Türsystem `DoorSystemGateway` (INT-35/INT-36), Frontend-Gerätepanel (INT-38).
+- KI: Claude Code – Entwurf, Implementierung, Tests, ADR, Doku.
 - Achtung (Julian, 16.10., INT-54): Das ADR „Geräte hinter Port/Adapter“ aus dem Kriterium kommt nach `docs/adr/`: nächste freie Nummer (derzeit ADR-016), Vorlage `docs/adr/vorlage.md`, Zeile im Index `docs/adr/README.md`; der Index führt es schon unter „Was als Nächstes ein ADR braucht“.
 - Achtung (Julian, 21.10., INT-54): ADR-016 ist jetzt der Schlüsselsafe; nächste freie Nummer ist derzeit ADR-017.
 

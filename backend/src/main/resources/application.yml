@@ -55,9 +55,9 @@ booking:
   min-lead-minutes-remote: ${BOOKING_MIN_LEAD_MINUTES_REMOTE:60}
   release-job-interval-seconds: ${BOOKING_RELEASE_JOB_INTERVAL_SECONDS:30}
 
+# Geräte, siehe CLAUDE.md „Konfigurationsparameter“; KNX-Anbindung (devices.knx.*) folgt mit INT-89
 devices:
-  simulation:
-    enabled: ${DEVICES_SIMULATION_ENABLED:true}
+  ventilation-follow-up-minutes: ${DEVICES_VENTILATION_FOLLOW_UP_MINUTES:10}
 
 # Werte für spätere Stories (JWT: INT-12, AES: INT-35, VAPID: INT-33, Mail-Absender: INT-33)
 app:
