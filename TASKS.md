@@ -910,7 +910,7 @@ Status: ✅ Fertig · Zuständig: Maksym · Branch: maksymgulenko/int-90-bug-off
 - KI: Claude Code (Opus 5.5), Ursache, Test, Fix, Testläufe in drei Zeitzonen.
 
 ### INT-95 · Bug: Deadlock bei parallelen Buchungen
-Status: 🟡 In Arbeit · Zuständig: Josef · Branch: wj5336/booking-dead-lock-fix · Backend · Bug
+Status: ✅ Fertigt · Zuständig: Josef · Branch: wj5336/booking-dead-lock-fix · Backend · Bug
 - Ursache (gefunden bei INT-33, Notiz bei INT-24): Legen mehrere Transaktionen gleichzeitig eine Buchung für denselben Raum an, sehen sie am Exclusion Constraint `ex_booking_no_overlap` jeweils die noch offene Zeile der anderen und warten aufeinander; PostgreSQL bricht mit `deadlock detected` (40P01) ab statt mit 23P01, also kein 409 `ROOM_TAKEN`. `BookingIntegrationTest.parallelBookingsOfSameRoomLeaveExactlyOneWinner` scheiterte deshalb zufällig (auch auf `main`, einzeln 2 von 4 Läufen).
 - Erledigt (27.10., Lösung von Josef gewählt): `booking/RoomBookingLock` nimmt in `BookingService.create` nach der Personensperre und vor Freigabe und Insert einen Advisory Lock pro Raum (`pg_advisory_xact_lock(24, room_id)`, bis Commit/Rollback). Die zweite Buchung wartet, bis die erste fertig ist, und scheitert danach regulär am Constraint (409). Advisory Lock statt `FOR UPDATE` auf `room`, damit Status-Events, Gerätezustand und Raumbearbeitung nicht warten; eigener Namensraum (24) neben dem der Status-Events (30, `RoomStateService`). Reihenfolge immer Person → Raum, daher kein Kreis. Entscheidung in CLAUDE.md.
 - Erledigt: Race-Test als `@RepeatedTest(5)`, weil er den Fehler pro Lauf nur etwa jedes zweite Mal auslöste.
