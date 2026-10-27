@@ -2371,3 +2371,34 @@ und Installation als PWA in einem echten Browser.
 - Josef: Code gegenlesen, committen (`Fixes INT-33: …`), PR, Merge.
 - INT-34: Frontend (Push-Abfrage, Service Worker, Glocke); Ersatz-Backends nachziehen.
 - Team: Deadlock beim gleichzeitigen Buchen (INT-24) lösen.
+
+---
+
+## 2026-10-27 · Josef · INT-95 (Bug: Deadlock bei parallelen Buchungen)
+
+**Dauer:** ca. 45 min · **Branch:** wj5336/booking-dead-lock-fix · **Commits/PR:** Commit „Fixes INT-95“, PR folgt
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Gleichzeitige Buchungen desselben Raums sollen immer genau eine Buchung und sonst 409 `ROOM_TAKEN` ergeben, nie einen Deadlock (gefunden bei INT-33).
+
+**Gemacht:**
+- `booking/RoomBookingLock` (Advisory Lock pro Raum, Namensraum 24) und Aufruf in `BookingService.create` nach der Personensperre.
+- `BookingIntegrationTest.parallelBookingsOfSameRoomLeaveExactlyOneWinner` als `@RepeatedTest(5)`.
+- Doku: CLAUDE.md (Persistenz-Leitplanken), TASKS.md (neuer Bug-Abschnitt, Notizen bei INT-24 und INT-93).
+
+**Entscheidungen:**
+- Josef: Advisory Lock pro Raum statt Zeilensperre auf `room` oder 40P01 als 409 werten. In CLAUDE.md eingetragen: ja.
+- Josef: eigene Bug-Story in Linear (INT-95).
+
+**Probleme / Erkenntnisse:**
+- Der Fehler trat nur in etwa jedem zweiten Lauf auf; als ganze Testklasse lief er auf `main` zufällig 4-mal grün. Deshalb jetzt mehrfache Wiederholung im Test.
+
+**KI-Einsatz:**
+- Wofür: Umsetzung, Gegenprobe, Doku; die Ursache stammt aus der Sitzung zu INT-33.
+- Selbst geprüft/angepasst: Lösungsweg und Story von Josef gewählt; Code vor dem Commit gegenlesen.
+
+**Getestet:** Race-Test einzeln 10 von 10 grün; Gegenprobe ohne Sperre 3 von 5 rot, danach zurückgesetzt. `./mvnw verify` grün (196 Tests). Nicht getestet: Docker-Stack mit echten parallelen HTTP-Anfragen.
+
+**Nächste Schritte:**
+- Josef: pushen, PR, Merge.
+- INT-93: Serientermine ebenfalls über `RoomBookingLock` anlegen.

@@ -120,6 +120,9 @@ Raum, WCAG-konform.
   Alternativvorschlägen** beantwortet, nie als 500.
 - Paralleles Buchungslimit pro Konto wird in einer Transaktion mit Sperre auf dem Nutzer
   (`SELECT … FOR UPDATE`) geprüft.
+- Gleichzeitige Buchungen desselben Raums werden danach mit einem Advisory Lock pro Raum serialisiert
+  (`pg_advisory_xact_lock(24, room_id)`, `booking/RoomBookingLock`), sonst enden sie am Exclusion Constraint im
+  Deadlock (40P01) statt mit 409. Reihenfolge immer Person → Raum (Bug INT-95, 27.10.2026, Josef).
 - Durchgehend UTC in der DB, Umrechnung in lokale Zeit erst im Frontend.
 
 ### Konfigurationsparameter (`application.yml`, alle im Bericht dokumentieren)

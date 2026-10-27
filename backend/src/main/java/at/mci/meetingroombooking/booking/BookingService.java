@@ -28,7 +28,8 @@ import org.springframework.web.server.ResponseStatusException;
 /**
  * Buchung anlegen, stornieren und vorzeitig auschecken. Fachliche Regeln prüft der Service; Überschneidungen
  * verhindert der Exclusion Constraint {@code ex_booking_no_overlap}, das parallele Limit eine Sperre auf der
- * Nutzerzeile. Statusänderungen sperren die Buchungszeile.
+ * Nutzerzeile. Gleichzeitige Buchungen desselben Raums warten aufeinander ({@link RoomBookingLock}), damit sie am
+ * Constraint sauber mit 409 scheitern statt mit einem Deadlock. Statusänderungen sperren die Buchungszeile.
  */
 @Service
 public class BookingService {
@@ -45,18 +46,20 @@ public class BookingService {
     private final OpeningHoursRepository openingHours;
     private final UserRepository users;
     private final BookingReleaseService releases;
+    private final RoomBookingLock roomLock;
     private final BookingProperties properties;
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
-    public BookingService(BookingRepository bookings, RoomRepository rooms, OpeningHoursRepository openingHours,
-            UserRepository users, BookingReleaseService releases, BookingProperties properties,
-            ApplicationEventPublisher events, Clock clock) {
+    BookingService(BookingRepository bookings, RoomRepository rooms, OpeningHoursRepository openingHours,
+            UserRepository users, BookingReleaseService releases, RoomBookingLock roomLock,
+            BookingProperties properties, ApplicationEventPublisher events, Clock clock) {
         this.bookings = bookings;
         this.rooms = rooms;
         this.openingHours = openingHours;
         this.users = users;
         this.releases = releases;
+        this.roomLock = roomLock;
         this.properties = properties;
         this.events = events;
         this.clock = clock;
@@ -87,6 +90,9 @@ public class BookingService {
             throw new BookingConflictException(Code.LIMIT_REACHED, "In diesem Zeitraum sind höchstens "
                     + properties.maxParallelPerUser() + " Buchungen gleichzeitig möglich.");
         }
+
+        // Ab hier bis zum Commit bucht niemand sonst diesen Raum (nach der Personensperre, immer in dieser Reihenfolge)
+        roomLock.lock(room.getId());
 
         // Abgelaufene Reservierungen gelten schon als frei, sperren den Zeitraum über den Constraint aber bis zur
         // Freigabe; nicht auf den Freigabe-Job warten (sonst bis zu einem Intervall lang 409 trotz „frei“)
