@@ -22,7 +22,7 @@ import { bookingSummary, cancelConflictText, checkoutConflictText } from '@/book
 import { loadErrorText } from '@/lib/loadError';
 
 /** ID der Schaltfläche, die den Dialog für diese Buchung öffnet; dorthin kehrt der Fokus zurück. */
-export function bookingActionId(bookingId: number, action: BookingAction): string {
+export function bookingActionId(bookingId: number, action: BookingAction | 'checkin'): string {
   return `booking-${bookingId}-${action}`;
 }
 
@@ -31,10 +31,10 @@ export function bookingActionId(bookingId: number, action: BookingAction): strin
  * Buchung gleich im richtigen Reiter steht und die Schaltfläche verschwindet; das Neuladen danach
  * holt den Stand des Servers.
  */
-function patchCachedBooking(
+export function patchCachedBooking(
   client: QueryClient,
   id: number,
-  patch: { status: BookingStatus; end?: string },
+  patch: { status: BookingStatus; end?: string; checkedInAt?: string },
 ) {
   client.setQueriesData<MyBooking[]>({ queryKey: bookingKeys.all }, (list) =>
     Array.isArray(list)

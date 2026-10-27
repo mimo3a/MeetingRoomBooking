@@ -2,6 +2,7 @@ import { useId } from 'react';
 import { Link } from 'react-router-dom';
 import type { MyBooking } from '@/api/bookings';
 import { AccessLine, AccessPanel } from '@/booking/AccessInfo';
+import { CheckInControls } from '@/booking/CheckIn';
 import type { BookingAction } from '@/booking/BookingActionDialog';
 import { BookingStatusBadge } from '@/booking/BookingStatusBadge';
 import {
@@ -28,6 +29,12 @@ import { splitRoomName, timeRange } from '@/timeline/labels';
 /** Ein Klick auf „Stornieren“ oder „Auschecken“ einer Buchung. */
 export type OnBookingAction = (action: BookingAction, booking: MyBooking) => void;
 
+/** Einchecken (`useCheckIn`): die Aktion und die Buchung, deren Check-in gerade läuft. */
+export interface CheckInHandler {
+  checkIn: (booking: MyBooking) => void;
+  pendingId: number | undefined;
+}
+
 /** Raumcode in der Schildstimme, Name in der Lesestimme (wie in der Raumliste). */
 function RoomName({
   name,
@@ -53,25 +60,24 @@ function RoomName({
 /**
  * Was gerade läuft, als die eine umrandete Fläche der Seite (Zeichenfläche „Meine Buchungen“, „Als
  * Nächstes“): die Zeit groß, darunter Raum und Zutritt (Code als Schild), dann Check-in und die
- * Aktionen. Einchecken gibt es erst mit INT-31: Im offenen Check-in-Fenster steht die Schaltfläche
- * da, wo sie hingehört, ist aber gesperrt (`aria-disabled`, erreichbar) und sagt, warum. Eine
- * eingecheckte Buchung bekommt „Auschecken“; stornieren ließe sie sich laut Backend auch, die
- * Seite bietet dort aber nur Auschecken an (beides gibt den Raum sofort frei, Auschecken verbucht
- * die Nutzung richtig). Nur solange Auschecken nicht geht (eingecheckt vor dem Beginn, falls INT-31
- * das erlaubt: das Backend antwortet dann 409 „noch nicht begonnen“), bleibt „Stornieren“ der Weg
- * aus der Buchung.
+ * Aktionen. Im offenen Check-in-Fenster steht der Check-in als Hauptaktion: große Schaltfläche und
+ * Countdown bis zur Freigabe (`CheckInControls`, INT-32). Eine eingecheckte Buchung bekommt
+ * „Auschecken“; stornieren ließe sie sich laut Backend auch, die Seite bietet dort aber nur
+ * Auschecken an (beides gibt den Raum sofort frei, Auschecken verbucht die Nutzung richtig).
+ * Einchecken geht erst ab Beginn (INT-31), Auschecken also immer, sobald eingecheckt ist.
  */
 export function CurrentBookingCard({
   booking,
   now,
   onAction,
+  checkIn,
 }: {
   booking: MyBooking;
   now: Date;
   onAction: OnBookingAction;
+  checkIn: CheckInHandler;
 }) {
   const headingId = useId();
-  const hintId = useId();
   const start = new Date(booking.start);
   const end = new Date(booking.end);
   const deadline = new Date(booking.checkinDeadline);
@@ -134,10 +140,11 @@ export function CurrentBookingCard({
 
           <div className="flex flex-col gap-4 border-t border-line pt-4">
             {windowOpen && (
-              <p id={hintId} className="tnum text-sm text-ink-2">
-                Einchecken ist noch nicht freigeschaltet. Ohne Check-in gilt der Raum ab{' '}
-                {timeFormat.format(deadline)} wieder als frei.
-              </p>
+              <CheckInControls
+                booking={booking}
+                onCheckIn={checkIn.checkIn}
+                pending={checkIn.pendingId === booking.id}
+              />
             )}
             {checkout && (
               <p className="tnum text-sm text-ink-2">
@@ -148,18 +155,6 @@ export function CurrentBookingCard({
               </p>
             )}
             <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
-              {windowOpen && (
-                // Wie „Jetzt buchen“ auf der Raumseite, wenn es nicht geht (`RoomBookPanel`):
-                // erreichbar, zurückgenommen, mit Begründung; im Kontrastmodus in GrayText
-                <Button
-                  variant="secondary"
-                  aria-disabled
-                  aria-describedby={hintId}
-                  className="col-span-2 aria-disabled:border-line aria-disabled:bg-surface aria-disabled:text-ink-3 aria-disabled:hover:border-line aria-disabled:hover:bg-surface aria-disabled:active:border-line aria-disabled:active:bg-surface sm:min-w-36 forced-colors:aria-disabled:forced-color-adjust-none forced-colors:aria-disabled:border-[color:GrayText] forced-colors:aria-disabled:bg-[color:Canvas] forced-colors:aria-disabled:text-[color:GrayText]"
-                >
-                  Einchecken
-                </Button>
-              )}
               {checkout && (
                 <Button
                   id={bookingActionId(booking.id, 'checkout')}

@@ -69,7 +69,7 @@ export function bookingPhase(booking: BookingTimes, now: Date): BookingPhase {
   return 'upcoming';
 }
 
-/** Check-in-Fenster offen: reserviert, begonnen, Frist läuft (Check-in selbst kommt mit INT-31). */
+/** Check-in-Fenster offen: reserviert, begonnen, Frist läuft (`CheckInService`, INT-31). */
 export function checkinOpen(booking: BookingTimes, now: Date): boolean {
   return (
     booking.status === 'RESERVED' && isActive(booking, now) && time(booking.start) <= now.getTime()
@@ -194,4 +194,37 @@ export function checkoutConflictText(booking: BookingTimes, now: Date): string {
     return 'Auschecken geht nur nach dem Check-in. Die Buchung ist nicht eingecheckt.';
   }
   return 'Die Buchung ist nicht mehr aktiv: Sie wurde inzwischen storniert oder beendet.';
+}
+
+/** Ab hier wird der Countdown dringlich (Farbe und Text, CLAUDE.md: Farbe nie allein). */
+export const CHECKIN_URGENT_MS = 2 * 60_000;
+
+/** Millisekunden bis zur Check-in-Frist, nie negativ. */
+export function msUntilDeadline(booking: BookingTimes, now: Date): number {
+  return Math.max(0, time(booking.checkinDeadline) - now.getTime());
+}
+
+/**
+ * Restzeit bis zur Frist als Uhr: „4:32“, „0:09“. Auf volle Sekunden aufgerundet, damit „0:00“ erst
+ * erscheint, wenn die Frist wirklich vorbei ist.
+ */
+export function countdownText(ms: number): string {
+  const seconds = Math.ceil(ms / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+/**
+ * Restzeit zum Vorlesen, grob genug, dass eine Live-Region sie nicht jede Sekunde ansagt: „noch 4
+ * Minuten“ (aufgerundet) und in der letzten Minute „noch weniger als eine Minute“.
+ */
+export function countdownSpoken(ms: number): string {
+  if (ms <= 0) return 'Die Check-in-Frist ist abgelaufen.';
+  if (ms < 60_000) return 'Noch weniger als eine Minute bis zur Freigabe.';
+  const minutes = Math.ceil(ms / 60_000);
+  return `Noch ${minutes} ${minutes === 1 ? 'Minute' : 'Minuten'} bis zur Freigabe.`;
+}
+
+/** Name von „Einchecken“ für Screenreader, wie bei `checkoutButtonLabel`; enthält das sichtbare Wort. */
+export function checkInButtonLabel(booking: { roomName: string }): string {
+  return `In ${booking.roomName} einchecken`;
 }

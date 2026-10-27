@@ -1,8 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
 import { CalendarClock, CalendarX, CloudOff, History } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { bookingKeys, fetchMyBookings, type MyBooking } from '@/api/bookings';
+import type { MyBooking } from '@/api/bookings';
 import { BookingActionDialog } from '@/booking/BookingActionDialog';
 import { dayPhrase, groupByPhase, type BookingPhase } from '@/booking/bookingState';
 import {
@@ -11,7 +10,10 @@ import {
   MyBookingRow,
   type OnBookingAction,
 } from '@/booking/MyBookingItems';
+import { ReleasedNotices } from '@/booking/CheckIn';
 import { useBookingActions } from '@/booking/useBookingActions';
+import { useCheckIn } from '@/booking/useCheckIn';
+import { useReleasedNotices } from '@/booking/useReleasedNotices';
 import { PageTitle, Today } from '@/components/PageTitle';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -21,15 +23,7 @@ import { loadErrorText } from '@/lib/loadError';
 import { timeFormat } from '@/lib/time';
 import { useLatestSearchParams } from '@/lib/useLatestSearchParams';
 import { useMinuteClock } from '@/lib/useMinuteClock';
-import { addDays } from '@/lib/zone';
-
-/** So oft wie Raumliste, Raumseite und Belegung (CLAUDE.md: Polling 10–30 s). */
-const POLL_INTERVAL_MS = 15_000;
-/**
- * Vergangene Buchungen reichen so weit zurück (ab Mitternacht in Wien). Ältere braucht hier niemand
- * zum Handeln; die Liste bleibt kurz, und die künftigen begrenzt ohnehin `booking.max-advance-days`.
- */
-const PAST_DAYS = 30;
+import { PAST_DAYS, useMyBookings } from '@/booking/useMyBookings';
 
 type TabId = 'aktuell' | 'kommend' | 'vergangen';
 
@@ -115,17 +109,7 @@ function EmptyTab({ tab, next, now }: { tab: TabId; next?: MyBooking; now: Date 
  */
 export function MyBookingsPage() {
   const now = useMinuteClock();
-  // Mitternacht vor 30 Tagen: am selben Tag derselbe Schlüssel, also eine Abfrage
-  const from = addDays(now, -PAST_DAYS);
-  const bookings = useQuery({
-    queryKey: bookingKeys.mine({ from }),
-    queryFn: () => fetchMyBookings({ from }),
-    refetchInterval: POLL_INTERVAL_MS,
-    refetchOnWindowFocus: 'always',
-    // Um Mitternacht wechselt `from` und damit der Schlüssel: Die Liste bleibt stehen, bis der
-    // neue Stand da ist, statt kurz als Platzhalter zu blinken
-    placeholderData: (previous) => previous,
-  });
+  const bookings = useMyBookings(now);
   const groups = useMemo(
     () => (bookings.data ? groupByPhase(bookings.data, now) : null),
     [bookings.data, now],
@@ -156,6 +140,8 @@ export function MyBookingsPage() {
   });
   const onAction: OnBookingAction = (action, booking) =>
     actions.ask(action, { ...booking, accessType: booking.access.type });
+  const checkIn = useCheckIn();
+  const released = useReleasedNotices(bookings.data, now);
 
   const list = groups?.[current.phase] ?? [];
 
@@ -169,6 +155,7 @@ export function MyBookingsPage() {
         value={tab}
         onChange={changeTab}
       />
+      <ReleasedNotices notices={released.notices} onDismiss={released.dismiss} className="mt-4" />
       {bookings.isError && groups && (
         <p role="alert" className="mt-3 text-sm text-ink-2">
           Aktualisierung fehlgeschlagen. Die Seite zeigt den letzten bekannten Stand.
@@ -214,6 +201,7 @@ export function MyBookingsPage() {
                 booking={booking}
                 now={now}
                 onAction={onAction}
+                checkIn={checkIn}
               />
             ))}
           </ul>

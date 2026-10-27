@@ -10,6 +10,7 @@ import {
   type RoomPage,
 } from '@/api/rooms';
 import { fetchBuildingTimeline } from '@/api/timeline';
+import { CheckinBanner } from '@/booking/CheckinBanner';
 import { firstFreeHour } from '@/booking/drafts';
 import { effectiveNetworkChoice, networkBuildingIdFor, useNetworkChoice } from '@/booking/network';
 import { leadTime, proposedStart } from '@/booking/rules';
@@ -46,6 +47,13 @@ import {
 import { listDay } from '@/rooms/roomDay';
 import { listStatus, openDuring, roomWeek, type ListStatus } from '@/rooms/roomStatus';
 import { formatDay, formatTime } from '@/rooms/roomTime';
+
+/** Fokus auf „Räume“, wenn der Check-in-Hinweis samt Schaltfläche verschwindet. */
+function focusPageHeading(): HTMLElement | null {
+  const heading = document.getElementById('rooms-heading');
+  heading?.setAttribute('tabindex', '-1');
+  return heading;
+}
 
 /** Raumstatus alle 15 s neu laden (CLAUDE.md: Polling 10–30 s), zusätzlich bei Fenster-Fokus. */
 const POLL_INTERVAL_MS = 15_000;
@@ -363,6 +371,8 @@ export function RoomsPage() {
           </>
         }
       />
+
+      <CheckinBanner now={now} fallbackFocus={focusPageHeading} className="mb-6" />
 
       {/* Ab 1024 px Filter als Spalte links; darunter eine Spalte, „Filter“ öffnet ein Sheet (am
           Tablet bekämen Liste und Zeitplan neben der Spalte sonst nur gut 400 px) */}
