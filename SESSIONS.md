@@ -2332,3 +2332,42 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - INT-92 mit Josef: Aufbau, Test am echten Pi, Freigabe 230 V (Andrea).
 - INT-38: Gerätepanel im Frontend.
+
+---
+
+## 2026-10-27 · Josef · INT-33 (Web Push, Subscriptions, Erinnerungs-Job, In-App-Benachrichtigungen)
+
+**Dauer:** ca. 3 h · **Branch:** wj5336/int-33-backend-web-push-(vapid)-subscriptions-erinnerungs-scheduler-in-app-benachrichtigungen · **Commits/PR:** noch nicht committet
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Web Push mit VAPID, Subscriptions pro Gerät, Erinnerungen vor Beginn und vor Ablauf des Check-ins, Hinweise bei Freigabe und Ende, jede Nachricht nur einmal, In-App-Liste, Tests mit gemocktem Push-Client.
+
+**Gemacht:**
+- `pom.xml`: `nl.martijndwars:web-push` 5.1.1 mit BouncyCastle 1.81, jose4j 0.9.6, commons-codec; CLI und HTTP-Clients der Bibliothek ausgeschlossen.
+- Paket `notification`: `WebPushClient` (Verschlüsselung/VAPID der Bibliothek, Senden mit `java.net.http` und Zeitlimits), `NotificationService.send`, `PushTaskRunner`/`PushDispatcher` (Push nach dem Commit auf eigenem Thread), `BookingNotifier` (Marker per `UPDATE … WHERE marker IS NULL … RETURNING`), `BookingNotificationListener` (Freigabe, Ende, Admin-Storno), `ReminderService`/`ReminderJob` (ShedLock), `NotificationTexts`, Controller für `/api/v1/push/*` und `/api/v1/notifications`.
+- Migration V4: Marker-Spalten an `booking`, Tabelle `notification`.
+- Tests: `WebPushClientTest` (5), `NotificationIntegrationTest` (18); `TestcontainersConfiguration` lässt Push im Testthread laufen.
+- Doku: CLAUDE.md (Datenmodell, Entscheidung), TASKS.md (INT-33, Notizen bei INT-24, INT-34, INT-48, INT-93), README („Web Push“), `.env.example`, `application.yml`.
+
+**Entscheidungen:**
+- Josef: In-App-Liste mit Gelesen-Status (`read_at`, `unreadCount`, `POST /notifications/read`). In CLAUDE.md eingetragen: ja.
+- Josef: Storniert ein Admin eine fremde Buchung, wird die Person benachrichtigt. In CLAUDE.md eingetragen: ja.
+- Josef: „Buchung beendet“ beim vorzeitigen Auschecken nur bei KEYBOX. In CLAUDE.md eingetragen: ja.
+- KI, im Review bestätigen: eigener HTTP-Client statt `PushService.send` (wartet ohne Zeitlimit); zusätzlicher Endpunkt `GET /api/v1/push/public-key`; Einträge 30 Tage aufbewahren, Liste höchstens 50; Erinnerungen im Takt des Freigabe-Jobs; weitere Annahmen in TASKS.md.
+
+**Probleme / Erkenntnisse:**
+- Die Bibliothek deklariert BouncyCastle nicht als Abhängigkeit; ohne `bcprov` startet nichts.
+- `aud` im VAPID-Token enthält keinen Port; für echte Push-Dienste egal, im Test gegen localhost angepasst.
+- Der Race-Test `BookingIntegrationTest.parallelBookingsOfSameRoomLeaveExactlyOneWinner` ist instabil, auch auf `main` (einzeln 2 von 4 rot): PostgreSQL meldet bei gleichzeitigen Buchungen desselben Raums `deadlock detected` (40P01) am Exclusion Constraint statt `23P01`. Nicht in INT-33 geändert, Notiz bei INT-24.
+- Python ist auf diesem Rechner nicht installiert (für Skripte `sed`/Node nutzen).
+
+**KI-Einsatz:**
+- Wofür: Lesen von Code und Notizen, Entwurf, Implementierung, Tests mit Gegenproben, Fehlersuche am Race-Test (Vergleich mit `main` in einem temporären Worktree), Doku.
+- Selbst geprüft/angepasst: die drei Entscheidungen oben hat Josef getroffen; Code vor dem Commit gegenlesen.
+
+**Getestet:** `WebPushClientTest` entschlüsselt die Nachricht selbst nach RFC 8291 und prüft die VAPID-Signatur. Gegenproben (Marker-Prüfung, KEYBOX-Bedingung, Löschen bei 404/410 entfernt) machen je mindestens einen Test rot, danach zurückgesetzt. `./mvnw verify` zweimal: 192 Tests, im ersten Lauf 1 rot (instabiler Race-Test, siehe oben), im zweiten alle grün. Nicht getestet: echter Push an Browser und Push-Dienste (Frontend INT-34 fehlt), Docker-Stack und Swagger-UI, Jobs mit echter Zeitsteuerung und mehreren Instanzen, Push-Thread im Betrieb.
+
+**Nächste Schritte:**
+- Josef: Code gegenlesen, committen (`Fixes INT-33: …`), PR, Merge.
+- INT-34: Frontend (Push-Abfrage, Service Worker, Glocke); Ersatz-Backends nachziehen.
+- Team: Deadlock beim gleichzeitigen Buchen (INT-24) lösen.

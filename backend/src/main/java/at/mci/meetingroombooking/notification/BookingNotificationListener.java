@@ -1,0 +1,58 @@
+package at.mci.meetingroombooking.notification;
+
+import at.mci.meetingroombooking.booking.BookingCancelled;
+import at.mci.meetingroombooking.booking.BookingCompleted;
+import at.mci.meetingroombooking.booking.BookingReleased;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
+
+/**
+ * Hinweise auf Buchungsereignisse, erst nach dem Commit. Die Ereignisse kommen vom Freigabe-Job
+ * ({@code BookingReleaseService}: Freigabe, reguläres Ende) bzw. aus Anfragen (Auschecken, Storno, Freigabe beim
+ * Buchen desselben Zeitraums). Ein Fehler wird nur geloggt; die Buchung ist schon gespeichert.
+ */
+@Component
+class BookingNotificationListener {
+
+    private static final Logger log = LoggerFactory.getLogger(BookingNotificationListener.class);
+
+    private final BookingNotifier notifier;
+
+    BookingNotificationListener(BookingNotifier notifier) {
+        this.notifier = notifier;
+    }
+
+    /** No-Show: Frist ohne Check-in abgelaufen. */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    void on(BookingReleased event) {
+        notify(event.bookingId(), NotificationKind.RELEASED, false);
+    }
+
+    /**
+     * Reguläres Ende: Hinweis für jede Zugangsart (KEYBOX: „Schlüssel zurücklegen“). Vorzeitiges Auschecken hat die
+     * Person selbst ausgelöst; dann nur bei KEYBOX, als Erinnerung an den Schlüssel.
+     */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    void on(BookingCompleted event) {
+        notify(event.bookingId(), NotificationKind.ENDED, event.checkedOut());
+    }
+
+    /** Nur wenn ein Admin storniert hat, nicht bei der eigenen Stornierung. */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    void on(BookingCancelled event) {
+        if (event.userId() != null && !event.userId().equals(event.cancelledBy())) {
+            notify(event.bookingId(), NotificationKind.CANCELLED, false);
+        }
+    }
+
+    private void notify(Long bookingId, NotificationKind kind, boolean keyboxOnly) {
+        try {
+            notifier.notify(bookingId, kind, keyboxOnly);
+        } catch (RuntimeException e) {
+            log.error("Benachrichtigung {} zu Buchung {} nicht angelegt", kind, bookingId, e);
+        }
+    }
+}

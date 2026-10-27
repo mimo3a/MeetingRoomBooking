@@ -66,7 +66,8 @@ devices:
     connect-timeout: ${DEVICES_KNX_CONNECT_TIMEOUT:2s}
     read-timeout: ${DEVICES_KNX_READ_TIMEOUT:15s}
 
-# Werte für spätere Stories (JWT: INT-12, AES: INT-35, VAPID: INT-33, Mail-Absender: INT-33)
+# JWT: INT-12, AES: INT-35, Mail-Absender: später. VAPID (Web Push, INT-33): ohne Schlüssel kein Push, nur In-App;
+# die Erinnerungen (booking.reminder-*) verschickt ein eigener Job im Takt von booking.release-job-interval-seconds.
 app:
   jwt:
     secret: ${JWT_SECRET:}
