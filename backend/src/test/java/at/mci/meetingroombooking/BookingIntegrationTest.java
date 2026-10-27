@@ -47,6 +47,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -450,8 +451,12 @@ class BookingIntegrationTest {
                 .isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 
-    /** Mehrere Personen buchen gleichzeitig denselben Raum: genau eine Buchung gewinnt, der Rest bekommt 409. */
-    @Test
+    /**
+     * Mehrere Personen buchen gleichzeitig denselben Raum: genau eine Buchung gewinnt, der Rest bekommt 409. Ohne
+     * {@code RoomBookingLock} endet das oft in einem Deadlock (40P01) statt 409, aber nicht in jedem Lauf; deshalb
+     * mehrfach.
+     */
+    @RepeatedTest(5)
     void parallelBookingsOfSameRoomLeaveExactlyOneWinner() throws Exception {
         List<User> racers = new ArrayList<>();
         for (int i = 0; i < 6; i++) {
