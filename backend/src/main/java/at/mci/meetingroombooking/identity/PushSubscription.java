@@ -46,6 +46,16 @@ public class PushSubscription {
         this.auth = auth;
     }
 
+    /**
+     * Dasselbe Gerät meldet sich erneut, ggf. mit anderem Konto (Abmelden, anderes Konto anmelden) oder neuen
+     * Schlüsseln. Der Endpoint ist eindeutig; die Subscription gehört danach der zuletzt angemeldeten Person.
+     */
+    public void renew(User user, String p256dh, String auth) {
+        this.user = user;
+        this.p256dh = p256dh;
+        this.auth = auth;
+    }
+
     public Long getId() {
         return id;
     }

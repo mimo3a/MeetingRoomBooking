@@ -1,6 +1,7 @@
 package at.mci.meetingroombooking;
 
 import at.mci.meetingroombooking.devices.DeviceTaskRunner;
+import at.mci.meetingroombooking.notification.PushTaskRunner;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
@@ -29,6 +30,18 @@ public class TestcontainersConfiguration {
     @Primary
     DeviceTaskRunner inlineDeviceTaskRunner() {
         return new DeviceTaskRunner() {
+            @Override
+            public void submit(Runnable task) {
+                task.run();
+            }
+        };
+    }
+
+    /** Wie bei den Geräten: Push läuft in Tests sofort im aufrufenden Thread (Mock-Aufrufe direkt prüfbar). */
+    @Bean
+    @Primary
+    PushTaskRunner inlinePushTaskRunner() {
+        return new PushTaskRunner() {
             @Override
             public void submit(Runnable task) {
                 task.run();

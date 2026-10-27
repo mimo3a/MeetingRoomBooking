@@ -176,7 +176,11 @@ Raum, WCAG-konform.
 - **Booking:** room_id, user_id, start_ts, end_ts, status
   (`RESERVED`, `CHECKED_IN`, `COMPLETED`, `CANCELLED`, `RELEASED`), door_pin (verschlüsselt,
   nur DIGITAL), checkin_deadline, checked_in_at, checkin_source
-  (`APP`, `DOOR_SYSTEM`), created_at
+  (`APP`, `DOOR_SYSTEM`), created_at; Marker der Benachrichtigungen (INT-33): reminder_start_sent_at,
+  reminder_deadline_sent_at, released_notice_sent_at, ended_notice_sent_at, cancelled_notice_sent_at
+- **Notification:** user_id, booking_id, kind (`REMINDER_START`, `REMINDER_DEADLINE`, `RELEASED`, `ENDED`,
+  `CANCELLED`), title, body, url, created_at, read_at (In-App-Liste, derselbe Inhalt wie der Push; nach 30 Tagen
+  gelöscht, INT-33)
 - **RoomStateEvent:** room_id, state, cause, at (Quelle für Statistik; nur Wechsel des berechneten
   Status, `cause` aus `RoomStateCause`, `at` = fachlicher Zeitpunkt; ohne Event gilt ein Raum als frei, INT-30)
 - **DeviceEvent:** room_id, device, action, actor (`SYSTEM`/`USER`), at (Ereignislog: jeder bestätigt
@@ -412,6 +416,18 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   Stelle (`roomstate/RoomStateSql`). (4) `RoomResponse` liefert `currentBooking` (laufende Buchung hinter
   „reserviert“/„belegt“). Verworfen: reiner Schnappschuss alle 30 s (bis 30 s ungenau, kurze Zustände gehen
   verloren).
+- **Benachrichtigungen (INT-33, 27.10.2026, Josef).** Push und In-App haben denselben Inhalt; jede Nachricht zu
+  einer Buchung geht höchstens einmal raus (Marker-Spalte an `booking`, gesetzt mit `UPDATE … WHERE marker IS NULL`
+  in derselben Transaktion wie der In-App-Eintrag). Erinnerungen vor Beginn und vor Ablauf des Check-ins schickt ein
+  eigener Job (ShedLock, Takt `release-job-interval-seconds`), nur solange sie noch Sinn ergeben; Hinweise bei
+  Freigabe, Ende und Storno kommen aus den Ereignissen nach dem Commit. (1) Die In-App-Liste hat einen
+  Gelesen-Status (`read_at`, `unreadCount`, `POST /api/v1/notifications/read`) für die Glocke (INT-34). (2) Storniert
+  ein Admin eine fremde Buchung, wird die Person benachrichtigt; die eigene Stornierung nicht. (3) Der Hinweis
+  „Buchung beendet“ kommt beim regulären Ende für jede Zugangsart, beim vorzeitigen Auschecken nur bei KEYBOX
+  („Schlüssel zurücklegen“). Push wird nicht wiederholt; ungültige Subscriptions (404/410) werden gelöscht. Ohne
+  VAPID-Schlüssel gibt es nur In-App. Gesendet wird mit eigenem HTTP-Client und Zeitlimits; von
+  `nl.martijndwars:web-push` werden nur Verschlüsselung und VAPID-Signatur genutzt (deren `send` wartet ohne
+  Zeitlimit).
 
 ## Offene Fragen
 

@@ -260,6 +260,27 @@ Räume bleiben Simulation.
   Ist der Pi nicht erreichbar, klappen Buchen und Einchecken trotzdem; der Befehl wird alle 30 s wiederholt.
 - Mit dem echten Pi noch nicht getestet (INT-92).
 
+### Web Push (Erinnerungen und Hinweise)
+
+Ohne Einstellung stehen Erinnerungen und Hinweise nur in der App (`GET /api/v1/notifications`). Für Web Push
+einmalig ein VAPID-Schlüsselpaar erzeugen und in `.env` eintragen, danach `docker compose up -d --build backend`:
+
+```bash
+npx web-push generate-vapid-keys
+```
+
+```bash
+VAPID_PUBLIC_KEY=<Public Key>
+VAPID_PRIVATE_KEY=<Private Key>
+VAPID_SUBJECT=mailto:<Kontaktadresse>
+```
+
+- Das Paar danach nicht mehr wechseln: Geräte, die mit dem alten Schlüssel abonniert haben, bekommen sonst nichts.
+- Verschickt werden: Erinnerung 5 Minuten vor Beginn, Erinnerung 2 Minuten vor Ablauf des Check-ins (nur ohne
+  Check-in), Hinweis bei Freigabe (No-Show), Hinweis bei Ende (Schlüsselbox: „Schlüssel zurücklegen“), Hinweis,
+  wenn die Verwaltung eine Buchung storniert. Jede Nachricht pro Buchung höchstens einmal.
+- iOS stellt Push nur zu, wenn die App zum Home-Bildschirm hinzugefügt ist (installierte PWA).
+
 ## Architekturentscheidungen (ADRs)
 
 Warum das System so gebaut ist, steht in [docs/adr/](docs/adr/README.md): ein Architecture Decision
