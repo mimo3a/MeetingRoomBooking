@@ -135,7 +135,12 @@ Raum, WCAG-konform.
 | `booking.series-max-weeks` | 16 | maximale Länge einer Serienbuchung ab dem ersten Termin (INT-93) |
 | `booking.min-lead-minutes-remote` | 60 | Mindestvorlauf, wenn Gerät nicht im MCI-Netz (simuliert) |
 | `booking.release-job-interval-seconds` | 30 | Intervall des Freigabe-Jobs |
-| `devices.simulation.enabled` | true | Geräte-Adapter läuft als Simulation |
+| `devices.ventilation-follow-up-minutes` | 10 | Nachlauf der Lüftung nach dem Ende der Nutzung (Auschecken, Storno, Ablauf) (INT-37) |
+| `devices.knx.enabled` | false | Licht von `devices.knx.room-id` über den Raspberry Pi (KNX-Demo, INT-89); alles andere bleibt Simulation |
+| `devices.knx.base-url` | `http://10.0.0.12:8080` | Adresse des Pi (Demo-Netz per LAN-Kabel, TASKS.md INT-89) |
+| `devices.knx.room-id` | – | ID des KNX-Demoraums; mit `enabled` Pflicht, muss ein DIGITAL-Raum sein (sonst bricht der Start ab) |
+| `devices.knx.connect-timeout` | 2s | Verbindungsaufbau zum Pi |
+| `devices.knx.read-timeout` | 15s | Antwort des Pi (`POST /api/send` blockiert bis zu 10 s) |
 
 ## Rollenmodell
 
@@ -172,8 +177,12 @@ Raum, WCAG-konform.
   (`RESERVED`, `CHECKED_IN`, `COMPLETED`, `CANCELLED`, `RELEASED`), door_pin (verschlüsselt,
   nur DIGITAL), checkin_deadline, checked_in_at, checkin_source
   (`APP`, `DOOR_SYSTEM`), created_at
-- **RoomStateEvent:** room_id, state, cause, at (Quelle für Statistik)
-- **DeviceEvent:** room_id, device, action, actor (`SYSTEM`/`USER`), at (Simulations-Log)
+- **RoomStateEvent:** room_id, state, cause, at (Quelle für Statistik; nur Wechsel des berechneten
+  Status, `cause` aus `RoomStateCause`, `at` = fachlicher Zeitpunkt; ohne Event gilt ein Raum als frei, INT-30)
+- **DeviceEvent:** room_id, device, action, actor (`SYSTEM`/`USER`), at (Ereignislog: jeder bestätigt
+  gesendete Befehl, dazu abweichende Rückmeldungen `REPORTED_ON/OFF`)
+- **RoomDeviceState:** room_id + device (Schlüssel), desired, desired_by (`SYSTEM`/`USER`), confirmed,
+  reported, reported_at, off_at (Lüftungsnachlauf), updated_at; nur für DIGITAL-Räume (INT-37, ADR-017)
 - **PushSubscription:** user_id, endpoint, keys, created_at
 - Grundrisse sind optional hinterlegbar, nicht Kernbestandteil.
 
@@ -372,6 +381,37 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   seinen PR selbst, sobald Build und Tests lokal grün sind. Grund: Die Reviews blockierten seit 14.10.
   alle Merges, die Branches stapelten sich (rund 40.000 Zeilen ungemergt). Review bleibt erwünscht,
   ist aber freiwillig.
+- **KNX-Demo: Das Backend spricht den Raspberry Pi an, nicht das Frontend (INT-89, 26.10.2026,
+  Josef).** Der KNX-Adapter im Backend implementiert `RoomDeviceController` im Package `devices`
+  (INT-37) und ruft die HTTP-Schnittstelle des Pi serverseitig auf (`POST /api/send` schreibt auf
+  1/1/1, `GET /api/state` bzw. `GET /events` liefert die Rückmeldung von 1/1/2). Das Frontend
+  spricht nur mit `/api/v1` und kennt den Pi nicht. Die Basis-URL des Pi ist Konfiguration des
+  Backends (Demo: Laptop `10.0.0.11`, Pi `10.0.0.12`, direkt per LAN-Kabel, `http://10.0.0.12:8080`).
+  Grund: Der Pi-Server sendet keine CORS-Header, und die Buchungslogik bleibt unberührt (Architektur
+  oben). Verworfen: Proxy im Frontend, CORS am Pi. Das Pi-Projekt (`KnxWebMeetingRoomBooking`, außerhalb
+  des Repos) braucht dafür keine Änderung. Details und Requests in `TASKS.md` unter INT-89.
+- **Geräte: Soll-/Ist-Zustand, asynchron, nur bei Änderung senden (INT-37, 26.10.2026, Oleksandr).**
+  Tabelle `room_device_state` (V3) mit Soll-Zustand (`desired`), zuletzt bestätigt gesendetem Wert
+  (`confirmed`) und gemeldetem Zustand (`reported`) pro Raum und Gerät. Geräte reagieren erst nach dem
+  Commit (`@TransactionalEventListener(AFTER_COMMIT)`) und auf einem eigenen Thread, damit ein langsamer
+  Adapter (KNX bis zu Sekunden) weder Anfrage noch DB-Verbindung aufhält. Ein Abgleich-Job (30 s, ShedLock)
+  erfasst Buchungen, die ohne Ereignis enden, und den Lüftungsnachlauf. Gesendet wird nur, was noch nicht
+  bestätigt ist; wiederholt wird nur nach Fehler oder Timeout des Adapters, nicht wenn das Gerät einen
+  anderen Zustand meldet (der wird angezeigt und geloggt, nicht erzwungen). Zusammengesetzter Adapter:
+  einzelne Geräte einzelner Räume gehen an einen echten Adapter (KNX: nur das Licht des Demoraums, INT-89),
+  alles andere an die Simulation; deshalb kein globaler Schalter `devices.simulation.enabled` mehr.
+  Begründung und Alternativen in ADR-017.
+- **Freigabe-Job, Status-Events und „Belegt bis …“ (INT-30, 26.10.2026, Josef).** (1) Der Job setzt
+  RESERVED mit `checkin_deadline <= now` auf RELEASED (Ereignis `BookingReleased`) und CHECKED_IN mit
+  `end_ts <= now` auf COMPLETED (`BookingCompleted`); die Grenze ist wie beim Check-in exklusiv (INT-31).
+  Jede Buchung in eigener Transaktion mit Zeilensperre, idempotent. (2) `POST /bookings` gibt abgelaufene
+  Reservierungen im gewünschten Raum und Zeitraum sofort frei, statt bis zum nächsten Joblauf 409 zu
+  antworten. (3) `room_state_event` entsteht nur bei einer Änderung des berechneten Status: nach dem Commit
+  von Check-in, Auschecken, Ende, Freigabe und Storno mit deren Zeitpunkt; der Job trägt den Beginn einer
+  Reservierung nach (at = Buchungsbeginn) und fehlende Wechsel. Die Statusregel steht als SQL an einer
+  Stelle (`roomstate/RoomStateSql`). (4) `RoomResponse` liefert `currentBooking` (laufende Buchung hinter
+  „reserviert“/„belegt“). Verworfen: reiner Schnappschuss alle 30 s (bis 30 s ungenau, kurze Zustände gehen
+  verloren).
 
 ## Offene Fragen
 

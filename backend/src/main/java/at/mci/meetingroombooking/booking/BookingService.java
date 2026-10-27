@@ -44,16 +44,19 @@ public class BookingService {
     private final RoomRepository rooms;
     private final OpeningHoursRepository openingHours;
     private final UserRepository users;
+    private final BookingReleaseService releases;
     private final BookingProperties properties;
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
     public BookingService(BookingRepository bookings, RoomRepository rooms, OpeningHoursRepository openingHours,
-            UserRepository users, BookingProperties properties, ApplicationEventPublisher events, Clock clock) {
+            UserRepository users, BookingReleaseService releases, BookingProperties properties,
+            ApplicationEventPublisher events, Clock clock) {
         this.bookings = bookings;
         this.rooms = rooms;
         this.openingHours = openingHours;
         this.users = users;
+        this.releases = releases;
         this.properties = properties;
         this.events = events;
         this.clock = clock;
@@ -84,6 +87,10 @@ public class BookingService {
             throw new BookingConflictException(Code.LIMIT_REACHED, "In diesem Zeitraum sind höchstens "
                     + properties.maxParallelPerUser() + " Buchungen gleichzeitig möglich.");
         }
+
+        // Abgelaufene Reservierungen gelten schon als frei, sperren den Zeitraum über den Constraint aber bis zur
+        // Freigabe; nicht auf den Freigabe-Job warten (sonst bis zu einem Intervall lang 409 trotz „frei“)
+        releases.releaseExpiredOverlapping(room.getId(), start, end, now);
 
         Instant deadline = start.plus(Duration.ofMinutes(properties.checkinWindowMinutes()));
         Booking booking;
@@ -143,7 +150,7 @@ public class BookingService {
         booking.setEnd(now);
         booking.setStatus(BookingStatus.COMPLETED);
         events.publishEvent(new BookingCompleted(booking.getId(), booking.getRoom().getId(), userId,
-                booking.getStart(), now));
+                booking.getStart(), now, true));
         return BookingResponse.of(booking);
     }
 

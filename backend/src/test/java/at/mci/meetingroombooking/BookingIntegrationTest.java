@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import at.mci.meetingroombooking.booking.Booking;
 import at.mci.meetingroombooking.booking.BookingConflictException;
 import at.mci.meetingroombooking.booking.BookingCreated;
+import at.mci.meetingroombooking.booking.BookingReleased;
 import at.mci.meetingroombooking.booking.BookingRepository;
 import at.mci.meetingroombooking.booking.BookingService;
 import at.mci.meetingroombooking.booking.BookingStatus;
@@ -23,6 +24,7 @@ import at.mci.meetingroombooking.identity.LoginResponse;
 import at.mci.meetingroombooking.identity.Role;
 import at.mci.meetingroombooking.identity.User;
 import at.mci.meetingroombooking.identity.UserRepository;
+import at.mci.meetingroombooking.roomstate.RoomStateEventRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Clock;
 import java.time.DayOfWeek;
@@ -90,10 +92,16 @@ class BookingIntegrationTest {
     static class EventRecorder {
 
         final List<BookingCreated> events = new CopyOnWriteArrayList<>();
+        final List<BookingReleased> released = new CopyOnWriteArrayList<>();
 
         @EventListener
         public void on(BookingCreated event) {
             events.add(event);
+        }
+
+        @EventListener
+        public void on(BookingReleased event) {
+            released.add(event);
         }
     }
 
@@ -107,6 +115,7 @@ class BookingIntegrationTest {
     @Autowired BookingService bookingService;
     @Autowired PasswordEncoder passwordEncoder;
     @Autowired EventRecorder recorder;
+    @Autowired RoomStateEventRepository roomStateEvents;
 
     private String hash;
     private Building building;
@@ -120,6 +129,7 @@ class BookingIntegrationTest {
     @BeforeEach
     void setUp() {
         recorder.events.clear();
+        recorder.released.clear();
         hash = passwordEncoder.encode(PASSWORD);
         uwe = users.save(new User("Uwe User", "uwe@test.local", hash, Role.USER));
         lena = users.save(new User("Lena Lehrende", "lena@test.local", hash, Role.USER));
@@ -141,6 +151,8 @@ class BookingIntegrationTest {
 
     @AfterEach
     void tearDown() {
+        // Freigaben schreiben Status-Events (INT-30); sie verweisen auf den Raum
+        roomStateEvents.deleteAll();
         bookings.deleteAll();
         openingHours.deleteAll();
         rooms.deleteAll();
@@ -392,6 +404,39 @@ class BookingIntegrationTest {
                 .isEqualTo(HttpStatus.CREATED);
         assertThat(bookings.count()).isEqualTo(2);
         assertThat(recorder.events).hasSize(1);
+    }
+
+    /**
+     * INT-30: Eine Reservierung mit abgelaufener Frist sperrt den Zeitraum über den Constraint, bis sie freigegeben
+     * ist. Das Buchen gibt sie sofort frei, statt bis zum nächsten Lauf des Freigabe-Jobs 409 zu antworten.
+     */
+    @Test
+    void bookingReleasesExpiredReservationInTheSameSlot() {
+        Booking noShow = stored(room, lena, at(MONDAY, 7, 45), Duration.ofHours(2), BookingStatus.RESERVED);
+        Booking otherRoom = stored(staffRoom, lena, at(MONDAY, 7, 45), Duration.ofHours(2), BookingStatus.RESERVED);
+
+        ResponseEntity<JsonNode> response = post(tokenFor("uwe@test.local"), room, at(MONDAY, 8, 15),
+                at(MONDAY, 9, 0), building.getId());
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(bookings.findById(noShow.getId()).orElseThrow().getStatus()).isEqualTo(BookingStatus.RELEASED);
+        assertThat(recorder.released).containsExactly(new BookingReleased(noShow.getId(), room.getId(), lena.getId(),
+                at(MONDAY, 7, 45), at(MONDAY, 9, 45), at(MONDAY, 7, 50)));
+        // nur der gebuchte Raum; alles andere bleibt dem Freigabe-Job
+        assertThat(bookings.findById(otherRoom.getId()).orElseThrow().getStatus()).isEqualTo(BookingStatus.RESERVED);
+    }
+
+    /** Eine Reservierung, deren Frist noch läuft, wird nicht freigegeben: weiter 409. */
+    @Test
+    void bookingDoesNotReleaseReservationWithRunningDeadline() {
+        Booking running = stored(room, lena, at(MONDAY, 7, 58), Duration.ofHours(2), BookingStatus.RESERVED);
+
+        ResponseEntity<JsonNode> response = post(tokenFor("uwe@test.local"), room, at(MONDAY, 8, 15),
+                at(MONDAY, 9, 0), building.getId());
+
+        assertConflict(response, "ROOM_TAKEN");
+        assertThat(bookings.findById(running.getId()).orElseThrow().getStatus()).isEqualTo(BookingStatus.RESERVED);
+        assertThat(recorder.released).isEmpty();
     }
 
     @Test

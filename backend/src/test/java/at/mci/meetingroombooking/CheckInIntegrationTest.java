@@ -8,6 +8,7 @@ import at.mci.meetingroombooking.booking.BookingStatus;
 import at.mci.meetingroombooking.booking.CheckInService;
 import at.mci.meetingroombooking.booking.CheckedIn;
 import at.mci.meetingroombooking.booking.CheckinSource;
+import at.mci.meetingroombooking.devices.DeviceEventRepository;
 import at.mci.meetingroombooking.facility.AccessType;
 import at.mci.meetingroombooking.facility.Building;
 import at.mci.meetingroombooking.facility.BuildingRepository;
@@ -19,6 +20,7 @@ import at.mci.meetingroombooking.identity.LoginResponse;
 import at.mci.meetingroombooking.identity.Role;
 import at.mci.meetingroombooking.identity.User;
 import at.mci.meetingroombooking.identity.UserRepository;
+import at.mci.meetingroombooking.roomstate.RoomStateEventRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Clock;
 import java.time.DayOfWeek;
@@ -95,6 +97,8 @@ class CheckInIntegrationTest {
     @Autowired PasswordEncoder passwordEncoder;
     @Autowired CheckInService checkInService;
     @Autowired EventRecorder recorder;
+    @Autowired DeviceEventRepository deviceEvents;
+    @Autowired RoomStateEventRepository roomStateEvents;
 
     private Room room;
     private Room otherRoom;
@@ -116,6 +120,10 @@ class CheckInIntegrationTest {
 
     @AfterEach
     void tearDown() {
+        // Check-ins in DIGITAL-Räumen schreiben das Geräte-Ereignislog (INT-37); es verweist auf den Raum
+        deviceEvents.deleteAll();
+        // Check-ins schreiben Status-Events (INT-30)
+        roomStateEvents.deleteAll();
         bookings.deleteAll();
         rooms.deleteAll();
         floors.deleteAll();

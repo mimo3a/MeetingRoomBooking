@@ -19,8 +19,8 @@
  *
  * Quelle der Wahrheit bleibt das Backend (`backend/src/main/java/at/mci/meetingroombooking`). Wer
  * dort eine Regel, ein DTO oder eine Meldung ändert, zieht sie hier nach (TASKS.md, INT-45). Was
- * es im Backend noch nicht gibt, gibt es hier auch nicht: Check-in (INT-31), Freigabe-Job (INT-30),
- * Alternativen bei 409 (INT-25), Tür-PIN (INT-35).
+ * es im Backend noch nicht gibt, gibt es hier auch nicht: Alternativen bei 409 (INT-25), Tür-PIN
+ * (INT-35). Vom Freigabe-Job (INT-30) gibt es nur die Freigabe beim Buchen, keinen Lauf im Takt.
  *
  * Nur für Tests gibt es außerhalb von `/api` (Vite leitet es nicht weiter, die App erreicht es
  * nie) eine Steuerung: `POST /__fake/reset` (frische Demo-Daten), `GET /__fake/clock` (Uhr des
@@ -373,8 +373,9 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
       (booking.status === 'RESERVED' && booking.checkinDeadline > at));
   /**
    * Fällt unter den Exclusion Constraint `ex_booking_no_overlap`: der gespeicherte Status, ohne
-   * Blick auf die Check-in-Frist. Eine abgelaufene Reservierung sperrt den Zeitraum also, bis der
-   * Freigabe-Job (INT-30) sie auf RELEASED setzt.
+   * Blick auf die Check-in-Frist. Eine abgelaufene Reservierung sperrt den Zeitraum also, bis sie
+   * freigegeben ist; `POST /bookings` gibt sie im gewünschten Zeitraum sofort frei (INT-30). Einen
+   * Freigabe-Job, der das von selbst tut, hat dieses Ersatz-Backend nicht.
    */
   const holdsRoom = (booking) => booking.status === 'RESERVED' || booking.status === 'CHECKED_IN';
   const chronological = (a, b) => a.start - b.start || a.id - b.id;
@@ -384,20 +385,24 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     room.openingHours.find((entry) => entry.weekday === weekday) ??
     buildingOf(room).openingHours.find((entry) => entry.weekday === weekday);
 
-  /** Status jetzt und nächste aktive Buchung nach jetzt (`RoomSearchRepository`). */
+  /**
+   * Status jetzt, die laufende Buchung dazu und die nächste aktive Buchung nach jetzt
+   * (`RoomSearchRepository`, Regel aus `RoomStateSql`).
+   */
   function occupancy(room, at) {
     const own = db.bookings.filter((booking) => booking.roomId === room.id);
     const running = (status) =>
-      own.some(
+      own.find(
         (b) =>
           b.status === status &&
           b.start <= at &&
           b.end > at &&
           (status !== 'RESERVED' || b.checkinDeadline > at),
       );
-    const state = running('CHECKED_IN') ? 'OCCUPIED' : running('RESERVED') ? 'RESERVED' : 'FREE';
+    const current = running('CHECKED_IN') ?? running('RESERVED');
+    const state = !current ? 'FREE' : current.status === 'CHECKED_IN' ? 'OCCUPIED' : 'RESERVED';
     const next = own.filter((b) => holdsRoom(b) && b.start > at).sort(chronological)[0];
-    return { state, next };
+    return { state, current, next };
   }
 
   const tagResponse = ({ id, name, predefined }) => ({ id, name, predefined });
@@ -436,8 +441,9 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
       openingHours: room.openingHours.map((entry) => ({ ...entry })),
     };
     if (at) {
-      const { state, next } = occupancy(room, at);
+      const { state, current, next } = occupancy(room, at);
       response.status = state;
+      if (current) response.currentBooking = { start: iso(current.start), end: iso(current.end) };
       if (next) response.nextBooking = { start: iso(next.start), end: iso(next.end) };
     }
     return response;
@@ -845,13 +851,16 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
         `In diesem Zeitraum sind höchstens ${RULES.maxParallelPerUser} Buchungen gleichzeitig möglich.`,
       );
     }
-    if (
-      db.bookings.some(
-        (b) => b.roomId === room.id && holdsRoom(b) && b.start < window.end && window.start < b.end,
-      )
-    ) {
+    // Abgelaufene Reservierungen im Zeitraum gibt das Backend beim Buchen frei (INT-30), statt
+    // bis zum Freigabe-Job 409 zu antworten; bei einem anderen Konflikt bleiben sie, wie sie sind
+    const sameRoom = db.bookings.filter(
+      (b) => b.roomId === room.id && holdsRoom(b) && b.start < window.end && window.start < b.end,
+    );
+    const expired = (b) => b.status === 'RESERVED' && b.checkinDeadline <= at;
+    if (sameRoom.some((b) => !expired(b))) {
       throw bookingConflict('ROOM_TAKEN', 'Der Raum ist in diesem Zeitraum bereits gebucht.');
     }
+    for (const b of sameRoom) b.status = 'RELEASED';
 
     const booking = {
       id: db.nextId.booking++,

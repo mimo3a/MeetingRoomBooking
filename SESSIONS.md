@@ -2201,3 +2201,134 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - INT-36 Türsystem-Simulator (Check-in mit `DOOR_SYSTEM`), INT-30 Freigabe-Job (Josef).
+## 2026-10-26 · Josef · INT-89 (Schnittstelle des KNX-Pi dokumentiert)
+
+**Dauer:** ca. 15 min · **Branch:** wj5336/int-89-backend-KNX-adapter-TASKS-md · **Commits/PR:** noch nicht committet
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Für den KNX-Adapter festhalten, wie Laptop und Pi in der Präsentation verbunden sind und welche HTTP-Requests nötig sind, um auf 1/1/1 zu schreiben und die Rückmeldung von 1/1/2 zu empfangen. Noch nichts implementieren.
+
+**Gemacht:**
+- Pi-Projekt `KnxWebTestSimple` gelesen (`app.py`, `config.py`, `backend/knx.py`, `backend/state.py`, `frontend/app.js`).
+- TASKS.md, INT-89: Netz (Laptop `10.0.0.11`, Pi `10.0.0.12`, direkt per LAN-Kabel), Basis-URL `http://10.0.0.12:8080`, `POST /api/send`, `GET /api/state`, `GET /events` (SSE), `GET /api/config` mit Bodies und Statuscodes, Ablauf in der Demo.
+
+**Entscheidungen:**
+- Josef: Das Backend spricht den Pi an (KNX-Adapter hinter `RoomDeviceController`, INT-37), nicht das Frontend. Verworfen: Proxy im Frontend, CORS am Pi. In TASKS.md unter INT-89 eingetragen; in CLAUDE.md eingetragen: ja („Getroffene Entscheidungen“).
+- Pi-Projekt: Für diese Lösung keine Änderungen nötig. Die Kopie `KnxWebMeetingRoomBooking` ist identisch mit `KnxWebTestSimple` (`diff -r`) und bleibt unverändert.
+
+**Probleme / Erkenntnisse:**
+- Der Pi-Server sendet keine CORS-Header und kennt kein `OPTIONS`; ein direkter Aufruf aus dem Browser-Frontend von MeetingRoomBooking wird deshalb blockiert.
+
+**KI-Einsatz:**
+- Wofür: Code des Pi-Projekts lesen, Schnittstelle in TASKS.md beschreiben.
+- Selbst geprüft/angepasst: IP-Adressen und Gruppenadressen von Josef vorgegeben.
+
+**Getestet:** Nichts ausgeführt. Requests aus dem Code abgeleitet, nicht gegen den Pi geprüft. Subnetzmaske /24 ist eine Annahme.
+
+**Nächste Schritte:**
+- Oleksandr (INT-89, nach INT-37): KNX-Adapter im Backend, Basis-URL des Pi als Konfiguration.
+- Josef: Requests am Pi mit `curl` gegen `10.0.0.12` prüfen, sobald der Aufbau steht.
+
+---
+
+## 2026-10-26 · Oleksandr · INT-37 (RoomDeviceController, Simulation, Lüftungsübersteuerung, ADR)
+
+**Dauer:** ca. 2 h · **Branch:** oleksandrdemianov/int-37-backend-roomdevicecontroller-interface-simulations-adapter · **Commits/PR:** siehe Branch
+**KI:** Claude Code
+
+**Ziel:** Geräte (Tür, Licht, Lüftung) der DIGITAL-Räume nach der Buchungslage steuern, als Grundlage für den KNX-Adapter (INT-89).
+
+**Gemacht:**
+- Port `RoomDeviceController` mit `readState`, `SimulatedDeviceAdapter`, zusammengesetzter `RoutingDeviceController` mit `DeviceRoute`.
+- Migration V3 `room_device_state` (Soll, bestätigt, gemeldet, Nachlauf); Listener nach dem Commit auf eigenem Thread; Abgleich-Job mit ShedLock.
+- Endpunkte für Gerätezustand, Lüftungsübersteuerung und Admin-Ereignislog; ADR-017; CLAUDE.md (Parameter, Datenmodell, Entscheidung).
+- `DevicesIntegrationTest` (9 Tests); `CheckInIntegrationTest` räumt das Geräte-Log auf.
+
+**Entscheidungen:**
+- Tabelle `room_device_state` und Parameter `devices.ventilation-follow-up-minutes` (10) statt `devices.simulation.enabled`; `devices.knx.*` kommt mit INT-89 (Oleksandr, 26.10.). In CLAUDE.md eingetragen: ja. Team wird von Oleksandr informiert.
+- Befehle nach dem Commit und asynchron, nur senden was nicht bestätigt ist, wiederholen nur nach Fehler/Timeout; abweichende Rückmeldung anzeigen und loggen, nicht erzwingen (Review des Entwurfs, von Oleksandr bestätigt). ADR-017, Status Vorgeschlagen.
+- Aufteilung: KNX-Klasse erst in INT-89.
+
+**Probleme / Erkenntnisse:**
+- Check-ins in DIGITAL-Räumen schreiben jetzt `device_event`; Tests, die danach Räume löschen, müssen das Log zuerst löschen (FK RESTRICT).
+- Ein Ereignis für das reguläre Ende einer Buchung gibt es nicht; der Abgleich-Job erkennt es bis zu 30 s später.
+- Docker Desktop lief zu Beginn nicht, ohne Docker scheitern alle Testcontainers-Tests.
+- Kein CRLF-Rauschen in `git status` gefunden (Index LF, Arbeitskopie CRLF über `core.autocrlf=true`); nur geänderte Dateien gezielt committet.
+
+**KI-Einsatz:**
+- Wofür: Entwurf, Implementierung, Tests, ADR und Doku.
+- Selbst geprüft/angepasst: Entwurfsentscheidungen (Tabelle, Parameter, Umgang mit Rückmeldung, Aufteilung INT-37/INT-89) von Oleksandr festgelegt; Code vor dem Merge gegenlesen.
+
+**Getestet:** `./mvnw verify` grün (135 Tests, davon 9 neu in `DevicesIntegrationTest`). Nicht getestet: laufender Docker-Stack, Swagger-UI, echter Thread-Betrieb (Tests laufen synchron).
+
+**Nächste Schritte:**
+- INT-89: KNX-Adapter als `DeviceRoute` für das Licht des Demoraums, Parameter `devices.knx.*`.
+- INT-38 (Frontend-Gerätepanel) kann auf `GET /api/v1/rooms/{id}/devices` aufbauen.
+
+---
+
+## 2026-10-26 · Josef · INT-30 (Statusberechnung, Status-Events, Freigabe-Job)
+
+**Dauer:** ca. 1,5 h · **Branch:** wj5336/int-30-backend-statusberechnung-status-events-und-freigabe-Job-(shedlock) · **Commits/PR:** noch nicht committet
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Raumstatus als Service, `room_state_event` bei jedem Statuswechsel, Freigabe-Job mit ShedLock (RESERVED → RELEASED, CHECKED_IN → COMPLETED), idempotent, Tests mit fester Uhr. Dazu die Notizen bei INT-30 in TASKS.md.
+
+**Gemacht:**
+- `roomstate`: `RoomStateSql` (Statusregel als SQL, auch von der Raumsuche genutzt), `RoomStateService` (`currentState`, `record`, `syncAll`), `RoomStateCause`, `RoomStateListener` (nach dem Commit auf `CheckedIn`, `BookingCompleted`, `BookingReleased`, `BookingCancelled`), Abfragen in `RoomStateEventRepository`.
+- `booking`: `BookingReleaseService` (Freigabe, Abschluss, Abgleich; Freigabe beim Buchen), `BookingReleaseJob` (`@Scheduled` + `@SchedulerLock`, Profil `!test`), Ereignis `BookingReleased`, Feld `checkedOut` in `BookingCompleted`, drei Abfragen in `BookingRepository`; `BookingService.create` gibt abgelaufene Reservierungen im Zeitraum frei.
+- „Belegt bis …“: `RoomResponse.currentBooking` (`facility/CurrentBooking`), Frontend `listStatus` nutzt es ohne Timeline; Ersatz-Backends (`server.cjs`, `fakeApi.ts`, `e2e/manual/support.ts`) nachgezogen.
+- Tests: `RoomStateIntegrationTest` (neu, 9), `BookingIntegrationTest` +2, `RoomSearchIntegrationTest` +1, `roomStatus.test.ts` +2; Aufräumen von `room_state_event` in drei Testklassen.
+- Doku: TASKS.md (INT-30 und Notizen bei INT-24, INT-33, INT-37, INT-39, INT-45, INT-93), CLAUDE.md (Entscheidung, Datenmodell), README (Ersatz-Backend).
+
+**Entscheidungen:**
+- Josef: Abgelaufene Reservierungen gibt auch `POST /bookings` sofort frei (statt bis zu 30 s 409). In CLAUDE.md eingetragen: ja.
+- Josef: „Belegt bis …“ (Notiz Maksym 14.10.) in dieser Story mit erledigen, als neues Feld `currentBooking` in `RoomResponse`. In CLAUDE.md eingetragen: ja.
+- Josef: Status-Events aus Buchungsereignissen mit fachlichem Zeitpunkt plus Abgleich im Job (statt Schnappschuss alle 30 s). In CLAUDE.md eingetragen: ja.
+- KI, mit Josef besprochen: Grenze `<=` statt `<` aus Linear, weil die Frist seit INT-31 exklusiv ist; sonst gäbe es eine Sekunde, in der Check-in 410 sagt, der Job aber noch nicht freigibt. Linear-Kriterium entsprechend anpassen (nicht gemacht).
+
+**Probleme / Erkenntnisse:**
+- Mit IDENTITY-Schlüsseln schreibt Hibernate ein `INSERT` sofort, die Statusänderung einer Buchung aber erst beim Flush. Deshalb `bookings.flush()` nach der Freigabe beim Buchen, sonst scheitert die neue Buchung am Constraint.
+- Neue Status-Events verweisen per FK RESTRICT auf den Raum; Tests mit `rooms.deleteAll()` müssen sie vorher löschen.
+- Im Hauptordner fehlten `frontend/node_modules`; mit `npm ci` installiert. Prettier meldet auf diesem Rechner alle Dateien wegen CRLF (`core.autocrlf=true`); mit `--end-of-line auto` geprüft.
+
+**KI-Einsatz:**
+- Wofür: Lesen von Code und Notizen, Entwurf, Implementierung Backend und Frontend, Tests, Gegenproben, Doku.
+- Selbst geprüft/angepasst: Die drei Entscheidungen oben hat Josef getroffen; Code vor dem Commit gegenlesen.
+
+**Getestet:** `./mvnw verify` zweimal grün (147 Tests). Gegenproben: ohne Freigabe beim Buchen 1 Test rot, ohne Vergleich mit dem letzten Event 2 Tests rot, danach zurückgesetzt. Frontend: `npx tsc -b`, `npm run lint`, `npm test` (1.610 grün), Prettier auf den geänderten Dateien. Ersatz-Backend per HTTP-Skript gegen `createFakeApi` (eingecheckt → `currentBooking`, Freigabe beim Buchen, 409 bei offener Frist). Danach von Josef manuell im Docker-Stack per Swagger-UI und Frontend geprüft, laut Josef erfolgreich (Anleitung aus der Sitzung): Status reserviert/belegt mit `currentBooking`, „bis …“ in der Raumliste, Check-in, No-Show-Freigabe durch den Job, Auschecken, `room_state_event` per `psql`. Der optionale Test „Freigabe beim Buchen“ ist nicht ausdrücklich bestätigt. Nicht getestet: mehrere Instanzen (ShedLock), Playwright-E2E (Browser nicht installiert).
+
+**Nächste Schritte:**
+- Josef: committen (`Fixes INT-30: …`), PR anlegen, mergen; Linear-Kriterium zur Grenze (`<=`) anpassen.
+- INT-33: Benachrichtigung bei `BookingReleased`. INT-93: Auto-Storno in `BookingReleaseService.run`. INT-39: Statistik auf `room_state_event`.
+## 2026-10-26 · Oleksandr · INT-89 (KNX-Adapter, HTTP an Raspberry Pi) und Nachbesserungen INT-37
+
+**Dauer:** ca. 2 h · **Branch:** oleksandrdemianov/int-89-backend-knx-adapter-http-an-raspberry-pi · **Commits/PR:** siehe Branch
+**KI:** Claude Code
+
+**Ziel:** Licht des KNX-Demoraums über den Raspberry Pi schalten; vorher zwei Punkte aus dem Review von INT-37 beheben.
+
+**Gemacht:**
+- Review INT-37: Abgleich höchstens einmal in der Warteschlange des Geräte-Threads; abweichende Rückmeldung bleibt im Abgleich und wird neu gelesen.
+- `KnxLightAdapter` (nur LIGHT im Demoraum), `KnxStartupCheck`, Parameter `devices.knx.*` in `application.yml`, `.env.example`, `docker-compose.yml`, CLAUDE.md, Smoke-Test.
+- README-Abschnitt zur KNX-Demo (Demoraum I-0.12 Besprechung), ADR-017 Nachtrag, TASKS.md (INT-37 fertig, INT-89).
+- Tests mit nachgebautem Pi (JDK-HTTP-Server): `KnxLightAdapterTest`, `KnxStartupCheckTest`, `DeviceServiceTest`, `KnxDevicesIntegrationTest`.
+
+**Entscheidungen:**
+- HTTP-Client `java.net.http.HttpClient` (HTTP/1.1) statt `HttpURLConnection`, damit kein POST still wiederholt wird. In CLAUDE.md eingetragen: nein (TASKS.md, ADR-017).
+- Kurz nach einem Befehl liest der Adapter eine abweichende Rückmeldung bis zu zweimal nach (500 ms), statt eine feste Pause zu machen.
+- Demoraum `I-0.12 Besprechung` (DIGITAL, MCI I) aus den vorhandenen Demo-Daten, Seed unverändert.
+
+**Probleme / Erkenntnisse:**
+- Ein Test scheiterte nur im Verbund: Der Test-Pi beantwortete einen abgebrochenen Request noch im nächsten Test. `FakePi.reset()` verwirft solche späten Antworten jetzt.
+- `ApplicationReadyEvent` für die Startprüfung, weil sie nach den Demo-Daten laufen muss.
+
+**KI-Einsatz:**
+- Wofür: Implementierung, Tests, Fehlersuche, Doku.
+- Selbst geprüft/angepasst: Vorgaben (Review-Punkte, Parameter, Verhalten bei Fehlern) von Oleksandr; Code vor dem Merge gegenlesen.
+
+**Getestet:** `./mvnw verify` grün (157 Tests, davon 22 neu; auch mit `-Duser.timezone=UTC`), darunter eine Antwort mit HTTP/1.0 ohne Content-Length wie beim Pi. **Nicht getestet:** echter Pi mit knxd, Aktor und Lampe, Netz 10.0.0.11/10.0.0.12, Docker-Container zum Pi (INT-92 mit Josef).
+
+**Nächste Schritte:**
+- INT-92 mit Josef: Aufbau, Test am echten Pi, Freigabe 230 V (Andrea).
+- INT-38: Gerätepanel im Frontend.

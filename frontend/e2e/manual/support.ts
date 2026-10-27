@@ -311,7 +311,8 @@ function stateAt(bookings: ApiTimelineBooking[], now: Date): StateAt {
  * Der Server rechnet Status und nächste Buchung mit seiner echten Uhr, die Seite im Bild läuft mit
  * der angehaltenen (nächster Werktag, 09:50). Ohne Abgleich stünde in der Raumliste etwa „Frei bis
  * Sa., 17.10.“, obwohl die Seite Montag zeigt. Deshalb ersetzt diese Funktion in den Antworten der
- * Raumsuche (`GET /rooms`) und der Raumseite (`GET /rooms/{id}`) `status` und `nextBooking` durch
+ * Raumsuche (`GET /rooms`) und der Raumseite (`GET /rooms/{id}`) `status`, `currentBooking` und
+ * `nextBooking` durch
  * den Stand zur angehaltenen Zeit, gerechnet aus der Belegung des Raums ab dem angehaltenen Tag
  * (sieben Tage, wie die Raumseite). Alles andere kommt unverändert vom Server.
  */
@@ -340,7 +341,12 @@ export async function alignServerClock(
     const state = states.get(room.id);
     if (!state) return room;
     const nextBooking = state.next ? { start: state.next.start, end: state.next.end } : undefined;
-    return { ...room, status: state.status, nextBooking };
+    // Laufende Buchung nur, wenn aus ihr „reserviert“ oder „belegt“ folgt (INT-30)
+    const currentBooking =
+      state.running && state.status !== 'FREE'
+        ? { start: state.running.start, end: state.running.end }
+        : undefined;
+    return { ...room, status: state.status, currentBooking, nextBooking };
   };
   await page.route(
     (url) => url.pathname === '/api/v1/rooms' || /^\/api\/v1\/rooms\/\d+$/.test(url.pathname),

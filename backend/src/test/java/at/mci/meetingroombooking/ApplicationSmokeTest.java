@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import at.mci.meetingroombooking.booking.BookingProperties;
 import at.mci.meetingroombooking.devices.DevicesProperties;
+import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -72,6 +73,11 @@ class ApplicationSmokeTest {
         assertThat(bookingProperties.maxAdvanceDays()).isEqualTo(30);
         assertThat(bookingProperties.minLeadMinutesRemote()).isEqualTo(60);
         assertThat(bookingProperties.releaseJobIntervalSeconds()).isEqualTo(30);
-        assertThat(devicesProperties.simulation().enabled()).isTrue();
+        assertThat(devicesProperties.ventilationFollowUpMinutes()).isEqualTo(10);
+        assertThat(devicesProperties.knx().enabled()).isFalse();
+        assertThat(devicesProperties.knx().baseUrl()).hasToString("http://10.0.0.12:8080");
+        assertThat(devicesProperties.knx().roomId()).isNull();
+        assertThat(devicesProperties.knx().connectTimeout()).isEqualTo(Duration.ofSeconds(2));
+        assertThat(devicesProperties.knx().readTimeout()).isEqualTo(Duration.ofSeconds(15));
     }
 }

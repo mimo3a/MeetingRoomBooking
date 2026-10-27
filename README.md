@@ -150,9 +150,10 @@ Anmelden mit den Testnutzern oben. Alles liegt im Speicher: Ein Neustart gibt fr
 
 Was er kann: Anmeldung, Raumsuche mit Status, Raumseite, Timelines, Türanzeige, Verwaltung
 (Gebäude, Stockwerke, Räume, Tags) und die Buchungs-API von INT-24 und INT-26 (anlegen mit allen
-Regeln, Meine Buchungen mit Zutritt, Stornieren, Auschecken, Admin-Liste) sowie den Check-in von
-INT-31. Neue Buchungen stehen sofort in Status, Timelines und Türanzeige. Was das Backend noch nicht
-hat (Freigabe-Job INT-30, Alternativen INT-25, Tür-PIN INT-35), hat auch der Ersatz nicht. Für Tests gibt
+Regeln, Meine Buchungen mit Zutritt, Stornieren, Auschecken, Admin-Liste). Neue Buchungen stehen
+sofort in Status, Timelines und Türanzeige. Was das Backend noch nicht hat (Alternativen INT-25,
+Tür-PIN INT-35), hat auch der Ersatz nicht; vom Freigabe-Job (INT-30) nur die Freigabe abgelaufener
+Reservierungen beim Buchen, keinen Lauf im Takt. Für Tests gibt
 es außerhalb von `/api` eine Steuerung, die die App nie erreicht: `POST /__fake/reset` (frische
 Daten), `GET /__fake/clock` (Uhr des Ersatzes) und `POST /__fake/bookings` (Buchung ohne
 Regelprüfung, etwa eine laufende eingecheckte); `e2e:fake` gibt die Adresse als `E2E_FAKE_API_URL`
@@ -234,6 +235,30 @@ cp .env.example .env
 ```
 
 Danach die Werte in `.env` anpassen (Passwörter, Schlüssel). `.env` wird nie eingecheckt.
+
+### KNX-Demo: Licht über den Raspberry Pi
+
+Ohne weitere Einstellung sind alle Geräte (Tür, Licht, Lüftung) simuliert. Für die Hardware-Demo schaltet
+das Backend das Licht **eines** Raums über den Raspberry Pi und KNX (INT-89); Tür, Lüftung und alle anderen
+Räume bleiben Simulation.
+
+- **Demoraum:** `I-0.12 Besprechung` (MCI I, Erdgeschoss, Zugangsart DIGITAL, für Studierende buchbar) aus
+  den Demo-Daten. Bei frischer Datenbank hat er die ID `1`; prüfen mit `GET /api/v1/rooms` in Swagger.
+- **Netz:** Laptop `10.0.0.11` und Pi `10.0.0.12` direkt per LAN-Kabel (Details in `TASKS.md` unter INT-89).
+- **Einschalten** in `.env`, danach `docker compose up -d --build backend`:
+
+  ```bash
+  DEVICES_KNX_ENABLED=true
+  DEVICES_KNX_ROOM_ID=1
+  # DEVICES_KNX_BASE_URL=http://10.0.0.12:8080
+  ```
+
+- **Ablauf:** In diesem Raum buchen und einchecken → Licht an; auschecken → Licht aus (Tür und Lüftung
+  simuliert, Lüftung mit 10 Minuten Nachlauf). Zustand: `GET /api/v1/rooms/{id}/devices` (`reported` ist die
+  Rückmeldung des Aktors auf 1/1/2), Verlauf: `GET /api/v1/admin/devices/events`.
+- Gibt es den Raum nicht oder ist er nicht DIGITAL, startet das Backend nicht und nennt den Grund im Log.
+  Ist der Pi nicht erreichbar, klappen Buchen und Einchecken trotzdem; der Befehl wird alle 30 s wiederholt.
+- Mit dem echten Pi noch nicht getestet (INT-92).
 
 ## Architekturentscheidungen (ADRs)
 

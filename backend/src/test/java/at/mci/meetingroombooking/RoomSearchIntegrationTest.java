@@ -237,6 +237,28 @@ class RoomSearchIntegrationTest {
         assertThat(room.get("nextBooking").size()).isEqualTo(2);
     }
 
+    /** INT-30: „Belegt bis …“ – die laufende Buchung, aus der „belegt“ bzw. „reserviert“ folgt. */
+    @Test
+    void currentBookingIsTheRunningBookingBehindTheStatus() {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        Booking occupied = booking(konferenz, now.minus(Duration.ofMinutes(10)), now.plus(Duration.ofMinutes(50)));
+        occupied.checkIn(now.minus(Duration.ofMinutes(8)), CheckinSource.APP);
+        bookings.save(occupied);
+        bookings.save(booking(salon, now.minus(Duration.ofMinutes(2)), now.plus(Duration.ofMinutes(28))));
+        // Frist abgelaufen: frei, also ohne laufende Buchung
+        bookings.save(booking(fokus, now.minus(Duration.ofMinutes(30)), now.plus(Duration.ofMinutes(30))));
+
+        JsonNode page = search("", user);
+
+        JsonNode konferenzNow = byName(page, "Konferenz").get("currentBooking");
+        assertThat(Instant.parse(konferenzNow.get("start").asText())).isEqualTo(now.minus(Duration.ofMinutes(10)));
+        assertThat(Instant.parse(konferenzNow.get("end").asText())).isEqualTo(now.plus(Duration.ofMinutes(50)));
+        assertThat(Instant.parse(byName(page, "Salon").get("currentBooking").get("end").asText()))
+                .isEqualTo(now.plus(Duration.ofMinutes(28)));
+        assertThat(byName(page, "Fokus").has("currentBooking")).isFalse();
+        assertThat(byName(page, "Nische").has("currentBooking")).isFalse();
+    }
+
     @Test
     void filtersByBuildingSeatsTagsAndAccessibility() {
         assertThat(names("?building=" + mciFour.getId())).containsExactly("Nische", "Salon");
