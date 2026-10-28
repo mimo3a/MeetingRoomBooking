@@ -46,8 +46,13 @@ public class Booking {
     @Column(nullable = false, length = 12)
     private BookingStatus status = BookingStatus.RESERVED;
 
+    /** Nur DIGITAL; bleibt nach dem Ende gespeichert, gilt dann aber nicht mehr ({@link #doorPinValid}). */
     @Column(name = "door_pin_encrypted")
     private String doorPinEncrypted;
+
+    /** Das Türsystem nimmt den PIN an; false ab CANCELLED, RELEASED, COMPLETED ({@link #setStatus}). */
+    @Column(name = "door_pin_valid", nullable = false)
+    private boolean doorPinValid;
 
     @Column(name = "checkin_deadline", nullable = false)
     private Instant checkinDeadline;
@@ -101,16 +106,26 @@ public class Booking {
         return status;
     }
 
+    /** Ein beendeter Status macht den Tür-PIN ungültig, in derselben Transaktion (Constraint ck_booking_door_pin_valid). */
     public void setStatus(BookingStatus status) {
         this.status = status;
+        if (status != BookingStatus.RESERVED && status != BookingStatus.CHECKED_IN) {
+            this.doorPinValid = false;
+        }
     }
 
     public String getDoorPinEncrypted() {
         return doorPinEncrypted;
     }
 
-    public void setDoorPinEncrypted(String doorPinEncrypted) {
-        this.doorPinEncrypted = doorPinEncrypted;
+    public boolean isDoorPinValid() {
+        return doorPinValid;
+    }
+
+    /** Neuer, gültiger Tür-PIN (verschlüsselt), siehe {@link DoorPins}. */
+    void assignDoorPin(String encrypted) {
+        this.doorPinEncrypted = encrypted;
+        this.doorPinValid = true;
     }
 
     public Instant getCheckinDeadline() {

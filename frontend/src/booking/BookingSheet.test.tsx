@@ -305,9 +305,7 @@ describe('BookingSheet', () => {
     expect(done.getByText('11:00 bis 12:00')).toBeInTheDocument();
     expect(done.getByText('Mittwoch, 14. Oktober')).toBeInTheDocument();
     expect(
-      await done.findByText(
-        /Den PIN gibt es noch nicht, weil das Türsystem noch nicht angebunden ist/,
-      ),
+      await done.findByText(/Den PIN siehst du unter „Meine Buchungen“/),
     ).toBeInTheDocument();
     expect(
       done.getByText(

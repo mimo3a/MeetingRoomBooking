@@ -8,12 +8,24 @@
  * Ändert sich der Seeder, hier und in `e2e/support/seed.ts` nachziehen.
  */
 
+const { randomInt } = require('node:crypto');
 const { MS_PER_MINUTE, WEEKDAYS, addDays, atClock, dayOf } = require('./time.cjs');
 
 /** Passwort aller Testnutzer wie `DemoDataSeeder.DEMO_PASSWORD` (README, nur Entwicklung). */
 const DEMO_PASSWORD = process.env.FAKE_API_PASSWORD ?? process.env.E2E_PASSWORD ?? 'demo1234';
 
 const KEY_PICKUP_INFO = 'Schlüsselbox neben der Tür, Code steht in der Buchung';
+
+/** Beispiel-Boxcodes wie `DemoDataSeeder.KEYBOX_CODES` (INT-35). */
+const KEYBOX_CODES = {
+  'II-1.07 Seminar': '2580',
+  'III-1.11 Workshop': '1357',
+  'IV-0.01 Altbau Salon': '4711',
+  'IV-1.02 Besprechung': '8642',
+};
+
+/** Tür-PIN wie `DoorPins`: 6 Ziffern, führende Nullen erlaubt. */
+const newDoorPin = () => String(randomInt(0, 1_000_000)).padStart(6, '0');
 
 const BUILDING_ROWS = [
   ['MCI I', 'Universitätsstraße 15, 6020 Innsbruck', [0, 1, 2]],
@@ -132,9 +144,8 @@ function createSeed(now, checkinWindowMinutes) {
       walkMinutes,
       accessType,
       studentBookable,
-      // Den Boxcode selbst setzt der Seeder nicht (folgt verschlüsselt mit INT-35)
       keyPickupInfo: accessType === 'KEYBOX' ? KEY_PICKUP_INFO : null,
-      keyboxPin: null,
+      keyboxPin: accessType === 'KEYBOX' ? KEYBOX_CODES[name] : null,
       active: true,
       tagIds: tagNames.map(tagId),
       openingHours: [],
@@ -155,9 +166,10 @@ function createSeed(now, checkinWindowMinutes) {
     const start = atClock(addDays(today, dayOffset), `${hour}:00`);
     // `completed(…)`: zwei Minuten nach Beginn eingecheckt, danach beendet
     const checkedIn = status === 'COMPLETED';
+    const room = rooms.find((candidate) => candidate.name === roomName);
     return {
       id: index + 1,
-      roomId: rooms.find((room) => room.name === roomName).id,
+      roomId: room.id,
       userId: users.find((user) => user.email === `${person}@demo.mci.local`).id,
       start,
       end: new Date(start.getTime() + minutes * MS_PER_MINUTE),
@@ -165,8 +177,8 @@ function createSeed(now, checkinWindowMinutes) {
       checkinDeadline: new Date(start.getTime() + checkinWindowMinutes * MS_PER_MINUTE),
       checkedInAt: checkedIn ? new Date(start.getTime() + 2 * MS_PER_MINUTE) : null,
       checkinSource: checkedIn ? checkinSource : null,
-      // Tür-PIN (DIGITAL) gibt es erst mit INT-35
-      doorPin: null,
+      // Tür-PIN pro Buchung bei DIGITAL; ausgeliefert nur, solange die Buchung aktiv ist
+      doorPin: room.accessType === 'DIGITAL' ? newDoorPin() : null,
       createdAt: now,
     };
   });
@@ -182,4 +194,4 @@ function createSeed(now, checkinWindowMinutes) {
   return { tags, buildings, floors, rooms, users, bookings, nextId };
 }
 
-module.exports = { DEMO_PASSWORD, createSeed };
+module.exports = { DEMO_PASSWORD, createSeed, newDoorPin };

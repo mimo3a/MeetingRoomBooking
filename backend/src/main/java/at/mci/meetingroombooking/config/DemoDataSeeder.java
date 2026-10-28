@@ -5,6 +5,7 @@ import at.mci.meetingroombooking.booking.BookingProperties;
 import at.mci.meetingroombooking.booking.BookingRepository;
 import at.mci.meetingroombooking.booking.BookingStatus;
 import at.mci.meetingroombooking.booking.CheckinSource;
+import at.mci.meetingroombooking.booking.DoorPins;
 import at.mci.meetingroombooking.facility.AccessType;
 import at.mci.meetingroombooking.facility.Building;
 import at.mci.meetingroombooking.facility.BuildingRepository;
@@ -52,6 +53,13 @@ public class DemoDataSeeder implements ApplicationRunner {
     /** Passwort aller Testnutzer, nur für Entwicklung. */
     public static final String DEMO_PASSWORD = "demo1234";
 
+    /** Beispiel-Boxcodes der Räume mit Schlüsselbox (4 Ziffern), nur für Entwicklung und Demo. */
+    public static final Map<String, String> KEYBOX_CODES = Map.of(
+            "II-1.07 Seminar", "2580",
+            "III-1.11 Workshop", "1357",
+            "IV-0.01 Altbau Salon", "4711",
+            "IV-1.02 Besprechung", "8642");
+
     private static final Logger log = LoggerFactory.getLogger(DemoDataSeeder.class);
     private static final ZoneId MCI_ZONE = ZoneId.of("Europe/Vienna");
 
@@ -64,11 +72,14 @@ public class DemoDataSeeder implements ApplicationRunner {
     private final BookingRepository bookings;
     private final PasswordEncoder passwordEncoder;
     private final BookingProperties bookingProperties;
+    private final SecretCipher cipher;
+    private final DoorPins doorPins;
     private final Clock clock;
 
     public DemoDataSeeder(BuildingRepository buildings, FloorRepository floors, RoomRepository rooms,
             TagRepository tags, OpeningHoursRepository openingHours, UserRepository users,
-            BookingRepository bookings, PasswordEncoder passwordEncoder, BookingProperties bookingProperties) {
+            BookingRepository bookings, PasswordEncoder passwordEncoder, BookingProperties bookingProperties,
+            SecretCipher cipher, DoorPins doorPins) {
         this.buildings = buildings;
         this.floors = floors;
         this.rooms = rooms;
@@ -78,6 +89,8 @@ public class DemoDataSeeder implements ApplicationRunner {
         this.bookings = bookings;
         this.passwordEncoder = passwordEncoder;
         this.bookingProperties = bookingProperties;
+        this.cipher = cipher;
+        this.doorPins = doorPins;
         this.clock = Clock.systemUTC();
     }
 
@@ -187,7 +200,8 @@ public class DemoDataSeeder implements ApplicationRunner {
             room.setWalkMinutes(seed.walkMinutes());
             room.setStudentBookable(seed.studentBookable());
             if (seed.access() == AccessType.KEYBOX) {
-                // Boxcode selbst folgt verschlüsselt mit INT-35
+                // Beispielcode wie vom Admin in der Verwaltung hinterlegt (INT-35)
+                room.setKeyboxPinEncrypted(cipher.encrypt(KEYBOX_CODES.get(seed.name())));
                 room.setKeyPickupInfo("Schlüsselbox neben der Tür, Code steht in der Buchung");
             }
             seed.tags().forEach(name -> room.getTags().add(tagByName.get(name)));
@@ -247,7 +261,13 @@ public class DemoDataSeeder implements ApplicationRunner {
         Instant start = day.atTime(hour, 0).atZone(MCI_ZONE).toInstant();
         Instant end = start.plus(Duration.ofMinutes(minutes));
         Instant deadline = start.plus(Duration.ofMinutes(bookingProperties.checkinWindowMinutes()));
-        return new Booking(room, user, start, end, deadline);
+        Booking booking = new Booking(room, user, start, end, deadline);
+        if (room.getAccessType() == AccessType.DIGITAL) {
+            // Wie beim Buchen; ein späterer beendeter Status macht ihn ungültig. Ans simulierte Türsystem geht er
+            // nicht (kein Ereignis), der Simulator prüft ohnehin gegen die Buchung.
+            doorPins.assign(booking);
+        }
+        return booking;
     }
 
     private Booking completed(Room room, User user, LocalDate day, int hour, int minutes, CheckinSource source) {

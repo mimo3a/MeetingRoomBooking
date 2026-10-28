@@ -19,8 +19,9 @@
  *
  * Quelle der Wahrheit bleibt das Backend (`backend/src/main/java/at/mci/meetingroombooking`). Wer
  * dort eine Regel, ein DTO oder eine Meldung ändert, zieht sie hier nach (TASKS.md, INT-45). Was
- * es im Backend noch nicht gibt, gibt es hier auch nicht: Alternativen bei 409 (INT-25), Tür-PIN
- * (INT-35). Vom Freigabe-Job (INT-30) gibt es nur die Freigabe beim Buchen, keinen Lauf im Takt.
+ * es im Backend noch nicht gibt, gibt es hier auch nicht: Alternativen bei 409 (INT-25). Tür-PIN
+ * (DIGITAL) und Boxcode (KEYBOX) gibt es seit INT-35, ohne Türsystem-Simulator (INT-36). Vom
+ * Freigabe-Job (INT-30) gibt es nur die Freigabe beim Buchen, keinen Lauf im Takt.
  *
  * Nur für Tests gibt es außerhalb von `/api` (Vite leitet es nicht weiter, die App erreicht es
  * nie) eine Steuerung: `POST /__fake/reset` (frische Demo-Daten), `GET /__fake/clock` (Uhr des
@@ -37,7 +38,7 @@
 
 const http = require('node:http');
 const time = require('./time.cjs');
-const { DEMO_PASSWORD, createSeed } = require('./seed.cjs');
+const { DEMO_PASSWORD, createSeed, newDoorPin } = require('./seed.cjs');
 
 const { MS_PER_MINUTE, MS_PER_DAY, WEEKDAYS, instantJson: iso } = time;
 
@@ -872,7 +873,8 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
       checkinDeadline: new Date(start.date.getTime() + RULES.checkinWindowMinutes * MS_PER_MINUTE),
       checkedInAt: null,
       checkinSource: null,
-      doorPin: null,
+      // Tür-PIN pro Buchung nur bei DIGITAL (`DoorPins`, INT-35); gilt, solange die Buchung aktiv ist
+      doorPin: room.accessType === 'DIGITAL' ? newDoorPin() : null,
       createdAt: at,
     };
     db.bookings.push(booking);
@@ -981,6 +983,15 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
       throw invalidField('to', 'to muss nach from liegen.');
     }
     return (b) => (from === null || b.end > from) && (to === null || b.start < to);
+  }
+
+  /** `GET /bookings/{id}` (INT-35): wie ein Eintrag aus `/me`, nur für die buchende Person (auch Admins nicht). */
+  function myBooking({ match, user }) {
+    const booking = bookingFor(longParam('id', match[1]));
+    if (booking.userId !== user.id) {
+      throw new Problem(403, 'Nur die buchende Person sieht diese Buchung.');
+    }
+    return ok(myBookingResponse(booking, now()));
   }
 
   function myBookings({ params, user }) {
@@ -1395,7 +1406,7 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
       checkinDeadline: new Date(start.date.getTime() + RULES.checkinWindowMinutes * MS_PER_MINUTE),
       checkedInAt: checkedInAt ? checkedInAt.date : null,
       checkinSource,
-      doorPin: null,
+      doorPin: room.accessType === 'DIGITAL' ? newDoorPin() : null,
       createdAt: now(),
     };
     if (
@@ -1453,6 +1464,7 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     ['GET', /^\/api\/v1\/buildings\/([^/]+)\/timeline$/, 'user', buildingTimelineRoute],
     ['POST', /^\/api\/v1\/bookings$/, 'user', createBooking],
     ['GET', /^\/api\/v1\/bookings\/me$/, 'user', myBookings],
+    ['GET', /^\/api\/v1\/bookings\/([^/]+)$/, 'user', myBooking],
     ['DELETE', /^\/api\/v1\/bookings\/([^/]+)$/, 'user', cancelBooking],
     ['POST', /^\/api\/v1\/bookings\/([^/]+)\/checkin$/, 'user', checkInBooking],
     ['POST', /^\/api\/v1\/bookings\/([^/]+)\/checkout$/, 'user', checkoutBooking],

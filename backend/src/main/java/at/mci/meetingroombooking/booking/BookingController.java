@@ -70,6 +70,19 @@ public class BookingController {
         return bookingListService.mine(userId(jwt), from, to);
     }
 
+    @GetMapping("/{id}")
+    @Operation(summary = "Eigene Buchung mit Raum und Zutrittsinformation",
+            description = "Wie ein Eintrag aus /me. Tür-PIN (DIGITAL, " + DoorPins.LENGTH + " Ziffern, pro Buchung) "
+                    + "bzw. Boxcode des Raums (KEYBOX, vom Admin gepflegt) nur, solange die Buchung aktiv ist; nach "
+                    + "Storno, Freigabe oder Ende ist der Tür-PIN ungültig. Nur für die buchende Person.",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Buchung"),
+                    @ApiResponse(responseCode = "403", description = "Fremde Buchung (auch für Admins)"),
+                    @ApiResponse(responseCode = "404", description = "Buchung existiert nicht")})
+    public MyBookingResponse one(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        return bookingListService.one(id, userId(jwt));
+    }
+
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Buchung stornieren (Status CANCELLED), Raum ist sofort frei",

@@ -41,6 +41,14 @@ Gebäude MCI I–IV mit Stockwerken und Öffnungszeiten, 15 Räume (Zugangsarten
 die Tags Beamer, Whiteboard, Videokonferenz und Buchungen der letzten und nächsten Tage.
 Ist schon ein Gebäude vorhanden, passiert nichts (kein Duplikat bei erneutem Start).
 
+Die vier Räume mit Schlüsselbox haben Beispiel-Boxcodes (II-1.07 `2580`, III-1.11 `1357`, IV-0.01
+`4711`, IV-1.02 `8642`); Buchungen in DIGITAL-Räumen bekommen einen zufälligen 6-stelligen Tür-PIN.
+Beide sieht nur die buchende Person unter „Meine Buchungen“ (INT-35). Eine Datenbank von vor INT-35
+bekommt die Beispielcodes nicht (der Seed läuft nur in eine leere Datenbank): entweder
+`docker compose down -v` oder die Codes in der Verwaltung eintragen. Gespeichert sind Boxcode und
+Tür-PIN AES-verschlüsselt mit `APP_ENCRYPTION_KEY` (siehe `.env.example`; leer = Entwicklungsschlüssel,
+nur mit den Profilen `dev` und `demo`).
+
 Alle Testnutzer haben das Passwort `demo1234` (**nur für die Entwicklung**):
 
 | Rolle | E-Mail |
@@ -151,8 +159,9 @@ Anmelden mit den Testnutzern oben. Alles liegt im Speicher: Ein Neustart gibt fr
 Was er kann: Anmeldung, Raumsuche mit Status, Raumseite, Timelines, Türanzeige, Verwaltung
 (Gebäude, Stockwerke, Räume, Tags) und die Buchungs-API von INT-24 und INT-26 (anlegen mit allen
 Regeln, Meine Buchungen mit Zutritt, Stornieren, Auschecken, Admin-Liste). Neue Buchungen stehen
-sofort in Status, Timelines und Türanzeige. Was das Backend noch nicht hat (Alternativen INT-25,
-Tür-PIN INT-35), hat auch der Ersatz nicht; vom Freigabe-Job (INT-30) nur die Freigabe abgelaufener
+sofort in Status, Timelines und Türanzeige; Tür-PIN, Beispiel-Boxcodes und `GET /bookings/{id}` wie
+seit INT-35. Was das Backend noch nicht hat (Alternativen INT-25), hat auch der Ersatz nicht, ebenso
+wenig den Türsystem-Simulator; vom Freigabe-Job (INT-30) nur die Freigabe abgelaufener
 Reservierungen beim Buchen, keinen Lauf im Takt. Für Tests gibt
 es außerhalb von `/api` eine Steuerung, die die App nie erreicht: `POST /__fake/reset` (frische
 Daten), `GET /__fake/clock` (Uhr des Ersatzes) und `POST /__fake/bookings` (Buchung ohne

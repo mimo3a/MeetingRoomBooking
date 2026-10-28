@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import at.mci.meetingroombooking.booking.BookingRepository;
 import at.mci.meetingroombooking.booking.BookingStatus;
 import at.mci.meetingroombooking.config.DemoDataSeeder;
+import at.mci.meetingroombooking.config.SecretCipher;
 import at.mci.meetingroombooking.facility.AccessType;
 import at.mci.meetingroombooking.facility.BuildingRepository;
 import at.mci.meetingroombooking.facility.Room;
@@ -20,6 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 
@@ -35,6 +37,8 @@ class DemoDataSeederTest {
     @Autowired UserRepository users;
     @Autowired BookingRepository bookings;
     @Autowired PasswordEncoder passwordEncoder;
+    @Autowired SecretCipher cipher;
+    @Autowired JdbcTemplate jdbc;
 
     @Test
     void seedsBuildingsRoomsTagsUsersAndBookings() {
@@ -59,6 +63,25 @@ class DemoDataSeederTest {
             assertThat(b.getStart()).isAfter(now);
             assertThat(b.getStatus()).isEqualTo(BookingStatus.RESERVED);
         });
+    }
+
+    @Test
+    void keyboxRoomsHaveEncryptedExampleCodesAndDigitalReservationsHaveDoorPins() {
+        assertThat(rooms.findAll()).filteredOn(r -> r.getAccessType() == AccessType.KEYBOX).hasSize(4)
+                .allSatisfy(r -> {
+                    assertThat(r.getKeyboxPinEncrypted()).startsWith("v1:");
+                    assertThat(cipher.decrypt(r.getKeyboxPinEncrypted()))
+                            .isEqualTo(DemoDataSeeder.KEYBOX_CODES.get(r.getName()))
+                            .matches("\\d{4}");
+                });
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM booking b JOIN room r ON r.id = b.room_id
+                WHERE r.access_type = 'DIGITAL' AND b.status = 'RESERVED' AND b.door_pin_valid
+                """, Integer.class)).isPositive();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM booking b JOIN room r ON r.id = b.room_id
+                WHERE r.access_type <> 'DIGITAL' AND b.door_pin_encrypted IS NOT NULL
+                """, Integer.class)).isZero();
     }
 
     @Test

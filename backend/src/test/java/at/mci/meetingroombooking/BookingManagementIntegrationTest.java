@@ -8,6 +8,7 @@ import at.mci.meetingroombooking.booking.BookingCompleted;
 import at.mci.meetingroombooking.booking.BookingRepository;
 import at.mci.meetingroombooking.booking.BookingStatus;
 import at.mci.meetingroombooking.booking.CheckinSource;
+import at.mci.meetingroombooking.config.SecretCipher;
 import at.mci.meetingroombooking.facility.AccessType;
 import at.mci.meetingroombooking.facility.Building;
 import at.mci.meetingroombooking.facility.BuildingRepository;
@@ -102,6 +103,7 @@ class BookingManagementIntegrationTest {
     @Autowired PasswordEncoder passwordEncoder;
     @Autowired EventRecorder recorder;
     @Autowired RoomStateEventRepository roomStateEvents;
+    @Autowired SecretCipher cipher;
 
     private Room keyboxRoom;
     private Room openRoom;
@@ -119,7 +121,7 @@ class BookingManagementIntegrationTest {
         Building building = buildings.save(new Building("Testgebäude", "Teststraße 1"));
         Floor floor = floors.save(new Floor(building, 1, "1. Obergeschoss"));
         keyboxRoom = new Room(floor, "1.01 Schlüsselraum", 6, AccessType.KEYBOX);
-        keyboxRoom.setKeyboxPinEncrypted("4711");
+        keyboxRoom.setKeyboxPinEncrypted(cipher.encrypt("4711"));
         keyboxRoom.setKeyPickupInfo("Box links neben der Tür");
         keyboxRoom.setWalkMinutes(4);
         keyboxRoom = rooms.save(keyboxRoom);

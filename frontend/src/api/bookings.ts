@@ -8,8 +8,8 @@ import type { BookingStatus } from '@/api/timeline';
  * Buchungen (Backend `booking/BookingController`, `AdminBookingController`; INT-24, INT-26).
  * Typen und Fehler wie in den DTOs von Josef: alle Zeitpunkte als UTC-Text, Regelverstöße als 400
  * mit `errors` an `start` bzw. `end` (lesen mit `fieldError` aus `api/admin.ts`), Konflikte als 409
- * mit `code` (`bookingConflictCode`). Noch nicht im Backend: Check-in (INT-31), Alternativen bei 409
- * (INT-25), Tür-PIN bei DIGITAL (INT-35, bis dahin fehlt `access.code` dort).
+ * mit `code` (`bookingConflictCode`). Noch nicht im Backend: Alternativen bei 409 (INT-25). Eine
+ * einzelne eigene Buchung mit Zutritt liefert auch `GET /bookings/{id}` (INT-35).
  */
 
 export type { BookingStatus };
@@ -58,8 +58,8 @@ export interface Booking {
 export interface BookingAccess {
   type: AccessType;
   /**
-   * Boxcode (KEYBOX) bzw. Tür-PIN (DIGITAL, erst mit INT-35); nur solange die Buchung aktiv ist,
-   * sonst fehlt das Feld.
+   * Boxcode des Raums (KEYBOX, 4 Ziffern, vom Admin gepflegt) bzw. Tür-PIN der Buchung (DIGITAL,
+   * 6 Ziffern, INT-35); nur solange die Buchung aktiv ist, sonst fehlt das Feld.
    */
   code?: string;
   /** Abholhinweis für den Schlüssel, nur bei KEYBOX (und nur, wenn hinterlegt). */

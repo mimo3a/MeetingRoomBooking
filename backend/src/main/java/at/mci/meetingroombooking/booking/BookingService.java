@@ -2,6 +2,7 @@ package at.mci.meetingroombooking.booking;
 
 import at.mci.meetingroombooking.booking.BookingConflictException.Code;
 import at.mci.meetingroombooking.config.InvalidFieldException;
+import at.mci.meetingroombooking.facility.AccessType;
 import at.mci.meetingroombooking.facility.OpeningHours;
 import at.mci.meetingroombooking.facility.OpeningHoursRepository;
 import at.mci.meetingroombooking.facility.Room;
@@ -30,6 +31,7 @@ import org.springframework.web.server.ResponseStatusException;
  * verhindert der Exclusion Constraint {@code ex_booking_no_overlap}, das parallele Limit eine Sperre auf der
  * Nutzerzeile. Gleichzeitige Buchungen desselben Raums warten aufeinander ({@link RoomBookingLock}), damit sie am
  * Constraint sauber mit 409 scheitern statt mit einem Deadlock. Statusänderungen sperren die Buchungszeile.
+ * Buchungen in DIGITAL-Räumen bekommen einen Tür-PIN ({@link DoorPins}); Storno und Auschecken machen ihn ungültig.
  */
 @Service
 public class BookingService {
@@ -47,12 +49,13 @@ public class BookingService {
     private final UserRepository users;
     private final BookingReleaseService releases;
     private final RoomBookingLock roomLock;
+    private final DoorPins doorPins;
     private final BookingProperties properties;
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
     BookingService(BookingRepository bookings, RoomRepository rooms, OpeningHoursRepository openingHours,
-            UserRepository users, BookingReleaseService releases, RoomBookingLock roomLock,
+            UserRepository users, BookingReleaseService releases, RoomBookingLock roomLock, DoorPins doorPins,
             BookingProperties properties, ApplicationEventPublisher events, Clock clock) {
         this.bookings = bookings;
         this.rooms = rooms;
@@ -60,6 +63,7 @@ public class BookingService {
         this.users = users;
         this.releases = releases;
         this.roomLock = roomLock;
+        this.doorPins = doorPins;
         this.properties = properties;
         this.events = events;
         this.clock = clock;
@@ -99,9 +103,13 @@ public class BookingService {
         releases.releaseExpiredOverlapping(room.getId(), start, end, now);
 
         Instant deadline = start.plus(Duration.ofMinutes(properties.checkinWindowMinutes()));
-        Booking booking;
+        Booking booking = new Booking(room, user, start, end, deadline);
+        if (room.getAccessType() == AccessType.DIGITAL) {
+            // Ans Türsystem geht der PIN erst nach dem Commit (devices, DoorSystemGateway)
+            doorPins.assign(booking);
+        }
         try {
-            booking = bookings.saveAndFlush(new Booking(room, user, start, end, deadline));
+            booking = bookings.saveAndFlush(booking);
         } catch (DataIntegrityViolationException ex) {
             if (isOverlap(ex)) {
                 throw new BookingConflictException(Code.ROOM_TAKEN, "Der Raum ist in diesem Zeitraum bereits gebucht.");

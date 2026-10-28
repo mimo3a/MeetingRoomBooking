@@ -8,9 +8,10 @@ import { timeFormat } from '@/lib/time';
 /*
  * Zutritt zur eigenen Buchung je Zugangsart (CLAUDE.md, „Zugangsarten pro Raum“): PIN am Türsystem
  * (DIGITAL), Code der Schlüsselbox mit Abholhinweis (KEYBOX), offener Raum (OPEN). Den Code liefert
- * das Backend nur, solange die Buchung aktiv ist (`MyBookingResponse.Access`). Den Tür-PIN gibt es
- * erst mit INT-35; bis dahin fehlt er bei DIGITAL immer, und die Seite sagt das, statt einen leeren
- * Platz zu zeigen. Bei KEYBOX fehlt er, solange in der Verwaltung kein Boxcode eingetragen ist.
+ * das Backend nur, solange die Buchung aktiv ist (`MyBookingResponse.Access`). Den Tür-PIN bekommt
+ * seit INT-35 jede neue Buchung in einem DIGITAL-Raum; fehlt er (Buchung von vorher), sagt die Seite
+ * das, statt einen leeren Platz zu zeigen. Bei KEYBOX fehlt er, solange in der Verwaltung kein
+ * Boxcode eingetragen ist.
  */
 
 const icons: Record<AccessType, ReactNode> = {

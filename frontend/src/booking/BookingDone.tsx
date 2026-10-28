@@ -19,8 +19,9 @@ function CodeDigits({ code }: { code: string }) {
 
 /**
  * Zutritt je Zugangsart (CLAUDE.md, „Zugangsarten pro Raum“): Tür-PIN (DIGITAL), Boxcode und
- * Abholhinweis (KEYBOX) oder offen (OPEN). Den Code liefert nur `GET /bookings/me`; den PIN für
- * DIGITAL gibt es erst mit INT-35, bis dahin sagt der Text das.
+ * Abholhinweis (KEYBOX) oder offen (OPEN). Den Code liefert nur `GET /bookings/me` bzw.
+ * `GET /bookings/{id}`; den Tür-PIN bekommt seit INT-35 jede neue Buchung in einem DIGITAL-Raum.
+ * Fehlt er trotzdem (Buchung von vorher), verweist der Text auf „Meine Buchungen“.
  */
 function AccessInfo({
   access,
@@ -75,10 +76,7 @@ function AccessInfo({
   return loading ? (
     <Skeleton className="h-10 w-40" />
   ) : (
-    <p>
-      Die Tür öffnet ein Türsystem mit PIN. Den PIN gibt es noch nicht, weil das Türsystem noch
-      nicht angebunden ist. Sobald es so weit ist, steht er unter „Meine Buchungen“.
-    </p>
+    <p>Die Tür öffnet ein Türsystem mit PIN. Den PIN siehst du unter „Meine Buchungen“.</p>
   );
 }
 
