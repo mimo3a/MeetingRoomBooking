@@ -682,7 +682,7 @@ Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprin
 ## 07 Zugang & Geräte-Simulation
 
 ### INT-35 · Backend: PIN-Generierung, verschlüsselte Speicherung, Zugangsinfo je Zugangsart, DoorSystemGateway
-Status: 🟡 In Arbeit · Zuständig: Josef · Branch: wj5336/backend-pin-generierung-verschlüsselte-speicherung-zugangsinfo-je-zugangsart-doorsystemgateway · Backend · Must · Sprint 5
+Status: 🔵 Review · Zuständig: Josef · Branch: wj5336/backend-pin-generierung-verschlüsselte-speicherung-zugangsinfo-je-zugangsart-doorsystemgateway · Backend · Must · Sprint 5
 - Entschieden (Josef, 28.10.): Boxcode pro Raum, vom Admin in der Raumverwaltung gepflegt (analoge Box lässt sich nicht pro Buchung umstellen; stellt der Admin sie um, trägt er den neuen Code ein), genau 4 Ziffern; Tür-PIN pro Buchung nur bei DIGITAL. ADR-016 angenommen, CLAUDE.md „Getroffene Entscheidungen“ und „Offene Fragen“ nachgezogen.
 - Erledigt (28.10.): `config/AesGcmSecretCipher` (AES-256-GCM, Format `v1:` + Base64(IV ‖ Chiffretext ‖ Tag), zufälliger IV pro Wert) ersetzt `PlaceholderSecretCipher`; `config/EncryptionConfig` liest `APP_ENCRYPTION_KEY` (Base64, 32 Byte). Ohne Schlüssel Start nur in den Profilen `dev`/`demo`/`test` mit festem, öffentlich bekanntem Entwicklungsschlüssel (Warnung), sonst Abbruch. `config/LegacySecretEncryption` verschlüsselt beim Start Boxcodes/PINs, die noch im Klartext stehen (idempotent).
 - Erledigt: Migration `V5__door_pin.sql`: `booking.door_pin_valid` (Flag) mit Constraint `ck_booking_door_pin_valid` (gültig nur mit PIN und Status RESERVED/CHECKED_IN), Teilindex für den Simulator. `Booking.setStatus` setzt das Flag bei CANCELLED/RELEASED/COMPLETED zurück, also in derselben Transaktion wie Storno, Freigabe, Auschecken und Ende.
