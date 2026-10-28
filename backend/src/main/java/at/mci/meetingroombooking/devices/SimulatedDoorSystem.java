@@ -1,0 +1,129 @@
+package at.mci.meetingroombooking.devices;
+
+import at.mci.meetingroombooking.booking.CheckInService;
+import at.mci.meetingroombooking.booking.CheckinExpiredException;
+import at.mci.meetingroombooking.booking.CheckinSource;
+import at.mci.meetingroombooking.config.SecretCipher;
+import at.mci.meetingroombooking.devices.DeviceBookingQueries.DoorPinRow;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.function.Supplier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.server.ResponseStatusException;
+
+/**
+ * Simuliertes Türsystem (CLAUDE.md, „Türsystem-Simulator statt echter Anbindung“). Übergeben und Löschen eines PINs
+ * werden nur geloggt; nach dem Übergeben folgt {@link DoorPinProvisioned}. Als „Speicher“ der Tür dienen die
+ * gültigen PINs in {@code booking} ({@code door_pin_valid}), deshalb lehnt die Tür einen PIN ab, sobald die Buchung
+ * storniert, freigegeben oder beendet ist.
+ *
+ * <p>{@link #enterPin} spielt eine Eingabe an der Tür durch, wie sie ein echtes Türsystem selbst prüfen und melden
+ * würde. Die Admin-Seite dafür kommt mit INT-36.
+ */
+@Component
+public class SimulatedDoorSystem implements DoorSystemGateway {
+
+    private static final Logger log = LoggerFactory.getLogger(SimulatedDoorSystem.class);
+
+    private final DeviceBookingQueries bookings;
+    private final SecretCipher cipher;
+    private final CheckInService checkIns;
+    private final DoorEventLog eventLog;
+    private final ApplicationEventPublisher events;
+    private final Clock clock;
+    private final TransactionTemplate tx;
+
+    SimulatedDoorSystem(DeviceBookingQueries bookings, SecretCipher cipher, CheckInService checkIns,
+            DoorEventLog eventLog, ApplicationEventPublisher events, Clock clock,
+            PlatformTransactionManager transactionManager) {
+        this.bookings = bookings;
+        this.cipher = cipher;
+        this.checkIns = checkIns;
+        this.eventLog = eventLog;
+        this.events = events;
+        this.clock = clock;
+        this.tx = new TransactionTemplate(transactionManager);
+        this.tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.tx.setReadOnly(true);
+    }
+
+    @Override
+    public void provisionPin(DoorPinBooking booking) {
+        log.info("Türsystem (Simulation): PIN für Buchung {} an Raum {} übergeben, gültig {} bis {}",
+                booking.bookingId(), booking.roomId(), booking.validFrom(), booking.validUntil());
+        events.publishEvent(new DoorPinProvisioned(booking.bookingId(), booking.roomId(), booking.userId(),
+                booking.validFrom(), booking.validUntil(), clock.instant()));
+    }
+
+    @Override
+    public void revokePin(DoorPinBooking booking) {
+        log.info("Türsystem (Simulation): PIN für Buchung {} an Raum {} gelöscht", booking.bookingId(),
+                booking.roomId());
+    }
+
+    /**
+     * PIN-Eingabe an der Tür eines DIGITAL-Raums. Öffnet nur mit dem gültigen PIN einer Buchung des Raums, ab ihrem
+     * Beginn: Ist sie reserviert und die Check-in-Frist läuft, ist das der Check-in (Quelle DOOR_SYSTEM); ist sie
+     * schon eingecheckt, öffnet die Tür erneut. Jede Eingabe steht im Ereignislog (angenommen oder abgelehnt).
+     *
+     * @throws ResponseStatusException 404, wenn es den Raum nicht gibt; 409, wenn er kein Türsystem hat
+     */
+    public DoorEntryResult enterPin(long roomId, String pin) {
+        String accessType = inTx(() -> bookings.accessType(roomId)).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Raum " + roomId + " existiert nicht."));
+        if (!"DIGITAL".equals(accessType)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Raum " + roomId + " hat kein Türsystem.");
+        }
+        Instant now = clock.instant();
+        List<DoorPinRow> valid = inTx(() -> bookings.validDoorPins(roomId, now));
+        // Nach Beginn sortiert: Die laufende Buchung kommt vor späteren, falls zwei denselben PIN haben
+        DoorPinRow match = pin == null ? null
+                : valid.stream().filter(row -> matches(row, pin)).findFirst().orElse(null);
+
+        DoorEntryResult result = evaluate(match, now);
+        if (result == DoorEntryResult.CHECKED_IN) {
+            try {
+                checkIns.checkIn(match.bookingId(), CheckinSource.DOOR_SYSTEM);
+            } catch (CheckinExpiredException e) {
+                // Frist ist zwischen Prüfung und Check-in abgelaufen
+                result = DoorEntryResult.REJECTED_EXPIRED;
+            }
+        }
+        eventLog.record(roomId, result.opensDoor() ? DoorEventLog.ACCEPTED : DoorEventLog.REJECTED, Actor.USER, now);
+        log.info("Türsystem (Simulation): PIN-Eingabe an Raum {}: {}", roomId, result);
+        return result;
+    }
+
+    private static DoorEntryResult evaluate(DoorPinRow match, Instant now) {
+        if (match == null) {
+            return DoorEntryResult.REJECTED_INVALID;
+        }
+        if (now.isBefore(match.start())) {
+            return DoorEntryResult.REJECTED_NOT_YET_VALID;
+        }
+        if ("CHECKED_IN".equals(match.status())) {
+            return DoorEntryResult.OPENED;
+        }
+        return now.isBefore(match.checkinDeadline()) ? DoorEntryResult.CHECKED_IN : DoorEntryResult.REJECTED_EXPIRED;
+    }
+
+    /** Vergleich in konstanter Zeit, damit die Antwortzeit nichts über den PIN verrät. */
+    private boolean matches(DoorPinRow row, String pin) {
+        byte[] expected = cipher.decrypt(row.pinEncrypted()).getBytes(StandardCharsets.UTF_8);
+        return MessageDigest.isEqual(expected, pin.trim().getBytes(StandardCharsets.UTF_8));
+    }
+
+    private <T> T inTx(Supplier<T> work) {
+        return tx.execute(status -> work.get());
+    }
+}

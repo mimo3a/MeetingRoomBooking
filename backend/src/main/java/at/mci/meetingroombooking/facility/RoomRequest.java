@@ -35,8 +35,9 @@ public record RoomRequest(
         @Schema(description = "Students dürfen den Raum buchen", example = "true") boolean studentBookable,
         @Schema(example = "Schlüsselbox links neben der Tür")
         @Size(max = 2000, message = "Höchstens 2000 Zeichen.") String keyPickupInfo,
-        // Vorläufig 4 Ziffern; Länge im Team noch zu klären (Patrick, 10.10.2026)
-        @Schema(description = "Code der Schlüsselbox (4 Ziffern), nur bei Zugangsart KEYBOX; wird verschlüsselt gespeichert",
+        // Genau 4 Ziffern (Entscheidung INT-35, 28.10.2026)
+        @Schema(description = "Code, der gerade an der Schlüsselbox eingestellt ist (4 Ziffern), nur bei Zugangsart "
+                + "KEYBOX; nach dem Umstellen der Box hier neu eintragen. Wird AES-GCM-verschlüsselt gespeichert",
                 example = "4711")
         @Pattern(regexp = "\\d{4}", message = "Boxcode muss aus 4 Ziffern bestehen.") String keyboxPin,
         @Schema(description = "Fehlt der Wert, ist der Raum aktiv", example = "true", defaultValue = "true")

@@ -25,8 +25,8 @@ public record MyBookingResponse(
     @Schema(description = "Zutritt je Zugangsart des Raums")
     public record Access(
             @Schema(example = "KEYBOX") AccessType type,
-            @Schema(description = "Boxcode (KEYBOX) bzw. Tür-PIN (DIGITAL, ab INT-35); nur solange die Buchung "
-                    + "aktiv ist", example = "4711")
+            @Schema(description = "Boxcode des Raums (KEYBOX, 4 Ziffern) bzw. Tür-PIN der Buchung (DIGITAL, "
+                    + "6 Ziffern); nur solange die Buchung aktiv ist", example = "4711")
             @JsonInclude(JsonInclude.Include.NON_NULL) String code,
             @Schema(description = "Abholhinweis für den Schlüssel (KEYBOX)", example = "Box links neben Raum 1.04")
             @JsonInclude(JsonInclude.Include.NON_NULL) String keyPickupInfo) {

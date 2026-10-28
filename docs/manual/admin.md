@@ -86,13 +86,17 @@ alle drei gleich.
 
 | Zugangsart | Wann wählen | Was die buchende Person bekommt |
 |---|---|---|
-| **Digital** | Die Tür hat ein Türsystem mit PIN. | Einen PIN für die Tür. Die PIN-Eingabe an der Tür ist der Check-in. |
+| **Digital** | Die Tür hat ein Türsystem mit PIN. | Für jede Buchung einen eigenen 6-stelligen PIN, den die App erzeugt; nach Storno, Freigabe oder Ende gilt er nicht mehr. Die PIN-Eingabe an der Tür ist der Check-in. |
 | **Schlüsselbox** | Der Schlüssel hängt in einer Box mit Zahlencode. | Den Code der Box und deinen Abholhinweis. Check-in in der App. |
 | **Offen** | Die Tür ist nicht versperrt. | Nichts weiter. Check-in in der App. |
 
 Bei **Schlüsselbox** erscheinen zwei Felder mehr (Bild oben, rechts):
 
-- **Boxcode**: genau 4 Ziffern. Nur die buchende Person sieht ihn bei ihrer Buchung.
+- **Boxcode**: der Code, der gerade an der Box eingestellt ist, genau 4 Ziffern. Nur die buchende
+  Person sieht ihn bei ihrer Buchung, solange die Buchung läuft. Die App stellt die Box nicht um:
+  Stellst du an der Box einen neuen Code ein (am besten regelmäßig und sofort, wenn ein Code
+  weitergegeben wurde), trag ihn hier neu ein. Er gilt dann gleich für alle Buchungen, auch für
+  schon gebuchte.
 - **Abholhinweis**: wo die Box hängt und was mit dem Schlüssel zu tun ist. Er steht auch auf der
   Raumseite.
 

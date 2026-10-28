@@ -6,13 +6,15 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 /**
  * Lesende Abfragen auf {@code room} und {@code booking}, die die Geräte brauchen. Ein Raum ist „in Benutzung“,
- * solange eine eingecheckte Buchung läuft (CLAUDE.md, Raumstatus „belegt“). Nur DIGITAL-Räume haben Geräte.
+ * solange eine eingecheckte Buchung läuft (CLAUDE.md, Raumstatus „belegt“). Nur DIGITAL-Räume haben Geräte und
+ * Tür-PINs.
  */
 @Repository
 class DeviceBookingQueries {
@@ -56,6 +58,39 @@ class DeviceBookingQueries {
         List<Long> owners = jdbc.queryForList("SELECT b.user_id FROM booking b WHERE b.room_id = :room AND " + IN_USE,
                 new MapSqlParameterSource("room", roomId).addValue("now", Timestamp.from(now)), Long.class);
         return owners.stream().filter(java.util.Objects::nonNull).findFirst();
+    }
+
+    /** Tür-PIN einer Buchung; {@code status} ist der gespeicherte Buchungsstatus. */
+    record DoorPinRow(long bookingId, long roomId, Long userId, Instant start, Instant end, Instant checkinDeadline,
+            String status, String pinEncrypted, boolean pinValid) {
+    }
+
+    private static final String DOOR_PIN_COLUMNS = """
+            b.id, b.room_id, b.user_id, b.start_ts, b.end_ts, b.checkin_deadline, b.status, b.door_pin_encrypted,
+            b.door_pin_valid
+            """;
+
+    private static final RowMapper<DoorPinRow> DOOR_PIN_ROW = (rs, rowNum) -> new DoorPinRow(rs.getLong("id"),
+            rs.getLong("room_id"), rs.getObject("user_id", Long.class), rs.getTimestamp("start_ts").toInstant(),
+            rs.getTimestamp("end_ts").toInstant(), rs.getTimestamp("checkin_deadline").toInstant(),
+            rs.getString("status"), rs.getString("door_pin_encrypted"), rs.getBoolean("door_pin_valid"));
+
+    /** Tür-PIN der Buchung, gültig oder nicht; leer, wenn sie keinen hat (kein DIGITAL-Raum). */
+    Optional<DoorPinRow> doorPin(long bookingId) {
+        return jdbc.query("SELECT " + DOOR_PIN_COLUMNS + """
+                        FROM booking b JOIN room r ON r.id = b.room_id
+                        WHERE b.id = :id AND r.access_type = 'DIGITAL' AND b.door_pin_encrypted IS NOT NULL
+                        """, new MapSqlParameterSource("id", bookingId), DOOR_PIN_ROW).stream().findFirst();
+    }
+
+    /** Gültige Tür-PINs eines Raums von Buchungen, die noch nicht zu Ende sind, nach Beginn sortiert. */
+    List<DoorPinRow> validDoorPins(long roomId, Instant now) {
+        return jdbc.query("SELECT " + DOOR_PIN_COLUMNS + """
+                        FROM booking b
+                        WHERE b.room_id = :room AND b.door_pin_valid AND b.end_ts > :now
+                        ORDER BY b.start_ts
+                        """, new MapSqlParameterSource("room", roomId).addValue("now", Timestamp.from(now)),
+                DOOR_PIN_ROW);
     }
 
     boolean isInUse(long roomId, Instant now) {

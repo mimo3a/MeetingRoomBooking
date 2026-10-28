@@ -178,7 +178,7 @@ Raum, WCAG-konform.
 - **User:** id, external_id (nullable), name, email, password_hash, role
 - **Booking:** room_id, user_id, start_ts, end_ts, status
   (`RESERVED`, `CHECKED_IN`, `COMPLETED`, `CANCELLED`, `RELEASED`), door_pin (verschlüsselt,
-  nur DIGITAL), checkin_deadline, checked_in_at, checkin_source
+  nur DIGITAL), door_pin_valid (false ab CANCELLED/RELEASED/COMPLETED, INT-35), checkin_deadline, checked_in_at, checkin_source
   (`APP`, `DOOR_SYSTEM`), created_at; Marker der Benachrichtigungen (INT-33): reminder_start_sent_at,
   reminder_deadline_sent_at, released_notice_sent_at, ended_notice_sent_at, cancelled_notice_sent_at
 - **Notification:** user_id, booking_id, kind (`REMINDER_START`, `REMINDER_DEADLINE`, `RELEASED`, `ENDED`,
@@ -431,15 +431,27 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   VAPID-Schlüssel gibt es nur In-App. Gesendet wird mit eigenem HTTP-Client und Zeitlimits; von
   `nl.martijndwars:web-push` werden nur Verschlüsselung und VAPID-Signatur genutzt (deren `send` wartet ohne
   Zeitlimit).
+- **Zutritt je Zugangsart: Boxcode pro Raum vom Admin, Tür-PIN pro Buchung vom System (INT-35, 28.10.2026,
+  Josef; nimmt ADR-016 an).** KEYBOX ist eine analoge Schlüsselbox: Ein Code pro Raum ginge pro Buchung nur, wenn
+  zwischen zwei Buchungen jemand die Box umstellt. Deshalb hinterlegt der Admin in der Raumverwaltung den Code, der
+  gerade an der Box eingestellt ist (genau 4 Ziffern), und trägt ihn neu ein, wenn er die Box von Zeit zu Zeit
+  umstellt; das System erzeugt bei KEYBOX keinen Code und kann ihn nicht ungültig machen, es zeigt ihn nur der
+  buchenden Person, solange ihre Buchung aktiv ist. DIGITAL: Das System erzeugt pro Buchung einen 6-stelligen PIN
+  (`SecureRandom`), übergibt ihn nach dem Commit über `DoorSystemGateway` an das Türsystem und macht ihn mit dem
+  Ende der Buchung ungültig (Flag `booking.door_pin_valid`, CANCELLED/RELEASED/COMPLETED). Boxcode und Tür-PIN
+  werden mit AES-256-GCM verschlüsselt gespeichert (`APP_ENCRYPTION_KEY`, Base64, 32 Byte); ohne Schlüssel startet
+  das Backend nur in den Profilen `dev`, `demo` und `test` (fester, öffentlich bekannter Entwicklungsschlüssel mit
+  Warnung). Die Zutrittsinfo einer Buchung liefert `GET /api/v1/bookings/{id}` nur der buchenden Person (auch
+  Admins nicht); `POST /bookings` bleibt ohne Zutritt.
 
 ## Offene Fragen
 
 - Beim Auftraggeber (Termin Mitte Oktober): Netzwerk-Regel in der simulierten Form
   akzeptabel? 5-Minuten-Fenster fix oder 10 Minuten erlaubt?
-- Im Team: Länge des Boxcodes (KEYBOX). Vorläufig genau 4 Ziffern (INT-15, Patrick, 10.10.2026).
-- Im Team: Zutritt im echten Betrieb. `POST /bookings` liefert bewusst noch keine Zutrittsinfo;
-  Julians Favorit (21.10.2026): PIN für einen Schlüsselsafe vor jedem Raum, offen ob pro Raum oder
-  pro Buchung. Kein Teamentscheid (ADR-016, INT-35).
+- ~~Im Team: Länge des Boxcodes (KEYBOX).~~ Entschieden: genau 4 Ziffern (INT-35, Josef, 28.10.2026).
+- ~~Im Team: Zutritt im echten Betrieb, PIN pro Raum oder pro Buchung.~~ Entschieden: Boxcode pro Raum
+  vom Admin gepflegt, Tür-PIN pro Buchung (INT-35, Josef, 28.10.2026, siehe „Getroffene Entscheidungen“,
+  ADR-016 angenommen).
 
 ## Funktionsumfang nach Priorität
 

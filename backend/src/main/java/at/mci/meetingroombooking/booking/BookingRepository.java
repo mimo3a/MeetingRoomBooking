@@ -27,6 +27,10 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
     @EntityGraph(attributePaths = {"room.floor.building", "user"})
     Page<Booking> findAll(Specification<Booking> spec, Pageable pageable);
 
+    /** Einzelne Buchung mit Raum, Stockwerk, Gebäude und Nutzer ({@code GET /bookings/{id}}). */
+    @EntityGraph(attributePaths = {"room.floor.building", "user"})
+    Optional<Booking> findWithRoomById(Long id);
+
     /**
      * Sperrt die Buchung bis zum Ende der Transaktion ({@code SELECT … FOR UPDATE}), damit Stornieren,
      * Auschecken und der Freigabe-Job nicht gleichzeitig denselben Status ändern.

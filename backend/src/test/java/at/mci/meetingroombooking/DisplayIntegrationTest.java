@@ -8,6 +8,7 @@ import at.mci.meetingroombooking.booking.BookingStatus;
 import at.mci.meetingroombooking.booking.CheckinSource;
 import at.mci.meetingroombooking.booking.DisplayRoomResponse;
 import at.mci.meetingroombooking.booking.DisplayRoomResponse.DisplayBooking;
+import at.mci.meetingroombooking.config.SecretCipher;
 import at.mci.meetingroombooking.facility.AccessType;
 import at.mci.meetingroombooking.facility.Building;
 import at.mci.meetingroombooking.facility.BuildingRepository;
@@ -60,6 +61,7 @@ class DisplayIntegrationTest {
     @Autowired RoomRepository rooms;
     @Autowired OpeningHoursRepository openingHours;
     @Autowired BookingRepository bookings;
+    @Autowired SecretCipher cipher;
 
     private Building building;
     private Floor floor;
@@ -142,7 +144,7 @@ class DisplayIntegrationTest {
     @Test
     void responseCarriesNoPersonalDataNoPinAndNoKeyHint() {
         Room keybox = new Room(floor, "1.05 Altbau", 6, AccessType.KEYBOX);
-        keybox.setKeyboxPinEncrypted("4711");
+        keybox.setKeyboxPinEncrypted(cipher.encrypt("4711"));
         keybox.setKeyPickupInfo("Box links neben der Tür");
         keybox = rooms.save(keybox);
         bookings.save(checkedIn(keybox, now.minus(Duration.ofMinutes(10)), 60));

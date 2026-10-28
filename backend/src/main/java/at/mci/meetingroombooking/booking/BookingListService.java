@@ -12,11 +12,13 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Buchungslisten: eigene Buchungen mit Zutrittsinformation und die Admin-Übersicht. Beide laden Raum, Gebäude
+ * Buchungslisten: eigene Buchungen (einzeln oder als Liste) mit Zutrittsinformation und die Admin-Übersicht. Beide laden Raum, Gebäude
  * und Nutzer in einer Abfrage. Zeiträume filtern nach Überschneidung ({@code end > from} und {@code start < to}).
  */
 @Service
@@ -46,6 +48,22 @@ public class BookingListService {
                 .stream()
                 .map(booking -> toMine(booking, now))
                 .toList();
+    }
+
+    /**
+     * Eine Buchung mit Zutrittsinformation, nur für die buchende Person; alle anderen (auch Admins) bekommen 403,
+     * damit PIN und Boxcode nur bei ihr ankommen.
+     */
+    @Transactional(readOnly = true)
+    public MyBookingResponse one(Long bookingId, Long userId) {
+        Booking booking = bookings.findWithRoomById(bookingId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Buchung " + bookingId + " existiert nicht."));
+        Long ownerId = booking.getUser() == null ? null : booking.getUser().getId();
+        if (!userId.equals(ownerId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Nur die buchende Person sieht diese Buchung.");
+        }
+        return toMine(booking, clock.instant());
     }
 
     /** Alle Buchungen mit optionalen Filtern, chronologisch nach Beginn, seitenweise. */
@@ -81,13 +99,14 @@ public class BookingListService {
 
     /**
      * Code (Boxcode bzw. Tür-PIN) nur, solange die Buchung den Raum blockiert; danach ist er für diese Person
-     * ungültig und wird nicht mehr ausgeliefert. Der Abholhinweis bleibt sichtbar.
+     * ungültig und wird nicht mehr ausgeliefert. Der Abholhinweis bleibt sichtbar. Der Boxcode ist der aktuelle
+     * Code des Raums (vom Admin gepflegt), der Tür-PIN gehört zur Buchung und zählt nur, solange er gültig ist.
      */
     private MyBookingResponse.Access access(Booking booking, Instant now) {
         Room room = booking.getRoom();
         String encrypted = switch (room.getAccessType()) {
             case KEYBOX -> room.getKeyboxPinEncrypted();
-            case DIGITAL -> booking.getDoorPinEncrypted();
+            case DIGITAL -> booking.isDoorPinValid() ? booking.getDoorPinEncrypted() : null;
             case OPEN -> null;
         };
         String code = booking.isActiveAt(now) && encrypted != null ? cipher.decrypt(encrypted) : null;

@@ -2402,3 +2402,64 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Josef: pushen, PR, Merge.
 - INT-93: Serientermine ebenfalls über `RoomBookingLock` anlegen.
+
+---
+
+## 2026-10-28 · Josef · INT-35 (Tür-PIN, Verschlüsselung, Zugangsinfo, DoorSystemGateway)
+
+**Dauer:** ca. 2 h · **Branch:** wj5336/backend-pin-generierung-verschlüsselte-speicherung-zugangsinfo-je-zugangsart-doorsystemgateway · **Commits/PR:** noch nicht committet
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Akzeptanzkriterien von INT-35: Tür-PIN pro Buchung (DIGITAL), Boxcode (KEYBOX), beides verschlüsselt, nur für die buchende Person über `GET /bookings/{id}`, PIN ungültig nach Ende, `DoorSystemGateway` mit Simulation, Ereignislog, Tests.
+
+**Gemacht:**
+- Entscheidung festgehalten (CLAUDE.md, ADR-016 angenommen, ADR-Index), danach Umsetzung.
+- `config`: `AesGcmSecretCipher`, `EncryptionConfig` (Schlüssel aus `APP_ENCRYPTION_KEY`, Entwicklungsschlüssel nur mit `dev`/`demo`/`test`), `LegacySecretEncryption` (Klartext von vorher beim Start verschlüsseln); `PlaceholderSecretCipher` gelöscht.
+- `V5__door_pin.sql` (`door_pin_valid` + Constraint + Teilindex); `Booking.setStatus` setzt das Flag zurück; `booking/DoorPins`; `BookingService.create` vergibt den PIN bei DIGITAL; `GET /api/v1/bookings/{id}` nur für die buchende Person.
+- `devices`: `DoorSystemGateway`, `DoorPinBooking`, `SimulatedDoorSystem` (loggt, `DoorPinProvisioned`, `enterPin` für den Simulator von INT-36), `DoorPinService`, `DoorPinListener`, `DoorEventLog`, `DoorEntryResult`; Abfragen in `DeviceBookingQueries`.
+- Demo-Daten: Beispiel-Boxcodes, Tür-PINs; Ersatz-Backend im Frontend nachgezogen; `BookingDone`-Text; README, `.env.example`, Admin-Manual.
+
+**Entscheidungen:**
+- Josef: Boxcode pro Raum, vom Admin gepflegt und bei Umstellung der Box neu eingetragen; genau 4 Ziffern; Beispielcodes im Seed. In CLAUDE.md eingetragen: ja (ADR-016 angenommen).
+- Vorschlag der KI, im Eintrag in CLAUDE.md festgehalten, bitte im Review bestätigen: Tür-PIN 6 Ziffern; ohne Schlüssel fester Entwicklungsschlüssel nur in `dev`/`demo`/`test`; `DoorSystemGateway` bekommt ein Wertobjekt `DoorPinBooking` statt der JPA-Entity (Aufruf nach dem Commit auf dem Geräte-Thread); `GET /bookings/{id}` auch für Admins 403.
+
+**Probleme / Erkenntnisse:**
+- Zwei Tests (`BookingManagementIntegrationTest`, `DisplayIntegrationTest`) setzten den Boxcode im Klartext in die Entity; jetzt über `SecretCipher.encrypt`.
+- Lokal fehlte `frontend/node_modules`, daher liefen die Frontend-Tests nicht.
+
+**KI-Einsatz:**
+- Wofür: Code und Notizen lesen, Entwurf, Implementierung, Tests mit Gegenprobe, Doku.
+- Selbst geprüft/angepasst: Entscheidung zum Boxcode von Josef; Code vor dem Commit gegenlesen.
+
+**Getestet:** `AesGcmSecretCipherTest` (8), `DoorPinsTest` (3), `DoorPinIntegrationTest` (10), `DemoDataSeederTest` (3) grün; Gegenprobe ohne Zurücksetzen des Flags: 4 Tests rot, danach zurückgesetzt. `./mvnw verify` grün (218 Tests). Nicht getestet: Frontend-Tests und Playwright (`npm ci` nicht ausgeführt), Docker-Stack, Swagger-UI, Umstellung einer echten Datenbank von vor INT-35.
+
+**Nächste Schritte:**
+- Josef: Code gegenlesen, `npm ci && npm test` im Frontend, committen (`Fixes INT-35: …`), PR, Merge.
+- INT-36: REST-Endpunkt und Admin-Seite für `SimulatedDoorSystem.enterPin`, Pop-up auf `DoorPinProvisioned`.
+- ADR zum Türsystem hinter `DoorSystemGateway`.
+
+---
+
+## 2026-10-28 · Josef · INT-35 (Review und Commit)
+
+**Dauer:** ca. 30 min · **Branch:** wj5336/backend-pin-generierung-verschlüsselte-speicherung-zugangsinfo-je-zugangsart-doorsystemgateway · **Commits/PR:** `Fixes INT-35`, PR folgt
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Prüfen, ob INT-35 korrekt umgesetzt ist, und committen.
+
+**Gemacht:**
+- Backend- und Frontend-Änderungen gegen TASKS.md und CLAUDE.md gegengelesen (Verschlüsselung, Tür-PIN, Zutrittsinfo, `DoorSystemGateway`, Simulator, Ersatz-Backend).
+- Randfälle als Notiz in TASKS.md (INT-35) festgehalten.
+
+**Entscheidungen:**
+- Josef: Die Randfälle (Wechsel der Zugangsart, Startfenster der Klartext-Umstellung, Vitest-Ersatz-Backend) bleiben für den MVP offen. In CLAUDE.md eingetragen: nein (keine Architekturentscheidung).
+
+**KI-Einsatz:**
+- Wofür: Code-Review, Tests ausführen, Notizen.
+- Selbst geprüft/angepasst: Bewertung „reicht für den MVP“ von Josef.
+
+**Getestet:** `./mvnw verify` grün (218 Tests); Frontend `npm ci`, Vitest (1620 Tests), `tsc`, `eslint` grün. Nicht getestet: Playwright, Docker-Stack, Swagger-UI.
+
+**Nächste Schritte:**
+- Josef: pushen, PR, Merge.
+- INT-36: REST-Endpunkt und Admin-Seite für den Simulator, Pop-up auf `DoorPinProvisioned`.
