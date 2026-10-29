@@ -104,7 +104,8 @@ public class BookingService {
 
         Instant deadline = start.plus(Duration.ofMinutes(properties.checkinWindowMinutes()));
         Booking booking = new Booking(room, user, start, end, deadline);
-        if (room.getAccessType() == AccessType.DIGITAL) {
+        // Nach der Sperre frisch gelesen: Hat die Verwaltung die Zugangsart gerade geändert, gilt die neue (INT-96)
+        if (rooms.findAccessTypeById(room.getId()) == AccessType.DIGITAL) {
             // Ans Türsystem geht der PIN erst nach dem Commit (devices, DoorSystemGateway)
             doorPins.assign(booking);
         }

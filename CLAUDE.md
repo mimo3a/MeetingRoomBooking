@@ -182,8 +182,8 @@ Raum, WCAG-konform.
   (`APP`, `DOOR_SYSTEM`), created_at; Marker der Benachrichtigungen (INT-33): reminder_start_sent_at,
   reminder_deadline_sent_at, released_notice_sent_at, ended_notice_sent_at, cancelled_notice_sent_at
 - **Notification:** user_id, booking_id, kind (`REMINDER_START`, `REMINDER_DEADLINE`, `RELEASED`, `ENDED`,
-  `CANCELLED`), title, body, url, created_at, read_at (In-App-Liste, derselbe Inhalt wie der Push; nach 30 Tagen
-  gelöscht, INT-33)
+  `CANCELLED`, `ACCESS_CHANGED`), title, body, url, created_at, read_at (In-App-Liste, derselbe Inhalt wie der Push;
+  nach 30 Tagen gelöscht, INT-33; `ACCESS_CHANGED` ohne Marker an `booking`, INT-96)
 - **RoomStateEvent:** room_id, state, cause, at (Quelle für Statistik; nur Wechsel des berechneten
   Status, `cause` aus `RoomStateCause`, `at` = fachlicher Zeitpunkt; ohne Event gilt ein Raum als frei, INT-30)
 - **DeviceEvent:** room_id, device, action, actor (`SYSTEM`/`USER`), at (Ereignislog: jeder bestätigt
@@ -443,6 +443,13 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   das Backend nur in den Profilen `dev`, `demo` und `test` (fester, öffentlich bekannter Entwicklungsschlüssel mit
   Warnung). Die Zutrittsinfo einer Buchung liefert `GET /api/v1/bookings/{id}` nur der buchenden Person (auch
   Admins nicht); `POST /bookings` bleibt ohne Zutritt.
+- **Zugangsart ändern bei bestehenden Buchungen (INT-96, 29.10.2026, Josef).** Der Admin darf die Zugangsart eines
+  Raums auch mit aktiven Buchungen ändern; das System zieht die Tür-PINs in derselben Transaktion nach (Ereignis
+  `RoomAccessTypeChanged`, Sperre `RoomBookingLock` wie beim Buchen). Weg von DIGITAL: Die PINs aller noch nicht
+  abgeschlossenen Buchungen gelten nicht mehr und werden nach dem Commit am Türsystem gelöscht. Hin zu DIGITAL: Jede
+  Buchung, die den Raum noch blockiert (auch eingecheckt), bekommt einen neuen PIN, der ans Türsystem geht. Die
+  Personen mit aktiven Buchungen bekommen bei jedem Wechsel einen Hinweis `ACCESS_CHANGED` (Push und In-App, ohne
+  Code; den gibt es nur unter „Meine Buchungen“). Verworfen: Wechsel mit aktiven Buchungen sperren (409).
 - **Statistik: Kennzahlen und CSV (INT-39, 29.10.2026, Josef).** `GET /api/v1/admin/stats` und
   `/api/v1/admin/stats/export.csv` (nur ADMIN), Parameter `from`/`to` als Kalendertage in Europe/Vienna
   (`to` inklusive, Standard: letzte 30 Tage, höchstens 366 Tage), `granularity` day|week|month, `building`. Der

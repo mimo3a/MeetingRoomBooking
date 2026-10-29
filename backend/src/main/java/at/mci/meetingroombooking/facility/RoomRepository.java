@@ -47,6 +47,13 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
 
     boolean existsByFloor_IdAndNameAndIdNot(Long floorId, String name, Long id);
 
+    /**
+     * Zugangsart aus der Datenbank, nicht aus dem Persistenzkontext: Nach der Sperre beim Buchen
+     * ({@code RoomBookingLock}) sieht das eine gerade committete Änderung der Verwaltung (INT-96).
+     */
+    @Query("select r.accessType from Room r where r.id = :id")
+    AccessType findAccessTypeById(@Param("id") Long id);
+
     /** Laufende oder künftige aktive Buchungen (RESERVED, CHECKED_IN) des Raums. */
     @Query(value = """
             SELECT EXISTS (
