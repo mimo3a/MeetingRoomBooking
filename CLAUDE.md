@@ -443,6 +443,18 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   das Backend nur in den Profilen `dev`, `demo` und `test` (fester, öffentlich bekannter Entwicklungsschlüssel mit
   Warnung). Die Zutrittsinfo einer Buchung liefert `GET /api/v1/bookings/{id}` nur der buchenden Person (auch
   Admins nicht); `POST /bookings` bleibt ohne Zutritt.
+- **Statistik: Kennzahlen und CSV (INT-39, 29.10.2026, Josef).** `GET /api/v1/admin/stats` und
+  `/api/v1/admin/stats/export.csv` (nur ADMIN), Parameter `from`/`to` als Kalendertage in Europe/Vienna
+  (`to` inklusive, Standard: letzte 30 Tage, höchstens 366 Tage), `granularity` day|week|month, `building`. Der
+  Zeitraum endet spätestens jetzt (rückblickend). (1) **Auslastung** = belegte Zeit (Status OCCUPIED aus
+  `room_state_event`) geschnitten mit der Öffnungszeit, in % der Öffnungszeit; zusätzlich „gebucht %“ aus `booking`.
+  Es gelten die heutigen Öffnungszeiten (keine Historie); Räume ohne Öffnungszeit haben keinen Prozentwert und fehlen
+  in Top/Flop. (2) **Gezählte Buchungen** (Anzahl, gebuchte Stunden, Ø Dauer, Zeitreihe nach Beginn): alle außer
+  CANCELLED. (3) **Ghost-Rate** = No-Shows / entschiedene Buchungen; No-Show = RELEASED oder RESERVED mit abgelaufener
+  Frist, entschieden = No-Show, CHECKED_IN, COMPLETED. (4) **Stoßzeiten** = belegte Zeit (OCCUPIED) je Wochentag ×
+  Stunde in Ortszeit, auch außerhalb der Öffnungszeit, plus Ø gleichzeitig belegte Räume. (5) **Top/Flop** je 5 Räume
+  nach Auslastung. (6) **CSV** eine Datei für deutsches Excel: Abschnitte untereinander, `;`, Dezimalkomma, UTF-8 mit
+  BOM, Formelschutz für Text. Deaktivierte Räume zählen mit, wenn sie im Zeitraum Buchungen hatten.
 
 ## Offene Fragen
 

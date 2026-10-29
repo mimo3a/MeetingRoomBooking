@@ -2463,3 +2463,36 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Josef: pushen, PR, Merge.
 - INT-36: REST-Endpunkt und Admin-Seite für den Simulator, Pop-up auf `DoorPinProvisioned`.
+
+---
+
+## 2026-10-29 · Josef · INT-39 (Statistik-API mit CSV-Export)
+
+**Dauer:** ca. 2 h · **Branch:** wj5336/int-39-backend-statistik-api-auslastung-stoßzeiten-ghost-rate-top-flop-mit-csv-export · **Commits/PR:** Commit „Fixes INT-39“, PR folgt
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Akzeptanzkriterien von INT-39: `GET /api/v1/admin/stats` (nur ADMIN) mit Auslastung, Buchungen und Stunden pro Zeiteinheit, Stoßzeiten, Ghost-Rate, Top/Flop, Ø Dauer; native SQL, nur aggregiert; CSV-Export; unter 500 ms bei 10.000 Buchungen.
+
+**Gemacht:**
+- Package `analytics`: `StatsController`, `StatsService`, `StatsRepository` (drei native Abfragen), `StatsResponse`, `StatsCsv`, `Granularity`.
+- Tests: `StatsIntegrationTest` (10 Tests inkl. Lasttest mit Testdaten-Generator), `StatsCsvTest` (3).
+- Lasttest zuerst rot (ca. 770 ms); Ursache per `EXPLAIN ANALYZE`: Join der Zeitspannen mit den Öffnungsfenstern nur über den Raum. Mit materialisierter Aufteilung nach Tag ca. 280 ms.
+- Doku: CLAUDE.md (Entscheidung), TASKS.md (INT-39, Hinweis bei INT-40).
+
+**Entscheidungen:**
+- Josef (auf Rückfrage der KI): Auslastung aus belegter Zeit (OCCUPIED-Events); Stornos zählen nirgends, Ghost-Rate = No-Shows / entschiedene Buchungen; Heatmap aus belegter Zeit; CSV für deutsches Excel (`;`, Dezimalkomma, BOM). In CLAUDE.md eingetragen: ja.
+- Vorschlag der KI, im Eintrag in CLAUDE.md festgehalten, bitte im Review bestätigen: `from`/`to` als Kalendertage (`to` inklusive, Standard 30 Tage, höchstens 366), Zeitraum endet jetzt, heutige Öffnungszeiten für die Vergangenheit, Räume ohne Öffnungszeit ohne Prozentwert und nicht in Top/Flop, deaktivierte Räume mit Buchungen zählen mit, unbekanntes Gebäude 404.
+
+**Probleme / Erkenntnisse:**
+- Docker Desktop lief nicht; Testcontainers brauchte es, von der KI gestartet.
+- PostgreSQL schätzt `generate_series` mit 1000 Zeilen und wählte dadurch einen schlechten Join; `AS MATERIALIZED` behebt das.
+
+**KI-Einsatz:**
+- Wofür: Code lesen, Rückfragen, Entwurf, Implementierung, Tests, Abfrageplan-Analyse, Doku.
+- Selbst geprüft/angepasst: Fachregeln von Josef gewählt; Code vor dem Commit gegenlesen.
+
+**Getestet:** `StatsIntegrationTest` (10) und `StatsCsvTest` (3) grün, Lasttest Median ca. 280 ms. `./mvnw verify` grün (231 Tests, Lasttest dort 264–277 ms). Nicht getestet: Swagger-UI, Docker-Stack, CSV in echtem Excel geöffnet, Frontend (keine Änderung).
+
+**Nächste Schritte:**
+- Josef: Code gegenlesen, committen (`Fixes INT-39: …`), PR, Merge.
+- INT-40: Dashboard gegen die API (Hinweise in TASKS.md).
