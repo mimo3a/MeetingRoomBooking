@@ -733,7 +733,7 @@ Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprin
 ## 08 Statistik & Should-Funktionen
 
 ### INT-39 · Backend: Statistik-API (Auslastung, Stoßzeiten, Ghost-Rate, Top/Flop) mit CSV-Export
-Status: 🟡 In Arbeit · Zuständig: Josef · Branch: wj5336/int-39-backend-statistik-api-auslastung-stoßzeiten-ghost-rate-top-flop-mit-csv-export · Backend · Must · Sprint 6
+Status: 🔵 Review · Zuständig: Josef · Branch: wj5336/int-39-backend-statistik-api-auslastung-stoßzeiten-ghost-rate-top-flop-mit-csv-export · Backend · Must · Sprint 6
 - Erledigt (29.10., Josef): Package `analytics`: `StatsController` (`GET /api/v1/admin/stats`, `GET /api/v1/admin/stats/export.csv`), `StatsService` (Zeitraum, Prüfungen, Top/Flop, lückenlose Zeitreihe, 7 × 24 Heatmap), `StatsRepository` (drei native SQL-Abfragen über `booking`, `room_state_event`, `opening_hours`; nur Summen, keine Nutzerdaten), `StatsResponse`, `StatsCsv`, `Granularity`. Regeln (Auslastung aus OCCUPIED-Events, Stornos zählen nicht, Ghost-Rate, Heatmap aus belegter Zeit, CSV für deutsches Excel) in CLAUDE.md unter „Getroffene Entscheidungen“.
 - Erledigt: Tests `StatsIntegrationTest` (Kennzahlen von Hand nachgerechnet, Gebäudefilter, deaktivierter Raum, Zeitreihe Tag/Woche/Monat, Heatmap, Zeitraum endet jetzt, Rechte 401/403, 400/404, CSV) und `StatsCsvTest`; Lasttest mit Generator (50 Räume, 10.000 Buchungen, 26.000 Events, ein Jahr): Median ca. 280 ms lokal (Grenze 500 ms).
 - Offen: Frontend-Dashboard (INT-40) gegen die API bauen; Swagger-UI nicht im Browser geprüft.
