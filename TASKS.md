@@ -733,14 +733,20 @@ Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprin
 ## 08 Statistik & Should-Funktionen
 
 ### INT-39 · Backend: Statistik-API (Auslastung, Stoßzeiten, Ghost-Rate, Top/Flop) mit CSV-Export
-Status: ⬜ Offen · Zuständig: – · Branch: – · Backend · Must · Sprint 6
-- (noch keine Notizen)
+Status: 🟡 In Arbeit · Zuständig: Josef · Branch: wj5336/int-39-backend-statistik-api-auslastung-stoßzeiten-ghost-rate-top-flop-mit-csv-export · Backend · Must · Sprint 6
+- Erledigt (29.10., Josef): Package `analytics`: `StatsController` (`GET /api/v1/admin/stats`, `GET /api/v1/admin/stats/export.csv`), `StatsService` (Zeitraum, Prüfungen, Top/Flop, lückenlose Zeitreihe, 7 × 24 Heatmap), `StatsRepository` (drei native SQL-Abfragen über `booking`, `room_state_event`, `opening_hours`; nur Summen, keine Nutzerdaten), `StatsResponse`, `StatsCsv`, `Granularity`. Regeln (Auslastung aus OCCUPIED-Events, Stornos zählen nicht, Ghost-Rate, Heatmap aus belegter Zeit, CSV für deutsches Excel) in CLAUDE.md unter „Getroffene Entscheidungen“.
+- Erledigt: Tests `StatsIntegrationTest` (Kennzahlen von Hand nachgerechnet, Gebäudefilter, deaktivierter Raum, Zeitreihe Tag/Woche/Monat, Heatmap, Zeitraum endet jetzt, Rechte 401/403, 400/404, CSV) und `StatsCsvTest`; Lasttest mit Generator (50 Räume, 10.000 Buchungen, 26.000 Events, ein Jahr): Median ca. 280 ms lokal (Grenze 500 ms).
+- Offen: Frontend-Dashboard (INT-40) gegen die API bauen; Swagger-UI nicht im Browser geprüft.
+- Achtung: Es gelten die heutigen Öffnungszeiten auch für vergangene Tage (keine Historie). Die erste Zeiteinheit einer Woche/eines Monats kann vor `fromDate` beginnen (`series[].start`), zählt aber nur Buchungen ab `from`. Top 5 und Flop 5 überschneiden sich bei weniger als 10 Räumen. Heute zählt in der Heatmap-Durchschnittsrechnung als ganzer Tag.
+- Achtung (Lasttest): Ohne `split AS MATERIALIZED` in der Raum-Abfrage verbindet PostgreSQL Zeitspannen und Öffnungsfenster nur über den Raum (ca. 1 s statt 0,1 s). Die Raum-Abfrage durchläuft alle Status-Events vor `to`; bei mehreren Jahren Historie ggf. auf das letzte Event vor `from` begrenzen.
+- KI: Claude Code (Opus 5.5), Entwurf, Umsetzung, Tests, Abfrageplan-Analyse, Doku.
 - Achtung (Julian, 21.10., Prüfung INT-28): Storniert ein Admin eine eingecheckte Buchung (erlaubt seit INT-26), steht sie als CANCELLED mit `checked_in_at` und `checkin_source` in der Tabelle. Für Auslastung und Ghost-Rate festlegen, wie sie zählt (genutzt bis zum Storno? gar nicht?); ebenso vorzeitig ausgecheckte (COMPLETED mit verkürztem `end_ts`).
 - Achtung (Josef, 26.10., INT-30): `room_state_event` enthält nur Wechsel (`FREE`/`RESERVED`/`OCCUPIED`) mit `cause` aus `roomstate/RoomStateCause` (`BOOKING_STARTED`, `CHECKED_IN`, `CHECKED_OUT`, `BOOKING_ENDED`, `RELEASED`, `CANCELLED`, `SYNC`) und dem fachlichen Zeitpunkt (Beginn, Check-in, Ende, Frist). Ein Raum ohne Event war frei. Der Zustand gilt bis zum nächsten Event des Raums (`ix_room_state_event_room_at`, z. B. mit `lead(at) OVER (PARTITION BY room_id ORDER BY at, id)`). Damit beantwortet sich Julians Frage zum Storno einer eingecheckten Buchung: belegt bis zum Storno. Lücken: kurzes „reserviert“ vor einem schnellen Check-in kann fehlen (Notiz bei INT-30). Die Ghost-Rate lässt sich genauer aus `booking` (Status RELEASED) zählen.
 
 ### INT-40 · Frontend: Statistik-Dashboard mit Recharts und Tabellen-Alternativen
 Status: ⬜ Offen · Zuständig: – · Branch: – · Frontend · Must · Sprint 6
 - (noch keine Notizen)
+- Achtung (Josef, 29.10., INT-39): Die API liefert `summary`, `rooms`, `top`, `flop`, `series` (lückenlos, `start` = erster Tag der Einheit) und `heatmap` (immer 168 Zellen, Montag 0 Uhr zuerst). Prozentwerte sind `null`, wenn sie nicht berechenbar sind (Raum ohne Öffnungszeit, keine entschiedene Buchung) – als „–“ anzeigen, nicht als 0. `granularity` kommt als `DAY`/`WEEK`/`MONTH` zurück, wird aber klein geschrieben gesendet. Der CSV-Download braucht den Bearer-Token, also per `fetch` + Blob statt einfachem Link.
 
 ### INT-41 · ICS-Kalenderexport für Buchungen
 Status: ⬜ Offen · Zuständig: – · Branch: – · Backend/Frontend · Should · Sprint 6
