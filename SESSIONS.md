@@ -2496,3 +2496,37 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Josef: Code gegenlesen, committen (`Fixes INT-39: …`), PR, Merge.
 - INT-40: Dashboard gegen die API (Hinweise in TASKS.md).
+
+---
+
+## 2026-10-29 · Josef · INT-96 (Bug: PINs beim Ändern der Zugangsart)
+
+**Dauer:** ca. 1,5 h · **Branch:** wj5336/int-96-bug-probleme-mit-pins-beim-ändern-der-zugangsart · **Commits/PR:** Commit „Fixes INT-96“, PR folgt
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die beim Review von INT-35 offen gelassenen Probleme beim Wechsel der Zugangsart beheben: PINs von DIGITAL bleiben gültig und am Türsystem, bestehende Buchungen bekommen beim Wechsel zu DIGITAL keinen PIN.
+
+**Gemacht:**
+- Ursache im Code nachvollzogen (kein Ereignis beim Raum-Update; `DeviceBookingQueries.doorPin` liest nur DIGITAL-Räume; Wettlauf mit gleichzeitiger Buchung).
+- `facility/RoomAccessTypeChanged` aus `RoomService.update`; `booking/AccessTypeChangeHandler` zieht PINs in derselben Transaktion nach (Sperre pro Raum, Buchungszeilen `FOR UPDATE`); Ereignis `BookingAccessChanged` pro Buchung.
+- `BookingService.create` liest die Zugangsart nach der Raumsperre frisch.
+- Türsystem: `DoorPinListener`/`DoorPinService.revokeAfterAccessChange` bzw. `provision`.
+- Benachrichtigung `ACCESS_CHANGED` (Migration V6, Texte, Listener), ohne Code im Text.
+- Tests `AccessTypeChangeIntegrationTest` (8); Doku: CLAUDE.md, TASKS.md (INT-96, Hinweise bei INT-35, INT-34, INT-93), Admin-Manual.
+
+**Entscheidungen:**
+- Josef (auf Rückfrage der KI): Wechsel bleibt erlaubt, PINs nachziehen und Betroffene benachrichtigen; verworfen: Wechsel mit aktiven Buchungen sperren. In CLAUDE.md eingetragen: ja.
+- Vorschlag der KI, bitte im Review bestätigen: Hinweis bei jedem Wechsel, auch KEYBOX↔OPEN; nur für Buchungen, die den Raum noch blockieren; neuer PIN auch für laufende eingecheckte Buchungen; Geräte werden nicht sofort umgestellt (siehe TASKS.md).
+
+**Probleme / Erkenntnisse:**
+- Das Ereignis muss vor jeder Änderung am Raum veröffentlicht werden: Sperrt die Transaktion zuerst die Raumzeile (Umbenennen) und wartet dann auf die Buchungssperre, kann sie mit einer gleichzeitigen Buchung verklemmen.
+
+**KI-Einsatz:**
+- Wofür: Code lesen, Ursache, Rückfrage, Umsetzung, Tests mit Gegenprobe, Doku.
+- Selbst geprüft/angepasst: Variante von Josef gewählt; Code vor dem Commit gegenlesen.
+
+**Getestet:** `AccessTypeChangeIntegrationTest` (8), `DoorPinIntegrationTest` (10), `NotificationIntegrationTest` (18) grün; Gegenprobe ohne Ereignis: 5 von 8 rot, danach zurückgesetzt. `./mvnw verify` grün (239 Tests). Nicht getestet: Wettlauf mit echten parallelen Anfragen, Docker-Stack, Swagger-UI, Push an ein echtes Gerät, Frontend (keine Änderung).
+
+**Nächste Schritte:**
+- Josef: pushen, PR, Merge.
+- INT-34: neue Art `ACCESS_CHANGED` im Frontend berücksichtigen.

@@ -1,5 +1,6 @@
 package at.mci.meetingroombooking.notification;
 
+import at.mci.meetingroombooking.booking.BookingAccessChanged;
 import at.mci.meetingroombooking.booking.BookingCancelled;
 import at.mci.meetingroombooking.booking.BookingCompleted;
 import at.mci.meetingroombooking.booking.BookingReleased;
@@ -45,6 +46,20 @@ class BookingNotificationListener {
     void on(BookingCancelled event) {
         if (event.userId() != null && !event.userId().equals(event.cancelledBy())) {
             notify(event.bookingId(), NotificationKind.CANCELLED, false);
+        }
+    }
+
+    /** Zugangsart geändert (INT-96): nur, solange die Buchung aktiv ist. */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    void on(BookingAccessChanged event) {
+        if (!event.active() || event.userId() == null) {
+            return;
+        }
+        try {
+            notifier.notifyAccessChanged(event.bookingId(), event.previous().name());
+        } catch (RuntimeException e) {
+            log.error("Benachrichtigung {} zu Buchung {} nicht angelegt", NotificationKind.ACCESS_CHANGED,
+                    event.bookingId(), e);
         }
     }
 

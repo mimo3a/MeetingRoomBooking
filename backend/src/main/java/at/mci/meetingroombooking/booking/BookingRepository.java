@@ -40,6 +40,16 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
     Optional<Booking> findByIdForUpdate(@Param("id") Long id);
 
     /**
+     * Buchungen eines Raums mit einem der Status, nach Beginn sortiert und gesperrt ({@code FOR UPDATE}). Mit
+     * RESERVED und CHECKED_IN auch solche, deren Frist oder Ende schon erreicht ist, die der Freigabe-Job aber noch
+     * nicht erfasst hat (Zugangsart geändert, INT-96).
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select b from Booking b where b.room.id = :roomId and b.status in :statuses order by b.start")
+    List<Booking> findByRoomAndStatusForUpdate(@Param("roomId") Long roomId,
+            @Param("statuses") Collection<BookingStatus> statuses);
+
+    /**
      * Freigabe-Job: Buchungen mit {@code status}, deren Zeitpunkt {@code checkin_deadline} (RESERVED) bzw.
      * {@code end_ts} (CHECKED_IN) erreicht ist. Nur IDs; der Job sperrt und prüft jede Buchung danach einzeln.
      */

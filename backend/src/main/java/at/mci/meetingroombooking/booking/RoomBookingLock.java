@@ -18,6 +18,10 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>Ein Advisory Lock statt {@code SELECT … FOR UPDATE} auf {@code room}, damit andere Schreibzugriffe, die auf den
  * Raum verweisen (Status-Events, Gerätezustand, Bearbeitung in der Verwaltung), nicht warten. Reihenfolge in
  * {@link BookingService#create}: erst die Person ({@code FOR UPDATE}), dann der Raum; so entsteht kein Kreis.
+ *
+ * <p>Auch eine Änderung der Zugangsart nimmt die Sperre ({@link AccessTypeChangeHandler}, INT-96), bevor sie Raum
+ * und Buchungen schreibt. So bekommt eine gleichzeitige Buchung entweder noch die alte Zugangsart und wird danach
+ * mit umgestellt, oder sie wartet und sieht schon die neue.
  */
 @Component
 class RoomBookingLock {

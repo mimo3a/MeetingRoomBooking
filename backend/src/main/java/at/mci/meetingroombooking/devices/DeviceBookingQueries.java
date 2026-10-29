@@ -75,12 +75,21 @@ class DeviceBookingQueries {
             rs.getTimestamp("end_ts").toInstant(), rs.getTimestamp("checkin_deadline").toInstant(),
             rs.getString("status"), rs.getString("door_pin_encrypted"), rs.getBoolean("door_pin_valid"));
 
-    /** Tür-PIN der Buchung, gültig oder nicht; leer, wenn sie keinen hat (kein DIGITAL-Raum). */
+    /** Tür-PIN der Buchung, gültig oder nicht; leer, wenn sie keinen hat oder der Raum nicht (mehr) DIGITAL ist. */
     Optional<DoorPinRow> doorPin(long bookingId) {
+        return doorPin(bookingId, true);
+    }
+
+    /**
+     * Wie {@link #doorPin(long)}, mit {@code digitalOnly = false} auch in Räumen, die nicht mehr DIGITAL sind: Nach
+     * einer Änderung der Zugangsart muss das Türsystem den alten PIN noch löschen können (INT-96).
+     */
+    Optional<DoorPinRow> doorPin(long bookingId, boolean digitalOnly) {
         return jdbc.query("SELECT " + DOOR_PIN_COLUMNS + """
                         FROM booking b JOIN room r ON r.id = b.room_id
-                        WHERE b.id = :id AND r.access_type = 'DIGITAL' AND b.door_pin_encrypted IS NOT NULL
-                        """, new MapSqlParameterSource("id", bookingId), DOOR_PIN_ROW).stream().findFirst();
+                        WHERE b.id = :id AND b.door_pin_encrypted IS NOT NULL
+                        """ + (digitalOnly ? " AND r.access_type = 'DIGITAL'" : ""),
+                new MapSqlParameterSource("id", bookingId), DOOR_PIN_ROW).stream().findFirst();
     }
 
     /** Gültige Tür-PINs eines Raums von Buchungen, die noch nicht zu Ende sind, nach Beginn sortiert. */

@@ -103,6 +103,16 @@ Bei **Schlüsselbox** erscheinen zwei Felder mehr (Bild oben, rechts):
 Wechselst du von Schlüsselbox zu einer anderen Zugangsart, entfernt die App Boxcode und
 Abholhinweis beim Speichern.
 
+Du kannst die Zugangsart auch ändern, wenn der Raum schon gebucht ist. Die App stellt die
+bestehenden Buchungen dann sofort um:
+
+- **Weg von Digital:** Die PINs der Buchungen gelten nicht mehr und werden am Türsystem gelöscht.
+- **Hin zu Digital:** Jede Buchung, die noch läuft oder bevorsteht, bekommt einen eigenen PIN, der
+  ans Türsystem geht.
+
+Alle mit einer laufenden oder künftigen Buchung in dem Raum bekommen eine Benachrichtigung
+„Neuer Zutritt“. Den neuen Code sehen sie unter „Meine Buchungen“.
+
 ## Tags verwalten
 
 Tags beschreiben die Ausstattung, etwa „Whiteboard“. Nach ihnen filtern alle in der Raumliste.

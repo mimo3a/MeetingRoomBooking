@@ -1,5 +1,6 @@
 package at.mci.meetingroombooking.devices;
 
+import at.mci.meetingroombooking.booking.BookingAccessChanged;
 import at.mci.meetingroombooking.booking.BookingCancelled;
 import at.mci.meetingroombooking.booking.BookingCompleted;
 import at.mci.meetingroombooking.booking.BookingCreated;
@@ -42,5 +43,16 @@ class DoorPinListener {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void on(BookingCompleted event) {
         runner.submit(() -> doorPins.revoke(event.bookingId()));
+    }
+
+    /** Zugangsart des Raums geändert (INT-96): alten PIN löschen bzw. neuen übergeben. */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    void on(BookingAccessChanged event) {
+        if (event.pinInvalidated()) {
+            runner.submit(() -> doorPins.revokeAfterAccessChange(event.bookingId()));
+        }
+        if (event.pinAssigned()) {
+            runner.submit(() -> doorPins.provision(event.bookingId()));
+        }
     }
 }

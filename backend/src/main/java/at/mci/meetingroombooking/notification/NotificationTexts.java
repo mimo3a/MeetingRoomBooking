@@ -33,6 +33,14 @@ final class NotificationTexts {
     }
 
     static Text of(NotificationKind kind, BookingFacts b) {
+        return of(kind, b, null);
+    }
+
+    /**
+     * @param previousAccessType nur für {@link NotificationKind#ACCESS_CHANGED}: Zugangsart vor dem Wechsel. Der Text
+     *     enthält nie einen Code (Push läuft über fremde Dienste); den gibt es nur unter „Meine Buchungen“.
+     */
+    static Text of(NotificationKind kind, BookingFacts b, String previousAccessType) {
         String span = time(b.start()) + "–" + time(b.end());
         Text text = switch (kind) {
             case REMINDER_START -> new Text(
@@ -66,8 +74,25 @@ final class NotificationTexts {
                     "Die Verwaltung hat deine Buchung " + b.roomName() + " am " + day(b.start()) + ", " + span
                             + " storniert.",
                     "/buchungen?ansicht=vergangen");
+            case ACCESS_CHANGED -> new Text(
+                    "Neuer Zutritt zu " + b.roomName(),
+                    accessChangedBody(b, "am " + day(b.start()) + ", " + span, previousAccessType),
+                    "/buchungen");
         };
         return new Text(cut(text.title(), MAX_TITLE), cut(text.body(), MAX_BODY), text.url());
+    }
+
+    private static String accessChangedBody(BookingFacts b, String when, String previousAccessType) {
+        String now = switch (b.accessType()) {
+            case "DIGITAL" -> b.roomName() + " hat jetzt ein Türsystem. Für deine Buchung " + when
+                    + " gibt es einen PIN für die Tür, du findest ihn unter „Meine Buchungen“.";
+            case "KEYBOX" -> b.roomName() + " hat jetzt eine Schlüsselbox. Den Code für deine Buchung " + when
+                    + " findest du unter „Meine Buchungen“."
+                    + (blank(b.keyPickupInfo()) ? "" : " " + b.keyPickupInfo().trim());
+            default -> b.roomName() + " ist jetzt unversperrt. Für deine Buchung " + when
+                    + " brauchst du keinen Code.";
+        };
+        return "DIGITAL".equals(previousAccessType) ? now + " Dein bisheriger PIN für die Tür gilt nicht mehr." : now;
     }
 
     static String time(Instant instant) {

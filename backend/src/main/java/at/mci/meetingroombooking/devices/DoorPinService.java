@@ -55,6 +55,18 @@ class DoorPinService {
         row.ifPresent(pin -> call(pin, DoorEventLog.REVOKED, gateway::revokePin));
     }
 
+    /**
+     * Nach einer Änderung der Zugangsart weg von DIGITAL (INT-96): PIN am Türsystem löschen, obwohl der Raum nicht mehr
+     * DIGITAL ist. Wurde die Zugangsart inzwischen zurückgestellt und die Buchung hat einen neuen gültigen PIN, wird
+     * nichts gelöscht; die Übergabe des neuen PINs folgt auf demselben Thread (ein echtes Türsystem ersetzt dabei den
+     * PIN derselben Buchung).
+     */
+    void revokeAfterAccessChange(long bookingId) {
+        Optional<DoorPinRow> row = tx.execute(status -> bookings.doorPin(bookingId, false))
+                .filter(pin -> !pin.pinValid());
+        row.ifPresent(pin -> call(pin, DoorEventLog.REVOKED, gateway::revokePin));
+    }
+
     private Optional<DoorPinRow> load(long bookingId) {
         return tx.execute(status -> bookings.doorPin(bookingId));
     }

@@ -61,25 +61,40 @@ class BookingNotifier {
      *     Hinweis „Schlüssel zurücklegen“)
      */
     boolean notify(long bookingId, NotificationKind kind, boolean keyboxOnly) {
-        return Boolean.TRUE.equals(transaction.execute(status -> create(bookingId, kind, keyboxOnly)));
+        return Boolean.TRUE.equals(transaction.execute(status -> create(bookingId, kind, keyboxOnly, null)));
     }
 
-    private boolean create(long bookingId, NotificationKind kind, boolean keyboxOnly) {
+    /**
+     * Zugangsart des Raums geändert (INT-96), nur solange die Buchung aktiv ist. Ohne Marker; der Aufrufer sorgt
+     * dafür, dass es pro Wechsel einmal passiert.
+     *
+     * @param previousAccessType Zugangsart vor dem Wechsel (für den Hinweis, dass der alte Tür-PIN nicht mehr gilt)
+     */
+    boolean notifyAccessChanged(long bookingId, String previousAccessType) {
+        return Boolean.TRUE.equals(transaction.execute(
+                status -> create(bookingId, NotificationKind.ACCESS_CHANGED, false, previousAccessType)));
+    }
+
+    private boolean create(long bookingId, NotificationKind kind, boolean keyboxOnly, String previousAccessType) {
         Instant now = clock.instant();
-        List<BookingFacts> claimed = jdbc.query("UPDATE booking b SET " + kind.markerColumn + " = :now"
+        MapSqlParameterSource params = new MapSqlParameterSource("id", bookingId).addValue("now", Timestamp.from(now));
+        String columns = " b.id, b.user_id, b.room_id, r.name, r.access_type, r.key_pickup_info,"
+                + " b.start_ts, b.end_ts, b.checkin_deadline";
+        String conditions = " b.user_id IS NOT NULL AND " + stillValid(kind)
+                + (keyboxOnly ? " AND r.access_type = 'KEYBOX'" : "");
+        List<BookingFacts> claimed = kind.markerColumn == null
+                // Zeile sperren wie beim Marker, damit ein gleichzeitiger Storno entweder sichtbar ist oder wartet
+                ? jdbc.query("SELECT" + columns + " FROM booking b JOIN room r ON r.id = b.room_id"
+                        + " WHERE b.id = :id AND" + conditions + " FOR UPDATE OF b", params, BookingNotifier::facts)
+                : jdbc.query("UPDATE booking b SET " + kind.markerColumn + " = :now"
                         + " FROM room r"
-                        + " WHERE r.id = b.room_id AND b.id = :id AND b." + kind.markerColumn + " IS NULL"
-                        + " AND b.user_id IS NOT NULL AND " + stillValid(kind)
-                        + (keyboxOnly ? " AND r.access_type = 'KEYBOX'" : "")
-                        + " RETURNING b.id, b.user_id, b.room_id, r.name, r.access_type, r.key_pickup_info,"
-                        + " b.start_ts, b.end_ts, b.checkin_deadline",
-                new MapSqlParameterSource("id", bookingId).addValue("now", Timestamp.from(now)),
-                BookingNotifier::facts);
+                        + " WHERE r.id = b.room_id AND b.id = :id AND b." + kind.markerColumn + " IS NULL AND"
+                        + conditions + " RETURNING" + columns, params, BookingNotifier::facts);
         if (claimed.isEmpty()) {
             return false;
         }
         BookingFacts booking = claimed.get(0);
-        Text text = NotificationTexts.of(kind, booking);
+        Text text = NotificationTexts.of(kind, booking, previousAccessType);
         Notification notification = notifications.save(new Notification(booking.userId(), booking.bookingId(),
                 kind, text.title(), text.body(), text.url(), now));
         events.publishEvent(new NotificationCreated(booking.userId(), new NotificationService.PushMessage(
@@ -99,6 +114,9 @@ class BookingNotifier {
             case RELEASED -> "b.status = 'RELEASED'";
             case ENDED -> "b.status = 'COMPLETED'";
             case CANCELLED -> "b.status = 'CANCELLED'";
+            // Wie Booking.isActiveAt: abgelaufene Reservierungen gelten schon als frei
+            case ACCESS_CHANGED -> "b.end_ts > :now AND (b.status = 'CHECKED_IN'"
+                    + " OR b.status = 'RESERVED' AND b.checkin_deadline > :now)";
         };
     }
 

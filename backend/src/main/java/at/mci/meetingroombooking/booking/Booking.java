@@ -128,6 +128,14 @@ public class Booking {
         this.doorPinValid = true;
     }
 
+    /**
+     * Der Raum hat kein Türsystem mehr (Zugangsart geändert, INT-96): Der PIN gilt nicht mehr, bleibt aber
+     * gespeichert, damit das Türsystem ihn nach dem Commit löschen kann.
+     */
+    void invalidateDoorPin() {
+        this.doorPinValid = false;
+    }
+
     public Instant getCheckinDeadline() {
         return checkinDeadline;
     }

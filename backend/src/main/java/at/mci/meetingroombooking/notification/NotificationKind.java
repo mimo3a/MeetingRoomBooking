@@ -1,8 +1,8 @@
 package at.mci.meetingroombooking.notification;
 
 /**
- * Art einer Benachrichtigung zu einer Buchung. Jede Art geht pro Buchung höchstens einmal raus; dafür steht an der
- * Buchung ein eigener Marker ({@link #markerColumn}, Migration V4).
+ * Art einer Benachrichtigung zu einer Buchung. Jede Art mit Marker ({@link #markerColumn}, Migration V4) geht pro
+ * Buchung höchstens einmal raus; {@link #ACCESS_CHANGED} hat keinen, weil die Zugangsart mehrmals wechseln kann.
  */
 public enum NotificationKind {
 
@@ -15,9 +15,14 @@ public enum NotificationKind {
     /** Buchung zu Ende; bei KEYBOX „Schlüssel zurücklegen“, beim vorzeitigen Auschecken nur bei KEYBOX. */
     ENDED("ended_notice_sent_at"),
     /** Ein Admin hat die Buchung storniert (nicht die Person selbst). */
-    CANCELLED("cancelled_notice_sent_at");
+    CANCELLED("cancelled_notice_sent_at"),
+    /**
+     * Ein Admin hat die Zugangsart des Raums geändert, während die Buchung aktiv ist (INT-96). Ohne Marker: Ein
+     * Wechsel löst genau ein Ereignis aus, auf der Instanz, die die Änderung gespeichert hat.
+     */
+    ACCESS_CHANGED(null);
 
-    /** Spalte in {@code booking}; fester Wert, nie aus einer Eingabe. */
+    /** Spalte in {@code booking}; fester Wert, nie aus einer Eingabe. Leer: kein Marker. */
     final String markerColumn;
 
     NotificationKind(String markerColumn) {

@@ -10,6 +10,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,7 +19,8 @@ import org.springframework.web.server.ResponseStatusException;
 /**
  * Räume. Der Boxcode erscheint nur in Admin-Antworten; Students sehen nur Räume mit {@code student_bookable}.
  * Räume werden deaktiviert statt gelöscht, mit aktiven Buchungen gar nicht (409). Tags werden über das
- * Raum-Update zugeordnet ({@code tagIds} ersetzt die bisherige Zuordnung).
+ * Raum-Update zugeordnet ({@code tagIds} ersetzt die bisherige Zuordnung). Ändert sich die Zugangsart, folgt
+ * {@link RoomAccessTypeChanged} (Tür-PINs bestehender Buchungen, INT-96).
  */
 @Service
 public class RoomService {
@@ -29,15 +31,18 @@ public class RoomService {
     private final OpeningHoursRepository openingHours;
     private final TagRepository tags;
     private final SecretCipher cipher;
+    private final ApplicationEventPublisher events;
 
     public RoomService(RoomRepository rooms, RoomSearchRepository roomSearch, FloorRepository floors,
-            OpeningHoursRepository openingHours, TagRepository tags, SecretCipher cipher) {
+            OpeningHoursRepository openingHours, TagRepository tags, SecretCipher cipher,
+            ApplicationEventPublisher events) {
         this.rooms = rooms;
         this.roomSearch = roomSearch;
         this.floors = floors;
         this.openingHours = openingHours;
         this.tags = tags;
         this.cipher = cipher;
+        this.events = events;
     }
 
     /**
@@ -112,6 +117,11 @@ public class RoomService {
         String name = request.name().trim();
         if (rooms.existsByFloor_IdAndNameAndIdNot(floor.getId(), name, id)) {
             throw nameTaken(name);
+        }
+        if (room.getAccessType() != request.accessType()) {
+            // Vor jeder Änderung am Raum: Die Listener sperren den Raum für Buchungen (RoomBookingLock), bevor diese
+            // Transaktion die Raumzeile sperrt; sonst könnten sie mit einer gleichzeitigen Buchung verklemmen
+            events.publishEvent(new RoomAccessTypeChanged(id, room.getAccessType(), request.accessType()));
         }
         room.setName(name);
         apply(room, floor, request);
