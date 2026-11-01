@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { apiToken, authHeaders, signIn } from './support/auth';
+import { pinClockToNextWeekday } from './support/clock';
 import { seedUsers } from './support/seed';
 
 /**
@@ -99,6 +100,8 @@ test.describe('Lange Namen', () => {
     page,
   }) => {
     await signIn(page, seedUsers.admin);
+    // Die Belegung braucht einen offenen Tag; sonntags hätte sie keine Zeilen
+    await pinClockToNextWeekday(page);
     for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto(`/raeume/${roomId}`);

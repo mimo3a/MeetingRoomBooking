@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { adminRooms, roomIdFor } from './support/api';
 import { apiToken, authHeaders, signIn } from './support/auth';
+import { pinClockToNextWeekday } from './support/clock';
 import { seedRooms, seedUsers, staffOnlyRoom, studentRoom } from './support/seed';
 
 /**
@@ -37,6 +38,8 @@ test.describe('Studierende sehen nur freigegebene Räume', () => {
   });
 
   test('Belegung: gesperrte Räume fehlen auch im Zeitplan des Gebäudes', async ({ page }) => {
+    // Sonntags ist das Gebäude zu und die Belegung zeigt keine Räume: Werktag wie in den anderen Tests
+    await pinClockToNextWeekday(page);
     await page.goto('/?ansicht=belegung');
     await page
       .getByRole('group', { name: 'Gebäude der Belegung' })

@@ -2530,3 +2530,30 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Josef: pushen, PR, Merge.
 - INT-34: neue Art `ACCESS_CHANGED` im Frontend berücksichtigen.
+---
+
+## 2026-11-01 · Julian · INT-97 (E2E-Tests am Sonntag)
+
+**Dauer:** ca. 0,5 h · **Branch:** aj8725/int-97-bug-zwei-e2e-tests-scheitern-an-sonntagen-belegung · **Commits/PR:** Fixes INT-97
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Nach den Sammel-Merges prüfen, ob `main` grün ist.
+
+**Gemacht:**
+- `main` (Stand 4c27ee0) geprüft: lint, `tsc -b`, `npm test` (1620 grün), build grün; `npm run e2e:fake` 50 grün, 2 rot.
+- Ursache der 2 roten: Sonntag, das Gebäude ist zu, die Belegung hat keine Raumzeilen. Beide Tests stellen die Uhr jetzt auf den nächsten Werktag (Bug INT-97).
+
+**Entscheidungen:**
+- Keine.
+
+**Probleme / Erkenntnisse:**
+- Tests mit Belegung oder Öffnungszeiten brauchen immer eine feste Uhr (`e2e/support/clock.ts`).
+
+**KI-Einsatz:**
+- Wofür: Prüflauf, Ursache, Korrektur.
+- Selbst geprüft/angepasst: Fehlerbild im Seitenabzug von Playwright gelesen.
+
+**Getestet:** `npx tsc -b`, `npm run lint`, `npm run e2e:fake` (52 grün). Nicht getestet: Docker Compose (Docker Desktop läuft auf dem Rechner nicht).
+
+**Nächste Schritte:**
+- Branch mergen; danach offene Frontend-Storys (INT-34, INT-40, INT-36, INT-38, INT-29).
