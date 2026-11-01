@@ -2557,3 +2557,39 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Branch mergen; danach offene Frontend-Storys (INT-34, INT-40, INT-36, INT-38, INT-29).
+
+---
+
+## 2026-11-01 · Julian · INT-36 (Türsystem-Simulator und PIN-Übergabe-Pop-up)
+
+**Dauer:** ca. 3 h · **Branch:** aj8725/int-36-tursystem-simulator-im-admin-bereich-und-pin-ubergabe-pop-up · **Commits/PR:** Part of INT-36, PR folgt
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** INT-36 in Backend und Frontend: Admin-Seite „Türsystem-Simulator“ (Raum, PIN, „An Tür eingeben“, Ereignislog der letzten 20), `POST /api/v1/admin/simulator/door-entry` mit Check-in `DOOR_SYSTEM` und klaren Fehlern, Toast „PIN … für Raum … an Tür-System übergeben (Simulation)“ nach dem Buchen.
+
+**Gemacht:**
+- Backend (`devices`): `AdminDoorSimulatorController`, `DoorSimulatorService`, `DoorEntryRequest`/`DoorEntryResponse`/`DoorEntryRejectedException`/`DoorEntry`; `SimulatedDoorSystem.enter` (Ergebnis mit Buchung) und Behandlung eines gleichzeitigen Check-ins bzw. Stornos; `DeviceBookingQueries.doorEntryBooking`; Schalter `devices.door-simulator.enabled` in `DevicesProperties`, `application.yml`, `.env.example`, `docker-compose.yml`.
+- Tests Backend: `SimulatedDoorSystemTest`, `DoorSimulatorServiceTest`, `AdminDoorSimulatorControllerTest` (ohne Docker); `DoorSimulatorIntegrationTest`, `DoorSimulatorSwitchedOffIntegrationTest` (Testcontainers).
+- Frontend: Seite `admin/DoorSimulatorPage.tsx` mit `admin/doorSimulator.ts` und `api/doorSimulator.ts`, Route, Titel, Unternavigation; Toast `booking/pinHandover.ts` in `BookingDone` (mit Live-Region im Dialog).
+- Ersatz-Backends: neues Modul `e2e/fake-api/door.cjs` (in `server.cjs` nur eingehängt, dazu `setNow`), `src/test/fakeDoorApi.ts`.
+- Tests Frontend: `admin/doorSimulator.test.ts`, `admin/DoorSimulatorPage.test.tsx`, `booking/PinHandover.test.tsx`, `admin/doorPin.backend.test.mjs`, E2E `e2e/door-simulator.spec.ts` (eigener Ersatz mit verstellbarer Uhr).
+- Doku: CLAUDE.md (Parameter, Entscheidung als Vorschlag), TASKS.md (INT-36; Hinweise bei INT-35, INT-37, INT-38, INT-45, INT-53), README (Ersatz), `docs/design/README.md` (Zeile `DoorSimulatorPage`).
+
+**Entscheidungen:**
+- Vorschlag der KI, in CLAUDE.md festgehalten, **im Review bestätigen**: Schalter `devices.door-simulator.enabled` statt `devices.simulation.enabled` aus der Story (den globalen Schalter hat INT-37 entfernt, ADR-017); Ablehnungen als Problem Details mit `code` (422 `PIN_INVALID`, 409 `CHECKIN_NOT_OPEN`, 410 `CHECKIN_EXPIRED`, 409 `NO_DOOR_SYSTEM`, 404 `ROOM_NOT_FOUND`/`SIMULATOR_DISABLED`); Log über den bestehenden `GET /admin/devices/events`; Toast aus `GET /bookings/me` statt aus `DoorPinProvisioned`; PIN-Feld mit 6 Ziffern (wie `DoorPins`), nicht 4 wie im Beispiel der Story. In CLAUDE.md eingetragen: ja.
+
+**Probleme / Erkenntnisse:**
+- `./mvnw -o` fand `web-push`, `bcprov-jdk18on`, `jose4j` 0.9.6 und `commons-codec` 1.18.0 (INT-33) nicht im lokalen Maven-Repository; einmal ohne `-o` gebaut, Maven hat sie von Maven Central geladen, danach offline.
+- Ein gerade gebuchter Termin liegt wegen des Vorlaufs immer in der Zukunft; der E2E-Test braucht deshalb einen eigenen Ersatz, dessen Uhr er vorstellt.
+- Der Spinner in Schaltflächen ist selbst eine Live-Region (`role="status"`); die Ergebnis-Region des Simulators hat deshalb einen Namen.
+
+**KI-Einsatz:**
+- Wofür: Code und Notizen lesen, Entwurf, Implementierung, Tests mit Gegenproben, Prüfung im Browser (Bildschirmfotos 1280 und 375 px), Doku.
+- Selbst geprüft/angepasst: Abweichungen von der Story als Vorschlag markiert, nicht als entschieden.
+
+**Getestet:** Backend ohne Docker 72 Tests grün (23 neu), Gegenprobe ohne Behandlung des gleichzeitigen Check-ins: 1 rot. Frontend: Prettier, `npm run lint`, `npx tsc -b`, `npm test` (1662 grün), `npm run build` (kein Paket über 500 kB), `npm run check:contrast`, `npm run e2e:fake` (53 grün, 1 neu); Gegenprobe ohne Toast: Test rot. Nicht getestet: Integrationstests mit Testcontainers (kein Docker), Docker Compose, Swagger-UI, Screenreader, echtes Handy.
+
+**Nächste Schritte:**
+- Review der Vorschläge (Schalter-Name, Statuscodes, Weg des Toasts), danach `Fixes INT-36`.
+- Integrationstests mit Docker laufen lassen (`./mvnw verify`).
+- INT-38: Ereignislog-Client und Ersatz-Route aus INT-36 übernehmen statt doppelt anlegen.

@@ -1,5 +1,6 @@
 package at.mci.meetingroombooking.devices;
 
+import at.mci.meetingroombooking.booking.BookingConflictException;
 import at.mci.meetingroombooking.booking.CheckInService;
 import at.mci.meetingroombooking.booking.CheckinExpiredException;
 import at.mci.meetingroombooking.booking.CheckinSource;
@@ -28,7 +29,7 @@ import org.springframework.web.server.ResponseStatusException;
  * storniert, freigegeben oder beendet ist.
  *
  * <p>{@link #enterPin} spielt eine Eingabe an der Tür durch, wie sie ein echtes Türsystem selbst prüfen und melden
- * würde. Die Admin-Seite dafür kommt mit INT-36.
+ * würde. Aufgerufen wird sie von der Admin-Seite „Türsystem-Simulator“ ({@link DoorSimulatorService}, INT-36).
  */
 @Component
 public class SimulatedDoorSystem implements DoorSystemGateway {
@@ -79,6 +80,11 @@ public class SimulatedDoorSystem implements DoorSystemGateway {
      * @throws ResponseStatusException 404, wenn es den Raum nicht gibt; 409, wenn er kein Türsystem hat
      */
     public DoorEntryResult enterPin(long roomId, String pin) {
+        return enter(roomId, pin).result();
+    }
+
+    /** Wie {@link #enterPin}, dazu die Buchung, zu der der PIN gehört (für die Meldungen des Simulators). */
+    DoorEntry enter(long roomId, String pin) {
         String accessType = inTx(() -> bookings.accessType(roomId)).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Raum " + roomId + " existiert nicht."));
         if (!"DIGITAL".equals(accessType)) {
@@ -92,16 +98,31 @@ public class SimulatedDoorSystem implements DoorSystemGateway {
 
         DoorEntryResult result = evaluate(match, now);
         if (result == DoorEntryResult.CHECKED_IN) {
-            try {
-                checkIns.checkIn(match.bookingId(), CheckinSource.DOOR_SYSTEM);
-            } catch (CheckinExpiredException e) {
-                // Frist ist zwischen Prüfung und Check-in abgelaufen
-                result = DoorEntryResult.REJECTED_EXPIRED;
-            }
+            result = checkIn(match);
         }
         eventLog.record(roomId, result.opensDoor() ? DoorEventLog.ACCEPTED : DoorEventLog.REJECTED, Actor.USER, now);
         log.info("Türsystem (Simulation): PIN-Eingabe an Raum {}: {}", roomId, result);
-        return result;
+        return match == null ? DoorEntry.invalid()
+                : new DoorEntry(result, match.bookingId(), match.start(), match.checkinDeadline());
+    }
+
+    /**
+     * Check-in an der Tür über dieselbe Logik wie in der App (Fenster, Status, Sperre der Buchung). Zwischen Prüfung
+     * und Check-in kann die Frist ablaufen, oder die Person checkt gleichzeitig in der App ein bzw. storniert.
+     */
+    private DoorEntryResult checkIn(DoorPinRow match) {
+        try {
+            checkIns.checkIn(match.bookingId(), CheckinSource.DOOR_SYSTEM);
+            return DoorEntryResult.CHECKED_IN;
+        } catch (CheckinExpiredException e) {
+            return DoorEntryResult.REJECTED_EXPIRED;
+        } catch (BookingConflictException e) {
+            // Inzwischen eingecheckt: die Tür öffnet wie bei einer laufenden Buchung; storniert: PIN gilt nicht mehr
+            boolean checkedIn = inTx(() -> bookings.doorPin(match.bookingId()))
+                    .filter(row -> row.pinValid() && "CHECKED_IN".equals(row.status()))
+                    .isPresent();
+            return checkedIn ? DoorEntryResult.OPENED : DoorEntryResult.REJECTED_INVALID;
+        }
     }
 
     private static DoorEntryResult evaluate(DoorPinRow match, Instant now) {

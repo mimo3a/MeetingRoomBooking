@@ -43,6 +43,7 @@ export const navItems: NavItem[] = [
     pages: [
       { route: '/verwaltung/tags', title: 'Tags' },
       { route: '/verwaltung/buchungen', title: 'Alle Buchungen' },
+      { route: '/verwaltung/tuersystem', title: 'Türsystem-Simulator', shortTitle: 'Simulator' },
     ],
   },
   { to: '/statistik', label: 'Statistik', icon: BarChart3, roles: ['ADMIN'] },

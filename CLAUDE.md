@@ -139,6 +139,7 @@ Raum, WCAG-konform.
 | `booking.min-lead-minutes-remote` | 60 | Mindestvorlauf, wenn Gerät nicht im MCI-Netz (simuliert) |
 | `booking.release-job-interval-seconds` | 30 | Intervall des Freigabe-Jobs |
 | `devices.ventilation-follow-up-minutes` | 10 | Nachlauf der Lüftung nach dem Ende der Nutzung (Auschecken, Storno, Ablauf) (INT-37) |
+| `devices.door-simulator.enabled` | true | Türsystem-Simulator im Admin-Bereich nimmt PIN-Eingaben an (INT-36); ausschalten, sobald ein echtes Türsystem angebunden ist |
 | `devices.knx.enabled` | false | Licht von `devices.knx.room-id` über den Raspberry Pi (KNX-Demo, INT-89); alles andere bleibt Simulation |
 | `devices.knx.base-url` | `http://10.0.0.12:8080` | Adresse des Pi (Demo-Netz per LAN-Kabel, TASKS.md INT-89) |
 | `devices.knx.room-id` | – | ID des KNX-Demoraums; mit `enabled` Pflicht, muss ein DIGITAL-Raum sein (sonst bricht der Start ab) |
@@ -462,6 +463,20 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   Stunde in Ortszeit, auch außerhalb der Öffnungszeit, plus Ø gleichzeitig belegte Räume. (5) **Top/Flop** je 5 Räume
   nach Auslastung. (6) **CSV** eine Datei für deutsches Excel: Abschnitte untereinander, `;`, Dezimalkomma, UTF-8 mit
   BOM, Formelschutz für Text. Deaktivierte Räume zählen mit, wenn sie im Zeitraum Buchungen hatten.
+- **Türsystem-Simulator und PIN-Hinweis (INT-36, 01.11.2026, Julian; Vorschlag der KI, im Review
+  bestätigen).** `POST /api/v1/admin/simulator/door-entry` `{roomId, pin}` (nur ADMIN) spielt die PIN-Eingabe
+  an der Tür eines DIGITAL-Raums nach; geprüft und eingecheckt wird über `SimulatedDoorSystem` und
+  `CheckInService.checkIn(id, DOOR_SYSTEM)`, ohne eigene Regeln. Angenommen: 200 mit Buchung (Name der Person,
+  Zeiten, Check-in; ohne PIN und E-Mail). Abgelehnt: Problem Details mit `code`: 422 `PIN_INVALID` („PIN
+  ungültig“), 409 `CHECKIN_NOT_OPEN` („zu früh“), 410 `CHECKIN_EXPIRED` („Frist abgelaufen“), 409
+  `NO_DOOR_SYSTEM`, 404 `ROOM_NOT_FOUND`, 404 `SIMULATOR_DISABLED`. Der Schalter heißt
+  `devices.door-simulator.enabled` (Standard true) statt `devices.simulation.enabled` aus der Story: den
+  globalen Schalter hat INT-37 bewusst entfernt (ADR-017), der neue gilt nur für diesen Endpunkt. Jede Eingabe
+  an einer Tür steht im Ereignislog (`PIN_ACCEPTED`/`PIN_REJECTED`, ohne Grund); die Seite zeigt die letzten 20
+  Einträge des Raums aus `GET /api/v1/admin/devices/events`. Den Toast „PIN … für Raum … an Tür-System übergeben
+  (Simulation)“ zeigt das Frontend nach dem Buchen, sobald `GET /bookings/me` den PIN liefert; das Ereignis
+  `DoorPinProvisioned` erreicht das Frontend nicht (kein Push, keine In-App-Nachricht). Verworfen: Ablehnung als
+  200 mit Ergebnis, eigener Endpunkt fürs Log.
 
 ## Offene Fragen
 

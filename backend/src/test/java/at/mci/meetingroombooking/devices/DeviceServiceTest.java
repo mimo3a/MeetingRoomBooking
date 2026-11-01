@@ -27,7 +27,7 @@ class DeviceServiceTest {
     private final StuckRunner runner = new StuckRunner();
     private final DeviceService service = new DeviceService(mock(RoomDeviceStateRepository.class),
             mock(DeviceEventRepository.class), mock(RoomRepository.class), mock(DeviceBookingQueries.class),
-            mock(RoomDeviceController.class), runner, new DevicesProperties(10, null), Clock.systemUTC(),
+            mock(RoomDeviceController.class), runner, new DevicesProperties(10, null, null), Clock.systemUTC(),
             mock(PlatformTransactionManager.class));
 
     @Test

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useId } from 'react';
 import { bookingKeys, fetchMyBookings, type Booking, type BookingAccess } from '@/api/bookings';
 import type { RoomDetails } from '@/api/rooms';
+import { usePinHandoverNotice } from '@/booking/pinHandover';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { dateFormat, timeFormat } from '@/lib/time';
 import { splitRoomName, timeRange } from '@/timeline/labels';
@@ -84,7 +85,8 @@ function AccessInfo({
  * Bestätigung nach dem Buchen: Raum, Tag und Zeit, Zutritt je Zugangsart und die Check-in-Frist.
  * `POST /bookings` liefert keinen Zutritt (Frage an Josef, TASKS.md INT-24); der kommt aus
  * `GET /bookings/me` für genau diese Zeit. Bis er da ist (oder wenn das scheitert), gilt die
- * Zugangsart des Raums ohne Code.
+ * Zugangsart des Raums ohne Code. Kommt ein Tür-PIN, meldet ein Toast die Übergabe ans Türsystem
+ * (Simulation, INT-36); die Bestätigung selbst bleibt ohne Toast.
  */
 export function BookingDone({
   booking,
@@ -104,6 +106,8 @@ export function BookingDone({
     queryFn: () => fetchMyBookings(range),
   });
   const entry = mine.data?.find((candidate) => candidate.id === booking.id);
+  // Toast „PIN … an Tür-System übergeben (Simulation)“, sobald der PIN da ist (INT-36)
+  const handover = usePinHandoverNotice(booking.id, booking.roomName, entry?.access);
   const access: BookingAccess | null =
     entry?.access ??
     (room
@@ -152,6 +156,11 @@ export function BookingDone({
           {timeFormat.format(deadline)} wieder frei.
         </p>
       </section>
+      {/* Der Toast liegt hinter dem Dialog und ist für Screenreader ausgeblendet: hier vorlesen.
+          Die Region steht von Anfang an da, damit die Änderung angesagt wird */}
+      <p role="status" className="sr-only">
+        {handover}
+      </p>
     </div>
   );
 }
