@@ -63,7 +63,7 @@ Das PDF ist nicht im Repository; es wird für die Abgabe erzeugt.
 | Für alle: Meine Buchungen und Stornieren | INT-26, INT-28 | `nutzer-stornieren.png` |
 | Für alle: Erinnerungen aktivieren | INT-33, INT-34 | `nutzer-push.png` |
 | Für alle: Hinweis zur Installation auf dem iPhone | INT-34 | – |
-| Admins: Statistik lesen | INT-39, INT-40 | `admin-statistik.png` |
+| Admins: Statistik lesen (Text seit 01.11. fertig, nur das Bild fehlt) | INT-39, INT-40 | `admin-statistik.png` |
 | Admins: Türsystem-Simulator | INT-35, INT-36 | `admin-simulator.png` |
 | Admins: Alle Buchungen | INT-26, INT-28 | – |
 

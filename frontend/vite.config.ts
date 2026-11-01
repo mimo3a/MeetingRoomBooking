@@ -8,6 +8,32 @@ import { configDefaults } from 'vitest/config';
 // Backend-Adresse für den Entwicklungs-Proxy (in Docker Compose: http://backend:8080)
 const backendUrl = process.env.VITE_BACKEND_URL ?? 'http://localhost:8080';
 
+type ModuleInfoOf = (
+  id: string,
+) => { importers: readonly string[]; dynamicImporters: readonly string[] } | null;
+
+const RECHARTS = /[\\/]node_modules[\\/]recharts[\\/]/;
+
+/**
+ * Ob ein Paket aus node_modules nur für die Diagramme der Statistik geladen wird: Recharts selbst
+ * oder ein Modul, das ausschließlich über Recharts erreicht wird (d3 über victory-vendor, Redux,
+ * immer, es-toolkit, react-is …). Statt einer Liste von Paketen zählen die Importe: Kommt ein
+ * Paket später auch aus der App (wie clsx), bleibt es im Paket „vendor“ und landet nicht im Chunk
+ * der Diagramme, den sonst schon der Start laden müsste.
+ */
+function onlyForCharts(id: string, moduleInfo: ModuleInfoOf, seen = new Set<string>()): boolean {
+  if (RECHARTS.test(id)) return true;
+  if (!id.includes('node_modules')) return false;
+  // Ein Kreis zurück zu einem Modul auf dem Weg entscheidet nichts, die anderen Importe zählen
+  if (seen.has(id)) return true;
+  seen.add(id);
+  const info = moduleInfo(id);
+  const importers = [...(info?.importers ?? []), ...(info?.dynamicImporters ?? [])];
+  return (
+    importers.length > 0 && importers.every((importer) => onlyForCharts(importer, moduleInfo, seen))
+  );
+}
+
 export default defineConfig({
   plugins: [
     react(),
@@ -54,9 +80,12 @@ export default defineConfig({
     rollupOptions: {
       output: {
         // Bibliotheken in ein eigenes Paket: Sie ändern sich selten und bleiben nach einem Update
-        // der App im Cache des Browsers; geladen wird nur der neue App-Code
-        manualChunks(id) {
-          if (id.includes('node_modules')) return 'vendor';
+        // der App im Cache des Browsers; geladen wird nur der neue App-Code. Recharts und was nur
+        // Recharts braucht, liegen in einem eigenen Paket „charts“, das erst die Statistik lädt
+        // (INT-40): Es ist größer als die übrigen Bibliotheken zusammen.
+        manualChunks(id, { getModuleInfo }) {
+          if (!id.includes('node_modules')) return;
+          return onlyForCharts(id, getModuleInfo) ? 'charts' : 'vendor';
         },
       },
     },

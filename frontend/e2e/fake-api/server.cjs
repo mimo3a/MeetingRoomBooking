@@ -39,6 +39,7 @@
 const http = require('node:http');
 const time = require('./time.cjs');
 const { DEMO_PASSWORD, createSeed, newDoorPin } = require('./seed.cjs');
+const { statsRoutes } = require('./stats.cjs');
 
 const { MS_PER_MINUTE, MS_PER_DAY, WEEKDAYS, instantJson: iso } = time;
 
@@ -1513,6 +1514,18 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     ['POST', /^\/api\/v1\/admin\/rooms$/, 'admin', createRoom],
     ['PUT', /^\/api\/v1\/admin\/rooms\/([^/]+)$/, 'admin', updateRoom],
     ['DELETE', /^\/api\/v1\/admin\/rooms\/([^/]+)$/, 'admin', deactivateRoom],
+    // Statistik (INT-39/INT-40) in eigener Datei
+    ...statsRoutes({
+      db: () => db,
+      now,
+      hoursFor,
+      buildingOf,
+      ok,
+      invalidField,
+      typeMismatch,
+      dateParam,
+      notFound: (detail) => new Problem(404, detail),
+    }),
     [
       'POST',
       /^\/__fake\/reset$/,
@@ -1601,8 +1614,9 @@ const ok = (body) => ({ status: 200, body });
 const created = (body) => ({ status: 201, body });
 const noContent = () => ({ status: 204 });
 
-function send(res, { status, body, headers = {} }) {
-  const payload = body === undefined ? '' : JSON.stringify(body);
+/** Antwort senden; `raw` (Buffer, etwa die CSV der Statistik) geht unverändert statt als JSON. */
+function send(res, { status, body, raw, headers = {} }) {
+  const payload = raw ?? (body === undefined ? '' : JSON.stringify(body));
   res.writeHead(status, {
     ...(body === undefined
       ? {}

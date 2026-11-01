@@ -1,6 +1,7 @@
 import { tokenStore } from '@/auth/tokenStore';
 
-const baseUrl = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
+/** Basis aller Pfade der API; `apiFetch` und Downloads (`api/file.ts`) hängen ihren Pfad an. */
+export const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
 
 /**
  * Zeitlimit jeder Anfrage ohne eigenes Signal. `fetch` wartet sonst unbegrenzt: Hängt eine Antwort
@@ -42,6 +43,15 @@ export function setUnauthorizedHandler(handler: (() => void) | null) {
   onUnauthorized = handler;
 }
 
+/**
+ * Nach einem 401 auf eine Anfrage mit `token`: abmelden, solange es noch das aktuelle ist. Eine
+ * späte Antwort auf ein altes Token darf eine neuere Anmeldung nicht beenden. Auch für Anfragen
+ * außerhalb von `apiFetch` (Downloads, `api/file.ts`).
+ */
+export function signOutIfCurrent(token: string | null) {
+  if (token && tokenStore.get() === token) onUnauthorized?.();
+}
+
 export interface ApiFetchOptions {
   /** `false` für Anfragen ohne Sitzung (Login): kein Bearer-Token, ein 401 meldet niemanden ab. */
   auth?: boolean;
@@ -57,7 +67,7 @@ export async function apiFetch<T>(
   { auth = true }: ApiFetchOptions = {},
 ): Promise<T> {
   const token = auth ? tokenStore.get() : null;
-  const response = await fetch(`${baseUrl}${path}`, {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
     // Browser ohne `AbortSignal.timeout` warten wie bisher
     signal: init.signal ?? AbortSignal.timeout?.(API_TIMEOUT_MS),
@@ -78,10 +88,7 @@ export async function apiFetch<T>(
   }
 
   if (!response.ok) {
-    // Eine späte Antwort auf ein altes Token darf eine neuere Anmeldung nicht beenden.
-    if (response.status === 401 && token && tokenStore.get() === token) {
-      onUnauthorized?.();
-    }
+    if (response.status === 401) signOutIfCurrent(token);
     throw new ApiError(response.status, body);
   }
   return body as T;

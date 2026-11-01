@@ -325,6 +325,25 @@
 }
 
 /*
+ * Stufen der Heatmap „Stoßzeiten“ (Statistik, INT-40): ein Farbton, ink in steigendem Anteil über
+ * surface. Die Zahl in jeder Zelle trägt den Wert, die Stufe hilft nur beim Überblick. Auf Stufe 1
+ * und 2 steht die Zahl in ink, auf 3 und 4 in surface. Die Anteile stehen nur hier;
+ * scripts/contrast.mjs liest sie aus diesen Regeln.
+ */
+@utility heat-1 {
+  background-color: color-mix(in srgb, var(--ink) 8%, var(--surface));
+}
+@utility heat-2 {
+  background-color: color-mix(in srgb, var(--ink) 30%, var(--surface));
+}
+@utility heat-3 {
+  background-color: color-mix(in srgb, var(--ink) 65%, var(--surface));
+}
+@utility heat-4 {
+  background-color: color-mix(in srgb, var(--ink) 85%, var(--surface));
+}
+
+/*
  * Seitenrahmen: Inhalt höchstens 1240 px breit, Seitenrand 16 px, ab 768 px 24 px, ab 1024 px 32 px.
  * Header, Inhalt und die Zustände vor der Seite (RequireAuth) nutzen dieselbe Klasse, damit nichts
  * springt.

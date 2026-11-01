@@ -2557,3 +2557,39 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Branch mergen; danach offene Frontend-Storys (INT-34, INT-40, INT-36, INT-38, INT-29).
+
+---
+
+## 2026-11-01 · Julian · INT-40 (Statistik-Dashboard mit Recharts und Tabellen)
+
+**Dauer:** ca. 3 h · **Branch:** aj8725/int-40-frontend-statistik-dashboard-mit-recharts-und-tabellen · **Commits/PR:** Commit „Fixes INT-40“, PR folgt
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Akzeptanzkriterien von INT-40: Admin-Seite „Statistik“ gegen die API aus INT-39 mit Zeitraum (Schnellwahl Woche, Monat, Semester), Zeiteinheit Tag/Woche/Monat, Gebäudefilter; Balken, Linie, Heatmap, Kennzahlen, Top/Flop; zu jedem Diagramm eine Tabelle; CSV-Download; mobil untereinander.
+
+**Gemacht:**
+- `pages/StatisticsPage.tsx` (lazy) mit `stats/`: `statsRange.ts` (Zeitraum, Semester, Prüfungen wie `StatsService`), `statsFormat.ts` (Zahlen, Einheiten, Stoßzeiten), `StatsFilters.tsx`, `KpiTiles.tsx`, `UtilizationChart.tsx`, `BookingsChart.tsx`, `PeakHours.tsx`, `TopFlop.tsx`, `StatsParts.tsx` (Umschalter „Diagramm | Tabelle“, Tabelle, scrollender Kasten), `StatsCharts.tsx` (nur hier Recharts, nachgeladen), `saveFile.ts`; `api/stats.ts`, `api/file.ts` (Download mit Token als Blob).
+- Recharts 3.10.1 und react-is 18.3.1 fest eingetragen; `vite.config.ts` legt Recharts und alles, was nur Recharts braucht, in das nachgeladene Paket „charts“ (375 kB); `index` und `vendor` bleiben gleich groß (vendor +0,04 kB Exporte), das Stylesheet wächst um 2 kB.
+- Heatmap als Tabelle mit Zahl in jeder Zelle und vier Stufen (`heat-1` bis `heat-4` in `index.css`), Kontrastpaare in `scripts/contrast.mjs`, `docs/design/tokens.md` neu erzeugt.
+- Ersatz-Backend `e2e/fake-api/stats.cjs` (feste, gewürfelte Zahlen, CSV wie `StatsCsv`), Vitest-Ersatz `src/test/fakeStatsApi.ts`.
+- Tests: `statsRange.test.ts`, `statsFormat.test.ts`, `StatisticsPage.test.tsx`, `api/file.test.ts`; E2E `statistics.spec.ts`, `a11y.spec.ts` wartet auf die Kennzahlen.
+- Doku: TASKS.md (INT-40, Hinweise bei INT-39, INT-45, INT-53), `docs/design/README.md`, README, Manual „Die Statistik lesen“.
+
+**Entscheidungen:**
+- Vorschlag der KI, im Team bestätigen (nicht in CLAUDE.md): „Semester“ = Wintersemester 1. September bis 31. Jänner, Sommersemester 1. Februar bis 31. August; Standard beim Öffnen ist das Semester bis heute, die Zeiteinheit folgt ohne Wahl der Länge (bis 31 Tage Tag, bis 250 Tage Woche, sonst Monat).
+- Heatmap ohne Recharts als echte Tabelle (Zahl in jeder Zelle); ihre „Tabelle“ ist die Rangliste der stärksten Stunden. Diagramme in `ink`/`ink-2`, ohne Blau und ohne Statusfarben (Regel in `docs/design/README.md`).
+
+**Probleme / Erkenntnisse:**
+- Mit der Seite als Ganzes nachgeladen (inklusive Recharts) dauerte das Laden in Vitest unter Last länger als 1 s, ein App-Test wurde rot; seit Recharts in einem eigenen, nachgeladenen Modul steckt, steht die Seite sofort und die Diagramme kommen nach.
+- `wrap-anywhere` in Tabellen ohne Mindestbreite bricht Namen Zeichen für Zeichen um, statt den Kasten scrollen zu lassen; Raumnamen an der Balkenachse brauchen eine großzügige Zeichenbreite (8 px bei 13 px Schrift).
+- npm hätte react-is 19 als Peer von Recharts geholt (passt nicht zu React 18), deshalb 18.3.1 fest.
+
+**KI-Einsatz:**
+- Wofür: Code und API lesen, Umsetzung, Tests, Ersatz-Backend, Sichtprüfung per Playwright (1440, 768, 375, 320 px), Doku.
+- Selbst geprüft/angepasst: Bildschirmfotos angesehen und zwei Fehler behoben (abgeschnittene Raumnamen, Tabellenspalte); Gegenprobe beim Vorlesen von Top/Flop (Test rot ohne Trennzeichen).
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (126 Dateien, 1774 Tests), `npm run build` (kein Paket über 500 kB, Start unverändert bis auf 0,04 kB vendor und 2 kB CSS), `npm run check:contrast`, `npm run e2e:fake` (55 grün). Nicht getestet: echtes Backend und Docker Compose (Docker läuft nicht), Safari/iOS, Firefox, Screenreader, Kontrastmodus der Diagramme, CSV in Excel, Download auf iOS.
+
+**Nächste Schritte:**
+- Review und Merge; Semester-Definition im Team bestätigen.
+- Gegen das echte Backend prüfen (Zahlen, CSV, Fehler), Bild für das Manual nach dem Feature-Freeze.

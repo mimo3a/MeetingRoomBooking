@@ -160,7 +160,9 @@ Was er kann: Anmeldung, Raumsuche mit Status, Raumseite, Timelines, Türanzeige,
 (Gebäude, Stockwerke, Räume, Tags) und die Buchungs-API von INT-24 und INT-26 (anlegen mit allen
 Regeln, Meine Buchungen mit Zutritt, Stornieren, Auschecken, Admin-Liste). Neue Buchungen stehen
 sofort in Status, Timelines und Türanzeige; Tür-PIN, Beispiel-Boxcodes und `GET /bookings/{id}` wie
-seit INT-35. Was das Backend noch nicht hat (Alternativen INT-25), hat auch der Ersatz nicht, ebenso
+seit INT-35. Die Statistik (`GET /admin/stats` und CSV, INT-39) steht in `stats.cjs`, mit denselben
+Parametern, Prüfungen und Regeln, aber mit erfundenen Zahlen: eine feste, gewürfelte Vergangenheit
+je Raum und Tag (gleicher Zeitraum, gleiche Zahlen), nicht die Buchungen im Speicher. Was das Backend noch nicht hat (Alternativen INT-25), hat auch der Ersatz nicht, ebenso
 wenig den Türsystem-Simulator; vom Freigabe-Job (INT-30) nur die Freigabe abgelaufener
 Reservierungen beim Buchen, keinen Lauf im Takt. Für Tests gibt
 es außerhalb von `/api` eine Steuerung, die die App nie erreicht: `POST /__fake/reset` (frische
@@ -214,6 +216,7 @@ Wer kein Chrome hat: einmal `npx playwright install chromium`, dann mit `E2E_BRO
 | `keyboard.spec.ts` | Bedienung nur mit der Tastatur (INT-46): der ganze Weg ohne Maus (Skip-Link, Filter, „Filter zurücksetzen“ lässt den Fokus im ersten Feld, Raumzeile, „Jetzt buchen“ und Escape zurück auf die Schaltfläche, „Zeit wählen“, Viertelstunde im Raster mit Enter, Escape zurück in die Zelle); „12“ ohne Pause in „Sitzplätze mindestens“ tippen, Feld und Adresse behalten beide Ziffern; Raumformular der Verwaltung mit Tab durchlaufen, jedes Feld bleibt mit Fokus sichtbar, Escape führt zurück zur Zeile; Filterspalte bei 150 % Zoom (1280 × 560, Faktor 1,5): die unteren Filter bleiben mit Fokus sichtbar; Tags anlegen, umbenennen und löschen mit Rückfrage, Tab nach der letzten Schaltfläche landet nicht im Hinweis (Toast). Legt einen Tag `E2E…` an und löscht ihn wieder |
 | `forced-colors.spec.ts` | Kontrastmodus, im Browser emuliert (`forced-colors: active`): Raster der Raumseite ohne Strichellinien, Buchungsdialog mit Rahmen, gewählter Tag-Chip lesbar (keine Fläche des Browsers hinter dem Text), gewählter Reiter in „Meine Buchungen“ mit Balken |
 | `student-rooms.spec.ts` | Studierende sehen nur Räume mit Student-Flag: Liste, Belegung, direkter Link; die Verwaltung ist für sie gesperrt (Oberfläche und API) |
+| `statistics.spec.ts` | Statistik (INT-40) als Admin: Kennzahlen, Balken und Linie gezeichnet, Raster der Stoßzeiten, Top/Flop; jedes Diagramm auf „Tabelle“ umgeschaltet; „CSV herunterladen“ liefert `statistik_<von>_<bis>.csv` mit BOM; Schnellwahl, Zeiteinheit und Gebäude stehen in der Adresse und gelten nach Neu laden; bei 375 und 320 px Abschnitte untereinander, die Zeitreihe je Tag scrollt in ihrem Kasten, die Seite nicht seitlich; axe mit Diagrammen und mit Tabellen |
 | `a11y.spec.ts` | axe auf Anmeldung, Räume (Liste und Belegung), Raumseite mit Buchungsdialog, Meine Buchungen (Reiter Aktuell, Kommend mit einer eigenen Buchung, Rückfrage zum Stornieren offen, Vergangen), Verwaltung (Gebäude & Räume mit offenem Raumformular, Tags, Alle Buchungen mit offener Rückfrage), Statistik, „Seite nicht gefunden“, „Kein Zugriff“ (Studierende in der Verwaltung); Räume zusätzlich bei 768 px (eine Spalte, Filter im Sheet), Anmeldung, Räume, Raumseite, Meine Buchungen und Verwaltung (Raumformular, Alle Buchungen) zusätzlich bei 375 px |
 
 Gut zu wissen:
