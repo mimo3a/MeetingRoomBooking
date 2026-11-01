@@ -2548,6 +2548,7 @@ und Installation als PWA in einem echten Browser.
 
 **Probleme / Erkenntnisse:**
 - Tests mit Belegung oder Öffnungszeiten brauchen immer eine feste Uhr (`e2e/support/clock.ts`).
+- Nachtrag (01.11. abends, Probe-Merge aller offenen PRs): `keyboard.spec.ts` „Raum finden …“ drückte den Pfeil im Gebäudefilter, bevor die Gebäude geladen waren (dann gibt es nur „Alle Gebäude“), und scheiterte unter Last (2 von 3 vollen Läufen). Der Test wartet jetzt auf die Option des Gebäudes; danach 3 von 3 volle Läufe grün, auf diesem Branch 52 grün.
 
 **KI-Einsatz:**
 - Wofür: Prüflauf, Ursache, Korrektur.

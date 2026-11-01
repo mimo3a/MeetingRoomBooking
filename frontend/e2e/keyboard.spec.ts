@@ -46,7 +46,12 @@ test.describe('Bedienung ohne Maus', () => {
     await expect(buildingFilter).toBeFocused();
 
     // Gebäude mit Pfeil wählen; „Filter zurücksetzen“ erscheint im Kopf der Spalte. Danach
-    // verschwindet es, der Fokus steht wieder im ersten Feld statt auf body (Bug INT-69)
+    // verschwindet es, der Fokus steht wieder im ersten Feld statt auf body (Bug INT-69).
+    // Erst wenn die Gebäude geladen sind: Vorher gibt es nur „Alle Gebäude“, und der Pfeil wählt
+    // nichts (unter Last schon vorgekommen)
+    await expect(
+      buildingFilter.getByRole('option', { name: bookingRoom.building, exact: true }),
+    ).toBeAttached();
     await page.keyboard.press('ArrowDown');
     await expect(page).toHaveURL(/gebaeude=\d+/);
     await page.keyboard.press('Shift+Tab');
