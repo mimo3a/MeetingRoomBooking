@@ -6,7 +6,8 @@
  *   `SimulatedDoorSystem` und `DoorSimulatorService`: gültiger PIN einer Buchung des Raums im
  *   Check-in-Fenster [Beginn, Frist) → Check-in mit Quelle DOOR_SYSTEM; schon eingecheckt → die
  *   Tür öffnet erneut; sonst Problem Details mit `code` („PIN ungültig“, „zu früh“, „Frist
- *   abgelaufen“, kein Türsystem, Raum unbekannt). Jede Eingabe an einer Tür steht im Log.
+ *   abgelaufen“ auch nach der Freigabe, solange der Zeitraum läuft, kein Türsystem, Raum
+ *   unbekannt). Jede Eingabe an einer Tür steht im Log.
  * - `GET /api/v1/admin/devices/events?room=&page=&size=` (`AdminDeviceController`, INT-37), neueste
  *   zuerst. Im Log stehen hier nur Vorgänge, die dieser Ersatz kennt: PIN übergeben (neue Buchung
  *   in einem DIGITAL-Raum), PIN-Eingaben an der Tür und nach einem Check-in an der Tür die
@@ -116,6 +117,23 @@ function createDoorSystem(ctx) {
       return rejected(status, code, title, detail);
     };
     if (!match) {
+      // Schon freigegeben (No-Show), der Zeitraum läuft noch: wie beim Check-in in der App 410
+      const released = store().bookings.find(
+        (b) =>
+          b.roomId === room.id &&
+          b.status === 'RELEASED' &&
+          b.start <= at &&
+          b.end > at &&
+          b.doorPin === pin.trim(),
+      );
+      if (released) {
+        throw reject(
+          410,
+          'CHECKIN_EXPIRED',
+          'Frist abgelaufen',
+          `Frist abgelaufen: Einchecken ging nur bis ${clock(released.checkinDeadline)}, der Raum wurde freigegeben.`,
+        );
+      }
       throw reject(
         422,
         'PIN_INVALID',

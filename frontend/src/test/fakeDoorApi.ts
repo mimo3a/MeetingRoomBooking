@@ -159,6 +159,23 @@ export function createFakeDoorApi(
 
     if (!match) {
       record(roomId, 'DOOR', 'PIN_REJECTED', 'USER');
+      // Schon freigegeben (No-Show), der Zeitraum läuft noch: wie beim Check-in in der App 410
+      const released = store.bookings.find(
+        (booking) =>
+          booking.roomId === roomId &&
+          booking.status === 'RELEASED' &&
+          booking.start <= now &&
+          booking.end > now &&
+          state.pins[booking.id] === pin,
+      );
+      if (released) {
+        return problem(
+          410,
+          'CHECKIN_EXPIRED',
+          'Frist abgelaufen',
+          `Frist abgelaufen: Einchecken ging nur bis ${timeFormat.format(released.checkinDeadline)}, der Raum wurde freigegeben.`,
+        );
+      }
       return problem(
         422,
         'PIN_INVALID',

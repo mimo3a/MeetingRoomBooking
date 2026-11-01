@@ -1,5 +1,6 @@
 package at.mci.meetingroombooking.devices;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
@@ -114,6 +115,14 @@ class AdminDoorSimulatorControllerTest {
                     .andExpect(jsonPath("$.title").value(rejected.title()))
                     .andExpect(jsonPath("$.detail").value(rejected.detail()));
         }
+    }
+
+    @Test
+    void requestNeverWritesThePinIntoTheLog() {
+        // Spring schreibt den gelesenen Body mit DEBUG über toString ins Log
+        assertThat(new DoorEntryRequest(3L, "482913").toString())
+                .isEqualTo("DoorEntryRequest[roomId=3, pin=***]")
+                .doesNotContain("482913");
     }
 
     @Test

@@ -102,8 +102,24 @@ public class SimulatedDoorSystem implements DoorSystemGateway {
         }
         eventLog.record(roomId, result.opensDoor() ? DoorEventLog.ACCEPTED : DoorEventLog.REJECTED, Actor.USER, now);
         log.info("Türsystem (Simulation): PIN-Eingabe an Raum {}: {}", roomId, result);
-        return match == null ? DoorEntry.invalid()
+        return match == null ? releasedOrInvalid(roomId, pin, now)
                 : new DoorEntry(result, match.bookingId(), match.start(), match.checkinDeadline());
+    }
+
+    /**
+     * Die Tür kennt den PIN nicht (mehr). Gehört er zu einer Buchung, die mangels Check-in freigegeben wurde und deren
+     * Zeitraum noch läuft, sagt der Simulator „Frist abgelaufen“ statt „PIN ungültig“: Sonst sähe man die Frist nur in
+     * den Sekunden zwischen Ablauf und dem nächsten Lauf des Freigabe-Jobs (INT-30).
+     */
+    private DoorEntry releasedOrInvalid(long roomId, String pin, Instant now) {
+        if (pin == null) {
+            return DoorEntry.invalid();
+        }
+        return inTx(() -> bookings.releasedDoorPins(roomId, now)).stream()
+                .filter(row -> matches(row, pin))
+                .findFirst()
+                .map(row -> DoorEntry.released(row.bookingId(), row.start(), row.checkinDeadline()))
+                .orElseGet(DoorEntry::invalid);
     }
 
     /**

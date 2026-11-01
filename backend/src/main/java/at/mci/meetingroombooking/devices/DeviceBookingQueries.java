@@ -103,6 +103,21 @@ class DeviceBookingQueries {
     }
 
     /**
+     * Tür-PINs von Buchungen des Raums, die mangels Check-in freigegeben wurden und deren Zeitraum gerade läuft, nach
+     * Beginn sortiert. Die Tür kennt diese PINs nicht mehr; der Simulator nennt damit aber den Grund „Frist
+     * abgelaufen“ statt „PIN ungültig“, wie der Check-in in der App (410 auch bei RELEASED, INT-31, INT-36).
+     */
+    List<DoorPinRow> releasedDoorPins(long roomId, Instant now) {
+        return jdbc.query("SELECT " + DOOR_PIN_COLUMNS + """
+                        FROM booking b
+                        WHERE b.room_id = :room AND b.status = 'RELEASED' AND b.door_pin_encrypted IS NOT NULL
+                          AND b.start_ts <= :now AND b.end_ts > :now
+                        ORDER BY b.start_ts
+                        """, new MapSqlParameterSource("room", roomId).addValue("now", Timestamp.from(now)),
+                DOOR_PIN_ROW);
+    }
+
+    /**
      * Buchung nach einer angenommenen PIN-Eingabe, wie sie der Simulator dem Admin zeigt (INT-36): Raum, Person (nur
      * der Name, wie in „Alle Buchungen“; leer nach der Anonymisierung) und Check-in. Ohne PIN, ohne E-Mail.
      */

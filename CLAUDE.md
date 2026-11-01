@@ -468,8 +468,9 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   an der Tür eines DIGITAL-Raums nach; geprüft und eingecheckt wird über `SimulatedDoorSystem` und
   `CheckInService.checkIn(id, DOOR_SYSTEM)`, ohne eigene Regeln. Angenommen: 200 mit Buchung (Name der Person,
   Zeiten, Check-in; ohne PIN und E-Mail). Abgelehnt: Problem Details mit `code`: 422 `PIN_INVALID` („PIN
-  ungültig“), 409 `CHECKIN_NOT_OPEN` („zu früh“), 410 `CHECKIN_EXPIRED` („Frist abgelaufen“), 409
-  `NO_DOOR_SYSTEM`, 404 `ROOM_NOT_FOUND`, 404 `SIMULATOR_DISABLED`. Der Schalter heißt
+  ungültig“), 409 `CHECKIN_NOT_OPEN` („zu früh“), 410 `CHECKIN_EXPIRED` („Frist abgelaufen“, wie beim Check-in
+  in der App auch nach der Freigabe, solange der Zeitraum der Buchung läuft; die Tür selbst kennt den PIN dann
+  nicht mehr), 409 `NO_DOOR_SYSTEM`, 404 `ROOM_NOT_FOUND`, 404 `SIMULATOR_DISABLED`. Der Schalter heißt
   `devices.door-simulator.enabled` (Standard true) statt `devices.simulation.enabled` aus der Story: den
   globalen Schalter hat INT-37 bewusst entfernt (ADR-017), der neue gilt nur für diesen Endpunkt. Jede Eingabe
   an einer Tür steht im Ereignislog (`PIN_ACCEPTED`/`PIN_REJECTED`, ohne Grund); die Seite zeigt die letzten 20

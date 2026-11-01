@@ -2593,3 +2593,36 @@ und Installation als PWA in einem echten Browser.
 - Review der Vorschläge (Schalter-Name, Statuscodes, Weg des Toasts), danach `Fixes INT-36`.
 - Integrationstests mit Docker laufen lassen (`./mvnw verify`).
 - INT-38: Ereignislog-Client und Ersatz-Route aus INT-36 übernehmen statt doppelt anlegen.
+
+---
+
+## 2026-11-01 · Julian · INT-36 (Prüfung und Nacharbeit)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-36-tursystem-simulator-im-admin-bereich-und-pin-ubergabe-pop-up · **Commits/PR:** Part of INT-36 (Nacharbeit aus der Prüfung), PR folgt
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** INT-36 als strenger Prüfer gegen Story, Backend-Code und laufende App prüfen und Befunde beheben.
+
+**Gemacht:**
+- Geprüft: nur ADMIN (`/api/v1/admin/**`), Schalter aus → 404, Regeln über `SimulatedDoorSystem` und `CheckInService` (Fenster, Frist, schon eingecheckt, storniert), PIN-Vergleich in konstanter Zeit, Log ohne PIN, Meldungen, Toast nur für die buchende Person und nur mit PIN, Wiener Zeit, Live-Regionen, 375/768/1280 px, Forced Colors, Startpaket.
+- Befund und Behebung: Nach dem Lauf des Freigabe-Jobs (alle 30 s) sagte der Simulator „PIN ungültig“ statt „Frist abgelaufen“, anders als der Check-in in der App (410 auch bei RELEASED). Jetzt: `DeviceBookingQueries.releasedDoorPins`, `DoorEntry.released`, 410 „Frist abgelaufen: … der Raum wurde freigegeben.“, solange der Zeitraum läuft; die Tür (`enterPin`) bleibt bei `REJECTED_INVALID`.
+- Befund und Behebung: `DoorEntryRequest.toString` gab den PIN aus (Spring loggt den Body mit DEBUG); jetzt `pin=***`.
+- Befund und Behebung: Die Live-Region „Ergebnis an der Tür“ sagte ein gleiches Ergebnis (zweimal falscher PIN) nicht erneut an; sie leert sich jetzt beim Senden.
+- Ersatz-Backends `e2e/fake-api/door.cjs` und `src/test/fakeDoorApi.ts` nachgezogen; Swagger-Texte zu 410/422; CLAUDE.md (Entscheidung INT-36), TASKS.md (INT-36, Hinweis bei INT-35).
+
+**Entscheidungen:**
+- Keine neuen. Der Schalter-Name `devices.door-simulator.enabled` bleibt ein Vorschlag, den das Team bestätigen muss; deshalb weiter `Part of`. In CLAUDE.md eingetragen: ja (nur die Meldung bei freigegebenen Buchungen ergänzt).
+
+**Probleme / Erkenntnisse:**
+- Das Ersatz-Backend hat keinen Freigabe-Job im Takt, deshalb fiel der Unterschied in E2E nicht auf.
+- `TaskStop` beendet unter Windows nur die Shell; die Node-Prozesse von `dev:fake` mussten einzeln beendet werden.
+
+**KI-Einsatz:**
+- Wofür: Prüfung von Code und App, Korrekturen, Tests mit Gegenproben, Bildschirmfotos über Playwright, Doku.
+- Selbst geprüft/angepasst: Gegenproben (je ein Test rot ohne Korrektur), Ersatz im Prozess mit verstellter Uhr für den freigegebenen PIN.
+
+**Getestet:** Backend ohne Docker 76 grün (4 neu), Gegenproben rot ohne Korrektur. Frontend: Prettier, `npm run lint`, `npx tsc -b`, `npm test` (1664 grün), `npm run build` (kein Paket über 500 kB, Startpaket unverändert), `npm run check:contrast`, `npm run e2e:fake` (53 grün); Chrome über Playwright bei 375/768/1280 px. Nicht getestet: Integrationstests mit Testcontainers (auch der neue Fall in `DoorSimulatorIntegrationTest`; kein Docker), Docker Compose, Swagger-UI, Screenreader (NVDA, VoiceOver), echtes Handy.
+
+**Nächste Schritte:**
+- Team: Schalter-Name bestätigen, dann `Fixes INT-36`.
+- `./mvnw verify` mit Docker (Integrationstests INT-36).

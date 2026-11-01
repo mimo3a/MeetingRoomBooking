@@ -140,6 +140,21 @@ class DoorSimulatorServiceTest {
     }
 
     @Test
+    void releasedBookingIsExpiredLikeTheCheckInInTheApp() {
+        room(AccessType.DIGITAL);
+        Instant start = Instant.parse("2026-11-02T08:45:00Z");
+        // Der Freigabe-Job war schneller: Die Tür kennt den PIN nicht mehr, die Buchung läuft aber noch
+        when(door.enter(ROOM, "123456")).thenReturn(DoorEntry.released(41L, start, start.plusSeconds(300)));
+
+        DoorEntryRejectedException e = rejection(() -> service(true).enter(ROOM, "123456"));
+
+        assertThat(e.getCode()).isEqualTo(Code.CHECKIN_EXPIRED);
+        assertThat(e.getCode().status).isEqualTo(HttpStatus.GONE);
+        assertThat(e.getMessage())
+                .isEqualTo("Frist abgelaufen: Einchecken ging nur bis 09:50, der Raum wurde freigegeben.");
+    }
+
+    @Test
     void roomWithoutDoorSystemIsRejectedBeforeTheDoor() {
         room(AccessType.KEYBOX);
 

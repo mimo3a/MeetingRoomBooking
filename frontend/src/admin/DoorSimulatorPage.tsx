@@ -122,6 +122,9 @@ export function DoorSimulatorPage() {
       return;
     }
     sending.current = true;
+    // Die Region leert sich bis zur Antwort: Eine Live-Region sagt nur Änderungen an, ein gleiches
+    // Ergebnis (zweimal falscher PIN) bliebe sonst stumm, und das alte stünde während des Sendens da
+    setOutcome(null);
     entry.mutate({ room: roomId, value: pin.trim() });
   }
 

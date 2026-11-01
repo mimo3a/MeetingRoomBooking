@@ -31,7 +31,8 @@ function LocationProbe() {
 /**
  * Lena hat in I-1.04 (DIGITAL) eine Buchung, deren Check-in-Fenster gerade läuft (PIN 111111), und
  * eine am Nachmittag (222222); in I-2.01 ist die Frist einer Reservierung um 10:00 abgelaufen
- * (333333), der Freigabe-Job hat sie aber noch nicht freigegeben.
+ * (333333), der Freigabe-Job hat sie aber noch nicht freigegeben. Eine frühere Reservierung dort
+ * (09:30 bis 10:45, 444444) hat er schon freigegeben, ihr Zeitraum läuft noch.
  */
 function renderPage({
   path = PATH,
@@ -52,10 +53,18 @@ function renderPage({
       fakeBooking({ id: 701, roomId: 11, userId: lena, start: at(10), end: at(11) }),
       fakeBooking({ id: 702, roomId: 11, userId: lena, start: at(13), end: at(14) }),
       fakeBooking({ id: 703, roomId: 12, userId: lena, start: at(9, 55), end: at(10, 30) }),
+      fakeBooking({
+        id: 704,
+        roomId: 12,
+        userId: lena,
+        start: at(9, 30),
+        end: at(10, 45),
+        status: 'RELEASED',
+      }),
     ],
   });
   const door = createFakeDoorApi(store, {
-    pins: { 701: '111111', 702: '222222', 703: '333333' },
+    pins: { 701: '111111', 702: '222222', 703: '333333', 704: '444444' },
     enabled,
   });
   const admin = createFakeAdminApi();
@@ -266,6 +275,32 @@ describe('DoorSimulatorPage', () => {
         'Frist abgelaufen: Einchecken ging nur bis 10:00, der Raum wird freigegeben.',
       ),
     );
+
+    // Schon freigegeben, Zeitraum läuft noch: auch das ist „Frist abgelaufen“, nicht „PIN ungültig“
+    await enterPin(panel, '444444');
+    await waitFor(() =>
+      expect(outcome(panel)).toHaveTextContent(
+        'Frist abgelaufen: Einchecken ging nur bis 09:35, der Raum wurde freigegeben.',
+      ),
+    );
+  });
+
+  it('sagt auch ein gleiches Ergebnis ein zweites Mal an', async () => {
+    renderPage();
+    const panel = await doorPanel();
+    await enterPin(panel, '999999');
+    await waitFor(() => expect(outcome(panel)).toHaveTextContent('PIN ungültig'));
+
+    // Eine Live-Region sagt nur Änderungen an: Bis zur Antwort ist sie leer, dann kommt der Satz neu
+    const changes: string[] = [];
+    const region = outcome(panel);
+    const observer = new MutationObserver(() => changes.push(region.textContent ?? ''));
+    observer.observe(region, { childList: true, subtree: true, characterData: true });
+    await enterPin(panel, '999999');
+    await waitFor(() => expect(changes.at(-1)).toMatch(/^Tür bleibt zuPIN ungültig/));
+    observer.disconnect();
+
+    expect(changes[0]).toBe('');
   });
 
   it('nimmt den Raum aus der Adresse', async () => {

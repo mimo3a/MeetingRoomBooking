@@ -43,9 +43,10 @@ public class AdminDoorSimulatorController {
                             + "ausgeschaltet (SIMULATOR_DISABLED)"),
                     @ApiResponse(responseCode = "409", description = "Raum ohne Türsystem (NO_DOOR_SYSTEM) oder "
                             + "PIN einer Buchung, die noch nicht begonnen hat (CHECKIN_NOT_OPEN)"),
-                    @ApiResponse(responseCode = "410", description = "Check-in-Frist abgelaufen (CHECKIN_EXPIRED)"),
+                    @ApiResponse(responseCode = "410", description = "Check-in-Frist abgelaufen (CHECKIN_EXPIRED), "
+                            + "auch wenn die Buchung schon freigegeben ist, solange ihr Zeitraum läuft"),
                     @ApiResponse(responseCode = "422", description = "PIN ungültig (PIN_INVALID): falsch, oder die "
-                            + "Buchung ist storniert, freigegeben oder beendet")})
+                            + "Buchung ist storniert oder beendet (freigegeben nur, wenn ihr Zeitraum schon vorbei ist)")})
     public DoorEntryResponse doorEntry(@Valid @RequestBody DoorEntryRequest request) {
         return simulator.enter(request.roomId(), request.pin());
     }

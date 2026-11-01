@@ -63,14 +63,19 @@ class DoorSimulatorService {
                     .map(booking -> DoorEntryResponse.of(entry.result(), booking))
                     // Die Buchung gibt es, sie wurde eben gesperrt und eingecheckt; fehlt sie, ist etwas faul
                     .orElseThrow(() -> new IllegalStateException("Buchung " + entry.bookingId() + " fehlt"));
-            case REJECTED_INVALID -> throw new DoorEntryRejectedException(Code.PIN_INVALID,
-                    "PIN ungültig: Er gehört zu keiner laufenden oder kommenden Buchung in diesem Raum.");
+            // Schon freigegeben (No-Show), Zeitraum läuft noch: wie beim Check-in in der App 410 (INT-31)
+            case REJECTED_INVALID -> throw entry.released() ? expired(entry, "der Raum wurde freigegeben")
+                    : new DoorEntryRejectedException(Code.PIN_INVALID,
+                            "PIN ungültig: Er gehört zu keiner laufenden oder kommenden Buchung in diesem Raum.");
             case REJECTED_NOT_YET_VALID -> throw new DoorEntryRejectedException(Code.CHECKIN_NOT_OPEN,
                     "Zu früh: Der PIN gilt erst ab Beginn der Buchung " + when(entry.start()) + ".");
-            case REJECTED_EXPIRED -> throw new DoorEntryRejectedException(Code.CHECKIN_EXPIRED,
-                    "Frist abgelaufen: Einchecken ging nur bis " + time(entry.checkinDeadline())
-                            + ", der Raum wird freigegeben.");
+            case REJECTED_EXPIRED -> throw expired(entry, "der Raum wird freigegeben");
         };
+    }
+
+    private static DoorEntryRejectedException expired(DoorEntry entry, String release) {
+        return new DoorEntryRejectedException(Code.CHECKIN_EXPIRED,
+                "Frist abgelaufen: Einchecken ging nur bis " + time(entry.checkinDeadline()) + ", " + release + ".");
     }
 
     /** „um 10:00“ am selben Tag, sonst „am 03.11. um 10:00“ (Wiener Zeit). */

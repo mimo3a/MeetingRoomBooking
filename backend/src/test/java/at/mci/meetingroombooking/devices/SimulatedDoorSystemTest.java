@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -151,6 +152,38 @@ class SimulatedDoorSystemTest {
 
         assertThat(door.enter(ROOM, "123456").result()).isEqualTo(DoorEntryResult.REJECTED_INVALID);
         verify(eventLog).record(eq(ROOM), eq(DoorEventLog.REJECTED), eq(Actor.USER), any());
+    }
+
+    /** Freigegeben (No-Show) um {@code NOW - 5 min}, Zeitraum läuft noch; der PIN gilt nicht mehr. */
+    private static DoorPinRow released(long id, String pin) {
+        Instant start = NOW.minus(Duration.ofMinutes(10));
+        return new DoorPinRow(id, ROOM, 7L, start, start.plus(Duration.ofHours(1)), start.plus(Duration.ofMinutes(5)),
+                "RELEASED", "enc:" + pin, false);
+    }
+
+    @Test
+    void pinOfAReleasedBookingStaysRejectedButNamesTheBooking() {
+        validPins();
+        DoorPinRow released = released(41, "123456");
+        when(bookings.releasedDoorPins(ROOM, NOW)).thenReturn(List.of(released));
+
+        DoorEntry entry = door.enter(ROOM, "123456");
+
+        // Die Tür kennt den PIN nicht mehr (INT-35); der Simulator erfährt, zu welcher Buchung er gehörte
+        assertThat(entry).isEqualTo(new DoorEntry(DoorEntryResult.REJECTED_INVALID, 41L, released.start(),
+                released.checkinDeadline(), true));
+        assertThat(door.enterPin(ROOM, "123456")).isEqualTo(DoorEntryResult.REJECTED_INVALID);
+        verify(checkIns, never()).checkIn(anyLong(), any());
+        verify(eventLog, times(2)).record(ROOM, DoorEventLog.REJECTED, Actor.USER, NOW);
+    }
+
+    @Test
+    void wrongPinIsNotTakenForAReleasedBooking() {
+        validPins();
+        when(bookings.releasedDoorPins(ROOM, NOW)).thenReturn(List.of(released(41, "123456")));
+
+        assertThat(door.enter(ROOM, "654321")).isEqualTo(DoorEntry.invalid());
+        assertThat(door.enter(ROOM, null)).isEqualTo(DoorEntry.invalid());
     }
 
     @Test

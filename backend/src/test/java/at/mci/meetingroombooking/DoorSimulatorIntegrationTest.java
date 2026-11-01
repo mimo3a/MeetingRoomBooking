@@ -243,6 +243,35 @@ class DoorSimulatorIntegrationTest {
     }
 
     @Test
+    void releasedBookingSaysDeadlineExpiredWhileItsSlotRuns() {
+        // 07:50 bis 09:00, Frist 07:55 vorbei, der Freigabe-Job hat schon freigegeben: PIN gilt nicht mehr
+        Booking released = new Booking(digital, uwe, at(7, 50), at(9, 0), at(7, 55));
+        doorPins.assign(released);
+        released.setStatus(BookingStatus.RELEASED);
+        released = bookings.saveAndFlush(released);
+        // schon vorbei: Hier bleibt es bei „PIN ungültig“
+        Booking past = new Booking(digital, uwe, at(7, 0), at(7, 45), at(7, 5));
+        doorPins.assign(past);
+        past.setStatus(BookingStatus.RELEASED);
+        past = bookings.saveAndFlush(past);
+
+        ResponseEntity<JsonNode> late = enterAsAdmin(digital, pinOf(released));
+
+        assertThat(late.getStatusCode()).isEqualTo(HttpStatus.GONE);
+        assertThat(late.getBody().get("code").asText()).isEqualTo("CHECKIN_EXPIRED");
+        assertThat(late.getBody().get("detail").asText())
+                .isEqualTo("Frist abgelaufen: Einchecken ging nur bis 07:55, der Raum wurde freigegeben.");
+        assertThat(bookings.findById(released.getId()).orElseThrow().getStatus()).isEqualTo(BookingStatus.RELEASED);
+
+        if (!pinOf(past).equals(pinOf(released))) {
+            ResponseEntity<JsonNode> over = enterAsAdmin(digital, pinOf(past));
+            assertThat(over.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+            assertThat(over.getBody().get("code").asText()).isEqualTo("PIN_INVALID");
+        }
+        assertThat(doorEntries(digital)).isNotEmpty().containsOnly("PIN_REJECTED");
+    }
+
+    @Test
     void onlyAdminsAndOnlyRoomsWithADoorSystem() {
         Booking booking = withPin(at(8, 0), at(9, 0));
 
