@@ -227,12 +227,24 @@ describe('DoorSimulatorPage', () => {
 
     // Das Log lädt nach der Eingabe neu: neueste zuerst
     await waitFor(() => expect(logRows()).toHaveLength(4));
-    expect(logRows().map(([, action, result]) => `${action}: ${result}`)).toEqual([
-      'Lüftung: an',
-      'Licht: an',
-      'Tür: entriegelt',
-      'PIN an der Tür eingegeben: angenommen',
-    ]);
+    // Spalten Zeit, Gerät, Aktion, Auslöser wie unter Verwaltung → „Ereignislog“ (INT-38)
+    expect(logRows().map(([, device, action, actor]) => `${device}: ${action} (${actor})`)).toEqual(
+      [
+        'Lüftung: an (System)',
+        'Licht: an (System)',
+        'Tür: entriegelt (System)',
+        'Tür: PIN eingegeben, angenommen (Person)',
+      ],
+    );
+    expect(
+      within(screen.getByRole('table', { name: /^Ereignislog von/ }))
+        .getAllByRole('columnheader')
+        .map((header) => header.textContent),
+    ).toEqual(['Zeit', 'Gerät', 'Aktion', 'Auslöser']);
+    // Ältere Einträge stehen im ganzen Ereignislog des Raums
+    expect(
+      screen.getByRole('link', { name: 'Ganzes Ereignislog von I-1.04 Meeting' }),
+    ).toHaveAttribute('href', '/verwaltung/ereignislog?raum=11');
     expect(logRows()[0]?.[0]).toBe('10:02:00');
 
     // Noch einmal: die Tür öffnet, eingecheckt ist schon
@@ -261,7 +273,10 @@ describe('DoorSimulatorPage', () => {
       ),
     );
     await waitFor(() => expect(logRows()).toHaveLength(2));
-    expect(logRows().map(([, , result]) => result)).toEqual(['abgelehnt', 'abgelehnt']);
+    expect(logRows().map(([, , action]) => action)).toEqual([
+      'PIN eingegeben, abgelehnt',
+      'PIN eingegeben, abgelehnt',
+    ]);
 
     // Anderer Raum: das Ergebnis gehörte zur vorigen Tür, der Raum steht in der Adresse
     await ui.selectOptions(panel.getByRole('combobox', { name: 'Raum' }), 'I-2.01 Konferenz');

@@ -4,19 +4,13 @@ import { useId, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchAdminRooms, fieldError } from '@/api/admin';
 import { refreshAfterBookingChange } from '@/api/bookings';
-import {
-  deviceEventKeys,
-  DOOR_LOG_SIZE,
-  enterDoorPin,
-  fetchRoomDeviceEvents,
-  type DeviceEvent,
-} from '@/api/doorSimulator';
+import { deviceEventKeys, fetchDeviceEvents } from '@/api/devices';
+import { DOOR_LOG_SIZE, enterDoorPin } from '@/api/doorSimulator';
 import { AdminSection } from '@/admin/AdminSection';
+import { DeviceEventTable } from '@/admin/DeviceEventTable';
 import {
-  deviceEventText,
   DOOR_PIN_LENGTH,
   doorRoomGroups,
-  eventTime,
   openedOutcome,
   pinError,
   rejectedOutcome,
@@ -42,9 +36,10 @@ const POLL_INTERVAL_MS = 10_000;
  * PIN eingeben, „An Tür eingeben“. Das Backend prüft den PIN wie ein echtes Türsystem und checkt
  * im Fenster mit Quelle „an der Tür“ ein (`POST /admin/simulator/door-entry`); das Ergebnis steht
  * ruhig unter der Schaltfläche (eine Live-Region, kein Toast). Daneben das Ereignislog des Raums
- * (`GET /admin/devices/events`, die letzten 20, neueste zuerst). Titel, Kontextzeile und Hinweis
- * sagen deutlich, dass es eine Simulation ist. Der gewählte Raum steht in der Adresse (`?raum=`);
- * ohne Wahl gilt der erste Raum mit Türsystem.
+ * (`GET /admin/devices/events`, die letzten 20, neueste zuerst; dieselbe Tabelle wie unter
+ * Verwaltung → „Ereignislog“, dorthin führt ein Link für ältere Einträge). Titel, Kontextzeile
+ * und Hinweis sagen deutlich, dass es eine Simulation ist. Der gewählte Raum steht in der Adresse
+ * (`?raum=`); ohne Wahl gilt der erste Raum mit Türsystem.
  */
 export function DoorSimulatorPage() {
   const now = useMinuteClock();
@@ -71,7 +66,7 @@ export function DoorSimulatorPage() {
 
   const events = useQuery({
     queryKey: deviceEventKeys.room(roomId ?? 0),
-    queryFn: () => fetchRoomDeviceEvents(roomId!),
+    queryFn: () => fetchDeviceEvents({ room: roomId!, size: DOOR_LOG_SIZE }),
     enabled: roomId !== undefined,
     refetchInterval: POLL_INTERVAL_MS,
     refetchOnWindowFocus: 'always',
@@ -293,7 +288,20 @@ export function DoorSimulatorPage() {
                 />
               )}
 
-              {log.length > 0 && <EventTable events={log} roomName={roomName} now={now} />}
+              {log.length > 0 && (
+                <DeviceEventTable
+                  events={log}
+                  now={now}
+                  caption={`Ereignislog von ${roomName}, die letzten ${DOOR_LOG_SIZE} Einträge, neueste zuerst`}
+                />
+              )}
+              {log.length > 0 && (
+                <p className="pt-3 text-sm">
+                  <Link to={`/verwaltung/ereignislog?raum=${roomId}`}>
+                    Ganzes Ereignislog von <bdi>{roomName}</bdi>
+                  </Link>
+                </p>
+              )}
             </section>
           </div>
         )}
@@ -316,56 +324,5 @@ function OutcomeView({ outcome }: { outcome: DoorOutcome }) {
         <p className="tnum mt-0.5 text-label text-ink-2">{outcome.text}</p>
       </div>
     </div>
-  );
-}
-
-/** Das Log als Tabelle: Zeit, Vorgang, Ergebnis. Am Handy steht ein anderer Tag über der Uhrzeit. */
-function EventTable({
-  events,
-  roomName,
-  now,
-}: {
-  events: DeviceEvent[];
-  roomName: string;
-  now: Date;
-}) {
-  return (
-    <table className="w-full border-b border-line text-left">
-      <caption className="sr-only">
-        Ereignislog von {roomName}, die letzten {DOOR_LOG_SIZE} Einträge, neueste zuerst
-      </caption>
-      <thead>
-        <tr className="border-t border-line text-sm text-ink-2">
-          {/* Feste Breiten für Zeit und Ergebnis, damit die Spalten beim Nachladen nicht springen */}
-          <th scope="col" className="w-26 py-2 pr-4 font-medium md:w-32">
-            Zeit
-          </th>
-          <th scope="col" className="py-2 pr-4 font-medium">
-            Vorgang
-          </th>
-          <th scope="col" className="w-28 py-2 font-medium md:w-36">
-            Ergebnis
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {events.map((event) => {
-          const text = deviceEventText(event);
-          const at = eventTime(new Date(event.at), now);
-          return (
-            <tr key={event.id} className="border-t border-line align-top">
-              <td className="tnum py-3 pr-4 text-label whitespace-nowrap text-ink-2">
-                <time dateTime={event.at}>
-                  {at.day && <span className="block">{at.day}</span>}
-                  {at.time}
-                </time>
-              </td>
-              <td className="py-3 pr-4 wrap-anywhere text-ink">{text.action}</td>
-              <td className="py-3 font-medium text-ink">{text.result}</td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
   );
 }

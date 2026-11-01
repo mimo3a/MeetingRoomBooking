@@ -1,13 +1,6 @@
 import { ApiError } from '@/api/client';
 import type { DoorEntry } from '@/api/doorSimulator';
-import {
-  deviceEventText,
-  doorRoomGroups,
-  eventTime,
-  openedOutcome,
-  pinError,
-  rejectedOutcome,
-} from '@/admin/doorSimulator';
+import { doorRoomGroups, openedOutcome, pinError, rejectedOutcome } from '@/admin/doorSimulator';
 import { pinHandoverText } from '@/booking/pinHandover';
 import { viennaTime } from '@/lib/zone';
 import { adminRoom, adminRooms } from '@/test/fakeAdminApi';
@@ -54,47 +47,6 @@ describe('Türsystem-Simulator: Rechnen und Texte', () => {
     expect(pinError('12a456')).toBe('Der PIN besteht nur aus Ziffern.');
     expect(pinError('4711')).toBe('Der PIN hat 6 Ziffern.');
     expect(pinError(' 012345 ')).toBeUndefined();
-  });
-
-  it('beschreibt jeden Eintrag des Ereignislogs in Worten', () => {
-    const text = (device: 'DOOR' | 'LIGHT' | 'VENTILATION', action: string, actor = 'SYSTEM') =>
-      deviceEventText({ device, action, actor: actor as 'SYSTEM' | 'USER' });
-    expect(text('DOOR', 'PIN_PROVISIONED')).toEqual({
-      action: 'PIN an Tür-System übergeben',
-      result: 'übernommen',
-    });
-    expect(text('DOOR', 'PIN_REVOKED')).toEqual({
-      action: 'PIN am Tür-System gelöscht',
-      result: 'gelöscht',
-    });
-    expect(text('DOOR', 'PIN_ACCEPTED', 'USER')).toEqual({
-      action: 'PIN an der Tür eingegeben',
-      result: 'angenommen',
-    });
-    expect(text('DOOR', 'PIN_REJECTED', 'USER')).toEqual({
-      action: 'PIN an der Tür eingegeben',
-      result: 'abgelehnt',
-    });
-    expect(text('DOOR', 'UNLOCK')).toEqual({ action: 'Tür', result: 'entriegelt' });
-    expect(text('DOOR', 'LOCK')).toEqual({ action: 'Tür', result: 'verriegelt' });
-    expect(text('LIGHT', 'ON')).toEqual({ action: 'Licht', result: 'an' });
-    expect(text('VENTILATION', 'OFF')).toEqual({ action: 'Lüftung', result: 'aus' });
-    expect(text('VENTILATION', 'ON', 'USER')).toEqual({
-      action: 'Lüftung, von Hand',
-      result: 'an',
-    });
-    expect(text('LIGHT', 'REPORTED_OFF')).toEqual({ action: 'Licht meldet', result: 'aus' });
-    // Was die Oberfläche noch nicht kennt, steht roh da statt zu fehlen
-    expect(text('LIGHT', 'DIMMED')).toEqual({ action: 'Licht', result: 'DIMMED' });
-  });
-
-  it('zeigt heute nur die Uhrzeit mit Sekunden, an anderen Tagen den Tag davor', () => {
-    expect(eventTime(viennaTime(2026, 11, 2, 9, 58, 7), NOW)).toEqual({ time: '09:58:07' });
-    // Kurzform des Wochentags je nach ICU mit oder ohne Punkt
-    expect(eventTime(viennaTime(2026, 10, 30, 17, 4, 0), NOW)).toEqual({
-      day: expect.stringMatching(/^Fr\.? 30\.10\.$/),
-      time: '17:04:00',
-    });
   });
 
   it('sagt nach dem Check-in an der Tür, wer wann eingecheckt ist', () => {

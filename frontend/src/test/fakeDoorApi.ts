@@ -1,27 +1,32 @@
 import type { MyBooking } from '@/api/bookings';
-import type { DeviceEvent, DoorEntry } from '@/api/doorSimulator';
+import type { DeviceEvent } from '@/api/devices';
+import type { DoorEntry } from '@/api/doorSimulator';
 import { timeFormat, zonedFormat } from '@/lib/time';
 import { isSameDay } from '@/lib/zone';
 import { json, rooms, users, type FakeApiOverrides, type FakeBookingApi } from '@/test/fakeApi';
+import { createFakeDeviceApi, type FakeDeviceApi } from '@/test/fakeDeviceApi';
 
 type FakeHandler = NonNullable<FakeApiOverrides['other']>;
 
 /**
  * Ersatz für den Türsystem-Simulator (INT-36) in Vitest, neben `fakeApi.ts`: Tür-PINs der
  * Buchungen in DIGITAL-Räumen, `POST /admin/simulator/door-entry` mit den Regeln aus
- * `SimulatedDoorSystem` und `DoorSimulatorService`, dazu das Ereignislog
- * (`GET /admin/devices/events`). Arbeitet auf dem Stand eines `createFakeBookingApi()`.
+ * `SimulatedDoorSystem` und `DoorSimulatorService`. Das Ereignislog und die Geräte, die nach einem
+ * Check-in an der Tür angehen, liegen im Geräte-Ersatz (`fakeDeviceApi.ts`, INT-38); `handle`
+ * beantwortet dessen Routen mit. Arbeitet auf dem Stand eines `createFakeBookingApi()`.
  */
 export interface FakeDoorApi {
   /** Tür-PIN je Buchung; neue Buchungen in DIGITAL-Räumen bekommen beim Anlegen einen. */
   pins: Record<number, string>;
-  /** Ereignislog aller Räume in der Reihenfolge des Eintragens. */
+  /** Ereignislog aller Räume in der Reihenfolge des Eintragens (das des Geräte-Ersatzes). */
   events: DeviceEvent[];
+  /** Der Geräte-Ersatz mit Log, Gerätezustand und Lüftung. */
+  devices: FakeDeviceApi;
   /** `devices.door-simulator.enabled` */
   enabled: boolean;
   /** Buchungen wie `store.handle`, mit PIN in `/bookings/me` (für `installFakeApi({ bookings })`). */
   bookings: FakeHandler;
-  /** Simulator und Ereignislog; sonst `undefined` (zum Verketten mit anderen `other`-Handlern). */
+  /** Simulator, Geräte und Ereignislog; sonst `undefined` (zum Verketten mit anderen `other`-Handlern). */
   handle: FakeHandler;
 }
 
@@ -34,32 +39,20 @@ function problem(status: number, code: string, title: string, detail: string) {
 
 export function createFakeDoorApi(
   store: FakeBookingApi,
-  { pins = {}, enabled = true }: { pins?: Record<number, string>; enabled?: boolean } = {},
+  {
+    pins = {},
+    enabled = true,
+    devices = createFakeDeviceApi(store),
+  }: { pins?: Record<number, string>; enabled?: boolean; devices?: FakeDeviceApi } = {},
 ): FakeDoorApi {
-  const state = { pins, events: [] as DeviceEvent[], enabled };
-  let nextEventId = 1;
+  const state = { pins, events: devices.events, devices, enabled };
   let nextPin = 482_913;
 
   const roomOf = (id: number) => rooms.find((room) => room.id === id);
   const userOf = (token: string | undefined) =>
     Object.values(users).find((user) => token === `Bearer token-${user.id}`);
 
-  function record(
-    roomId: number,
-    device: DeviceEvent['device'],
-    action: string,
-    actor: 'SYSTEM' | 'USER',
-  ) {
-    state.events.push({
-      id: nextEventId++,
-      roomId,
-      roomName: roomOf(roomId)?.name ?? '',
-      device,
-      action,
-      actor,
-      at: new Date().toISOString(),
-    });
-  }
+  const record = devices.record;
 
   /** Wie `GET /bookings/me`: Code nur, solange die Buchung aktiv ist. */
   function withPin(entry: MyBooking, now: Date): MyBooking {
@@ -209,12 +202,8 @@ export function createFakeDoorApi(
       result = 'CHECKED_IN';
     }
     record(roomId, 'DOOR', 'PIN_ACCEPTED', 'USER');
-    if (result === 'CHECKED_IN') {
-      // Nach dem Check-in schaltet die Geräte-Steuerung alles an (INT-37)
-      record(roomId, 'DOOR', 'UNLOCK', 'SYSTEM');
-      record(roomId, 'LIGHT', 'ON', 'SYSTEM');
-      record(roomId, 'VENTILATION', 'ON', 'SYSTEM');
-    }
+    // Nach dem Check-in schaltet die Geräte-Steuerung alles an (INT-37)
+    if (result === 'CHECKED_IN') devices.reconcile(roomId);
     const user = Object.values(users).find((candidate) => candidate.id === match.userId);
     return json(200, {
       result,
@@ -233,27 +222,12 @@ export function createFakeDoorApi(
     const path = url.pathname.replace(/^\/api\/v1/, '');
     const method = (init?.method ?? 'GET').toUpperCase();
     const simulator = path === '/admin/simulator/door-entry';
-    const log = path === '/admin/devices/events';
-    if (!simulator && !log) return undefined;
+    if (!simulator) return devices.handle({ url, init, headers });
     const user = userOf(headers.get('Authorization') ?? undefined);
     if (!user) return json(401, {});
     if (user.role !== 'ADMIN') return json(403, {});
-    if (simulator && method === 'POST') {
+    if (method === 'POST') {
       return enter(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
-    }
-    if (log && method === 'GET') {
-      const room = url.searchParams.get('room');
-      const size = Number(url.searchParams.get('size') ?? 20);
-      const hits = state.events
-        .filter((event) => room === null || event.roomId === Number(room))
-        .sort((a, b) => b.at.localeCompare(a.at) || b.id - a.id);
-      return json(200, {
-        content: hits.slice(0, size),
-        page: 0,
-        size,
-        totalElements: hits.length,
-        totalPages: Math.ceil(hits.length / size),
-      });
     }
     return json(405, {});
   };

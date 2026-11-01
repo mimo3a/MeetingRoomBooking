@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import type { MyBooking } from '@/api/bookings';
 import { AccessLine, AccessPanel } from '@/booking/AccessInfo';
 import { CheckInControls } from '@/booking/CheckIn';
+import { BookingDevices } from '@/booking/DevicePanel';
 import type { BookingAction } from '@/booking/BookingActionDialog';
 import { BookingStatusBadge } from '@/booking/BookingStatusBadge';
 import {
@@ -137,6 +138,9 @@ export function CurrentBookingCard({
               className="min-w-0 flex-[1_1_15rem]"
             />
           </div>
+
+          {/* Eingecheckt: Tür, Licht und Lüftung (DIGITAL) bzw. Hinweis zur Zugangsart (INT-38) */}
+          {checkout && <BookingDevices booking={booking} />}
 
           <div className="flex flex-col gap-4 border-t border-line pt-4">
             {windowOpen && (

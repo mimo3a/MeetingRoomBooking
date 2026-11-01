@@ -1,13 +1,14 @@
 import { problemDetail, type AdminRoom } from '@/api/admin';
-import { doorEntryProblemCode, type DeviceEvent, type DoorEntry } from '@/api/doorSimulator';
+import { doorEntryProblemCode, type DoorEntry } from '@/api/doorSimulator';
 import { loadErrorText } from '@/lib/loadError';
-import { dateFormat, timeFormat, zonedFormat } from '@/lib/time';
+import { dateFormat, timeFormat } from '@/lib/time';
 import { isSameDay } from '@/lib/zone';
-import { dayParts, timeRange } from '@/timeline/labels';
+import { timeRange } from '@/timeline/labels';
 
 /**
- * Rechnen und Texte des Türsystem-Simulators (INT-36) ohne React: welche Räume eine Tür haben, was
- * ein Eintrag im Ereignislog bedeutet und was nach einer Eingabe an der Tür dasteht.
+ * Rechnen und Texte des Türsystem-Simulators (INT-36) ohne React: welche Räume eine Tür haben und
+ * was nach einer Eingabe an der Tür dasteht. Die Texte des Ereignislogs stehen in
+ * `admin/deviceEvents.ts` (INT-38), weil das Log auch unter Verwaltung → „Ereignislog“ steht.
  */
 
 /** Länge des Tür-PINs, wie `DoorPins.LENGTH` im Backend (INT-35; geprüft in `doorPin.backend.test.mjs`). */
@@ -35,64 +36,6 @@ export function pinError(pin: string): string | undefined {
   if (!/^\d+$/.test(value)) return 'Der PIN besteht nur aus Ziffern.';
   if (value.length !== DOOR_PIN_LENGTH) return `Der PIN hat ${DOOR_PIN_LENGTH} Ziffern.`;
   return undefined;
-}
-
-const deviceWord: Record<DeviceEvent['device'], string> = {
-  DOOR: 'Tür',
-  LIGHT: 'Licht',
-  VENTILATION: 'Lüftung',
-};
-
-/** Eine Zeile des Ereignislogs in Worten: was passiert ist und mit welchem Ergebnis. */
-export interface DeviceEventText {
-  action: string;
-  result: string;
-}
-
-/**
- * Bedeutung eines Eintrags (`DeviceEventResponse.action`, INT-35/INT-37). Unbekannte Aktionen
- * stehen mit Gerät und Rohwert da, statt die Zeile zu verlieren.
- */
-export function deviceEventText(
-  event: Pick<DeviceEvent, 'device' | 'action' | 'actor'>,
-): DeviceEventText {
-  const device = deviceWord[event.device] ?? event.device;
-  switch (event.action) {
-    case 'PIN_PROVISIONED':
-      return { action: 'PIN an Tür-System übergeben', result: 'übernommen' };
-    case 'PIN_REVOKED':
-      return { action: 'PIN am Tür-System gelöscht', result: 'gelöscht' };
-    case 'PIN_ACCEPTED':
-      return { action: 'PIN an der Tür eingegeben', result: 'angenommen' };
-    case 'PIN_REJECTED':
-      return { action: 'PIN an der Tür eingegeben', result: 'abgelehnt' };
-    case 'UNLOCK':
-      return { action: device, result: 'entriegelt' };
-    case 'LOCK':
-      return { action: device, result: 'verriegelt' };
-    case 'ON':
-    case 'OFF':
-      return {
-        // Von Hand übersteuert nur die buchende Person die Lüftung (INT-37)
-        action: event.actor === 'USER' ? `${device}, von Hand` : device,
-        result: event.action === 'ON' ? 'an' : 'aus',
-      };
-    case 'REPORTED_ON':
-    case 'REPORTED_OFF':
-      return { action: `${device} meldet`, result: event.action === 'REPORTED_ON' ? 'an' : 'aus' };
-    default:
-      return { action: device, result: event.action };
-  }
-}
-
-const timeWithSeconds = zonedFormat({ hour: '2-digit', minute: '2-digit', second: '2-digit' });
-
-/** Zeit eines Eintrags: heute nur die Uhrzeit mit Sekunden, sonst davor der Tag („Mo. 02.11.“). */
-export function eventTime(at: Date, now: Date): { day?: string; time: string } {
-  const time = timeWithSeconds.format(at);
-  if (isSameDay(at, now)) return { time };
-  const { weekday, date } = dayParts(at);
-  return { day: `${weekday} ${date}`, time };
 }
 
 /** Was nach einer Eingabe an der Tür dasteht: ruhig, mit Überschrift und einem Satz. */

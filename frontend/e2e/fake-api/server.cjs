@@ -20,9 +20,9 @@
  * Quelle der Wahrheit bleibt das Backend (`backend/src/main/java/at/mci/meetingroombooking`). Wer
  * dort eine Regel, ein DTO oder eine Meldung ändert, zieht sie hier nach (TASKS.md, INT-45). Was
  * es im Backend noch nicht gibt, gibt es hier auch nicht: Alternativen bei 409 (INT-25). Tür-PIN
- * (DIGITAL) und Boxcode (KEYBOX) gibt es seit INT-35, den Türsystem-Simulator mit Ereignislog seit
- * INT-36 (`door.cjs`). Vom Freigabe-Job (INT-30) gibt es nur die Freigabe beim Buchen, keinen Lauf
- * im Takt.
+ * (DIGITAL) und Boxcode (KEYBOX) gibt es seit INT-35, den Türsystem-Simulator seit INT-36
+ * (`door.cjs`), Geräte mit Lüftungsschalter und Ereignislog seit INT-38 (`devices.cjs`). Vom
+ * Freigabe-Job (INT-30) gibt es nur die Freigabe beim Buchen, keinen Lauf im Takt.
  *
  * Nur für Tests gibt es außerhalb von `/api` (Vite leitet es nicht weiter, die App erreicht es
  * nie) eine Steuerung: `POST /__fake/reset` (frische Demo-Daten), `GET /__fake/clock` (Uhr des
@@ -40,6 +40,7 @@
 const http = require('node:http');
 const time = require('./time.cjs');
 const { DEMO_PASSWORD, createSeed, newDoorPin } = require('./seed.cjs');
+const { createDevices } = require('./devices.cjs');
 const { createDoorSystem } = require('./door.cjs');
 
 const { MS_PER_MINUTE, MS_PER_DAY, WEEKDAYS, instantJson: iso } = time;
@@ -1433,9 +1434,27 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     db = createSeed(now(), RULES.checkinWindowMinutes);
   }
 
-  // ----- Türsystem-Simulator und Ereignislog (INT-36, eigenes Modul) -----
+  // ----- Geräte mit Ereignislog (INT-38) und Türsystem-Simulator (INT-36), eigene Module -----
+
+  const devices = createDevices({
+    db: () => db,
+    now,
+    iso,
+    Problem,
+    invalid,
+    invalidField,
+    ok,
+    roomById,
+    visibleRoom,
+    isStudent,
+    readBoolean,
+    longParam,
+    optionalLongParam,
+    intParam,
+  });
 
   const door = createDoorSystem({
+    devices,
     db: () => db,
     now,
     iso,
@@ -1455,6 +1474,7 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
 
   // Zugriff wie `SecurityConfig`: public, user (angemeldet), admin, fake (Steuerung, ohne Anmeldung)
   const routes = [
+    ...devices.routes,
     ...door.routes,
     ['GET', /^\/actuator\/health$/, 'public', () => ok({ status: 'UP' })],
     ['POST', /^\/api\/v1\/auth\/login$/, 'public', login],
@@ -1565,6 +1585,7 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     createRoom,
     updateRoom,
     insertBooking,
+    ...devices.withBody,
     ...door.withBody,
   ]);
 
