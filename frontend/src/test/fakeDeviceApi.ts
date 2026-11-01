@@ -11,7 +11,7 @@ export interface FakeDeviceRow {
   desiredBy: DeviceActor;
   /** Zuletzt bestätigt gesendeter Wert; `null` = nie gesendet. */
   confirmed: boolean | null;
-  /** Rückmeldung des Geräts; `null` = keine (Simulation). */
+  /** Rückmeldung des Geräts; `null` = noch nie gesendet. Die Simulation meldet den gesendeten Wert. */
   reported: boolean | null;
   offAt: Date | null;
 }
@@ -120,6 +120,8 @@ export function createFakeDeviceApi(store: FakeBookingApi): FakeDeviceApi {
       const row = state.rows[roomId][device];
       if (!row || row.confirmed === row.desired) continue;
       row.confirmed = row.desired;
+      // Wie `SimulatedDeviceAdapter.readState`: die Simulation meldet den gesendeten Wert
+      row.reported = row.desired;
       record(roomId, device, action(device, row.desired), row.desiredBy);
     }
   }

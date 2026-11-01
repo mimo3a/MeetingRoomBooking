@@ -2664,3 +2664,36 @@ und Installation als PWA in einem echten Browser.
 - Im Review die Vorschläge zur Oberfläche bestätigen (Unterseite „Ereignislog“, Spalten des Simulator-Logs, Auslöser „Gerät“).
 - Mit Docker gegen das echte Backend prüfen, am besten mit dem KNX-Demoraum (INT-89/INT-92).
 - INT-37: `has_ventilation` im `DeviceService` berücksichtigen (Oleksandr).
+
+---
+
+## 2026-11-01 · Julian · INT-38 (Prüfung und Nacharbeit)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-38-frontend-geratepanel-turlichtluftung-mit-luftungsschalter · **Commits/PR:** Fixes INT-38 (Nacharbeit aus der Prüfung), PR folgt (nach INT-36)
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** INT-38 als strenger Prüfer gegen Story, Backend-Code (`DeviceController`, `AdminDeviceController`, `DeviceService`, `SimulatedDeviceAdapter`, `ApiExceptionHandler`) und laufende App prüfen und Befunde beheben.
+
+**Gemacht:**
+- Geprüft: Anfragen und Antworten gegen die DTOs, Fehler als Problem Details, Rechte (Panel nur für die eigene laufende eingecheckte Buchung, Übersteuern nur die buchende Person, Log nur ADMIN), Schalter (`role="switch"`, Name, Beschreibung, Leertaste/Enter, gesperrt, Forced Colors, reduzierte Bewegung), sofortige Wahl und Rücknahme, Polling (verborgene Seite, während des Umschaltens), eine Log-Tabelle für Simulator und Ereignislog, Wiener Zeit, 320/375/768/1280 px, Startpaket.
+- Befund und Behebung: Eine Abfrage, die während des Umschaltens losging (Fokus zurück, Verbindung wieder da), kam nach der Antwort an und drehte die Wahl bis zu 10 s zurück. Jetzt verwirft `onSuccess` laufende Abfragen vor dem Schreiben.
+- Befund und Behebung: Bei einem Raum, den der Admin während der Buchung deaktiviert (oder Students das Flag nimmt), antwortet das Backend 404; das Panel riet „Lade die Seite neu“, fragte weiter alle 10 s und zeigte einen alten Stand. Jetzt „Gerätezustand nicht verfügbar. Der Raum ist gerade deaktiviert oder für dich nicht mehr freigegeben.“ ohne Polling; beim Umschalten derselbe Satz statt „Raum 12 existiert nicht.“.
+- Befund und Behebung: Das Panel vergrößerte das Startpaket um 8 kB; es lädt jetzt als eigenes Paket nach (137,0 → 129,2 kB).
+- Ersatz-Backends melden wie die Simulation im Backend den gesendeten Wert (`reported`); Kommentar in `api/devices.ts` korrigiert. TASKS.md (INT-38, Hinweis bei INT-37), `docs/design/README.md` (Zeile `BookingDevices`).
+
+**Entscheidungen:**
+- Keine neuen. In CLAUDE.md eingetragen: nein (nur Oberfläche).
+
+**Probleme / Erkenntnisse:**
+- `DeviceService.visibleRoom` blendet Geräte eines Raums aus, sobald er deaktiviert ist oder das Student-Flag fehlt, auch für die Person der laufenden Buchung (Notiz bei INT-37).
+- Unter Git Bash werden Pfade wie `/verwaltung/ereignislog` als Argument zu Windows-Pfaden umgeschrieben (`MSYS_NO_PATHCONV=1`).
+
+**KI-Einsatz:**
+- Wofür: Prüfung von Code und App, Korrekturen, Tests mit Gegenproben, Bildschirmfotos über Playwright, Doku.
+- Selbst geprüft/angepasst: Beide neuen Tests zuerst gegen den alten Code laufen lassen (rot), dann behoben (grün).
+
+**Getestet:** Prettier, `npm run lint`, `npx tsc -b`, `npm test` (1746 grün, 4 neu über beide Zonen), `npm run build` (kein Paket über 500 kB; Startpaket 129,2 kB, `DevicePanel` 6,6 kB), `npm run check:contrast`, `npm run e2e:fake` (54 grün). Chrome über Playwright (dev:fake 5213/8213, danach beendet): 320/375/768/1280 px, Forced Colors, Tastatur am Schalter, 404 über umgeleitete Anfrage, Ereignislog. Kein Backend-Code geändert, daher keine Backend-Tests. Nicht getestet: echtes Backend mit Docker Compose (Geräte-Thread, Abgleich-Job, KNX mit `reported`), Screenreader (NVDA, VoiceOver; u. a. `aria-busy` am Schalter), echtes Handy und Safari.
+
+**Nächste Schritte:**
+- Erst INT-36 mergen, dann diesen Branch (PR).
+- INT-37 (Oleksandr): `has_ventilation` beachten; Geräte für die buchende Person auch bei verborgenem Raum zeigen.

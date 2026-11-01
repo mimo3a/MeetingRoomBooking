@@ -98,21 +98,42 @@ export function ventilationHint(overridable: boolean): string {
 }
 
 /**
+ * Der Raum ist für die Person gerade nicht abrufbar: 404 aus `DeviceService.visibleRoom`, weil der
+ * Admin ihn deaktiviert oder (bei Students) das Student-Flag entfernt hat, während die eigene Buchung
+ * weiterläuft (bestehende Buchungen bleiben gültig, CLAUDE.md). Neu fragen hilft dann nicht, und die
+ * Meldung des Servers („Raum 12 existiert nicht.“) stimmt aus Sicht der Person nicht.
+ */
+export function roomHidden(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404;
+}
+
+/** Warum es bei einem verborgenen Raum (`roomHidden`) keine Geräte gibt. */
+export const ROOM_HIDDEN_TEXT =
+  'Der Raum ist gerade deaktiviert oder für dich nicht mehr freigegeben.';
+
+/**
  * Ruhige Meldung, wenn das Umschalten nicht geklappt hat: welcher Zustand bleibt und warum. Hat der
  * Server abgelehnt (403 fremde Buchung, 409 nicht mehr eingecheckt oder keine Steuerung), steht
- * seine Meldung da, sonst was mit der Verbindung ist.
+ * seine Meldung da, bei 404 der Satz zum verborgenen Raum, sonst was mit der Verbindung ist.
  */
 export function ventilationFailure(error: unknown, kept: boolean): string {
-  const refused =
-    error instanceof ApiError && error.status !== 401 && error.status < 500
+  const refused = roomHidden(error)
+    ? ROOM_HIDDEN_TEXT
+    : error instanceof ApiError && error.status !== 401 && error.status < 500
       ? problemDetail(error)
       : undefined;
   return `Die Lüftung bleibt ${kept ? 'an' : 'aus'}. ${refused ?? loadErrorText(error)}`;
 }
 
-/** Ob nach einer Ablehnung die Buchung selbst nicht mehr stimmt (beendet, fremd): dann neu laden. */
+/**
+ * Ob nach einer Ablehnung Buchung oder Raum nicht mehr stimmen (beendet, fremd, Raum verborgen):
+ * dann Panel und Buchungen neu laden.
+ */
 export function bookingChangedMeanwhile(error: unknown): boolean {
-  return error instanceof ApiError && (error.status === 403 || error.status === 409);
+  return (
+    error instanceof ApiError &&
+    (error.status === 403 || error.status === 404 || error.status === 409)
+  );
 }
 
 /**

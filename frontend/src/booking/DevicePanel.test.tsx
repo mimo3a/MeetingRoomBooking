@@ -192,6 +192,47 @@ describe('Gerätepanel auf der Karte „Aktuell“', () => {
     });
   });
 
+  it('behält die Wahl, wenn eine Abfrage von vor dem Umschalten erst danach zurückkommt', async () => {
+    const ui = user();
+    let answerPost: () => void = () => {};
+    const postGate = new Promise<void>((resolve) => (answerPost = resolve));
+    let answerRead: () => void = () => {};
+    const readGate = new Promise<void>((resolve) => (answerRead = resolve));
+    let holdReads = false;
+    const { devices, fetchMock } = renderPage({
+      before: async (request) => {
+        if (request.url.pathname === VENT_PATH) await postGate;
+        if (holdReads && request.url.pathname === '/api/v1/rooms/12/devices') {
+          // Der Server liest den Stand jetzt (Lüftung noch an), die Antwort kommt erst später an
+          const stale = await devices.handle(request);
+          await readGate;
+          return stale;
+        }
+        return undefined;
+      },
+    });
+    const group = await devicesOf('I-2.01');
+    const toggle = await group.findByRole('switch', { name: 'Lüftung' });
+    const reads = () => requests(fetchMock, 'GET', '/api/v1/rooms/12/devices').length;
+
+    await ui.click(toggle);
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    // Während das Umschalten läuft, kommt jemand zurück ins Fenster: die Seite fragt neu
+    holdReads = true;
+    const before = reads();
+    act(() => focusManager.setFocused(true));
+    await waitFor(() => expect(reads()).toBeGreaterThan(before));
+
+    answerPost();
+    await waitFor(() => expect(toggle).not.toHaveAttribute('aria-busy'));
+    answerRead();
+    await act(() => vi.advanceTimersByTimeAsync(0));
+
+    // Die alte Antwort dreht die Wahl nicht zurück
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    expect(row(group, 'Lüftung')).toHaveTextContent('Wird ausgeschaltet …');
+  });
+
   it('nimmt die Wahl bei fehlender Verbindung zurück und sagt ruhig, was bleibt', async () => {
     const ui = user();
     renderPage({
@@ -364,6 +405,40 @@ describe('Gerätepanel auf der Karte „Aktuell“', () => {
     failing = false;
     await ui.click(group.getByRole('button', { name: 'Erneut laden' }));
     expect(await group.findByRole('switch', { name: 'Lüftung' })).toBeInTheDocument();
+  });
+
+  it('sagt bei einem Raum, den der Admin während der Buchung verbirgt, warum es keine Geräte gibt, und fragt nicht weiter', async () => {
+    let hidden = false;
+    const { fetchMock } = renderPage({
+      before: (request) =>
+        hidden && request.url.pathname === '/api/v1/rooms/12/devices'
+          ? json(404, {
+              type: 'about:blank',
+              status: 404,
+              title: 'Not Found',
+              detail: 'Raum 12 existiert nicht.',
+            })
+          : undefined,
+    });
+    const group = await devicesOf('I-2.01');
+    await group.findByRole('switch', { name: 'Lüftung' });
+    const reads = () => requests(fetchMock, 'GET', '/api/v1/rooms/12/devices').length;
+
+    // Der Admin deaktiviert den Raum (oder nimmt Students das Flag): die Buchung läuft weiter
+    hidden = true;
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    await waitFor(() =>
+      expect(group.getByText('Gerätezustand nicht verfügbar.').closest('p')).toHaveTextContent(
+        'Gerätezustand nicht verfügbar. Der Raum ist gerade deaktiviert oder für dich nicht mehr freigegeben.',
+      ),
+    );
+    // Kein veralteter Stand, kein „Lade die Seite neu“, und kein Nachfragen im Takt
+    expect(group.queryByRole('switch')).not.toBeInTheDocument();
+    expect(group.queryByText(/Lade die Seite neu/)).not.toBeInTheDocument();
+    const after = reads();
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(reads()).toBe(after);
+    expect(group.getByRole('button', { name: 'Erneut laden' })).toBeInTheDocument();
   });
 });
 

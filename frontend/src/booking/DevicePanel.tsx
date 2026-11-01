@@ -25,6 +25,8 @@ import {
   deviceName,
   devicePollInterval,
   noDevicesText,
+  ROOM_HIDDEN_TEXT,
+  roomHidden,
   stateDetail,
   stateOf,
   stateWord,
@@ -93,8 +95,10 @@ const icons: Record<Device, { on: LucideIcon; off: LucideIcon }> = {
  * Zurückkommen lädt es sofort. Die Lüftung schaltet die buchende Person selbst
  * (`POST /rooms/{id}/devices/ventilation`): Der Schalter zeigt die Wahl sofort, bis der Server
  * antwortet; scheitert es, steht wieder der Stand des Servers da und darunter ruhig, warum.
- * Solange die Übersteuerung läuft, ruht das Polling, damit eine ältere Antwort sie nicht kurz
- * zurückdreht.
+ * Solange die Übersteuerung läuft, ruht das Polling, und eine Abfrage, die trotzdem unterwegs war
+ * (Fokus, Verbindung wieder da), wird verworfen, damit eine ältere Antwort die Wahl nicht
+ * zurückdreht. Verbirgt der Admin den Raum während der Buchung (404), steht statt eines veralteten
+ * Stands warum, und das Panel fragt nicht weiter nach.
  */
 function DevicePanel({ roomId, checkedInAt }: { roomId: number; checkedInAt: Date | null }) {
   const client = useQueryClient();
@@ -110,7 +114,10 @@ function DevicePanel({ roomId, checkedInAt }: { roomId: number; checkedInAt: Dat
     queryFn: () => fetchRoomDevices(roomId),
     refetchInterval: switching
       ? false
-      : (query) => devicePollInterval(query.state.data, checkedInAt, Date.now()),
+      : (query) =>
+          roomHidden(query.state.error)
+            ? false
+            : devicePollInterval(query.state.data, checkedInAt, Date.now()),
     refetchOnWindowFocus: 'always',
   });
 
@@ -122,11 +129,16 @@ function DevicePanel({ roomId, checkedInAt }: { roomId: number; checkedInAt: Dat
       setFailure(null);
       await client.cancelQueries({ queryKey: key });
     },
-    onSuccess: (data) => client.setQueryData<RoomDevices>(key, data),
+    onSuccess: async (data) => {
+      // Eine Abfrage, die während des Umschaltens losging (Fokus, Verbindung wieder da), kann den
+      // Stand von vorher bringen und käme sonst nach dieser Antwort an: verwerfen
+      await client.cancelQueries({ queryKey: key });
+      client.setQueryData<RoomDevices>(key, data);
+    },
     onError: (error) => {
       const current = client.getQueryData<RoomDevices>(key);
       setFailure(ventilationFailure(error, current ? stateOf(current, 'VENTILATION').on : false));
-      // Beendet, storniert oder fremd: Karte und Panel zeigen gleich den neuen Stand
+      // Beendet, storniert, fremd oder Raum verborgen: Karte und Panel zeigen gleich den neuen Stand
       if (bookingChangedMeanwhile(error)) {
         void client.invalidateQueries({ queryKey: key });
         refreshAfterBookingChange(client);
@@ -149,12 +161,23 @@ function DevicePanel({ roomId, checkedInAt }: { roomId: number; checkedInAt: Dat
     );
   }
 
-  if (!devices.data) {
+  // Verborgener Raum: auch ein früher geladener Stand gilt nicht mehr
+  const hidden = devices.isError && roomHidden(devices.error);
+  if (!devices.data || hidden) {
     return (
       <div className="flex flex-col items-start gap-3">
         <p className="text-label text-ink-2">
-          <span className="font-semibold text-ink">Gerätezustand nicht geladen.</span>{' '}
-          {loadErrorText(devices.error)}
+          {hidden ? (
+            <>
+              <span className="font-semibold text-ink">Gerätezustand nicht verfügbar.</span>{' '}
+              {ROOM_HIDDEN_TEXT}
+            </>
+          ) : (
+            <>
+              <span className="font-semibold text-ink">Gerätezustand nicht geladen.</span>{' '}
+              {loadErrorText(devices.error)}
+            </>
+          )}
         </p>
         <Button size="sm" variant="secondary" onClick={() => devices.refetch()}>
           Erneut laden

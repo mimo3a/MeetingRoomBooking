@@ -80,6 +80,7 @@ function createDevices(ctx) {
         desired: false,
         desiredBy: 'SYSTEM',
         confirmed: null,
+        reported: null,
         offAt: null,
       };
     }
@@ -100,6 +101,8 @@ function createDevices(ctx) {
       const row = rows[device];
       if (!row || row.confirmed === row.desired) continue;
       row.confirmed = row.desired;
+      // Wie `SimulatedDeviceAdapter.readState`: die Simulation meldet den gesendeten Wert
+      row.reported = row.desired;
       record(roomId, device, action(device, row.desired), row.desiredBy);
     }
   }
@@ -165,7 +168,7 @@ function createDevices(ctx) {
               on: row ? row.desired : false,
               changedBy: row ? row.desiredBy : 'SYSTEM',
               pending: row ? row.confirmed !== row.desired : false,
-              reported: null,
+              reported: row?.reported ?? null,
               offAt: row?.offAt ? iso(row.offAt) : null,
             };
           })

@@ -27,7 +27,11 @@ export interface DeviceState {
   changedBy: DeviceActor;
   /** Befehl noch nicht bestätigt gesendet; das Backend wiederholt ihn. */
   pending: boolean;
-  /** Zustand laut Gerät; `null`, wenn das Gerät nichts meldet (Simulation). */
+  /**
+   * Zustand laut Gerät, gelesen nach jedem Befehl und vom Abgleich-Job; `null`, solange nichts
+   * gemeldet ist. Die Simulation meldet den zuletzt gesendeten Wert, abweichen kann nur ein echtes
+   * Gerät (KNX-Licht, etwa nach dem Taster am Aktor).
+   */
   reported: boolean | null;
   /** Lüftung: Ende des Nachlaufs (UTC), sonst `null`. */
   offAt: string | null;

@@ -7,6 +7,7 @@ import {
   DEVICE_POLL_MS,
   devicePollInterval,
   noDevicesText,
+  roomHidden,
   stateDetail,
   stateOf,
   stateWord,
@@ -118,8 +119,16 @@ describe('Gerätepanel: Rechnen und Texte', () => {
     expect(ventilationFailure(new ApiError(500, { detail: 'NullPointerException' }), true)).toBe(
       'Die Lüftung bleibt an. Der Server hat einen Fehler gemeldet. Versuch es gleich noch einmal.',
     );
+    // 404: Raum deaktiviert oder Student-Flag weg; „Raum 12 existiert nicht.“ stimmt für die Person nicht
+    const hidden = new ApiError(404, { detail: 'Raum 12 existiert nicht.' });
+    expect(ventilationFailure(hidden, true)).toBe(
+      'Die Lüftung bleibt an. Der Raum ist gerade deaktiviert oder für dich nicht mehr freigegeben.',
+    );
+    expect(roomHidden(hidden)).toBe(true);
+    expect(roomHidden(ended)).toBe(false);
     expect(bookingChangedMeanwhile(ended)).toBe(true);
     expect(bookingChangedMeanwhile(foreign)).toBe(true);
+    expect(bookingChangedMeanwhile(hidden)).toBe(true);
     expect(bookingChangedMeanwhile(new TypeError('Failed to fetch'))).toBe(false);
   });
 
