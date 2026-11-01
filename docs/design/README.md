@@ -120,6 +120,9 @@ Regeln:
   stehen als Zahl am Balken bzw. am höchsten Punkt und vollständig in der Tabelle daneben. Die
   Heatmap „Stoßzeiten“ ist ein Farbton von hell nach dunkel (`heat-1` bis `heat-4`: `ink` über
   `surface`) mit der Zahl in jeder Zelle und einer Legende mit Werten (Paare in [tokens.md](tokens.md)).
+  Im Kontrastmodus (forced-colors) färbt der Browser SVG nicht um: Schrift, Balken, Linie und Punkte
+  stehen dort in `CanvasText`, das Raster in `GrayText` (`StatsCharts.tsx`); die Stufen 1 bis 4 der
+  Heatmap behalten Fläche und Zahl (`forced-color-adjust: none`) wie die Leiste der Belegung.
 - Keine Verläufe als Schmuck, keine Schatten auf Flächen. Schatten (`shadow-float`) bekommen nur
   schwebende Ebenen: Sheet, Dialog, Toast.
 - In der dunklen Palette ist das Blau hell und der Text darauf dunkel (`on-accent`); Flächen werden

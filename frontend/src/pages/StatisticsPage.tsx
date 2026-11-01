@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { BarChart3, Building2, CalendarSearch, CloudOff } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { fetchAdminBuildings } from '@/api/admin';
 import { ApiError } from '@/api/client';
@@ -22,7 +22,7 @@ import { loadErrorText } from '@/lib/loadError';
 import { timeFormat } from '@/lib/time';
 import { useLatestSearchParams } from '@/lib/useLatestSearchParams';
 import { useMinuteClock } from '@/lib/useMinuteClock';
-import { isoDate } from '@/lib/zone';
+import { addDays, isoDate, parseIsoDate } from '@/lib/zone';
 import { BookingsSection } from '@/stats/BookingsChart';
 import { KpiTiles } from '@/stats/KpiTiles';
 import { PeakHoursSection } from '@/stats/PeakHours';
@@ -99,6 +99,17 @@ function LoadingState() {
   );
 }
 
+/**
+ * „Stand 14:23 Uhr.“, solange der Zeitraum bis jetzt reicht: Dann schneidet der Server bei „jetzt“
+ * ab (`to` liegt vor dem Ende von `toDate`). Ein vergangener Zeitraum endet um Mitternacht nach
+ * dem letzten Tag; „Stand 00:00 Uhr“ wäre dort falsch, er hat keinen Stand.
+ */
+function standText(data: StatsResponse): string {
+  const end = new Date(data.to);
+  const endOfPeriod = addDays(parseIsoDate(data.toDate), 1);
+  return end.getTime() < endOfPeriod.getTime() ? `Stand ${timeFormat.format(end)} Uhr. ` : '';
+}
+
 /** Alle Auswertungen eines Zeitraums, untereinander; breite Teile scrollen in sich. */
 function StatsContent({ data, stale }: { data: StatsResponse; stale: boolean }) {
   const unit = data.granularity.toLowerCase() as StatsQuery['granularity'];
@@ -124,9 +135,9 @@ function StatsContent({ data, stale }: { data: StatsResponse; stale: boolean }) 
       </div>
       <TopFlopSection top={data.top} flop={data.flop} />
       <p className="max-w-prose text-sm text-ink-2">
-        Stand {timeFormat.format(new Date(data.to))} Uhr. Die Statistik zählt nur Summen, keine
-        Personen. Auslastung und Stoßzeiten kommen aus der belegten Zeit (eingecheckt), Buchungen
-        und Ø Dauer aus allen Buchungen außer Stornos; es gelten die heutigen Öffnungszeiten.
+        {standText(data)}Die Statistik zählt nur Summen, keine Personen. Auslastung und Stoßzeiten
+        kommen aus der belegten Zeit (eingecheckt), Buchungen und Ø Dauer aus allen Buchungen außer
+        Stornos; es gelten die heutigen Öffnungszeiten.
       </p>
     </div>
   );
@@ -143,6 +154,8 @@ export function StatisticsPage() {
   const now = useMinuteClock();
   const today = isoDate(now);
   const [params, updateParams] = useLatestSearchParams();
+  // Ziel für den Fokus, wenn „Alle Gebäude zeigen“ mit seinem Hinweis verschwindet
+  const buildingField = useRef<HTMLSelectElement>(null);
   const search = readStatsSearch(params, today);
   const result = statsQuery(search, today);
   const query = 'query' in result ? result.query : null;
@@ -193,7 +206,15 @@ export function StatisticsPage() {
         title="Gebäude nicht gefunden"
         description="Das Gebäude aus dem Link gibt es nicht. Wähle ein anderes oder alle Gebäude."
         action={
-          <Button variant="secondary" onClick={() => change({ gebaeude: null })}>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              change({ gebaeude: null });
+              // Der Hinweis samt Schaltfläche verschwindet; der Fokus geht an die Wahl, die jetzt
+              // „Alle Gebäude“ zeigt, statt an den Anfang der Seite
+              buildingField.current?.focus();
+            }}
+          >
             Alle Gebäude zeigen
           </Button>
         }
@@ -219,7 +240,7 @@ export function StatisticsPage() {
       <EmptyState
         icon={<BarChart3 className="size-6" />}
         title="Keine Räume im Zeitraum"
-        description="Hier gibt es keine Räume, die im Zeitraum offen oder gebucht waren. Wähle ein anderes Gebäude."
+        description="Hier gibt es keine aktiven Räume und keine Räume mit Buchungen im Zeitraum. Wähle ein anderes Gebäude."
       />
     );
   } else {
@@ -249,6 +270,7 @@ export function StatisticsPage() {
           today={today}
           errors={errors}
           buildings={buildings.data}
+          buildingRef={buildingField}
           onChange={change}
         />
         {/* Ein Satz für Screenreader, wenn ein neuer Stand da ist (der Rest ändert sich still) */}

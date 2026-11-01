@@ -31,6 +31,13 @@ const CHAR_WIDTH = 8;
 /** Abstand zwischen Name und Achse (`dx` des Namens). */
 const TICK_GAP = 8;
 
+/**
+ * Kontrastmodus (forced-colors): Der Browser färbt SVG nicht um; Raumnamen, Werte, Achsen und die
+ * Linie in `ink` stünden im dunklen Systemdesign unlesbar auf schwarzem Grund. `chart-forced-colors`
+ * (index.css) setzt sie dort in die Systemfarben (`CanvasText`, Raster `GrayText`).
+ */
+const FORCED_COLORS = 'chart-forced-colors';
+
 export interface BarDatum {
   id: number;
   name: string;
@@ -88,6 +95,7 @@ export function UtilizationBars({ data }: { data: BarDatum[] }) {
       layout="vertical"
       data={data}
       responsive
+      className={FORCED_COLORS}
       style={{ width: '100%', height }}
       margin={{ top: 0, right: 56, bottom: 0, left: 0 }}
       // Bedienbar ist die Tabelle; das Diagramm ist ein Bild mit Namen (role="img" darum)
@@ -195,6 +203,7 @@ export function BookingsLine({ data }: { data: LineDatum[] }) {
     <LineChart
       data={data}
       responsive
+      className={FORCED_COLORS}
       style={{ width: '100%', height: LINE_HEIGHT }}
       margin={{ top: 24, right: 16, bottom: 0, left: 0 }}
       accessibilityLayer={false}

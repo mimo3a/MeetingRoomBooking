@@ -45,7 +45,7 @@ export function UtilizationSection({ rooms }: { rooms: RoomStats[] }) {
     <ChartSection
       id="stats-utilization-heading"
       title="Auslastung pro Raum"
-      description="Belegte Zeit (eingecheckt) in Prozent der Öffnungszeit, die höchste zuerst. Gebucht: gebuchte Zeit in der Öffnungszeit, auch ohne Check-in."
+      description="Belegte Zeit (eingecheckt) in Prozent der Öffnungszeit, die höchste zuerst."
       chart={
         <div className="flex flex-col gap-3">
           {data.length > 0 && (
@@ -71,7 +71,17 @@ export function UtilizationSection({ rooms }: { rooms: RoomStats[] }) {
         </div>
       }
       table={(caption) => (
-        <DataTable caption={caption} label="Tabelle Auslastung pro Raum">
+        // Die Spalten neben der Auslastung zeigt nur die Tabelle; ihre Erklärung steht deshalb nur
+        // in der Beschriftung der Tabelle, nicht über dem Diagramm
+        <DataTable
+          caption={
+            <>
+              {caption} Gebucht: gebuchte Zeit in der Öffnungszeit, auch ohne Check-in. Ghost-Rate:
+              Anteil der Buchungen, die ohne Check-in verfallen sind.
+            </>
+          }
+          label="Tabelle Auslastung pro Raum"
+        >
           <thead>
             <tr>
               <th scope="col" className={headCell}>

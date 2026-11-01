@@ -344,6 +344,35 @@
 }
 
 /*
+ * Diagramme der Statistik (Recharts, INT-40) im Kontrastmodus: Der Browser färbt SVG nicht um.
+ * Schrift, Balken und Linie in ink stünden im dunklen Systemdesign dunkel auf schwarzem Grund;
+ * hier stehen sie in den Systemfarben. CSS schlägt die Attribute, die Recharts setzt
+ * (fill="var(--ink)"). Als eine Regel hier statt als Tailwind-Varianten am Diagramm: Mit deren
+ * langen Klassennamen wüchse das Stylesheet, das jede Seite lädt, doppelt so stark (0,9 statt
+ * 0,45 kB).
+ */
+@utility chart-forced-colors {
+  @media (forced-colors: active) {
+    & text,
+    & .recharts-bar-rectangle path,
+    & .recharts-dot {
+      fill: CanvasText;
+    }
+    & .recharts-line-curve,
+    & .recharts-cartesian-axis-line,
+    & .recharts-tooltip-cursor {
+      stroke: CanvasText;
+    }
+    & .recharts-dot {
+      stroke: Canvas;
+    }
+    & .recharts-cartesian-grid line {
+      stroke: GrayText;
+    }
+  }
+}
+
+/*
  * Seitenrahmen: Inhalt höchstens 1240 px breit, Seitenrand 16 px, ab 768 px 24 px, ab 1024 px 32 px.
  * Header, Inhalt und die Zustände vor der Seite (RequireAuth) nutzen dieselbe Klasse, damit nichts
  * springt.

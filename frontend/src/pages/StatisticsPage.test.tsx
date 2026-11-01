@@ -8,7 +8,7 @@ import { Toaster } from '@/components/ui/Toaster';
 import { viennaTime } from '@/lib/zone';
 import { StatisticsPage } from '@/pages/StatisticsPage';
 import { installFakeApi, json, networkError, users } from '@/test/fakeApi';
-import { FAKE_CSV, createFakeStatsApi, type FakeStatsApi } from '@/test/fakeStatsApi';
+import { FAKE_CSV, createFakeStatsApi, fakeStats, type FakeStatsApi } from '@/test/fakeStatsApi';
 
 /** Mittwoch, 4. November 2026, 10:42 in Wien: im Wintersemester 2026/27. */
 const NOW = viennaTime(2026, 11, 4, 10, 42);
@@ -172,6 +172,15 @@ describe('StatisticsPage', () => {
 
       await u.click(screen.getByRole('button', { name: 'Auswahl zurücksetzen' }));
       await waitFor(() => expect(location()).toBe(''));
+      // Die Schaltfläche ist weg; der Fokus steht auf der Schnellwahl des Standards, nicht auf body
+      expect(
+        screen.queryByRole('button', { name: 'Auswahl zurücksetzen' }),
+      ).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Semester' })).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Semester' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
       // Der Standard ist schon geladen und noch frisch: kein neuer Abruf, derselbe Stand
       expect(
         screen.getByText(
@@ -208,6 +217,9 @@ describe('StatisticsPage', () => {
 
       expect(await screen.findByRole('heading', { level: 2, name: 'Kennzahlen' })).toBeVisible();
       expect(lastQuery(api)).not.toHaveProperty('building');
+      // Die Schaltfläche ist mit dem Hinweis verschwunden; der Fokus steht auf der Wahl des Gebäudes
+      expect(screen.getByLabelText('Gebäude')).toHaveFocus();
+      expect(screen.getByLabelText('Gebäude')).toHaveValue('');
     });
   });
 
@@ -229,9 +241,33 @@ describe('StatisticsPage', () => {
       const utilization = kpis.getByText('Auslastung').closest('div')!;
       expect(within(utilization).getByText('kein Wert')).toHaveClass('sr-only');
       expect(utilization).toHaveTextContent('Keine Öffnungszeit im Zeitraum');
+      // Auch „Gebucht“ sagt, warum es keinen Wert gibt, statt „– der Öffnungszeit war gebucht“
+      const booked = kpis.getByText('Gebucht').closest('div')!;
+      expect(within(booked).getByText('kein Wert')).toHaveClass('sr-only');
+      expect(booked).toHaveTextContent('Keine Öffnungszeit im Zeitraum');
+      expect(booked).not.toHaveTextContent('der Öffnungszeit war gebucht');
       expect(
         screen.getByText('Kein Raum hat eine Öffnungszeit, deshalb gibt es keine Rangliste.'),
       ).toBeInTheDocument();
+    });
+
+    it('sagt bei der Ghost-Rate ohne entschiedene Buchung, warum es keinen Wert gibt', async () => {
+      // „Entschieden“ heißt im Backend: eingecheckt oder Frist ohne Check-in abgelaufen
+      const api = createFakeStatsApi({
+        stats: (params) => {
+          const body = fakeStats(params);
+          return json(200, {
+            ...body,
+            summary: { ...body.summary, noShows: 0, decided: 0, ghostRatePercent: null },
+          });
+        },
+      });
+      renderPage({ api });
+      const kpis = within(await screen.findByRole('region', { name: 'Kennzahlen' }));
+
+      const ghost = kpis.getByText('Ghost-Rate').closest('div')!;
+      expect(within(ghost).getByText('kein Wert')).toHaveClass('sr-only');
+      expect(ghost).toHaveTextContent('Noch keine Buchung mit Check-in oder abgelaufener Frist');
     });
 
     it('beschreibt die Diagramme als Bild mit Namen für Screenreader', async () => {
@@ -251,6 +287,13 @@ describe('StatisticsPage', () => {
       expect(
         screen.getByText(/Ohne Öffnungszeit, daher ohne Wert:/, { selector: 'p' }),
       ).toHaveTextContent('IV-0.01 Altbau Salon');
+      // Über dem Diagramm steht nur, was es zeigt; „Gebucht“ und „Ghost-Rate“ erklärt die Tabelle
+      expect(
+        screen.getByText(
+          'Belegte Zeit (eingecheckt) in Prozent der Öffnungszeit, die höchste zuerst.',
+          { selector: 'p' },
+        ),
+      ).toBeInTheDocument();
     });
 
     it('schaltet „Auslastung pro Raum“ auf eine beschriftete Tabelle mit allen Räumen um', async () => {
@@ -260,7 +303,7 @@ describe('StatisticsPage', () => {
       const table = await showTable(u, 'Auslastung pro Raum');
 
       expect(table).toHaveAccessibleName(
-        /^Belegte Zeit \(eingecheckt\) in Prozent der Öffnungszeit, die höchste zuerst\./,
+        'Belegte Zeit (eingecheckt) in Prozent der Öffnungszeit, die höchste zuerst. Gebucht: gebuchte Zeit in der Öffnungszeit, auch ohne Check-in. Ghost-Rate: Anteil der Buchungen, die ohne Check-in verfallen sind.',
       );
       const group = screen.getByRole('group', { name: 'Darstellung Auslastung pro Raum' });
       expect(within(group).getByRole('button', { name: 'Tabelle' })).toHaveAttribute(
@@ -321,7 +364,10 @@ describe('StatisticsPage', () => {
       // Dienstag (zweite Spalte) ist die stärkste Stunde, auf der dunkelsten Stufe mit heller Zahl
       expect(cells[1]).toHaveTextContent('3,2');
       expect(cells[1]).toHaveClass('heat-4', 'text-surface');
+      // Im Kontrastmodus behalten die Stufen ihre geprüften Farben, sonst wären alle gleich
+      expect(cells[1]).toHaveClass('forced-colors:forced-color-adjust-none');
       expect(cells[6]).toHaveTextContent('0');
+      expect(cells[6]).not.toHaveClass('forced-colors:forced-color-adjust-none');
       expect(within(grid).getAllByRole('columnheader')[2]).toHaveTextContent('Dienstag');
 
       const ranked = await showTable(u, 'Stoßzeiten');
@@ -388,6 +434,20 @@ describe('StatisticsPage', () => {
       await u.click(screen.getByRole('button', { name: 'Erneut laden' }));
 
       expect(await screen.findByRole('heading', { level: 2, name: 'Kennzahlen' })).toBeVisible();
+    });
+
+    it('nennt den Stand nur, solange der Zeitraum bis jetzt reicht', async () => {
+      renderPage();
+      await screen.findByRole('heading', { level: 2, name: 'Kennzahlen' });
+      // Semester bis heute: der Server schneidet bei „jetzt“ (10:42) ab
+      expect(screen.getByText(/^Stand 10:42 Uhr\. Die Statistik zählt nur Summen/)).toBeVisible();
+
+      cleanup();
+      renderPage({ path: '/statistik?zeitraum=eigener&von=2026-10-01&bis=2026-10-15' });
+      await screen.findByRole('heading', { level: 2, name: 'Kennzahlen' });
+      // Ein vergangener Zeitraum endet um Mitternacht; „Stand 00:00 Uhr“ wäre falsch
+      expect(screen.getByText(/^Die Statistik zählt nur Summen/)).toBeVisible();
+      expect(screen.queryByText(/Stand \d/)).not.toBeInTheDocument();
     });
 
     it('meldet einen neuen Stand höflich für Screenreader', async () => {

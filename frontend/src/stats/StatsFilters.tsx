@@ -1,10 +1,11 @@
-import { useId } from 'react';
+import { useId, useRef, type Ref } from 'react';
 import type { AdminBuilding } from '@/api/admin';
 import { Button } from '@/components/ui/Button';
 import { SelectField } from '@/components/ui/SelectField';
 import { TextField } from '@/components/ui/TextField';
 import { ToggleButton } from '@/components/ui/ToggleButton';
 import {
+  DEFAULT_RANGE,
   QUICK_RANGES,
   UNITS,
   customRangeParams,
@@ -28,6 +29,7 @@ export function StatsFilters({
   today,
   errors,
   buildings,
+  buildingRef,
   onChange,
 }: {
   search: StatsSearch;
@@ -35,11 +37,16 @@ export function StatsFilters({
   errors: { from?: string; to?: string };
   /** Gebäude der Verwaltung (auch deaktivierte); `undefined`, solange sie laden. */
   buildings: AdminBuilding[] | undefined;
+  /** Feld „Gebäude“, damit die Seite den Fokus dorthin setzen kann. */
+  buildingRef?: Ref<HTMLSelectElement>;
   onChange: (change: ParamChange) => void;
 }) {
   const rangeId = useId();
   const rangeHintId = useId();
   const unitId = useId();
+  // „Auswahl zurücksetzen“ verschwindet mit dem Klick; der Fokus geht an die Schnellwahl des
+  // Standards (dann gedrückt) statt an den Anfang der Seite, wie bei den Filtern der Raumliste
+  const defaultRange = useRef<HTMLButtonElement>(null);
   const semester = semesterOf(today);
   const known =
     search.building === undefined || buildings?.some((building) => building.id === search.building);
@@ -64,6 +71,7 @@ export function StatsFilters({
           {QUICK_RANGES.map(({ value, label }) => (
             <ToggleButton
               key={value}
+              ref={value === DEFAULT_RANGE ? defaultRange : undefined}
               pressed={search.range === value}
               onClick={() => onChange(quickRangeParams(value))}
             >
@@ -112,6 +120,7 @@ export function StatsFilters({
           </div>
         </div>
         <SelectField
+          ref={buildingRef}
           label="Gebäude"
           value={search.building === undefined ? '' : String(search.building)}
           onChange={(event) => onChange({ gebaeude: event.target.value || null })}
@@ -129,9 +138,10 @@ export function StatsFilters({
           <Button
             variant="ghost"
             className="self-start lg:mt-6.5"
-            onClick={() =>
-              onChange({ zeitraum: null, von: null, bis: null, einheit: null, gebaeude: null })
-            }
+            onClick={() => {
+              onChange({ zeitraum: null, von: null, bis: null, einheit: null, gebaeude: null });
+              defaultRange.current?.focus();
+            }}
           >
             Auswahl zurücksetzen
           </Button>

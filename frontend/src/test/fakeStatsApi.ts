@@ -181,7 +181,8 @@ export function fakeStats(params: URLSearchParams): StatsResponse {
     fromDate: from,
     toDate: to,
     from: parseIsoDate(from).toISOString(),
-    to: addDays(parseIsoDate(to), 1).toISOString(),
+    // Wie im Backend endet der Zeitraum spätestens jetzt
+    to: new Date(Math.min(addDays(parseIsoDate(to), 1).getTime(), Date.now())).toISOString(),
     granularity: unit.toUpperCase() as StatsResponse['granularity'],
     buildingId,
     buildingName: adminBuildings.find((b) => b.id === buildingId)?.name ?? null,

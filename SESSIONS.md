@@ -2593,3 +2593,36 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Review und Merge; Semester-Definition im Team bestätigen.
 - Gegen das echte Backend prüfen (Zahlen, CSV, Fehler), Bild für das Manual nach dem Feature-Freeze.
+
+---
+
+## 2026-11-01 · Julian · INT-40 (Prüfung und Nacharbeit)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-40-frontend-statistik-dashboard-mit-recharts-und-tabellen · **Commits/PR:** Commit „Fixes INT-40: Nacharbeit aus der Prüfung“, PR folgt
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Das Statistik-Dashboard kritisch gegen die Akzeptanzkriterien, den Code des Backends (INT-39) und die laufende App prüfen und Gefundenes beheben.
+
+**Gemacht:**
+- Backend gelesen (`StatsController`, `StatsService`, `StatsRepository`, `StatsResponse`, `StatsCsv`, `ApiExceptionHandler`, `SecurityConfig`) und mit Typen, Anzeige und Ersatz-Backend verglichen: Felder, Einheiten, Ghost-Rate, Wiener Tage und Stunden, Fehler, Rolle, CSV passen. Start-Bundle nachgebaut (`index` unverändert, nur `vendor` vorgeladen, kein Import aus „charts“).
+- Kontrastmodus: Schrift, Balken und Linie der Diagramme in Systemfarben (`@utility chart-forced-colors` in `index.css`), Stufen der Heatmap behalten ihre Flächen; neuer Test in `e2e/forced-colors.spec.ts`.
+- Fokus nach „Auswahl zurücksetzen“ (auf „Semester“) und „Alle Gebäude zeigen“ (auf „Gebäude“) statt auf `body`.
+- „Stand … Uhr“ nur, solange der Zeitraum bis jetzt reicht (vorher „Stand 00:00 Uhr“ bei vergangenen Zeiträumen); Vitest-Ersatz schneidet wie das Backend bei „jetzt“ ab.
+- Texte: „Gebucht“ und Ghost-Rate ohne Wert, Beschreibung über dem Balkendiagramm, leere Auswahl. Regel für Diagramme in `docs/design/README.md` um den Kontrastmodus ergänzt; TASKS.md (INT-40, INT-45).
+
+**Entscheidungen:**
+- Die Stufen der Heatmap behalten im Kontrastmodus ihre Farben (`forced-color-adjust: none`) wie die Leiste der Belegung, statt alle Zellen in der Farbe der Seite zu zeigen. Die Regel für die Diagramme steht als eine `@utility` in `index.css` statt als Tailwind-Varianten (spart 0,45 kB im Stylesheet jeder Seite).
+
+**Probleme / Erkenntnisse:**
+- Chrome färbt SVG im Kontrastmodus nicht um; Attribute wie `fill="var(--ink)"` bleiben. Im dunklen Systemdesign waren Raumnamen und Werte praktisch unsichtbar.
+- Recharts 3 zeichnet Achsenbeschriftungen in eigenen Ebenen (`.recharts-yAxis-tick-labels`), nicht unter `.recharts-yAxis`.
+- Der Vitest-Ersatz lieferte `to` immer um Mitternacht nach „Bis“; dadurch fiel „Stand 00:00 Uhr“ in keinem Test auf.
+
+**KI-Einsatz:**
+- Wofür: Prüfung gegen Backend und Kriterien, Sichtprüfung per Playwright (1280, 768, 375, 320 px, Kontrastmodus hell und dunkel, Tokio und Los Angeles), Korrekturen, Tests, Doku.
+- Selbst geprüft/angepasst: Jede neue Prüfung gegen den alten Code laufen lassen (Vitest 8 von 21 Tests je Zone rot, der neue E2E-Test rot), Bildschirmfotos vor und nach der Korrektur angesehen.
+
+**Getestet:** Prettier der geänderten Dateien, `npm run lint`, `npx tsc -b`, `npm test` (126 Dateien, 1778 Tests), `npm run build` (kein Paket über 500 kB; JS des Starts unverändert, Stylesheet 57,67 kB statt 57,24 kB), `npm run check:contrast`, `npm run e2e:fake` (56 grün). Nicht getestet: echtes Backend und Docker Compose, echtes Windows-Kontrastdesign (nur emuliert), Screenreader, Safari/iOS, Firefox, CSV in Excel.
+
+**Nächste Schritte:**
+- Offene Punkte aus der Prüfung in TASKS.md (Legende an Stufengrenzen, Ausrichtung der zwei Spalten ab 1280 px) im Team entscheiden; Review und Merge; Semester-Definition bestätigen.

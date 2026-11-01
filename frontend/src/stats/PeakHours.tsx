@@ -21,13 +21,18 @@ import {
   type HeatLevel,
 } from '@/stats/statsFormat';
 
-/** Fläche und Schrift je Stufe (`@utility heat-N` in index.css, Kontraste in tokens.md). */
+/**
+ * Fläche und Schrift je Stufe (`@utility heat-N` in index.css, Kontraste in tokens.md). Im
+ * Kontrastmodus (forced-colors) behalten die Stufen 1 bis 4 Fläche und Schrift (geprüfte Paare),
+ * sonst setzte der Browser alle auf die Farbe der Seite und die Legende stünde ohne Muster da, wie
+ * bei der Leiste der Belegung (DayTrack). Stufe 0 nimmt die Farben des Systems.
+ */
 const levelClasses: Record<HeatLevel, string> = {
   0: 'bg-surface text-ink-3',
-  1: 'heat-1 text-ink',
-  2: 'heat-2 text-ink',
-  3: 'heat-3 text-surface',
-  4: 'heat-4 text-surface',
+  1: 'heat-1 text-ink forced-colors:forced-color-adjust-none',
+  2: 'heat-2 text-ink forced-colors:forced-color-adjust-none',
+  3: 'heat-3 text-surface forced-colors:forced-color-adjust-none',
+  4: 'heat-4 text-surface forced-colors:forced-color-adjust-none',
 };
 
 /** Legende der Stufen mit den Werten, für die sie stehen. */

@@ -22,7 +22,10 @@ function tiles(summary: StatsSummary): Tile[] {
     {
       term: 'Gebucht',
       value: percentText(summary.bookedPercent),
-      detail: 'der Öffnungszeit war gebucht',
+      detail:
+        summary.bookedPercent === null
+          ? 'Keine Öffnungszeit im Zeitraum'
+          : 'der Öffnungszeit war gebucht',
     },
     {
       term: 'Buchungen',
@@ -39,7 +42,8 @@ function tiles(summary: StatsSummary): Tile[] {
       value: percentText(summary.ghostRatePercent),
       detail:
         decided === 0
-          ? 'Noch keine Buchung mit abgelaufener Check-in-Frist'
+          ? // „Entschieden“ (Backend): eingecheckt oder Frist ohne Check-in abgelaufen
+            'Noch keine Buchung mit Check-in oder abgelaufener Frist'
           : `${countText(noShows)} von ${countText(decided)} ohne Check-in verfallen`,
     },
   ];
