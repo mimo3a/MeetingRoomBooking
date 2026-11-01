@@ -13,6 +13,11 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
+      // Eigener Service Worker (src/sw.ts) statt des erzeugten: Web Push braucht eigenen Code
+      // (INT-34). Cachen, Ersatz für Navigationen und Updates wie vorher, siehe dort
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'favicon.ico', 'apple-touch-icon-180x180.png'],
       manifest: {
@@ -20,6 +25,8 @@ export default defineConfig({
         short_name: 'Raumbuchung',
         description: 'Meetingräume am MCI finden, buchen und einchecken',
         lang: 'de',
+        // Feste Kennung der installierten App, auch wenn sich start_url einmal ändert
+        id: '/',
         start_url: '/',
         display: 'standalone',
         background_color: '#ffffff',
@@ -36,14 +43,13 @@ export default defineConfig({
           },
         ],
       },
-      workbox: {
-        // Neben dem Standard (js, css, html) die lateinische Schriftdatei: ohne sie fiele die
-        // installierte App offline auf die Systemschrift zurück, und die kennt keine schmale Breite
+      injectManifest: {
+        // Neben dem Standard (js, css, html, darunter offline.html) die lateinische Schriftdatei:
+        // ohne sie fiele die installierte App offline auf die Systemschrift zurück, und die kennt
+        // keine schmale Breite. API-Antworten cached der Service Worker nicht; das muss so
+        // bleiben (der Raumstatus muss aktuell sein). Navigationen nach /api bekommen nie die
+        // App-Hülle (src/sw.ts)
         globPatterns: ['**/*.{js,css,html}', 'assets/noto-sans-latin-wdth-normal-*.woff2'],
-        // Navigationen nach /api nicht mit index.html beantworten. API-Antworten cached der
-        // Service Worker nicht, weil es kein runtimeCaching gibt; das muss so bleiben (der
-        // Raumstatus muss aktuell sein)
-        navigateFallbackDenylist: [/^\/api\//],
       },
     }),
   ],

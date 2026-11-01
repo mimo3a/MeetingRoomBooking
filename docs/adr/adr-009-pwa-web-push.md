@@ -44,7 +44,15 @@ Mailhog.
   `push_subscription` mit `identity/PushSubscription.java`; Platzhalter `app.vapid.*` in
   `application.yml` und `.env.example`. **Noch nicht:** Versand (INT-33), Empfang, Berechtigung,
   Glocke und iOS-Hinweis (INT-34).
-- **Offen:** INT-33, INT-34; Test auf einem echten iPhone mit installierter PWA.
+- **Nachtrag (01.11.2026, Julian, INT-34):** Versand im Backend seit INT-33 (Josef). Empfang im
+  Frontend mit eigenem Service Worker `frontend/src/sw.ts` (vite-plugin-pwa mit `injectManifest`
+  statt `generateSW`, Workbox-Module wie vorher, Cachen und Updates unverändert, dazu die Ersatzseite
+  `public/offline.html`); Berechtigung nur auf Klick mit Erklärung (Glocke, Bestätigung nach dem
+  Buchen), Subscription pro Gerät gehört der Person, die sie bestellt hat, und wird beim Abmelden
+  gelöscht; Glocke und iOS-Hinweis in `frontend/src/notifications/`. Geprüft mit `npm run e2e:pwa`
+  (Installierbarkeit, Offline, Push über das DevTools-Protokoll). Einzelheiten in TASKS.md, INT-34.
+- **Offen:** Test auf einem echten iPhone mit installierter PWA und echter Push über FCM, Mozilla und
+  Apple (INT-34, nicht getestet).
 
 ## Quellen
 

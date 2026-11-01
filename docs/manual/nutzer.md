@@ -201,19 +201,42 @@ Heute steht unter **Meine Buchungen** nur „Deine Buchungen stehen bald hier“
 
 ## Erinnerungen aktivieren (Push)
 
-> **Platzhalter – kommt mit INT-33 und INT-34.** Geplanter Ablauf:
->
-> 1. Nach dem Anmelden fragt die App, ob sie dich erinnern darf („Wir erinnern dich an den
->    Check-in“). Tippe auf Ja.
-> 2. Der Browser fragt nach der Erlaubnis für Mitteilungen. Tippe auf **Zulassen**.
->
-> Dann erinnert dich die App 5 Minuten vor Beginn und 2 Minuten vor Ende der Frist zum
-> Einchecken. Sie meldet sich auch, wenn eine Buchung freigegeben wurde. Bei einer Schlüsselbox
-> sagt sie am Ende „Schlüssel zurücklegen“. Alle Hinweise stehen auch bei der Glocke oben in der
-> App. Bild folgt.
+Die App erinnert dich 5 Minuten vor Beginn und 2 Minuten vor Ende der Frist zum Einchecken, auch
+wenn sie geschlossen ist. Sie meldet sich auch, wenn eine Buchung freigegeben wurde, wenn die
+Verwaltung sie storniert oder den Zutritt zum Raum ändert. Bei einer Schlüsselbox sagt sie am Ende
+„Schlüssel zurücklegen“. Die App fragt dich nie von selbst; du schaltest die Erinnerungen ein:
+
+1. Tippe oben rechts auf die **Glocke** (**Benachrichtigungen**).\
+   Unter **Erinnerungen** steht „Wir erinnern dich an den Check-in …“.
+2. Tippe auf **Erinnerungen aktivieren**.\
+   Jetzt fragt dein Browser, ob die Seite Mitteilungen zeigen darf.
+3. Tippe auf **Zulassen**.\
+   Dort steht jetzt „Erinnerungen sind auf diesem Gerät an.“
+
+Dasselbe Angebot kommt nach jeder Buchung in der Bestätigung (**Erinnerung**), bis du die
+Erinnerungen eingeschaltet hast. Tippst du auf eine Mitteilung, öffnet die App die Buchung (unter
+**Meine Buchungen**) oder den Raum.
+
+Alle Hinweise stehen auch ohne Erinnerungen bei der **Glocke**. Die Zahl an der Glocke zeigt, wie
+viele neu sind. Sobald du die Liste öffnest, gelten sie als gelesen; „Neu“ steht so lange davor, bis
+du die Liste schließt.
+
+- Erinnerungen gelten für dieses Gerät und diesen Browser. Auf einem zweiten Gerät schaltest du sie
+  dort noch einmal ein.
+- Beim **Abmelden** bekommt dieses Gerät keine Erinnerungen mehr. Nach dem nächsten Anmelden
+  schaltest du sie wieder ein. Schließt du die App nur, bleiben sie an.
+- Ausschalten: Glocke, dann **Erinnerungen ausschalten**.
+- Steht dort „Dein Browser blockiert Mitteilungen dieser Seite“, hast du früher **Blockieren**
+  gewählt. Erlaube Mitteilungen in den Einstellungen der Website (in Chrome über das Symbol links
+  neben der Adresse), dann geht es wieder.
+
+Bild folgt.
 
 **Wichtig fürs iPhone und iPad:** Dort kommen Erinnerungen nur in der installierten App an. Du
-brauchst dafür iOS 16.4 oder neuer. Öffne die App dann immer über den Home-Bildschirm.
+brauchst dafür iOS 16.4 oder neuer. Öffne die App dann immer über den Home-Bildschirm. In Safari
+zeigt die App dafür oben den Hinweis „Zum Home-Bildschirm hinzufügen, um Erinnerungen zu erhalten“
+(Schritte unter „Die App installieren“). Mit dem **X** schließt du ihn; auf diesem Gerät kommt er
+dann nicht wieder. In der installierten App schaltest du die Erinnerungen wie oben ein.
 
 ## Die App installieren
 
@@ -248,6 +271,6 @@ Version etwas anders heißen.
 4. Tippe auf **Hinzufügen**.\
    Auf dem Home-Bildschirm liegt jetzt **Raumbuchung**. Öffne die App ab jetzt dort.
 
-> **Platzhalter – kommt mit INT-34.** Die App zeigt auf dem iPhone selbst einen Hinweis
-> „Zum Home-Bildschirm hinzufügen, um Erinnerungen zu erhalten“, solange sie nicht installiert
-> ist. Bild folgt.
+Solange die App auf dem iPhone oder iPad nicht installiert ist, zeigt sie in Safari oben den
+Hinweis „Zum Home-Bildschirm hinzufügen, um Erinnerungen zu erhalten“ mit diesen Schritten in
+Kurzform.

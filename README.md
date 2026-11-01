@@ -155,6 +155,7 @@ Anmelden mit den Testnutzern oben. Alles liegt im Speicher: Ein Neustart gibt fr
 |---|---|---|
 | `FAKE_API_PORT` | `8090` | Port des Ersatzes bei `dev:fake` (bei `e2e:fake` ein freier Port) |
 | `FAKE_API_NOW` | echte Zeit | Uhr des Ersatzes ab diesem Zeitpunkt, z. B. `2026-10-26T09:50` (Wiener Zeit) oder mit Zone; sie läuft von dort weiter. Hilft abends und am Wochenende, wenn alle Räume geschlossen sind |
+| `FAKE_API_PUSH` | an | `off`: wie ein Backend ohne VAPID-Schlüssel (`enabled = false`, keine Erinnerungen auf dem Gerät, nur die Glocke) |
 
 Was er kann: Anmeldung, Raumsuche mit Status, Raumseite, Timelines, Türanzeige, Verwaltung
 (Gebäude, Stockwerke, Räume, Tags) und die Buchungs-API von INT-24 und INT-26 (anlegen mit allen
@@ -167,6 +168,14 @@ es außerhalb von `/api` eine Steuerung, die die App nie erreicht: `POST /__fake
 Daten), `GET /__fake/clock` (Uhr des Ersatzes) und `POST /__fake/bookings` (Buchung ohne
 Regelprüfung, etwa eine laufende eingecheckte); `e2e:fake` gibt die Adresse als `E2E_FAKE_API_URL`
 an die Tests.
+
+Benachrichtigungen (INT-34, `push.cjs`): öffentlicher VAPID-Schlüssel (ohne privaten Teil, verschickt
+wird nichts), Subscriptions speichern und löschen, In-App-Liste mit Gelesen-Status. Erinnerungen vor
+Beginn und vor Ablauf der Frist, „Buchung freigegeben“ und „Buchung beendet“ entstehen wie beim Job
+des Backends, nur bei jeder Abfrage der Liste statt im Takt: Wer mit „Jetzt buchen“ in wenigen
+Minuten bucht, sieht die Erinnerung in der Glocke. Steuerung: `POST /__fake/notifications` (Eintrag
+anlegen) und `GET /__fake/push/subscriptions`. Im Entwicklungsserver gibt es keinen Service Worker;
+Push selbst prüft `npm run e2e:pwa` gegen den Build (Abschnitt „E2E-Tests“).
 
 Der Ersatz ersetzt das Backend nicht. Quelle der Wahrheit bleibt `backend/`: Wer dort eine Regel,
 ein DTO oder eine Meldung ändert, zieht sie in `frontend/e2e/fake-api/server.cjs` nach (Demo-Daten
@@ -191,6 +200,14 @@ npx playwright test e2e/a11y.spec.ts --headed   # einzelne Datei, Browser sichtb
 Ohne Docker: `npm run e2e:fake` startet Ersatz-Backend und Vite selbst (siehe „Ohne Docker
 ausprobieren“).
 
+PWA gegen den Build (INT-34): `npm run e2e:pwa` baut die App, startet `vite preview` auf Port 5211
+(`E2E_PWA_PORT`) und prüft mit Chrome und dem DevTools-Protokoll, was früher die Kategorie „PWA“ von
+Lighthouse prüfte (die gibt es in aktuellen Versionen nicht mehr): Manifest ohne Fehler,
+installierbar (`Page.getInstallabilityErrors` leer, eigenes Chrome-Profil statt Inkognito), Service
+Worker übernimmt sofort, App-Hülle im Cache und keine API-Antworten, ohne Netz App-Hülle bzw.
+Ersatzseite `offline.html`, Push mit Titel, Text und Ziel (zugestellt über das DevTools-Protokoll),
+Tipp auf die Mitteilung öffnet die Buchung. Ohne Backend; Anfragen an `/api` beantwortet der Test.
+
 Lokal nutzt Playwright das installierte Google Chrome; ein eigener Browser-Download ist nicht nötig.
 Wer kein Chrome hat: einmal `npx playwright install chromium`, dann mit `E2E_BROWSER_CHANNEL=chromium`.
 
@@ -213,6 +230,7 @@ Wer kein Chrome hat: einmal `npx playwright install chromium`, dann mit `E2E_BRO
 | `timeline-phone.spec.ts` | Belegung am Handy (375 px, Touch): Die Beschriftung eines Blocks, der unter den Zeilenköpfen beginnt, bleibt daneben sichtbar (die Buchung ergänzt der Test in der Antwort des Servers) |
 | `keyboard.spec.ts` | Bedienung nur mit der Tastatur (INT-46): der ganze Weg ohne Maus (Skip-Link, Filter, „Filter zurücksetzen“ lässt den Fokus im ersten Feld, Raumzeile, „Jetzt buchen“ und Escape zurück auf die Schaltfläche, „Zeit wählen“, Viertelstunde im Raster mit Enter, Escape zurück in die Zelle); „12“ ohne Pause in „Sitzplätze mindestens“ tippen, Feld und Adresse behalten beide Ziffern; Raumformular der Verwaltung mit Tab durchlaufen, jedes Feld bleibt mit Fokus sichtbar, Escape führt zurück zur Zeile; Filterspalte bei 150 % Zoom (1280 × 560, Faktor 1,5): die unteren Filter bleiben mit Fokus sichtbar; Tags anlegen, umbenennen und löschen mit Rückfrage, Tab nach der letzten Schaltfläche landet nicht im Hinweis (Toast). Legt einen Tag `E2E…` an und löscht ihn wieder |
 | `forced-colors.spec.ts` | Kontrastmodus, im Browser emuliert (`forced-colors: active`): Raster der Raumseite ohne Strichellinien, Buchungsdialog mit Rahmen, gewählter Tag-Chip lesbar (keine Fläche des Browsers hinter dem Text), gewählter Reiter in „Meine Buchungen“ mit Balken |
+| `notifications.spec.ts` | Benachrichtigungen (INT-34) als Max: Glocke mit „2 ungelesen“, Liste (mit axe), beim Öffnen auf dem Server gelesen, ein Eintrag führt zu „Meine Buchungen“, Reiter „Aktuell“, Fokus auf dem Inhalt (nur gegen das Ersatz-Backend, weil Einträge über dessen Steuerung entstehen). Erinnerungen: beim Laden keine Abfrage des Browsers, nach der Erklärung auf Klick, Subscription beim Backend gespeichert (204) und beim Abmelden mit dem alten Token gelöscht (204); Service Worker und PushManager sind im Test ersetzt. iPhone in Safari (390 px): Hinweis „Zum Home-Bildschirm hinzufügen …“, schließen bleibt nach dem Neuladen, in der installierten App kein Hinweis. Ohne VAPID-Schlüssel auf dem Server werden die Tests mit Erinnerungen übersprungen |
 | `student-rooms.spec.ts` | Studierende sehen nur Räume mit Student-Flag: Liste, Belegung, direkter Link; die Verwaltung ist für sie gesperrt (Oberfläche und API) |
 | `a11y.spec.ts` | axe auf Anmeldung, Räume (Liste und Belegung), Raumseite mit Buchungsdialog, Meine Buchungen (Reiter Aktuell, Kommend mit einer eigenen Buchung, Rückfrage zum Stornieren offen, Vergangen), Verwaltung (Gebäude & Räume mit offenem Raumformular, Tags, Alle Buchungen mit offener Rückfrage), Statistik, „Seite nicht gefunden“, „Kein Zugriff“ (Studierende in der Verwaltung); Räume zusätzlich bei 768 px (eine Spalte, Filter im Sheet), Anmeldung, Räume, Raumseite, Meine Buchungen und Verwaltung (Raumformular, Alle Buchungen) zusätzlich bei 375 px |
 
@@ -289,6 +307,9 @@ VAPID_SUBJECT=mailto:<Kontaktadresse>
   Check-in), Hinweis bei Freigabe (No-Show), Hinweis bei Ende (Schlüsselbox: „Schlüssel zurücklegen“), Hinweis,
   wenn die Verwaltung eine Buchung storniert. Jede Nachricht pro Buchung höchstens einmal.
 - iOS stellt Push nur zu, wenn die App zum Home-Bildschirm hinzugefügt ist (installierte PWA).
+- In der App (INT-34): Glocke im Header → „Erinnerungen aktivieren“ (auch nach dem Buchen angeboten); der
+  Browser fragt erst nach diesem Klick. Abmelden entfernt die Subscription des Geräts. Push braucht HTTPS (oder
+  `localhost`) und den gebauten Service Worker; im Entwicklungsserver (`npm run dev`) gibt es keinen.
 
 ## Architekturentscheidungen (ADRs)
 

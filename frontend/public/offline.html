@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>Keine Verbindung – MCI Raumbuchung</title>
+    <!--
+      Ersatzseite des Service Workers (src/sw.ts, INT-34): kommt, wenn eine Seite ohne Netz nicht
+      zu laden ist. Ohne Skript und ohne fremde Dateien, damit sie ganz aus dem Cache kommt. Farben
+      wie die hellen Tokens in src/index.css (Leitsystem, docs/design/README.md).
+    -->
+    <style>
+      :root {
+        --canvas: #ffffff;
+        --line: #dfe4ea;
+        --ink: #10202f;
+        --ink-2: #4a5868;
+        --accent: #004983;
+        --accent-hover: #003a69;
+        --on-accent: #ffffff;
+        --brand: #f49b00;
+        --focus: #004983;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--canvas);
+        color: var(--ink);
+        font-family: 'Noto Sans Variable', 'Noto Sans', system-ui, 'Segoe UI', sans-serif;
+        font-size: 1rem;
+        line-height: 1.5;
+      }
+      .line {
+        height: 3px;
+        background: var(--brand);
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        height: 3.5rem;
+        padding: 0 1rem;
+        border-bottom: 1px solid var(--line);
+      }
+      header p {
+        margin: 0;
+        font-weight: 500;
+      }
+      main {
+        max-width: 40rem;
+        padding: 2.5rem 1rem;
+      }
+      h1 {
+        margin: 0;
+        font-stretch: 75%;
+        font-weight: 700;
+        font-size: 2.25rem;
+        line-height: 1;
+      }
+      main p {
+        margin: 1rem 0 0;
+        max-width: 65ch;
+        color: var(--ink-2);
+      }
+      a.button {
+        display: inline-flex;
+        align-items: center;
+        min-height: 2.75rem;
+        margin-top: 1.5rem;
+        padding: 0 1.25rem;
+        border-radius: 4px;
+        background: var(--accent);
+        color: var(--on-accent);
+        font-size: 0.9375rem;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      a.button:hover {
+        background: var(--accent-hover);
+      }
+      a.button:focus-visible {
+        outline: 3px solid var(--focus);
+        outline-offset: 2px;
+      }
+      @media (min-width: 768px) {
+        header {
+          height: 4rem;
+          padding: 0 1.5rem;
+        }
+        main {
+          padding: 4rem 1.5rem;
+        }
+        h1 {
+          font-size: 3rem;
+        }
+      }
+      @media (forced-colors: active) {
+        .line {
+          border-top: 3px solid CanvasText;
+        }
+        a.button {
+          border: 1px solid ButtonText;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="line" aria-hidden="true"></div>
+    <header>
+      <svg aria-hidden="true" width="28" height="28" viewBox="0 0 28 28">
+        <path
+          d="M4.5 25V6L14 16.5L23.5 6V25"
+          fill="none"
+          stroke="#004983"
+          stroke-width="3.5"
+          stroke-linejoin="bevel"
+        />
+        <circle cx="14" cy="23.5" r="2.75" fill="#f49b00" />
+      </svg>
+      <p>MCI Raumbuchung</p>
+    </header>
+    <main>
+      <h1>Keine Verbindung</h1>
+      <p>
+        Die Raumbuchung braucht eine Internetverbindung, damit Räume und Buchungen aktuell sind.
+        Prüfe WLAN oder mobile Daten und lade die Seite neu, sobald du wieder online bist.
+      </p>
+      <a class="button" href="/">Neu laden</a>
+    </main>
+  </body>
+</html>

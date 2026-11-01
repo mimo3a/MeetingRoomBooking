@@ -2557,3 +2557,38 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Branch mergen; danach offene Frontend-Storys (INT-34, INT-40, INT-36, INT-38, INT-29).
+
+---
+
+## 2026-11-01 · Julian · INT-34 (Push-Berechtigung, Service Worker, Glocke, iOS-Hinweis)
+
+**Dauer:** ca. 4 h · **Branch:** aj8725/int-34-frontend-push-berechtigung-service-worker-benachrichtigungen · **Commits/PR:** Part of INT-34 (PR folgt)
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Akzeptanzkriterien von INT-34: Service Worker zeigt Push mit Titel und Text, Tipp öffnet die Buchung; Berechtigung erst nach dem Anmelden mit Erklärung; Subscription beim Backend an- und beim Abmelden abmelden; Glocke mit Zahl der ungelesenen; iOS-Hinweis nur in Safari ohne installierte App; PWA installierbar mit Offline-Ersatzseite; Hinweis im Manual.
+
+**Gemacht:**
+- `vite-plugin-pwa` auf `injectManifest` mit `src/sw.ts` (Cachen wie vorher, `skipWaiting`/`clientsClaim`, Denylist `/api/`, Ersatzseite `public/offline.html`, `push`, `notificationclick`), `tsconfig.sw.json`, Manifest mit `id`.
+- `src/notifications/`: `pushMessage.ts` (Inhalt, Mitteilung, Ziel beim Tipp, für App und Service Worker), `pushBrowser.ts` (Erkennung inkl. iOS-Safari), `pushController.ts` (Zustand, Abfrage nur auf Klick, Subscription pro Person und Gerät, Abmelden), `push.ts`, `NotificationBell.tsx` (Glocke, Sheet, gelesen), `PushSettings.tsx` (Abschnitt „Erinnerungen“, `PushOffer` nach dem Buchen), `IosInstallHint.tsx`, `ServiceWorkerBridge.tsx`; `api/notifications.ts`.
+- Eingehängt: `Layout` (Glocke, iOS-Hinweis), `App.tsx` (Bridge), `AuthContext` (Abmelden löscht die Subscription), `BookingDone` (Angebot), `RequireAuth` (ohne Netz „Keine Verbindung“).
+- Ersatz-Backends: `e2e/fake-api/push.cjs` (in `server.cjs` eingehängt), `src/test/fakeNotificationApi.ts` (in `installFakeApi`).
+- Tests: 10 neue Vitest-Dateien bzw. Fälle (siehe TASKS.md), `e2e/notifications.spec.ts`, PWA-Prüfung `npm run e2e:pwa` (`playwright.pwa.config.ts`, `e2e/pwa/installability.pwa.ts`).
+- Doku: TASKS.md (INT-34, Notizen bei INT-8, INT-33, INT-45, INT-53), README, Manual (`nutzer.md`, `README.md`), `docs/design/README.md`, ADR-009 (Nachtrag).
+
+**Entscheidungen:**
+- KI, im Review bestätigen: `injectManifest` statt `importScripts`; `workbox-core`, `workbox-precaching`, `workbox-routing` (7.4.1, schon über das Plugin installiert) als devDependencies deklariert; Abfrage nur auf Klick in der Glocke und nach dem Buchen; Öffnen der Liste markiert alles gelesen; Abmelden bestellt auch im Browser ab; Subscription einer anderen Person wird beim Anmelden verworfen; Mitteilung auch bei offener App; Polling 30 s. In CLAUDE.md eingetragen: nein (keine Entscheidung eines Menschen).
+
+**Probleme / Erkenntnisse:**
+- Die Kategorie „PWA“ gibt es in Lighthouse nicht mehr. Chrome meldet über das DevTools-Protokoll (`Page.getInstallabilityErrors`) in den üblichen Kontexten von Playwright immer „in-incognito“; die Prüfung braucht ein eigenes Profil. Liegt das Profil unter `test-results/`, werden die Pfade des Caches für Windows zu lang und der Service Worker startet nie (deshalb Temp-Ordner).
+- Chrome ohne Fenster behält keine Mitteilungen (`getNotifications` bleibt leer); die Prüfung hält `showNotification` im Service Worker fest und löst `notificationclick` dort selbst aus.
+- Im Entwicklungsserver gibt es keinen Service Worker; die E2E-Tests ersetzen Service Worker und PushManager.
+
+**KI-Einsatz:**
+- Wofür: Code und Backend lesen, Umsetzung, Tests mit Gegenproben, Prüfung im Browser (Bildschirmfotos bei 1280, 768, 390, 320 px), Doku.
+- Selbst geprüft/angepasst: Annahmen oben und in TASKS.md vor dem Merge mit dem Team klären.
+
+**Getestet:** lint, `tsc -b`, `npm test` (1746 grün), `npm run build` (Startpaket `index` 142 kB, `vendor` 440 kB, `sw.js` 19 kB), `check:contrast`, `npm run e2e:fake` (56 grün, davon 4 neu), `npm run e2e:pwa` (4 grün). Gegenproben: ohne Prüfung der Person 1 Unit-Test rot, ohne `clientsClaim` alle 4 PWA-Prüfungen rot, danach zurückgesetzt. Nicht getestet: echter Push über FCM/Mozilla/Apple, echtes iPhone/iPad und Android, Safari, Firefox, gegen das echte Backend und Docker Compose (Docker läuft hier nicht), Tipp auf eine echte Mitteilung des Betriebssystems, Lighthouse selbst, Screenreader, Update einer offenen App auf eine neue Version.
+
+**Nächste Schritte:**
+- Julian: Annahmen und die neuen devDependencies im Team bestätigen; mit Docker Compose und VAPID-Schlüsseln sowie auf einem echten Handy prüfen; dann `Fixes INT-34`, PR, Merge.
+- Team: entscheiden, ob `npm run e2e:pwa` das Kriterium „Lighthouse PWA-Audit besteht“ ersetzt.
