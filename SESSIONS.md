@@ -2626,3 +2626,29 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Offene Punkte aus der Prüfung in TASKS.md (Legende an Stufengrenzen, Ausrichtung der zwei Spalten ab 1280 px) im Team entscheiden; Review und Merge; Semester-Definition bestätigen.
+
+## 2026-11-01 · Julian · INT-40 (zweite Prüfung im Browser)
+
+**Dauer:** ca. 0,5 h · **Branch:** aj8725/int-40-frontend-statistik-dashboard-mit-recharts-und-tabellen · **Commits/PR:** Commit „Fixes INT-40: laufende letzte Woche kennzeichnen, Spalten bündig“, PR folgt
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Nach Umsetzung und erster Prüfung das Dashboard selbst im Browser ansehen (Ersatz-Backend, Montag 09:50) und alle Prüfungen unabhängig wiederholen.
+
+**Gemacht:**
+- Die laufende Woche fiel im Liniendiagramm auf fast 0 (Montag früh): jetzt gestrichelt mit hohlem Punkt, „läuft noch“ in Tabelle und Hinweis, eigener Satz über dem Diagramm; ebenso eine Woche oder ein Monat, die nach einem vergangenen Zeitraum enden.
+- Ab 1280 px beginnen „Buchungen über die Zeit“ und „Stoßzeiten“ gleich hoch (Umschalter immer unter der Überschrift).
+
+**Entscheidungen:**
+- Die angebrochene Einheit bleibt in der Reihe (die Zahl stimmt ja), sie wird nur als solche gezeigt und nie als Spitze markiert. Die erste Woche, die vor dem Zeitraum beginnt, bleibt wie bisher nur im Satz erwähnt.
+
+**Probleme / Erkenntnisse:**
+- Am Wochenanfang ist der Effekt am stärksten (Montag früh fast 0); die Vitest-Uhr steht auf einem Mittwoch, dort fällt er weniger auf.
+
+**KI-Einsatz:**
+- Wofür: Sichtprüfung per Playwright (1280 und 375 px), Korrektur, Tests, Doku.
+- Selbst geprüft/angepasst: Gegenprobe (Erkennung ausgeschaltet: 4 Tests rot), Bildschirmfotos vorher und nachher angesehen.
+
+**Getestet:** Prettier der geänderten Dateien, `npm run lint`, `npx tsc -b`, `npm test`, `npm run build`, `npm run e2e:fake`. Nicht getestet: echtes Backend, Screenreader, Kontrastmodus nur über die bestehende Regel (der hohle Punkt hat eine eigene Zeile in `chart-forced-colors`).
+
+**Nächste Schritte:**
+- Review und Merge; Semester-Definition im Team bestätigen.

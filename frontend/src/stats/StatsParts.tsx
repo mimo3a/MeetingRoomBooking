@@ -123,7 +123,9 @@ export function Value({ text }: { text: string }) {
  * Abschnitt mit Überschrift (h2) und dem Umschalter „Darstellung: Diagramm | Tabelle“ wie beim
  * Zeitplan („Zeitplan | Liste“). Die Tabelle ist die gleichwertige Alternative für Screenreader
  * und für alle, die Zahlen lieber lesen; ihre Beschriftung ist dieselbe Beschreibung, die über dem
- * Diagramm steht. Die Wahl bleibt stehen, wenn sich der Zeitraum ändert.
+ * Diagramm steht. Die Wahl bleibt stehen, wenn sich der Zeitraum ändert. `halfWidth`: Der Abschnitt
+ * steht ab 1280 px neben einem zweiten; der Umschalter steht dort immer unter der Überschrift, damit
+ * beide Spalten gleich beginnen (sonst passte er nur neben die kürzere).
  */
 export function ChartSection({
   id,
@@ -131,6 +133,7 @@ export function ChartSection({
   description,
   chart,
   table,
+  halfWidth = false,
   className,
 }: {
   id: string;
@@ -139,12 +142,18 @@ export function ChartSection({
   chart: ReactNode;
   /** Die Tabelle; bekommt die Beschreibung als Beschriftung. */
   table: (caption: ReactNode) => ReactNode;
+  halfWidth?: boolean;
   className?: string;
 }) {
   const [view, setView] = useState<ChartView>('chart');
   return (
     <section aria-labelledby={id} className={cn('flex min-w-0 flex-col gap-4', className)}>
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+      <div
+        className={cn(
+          'flex flex-wrap items-center justify-between gap-x-6 gap-y-3',
+          halfWidth && 'xl:flex-col xl:items-start',
+        )}
+      >
         <h2 id={id} className="schild text-2xl wrap-anywhere">
           {title}
         </h2>

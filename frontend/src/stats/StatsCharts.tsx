@@ -50,6 +50,8 @@ export interface LineDatum {
   label: string;
   bookings: number;
   bookedHours: number;
+  /** Angebrochene letzte Einheit (läuft noch oder endet nach dem Zeitraum): nur zum Teil gezählt. */
+  partial: boolean;
 }
 
 /**
@@ -163,6 +165,32 @@ function BucketTooltip({
   );
 }
 
+/** Hohler Punkt am Ende der gestrichelten Linie: die angebrochene letzte Einheit. */
+function PartialDot({
+  cx,
+  cy,
+  index,
+  last,
+}: {
+  cx?: number;
+  cy?: number;
+  index?: number;
+  last: number;
+}) {
+  if (index !== last || cx === undefined || cy === undefined) return <g />;
+  return (
+    <circle
+      className="stats-partial-dot"
+      cx={cx}
+      cy={cy}
+      r={4}
+      fill="var(--surface)"
+      stroke="var(--ink)"
+      strokeWidth={2}
+    />
+  );
+}
+
 /** Zahl am höchsten Punkt der Reihe (nur dort, nie an jedem Punkt). */
 function PeakLabel({
   x,
@@ -194,14 +222,24 @@ function PeakLabel({
 }
 
 export function BookingsLine({ data }: { data: LineDatum[] }) {
-  const peak = data.reduce(
-    (best, datum, index) => (datum.bookings > (data[best]?.bookings ?? -1) ? index : best),
+  const last = data.length - 1;
+  const partial = data[last]?.partial ?? false;
+  // Die angebrochene letzte Einheit hängt gestrichelt mit hohlem Punkt an der Linie und ist nie die
+  // Spitze: Sie ist mit den ganzen Einheiten nicht vergleichbar
+  const complete = partial ? data.slice(0, last) : data;
+  const peak = complete.reduce(
+    (best, datum, index) => (datum.bookings > (complete[best]?.bookings ?? -1) ? index : best),
     0,
   );
-  const showPeak = (data[peak]?.bookings ?? 0) > 0;
+  const showPeak = (complete[peak]?.bookings ?? 0) > 0;
+  const rows = data.map((datum, index) => ({
+    ...datum,
+    full: partial && index === last ? null : datum.bookings,
+    rest: partial && index >= last - 1 ? datum.bookings : null,
+  }));
   return (
     <LineChart
-      data={data}
+      data={rows}
       responsive
       className={FORCED_COLORS}
       style={{ width: '100%', height: LINE_HEIGHT }}
@@ -230,7 +268,7 @@ export function BookingsLine({ data }: { data: LineDatum[] }) {
         isAnimationActive={false}
       />
       <Line
-        dataKey="bookings"
+        dataKey="full"
         type="linear"
         stroke="var(--ink)"
         strokeWidth={2}
@@ -239,6 +277,18 @@ export function BookingsLine({ data }: { data: LineDatum[] }) {
         label={showPeak ? (props: object) => <PeakLabel {...props} peak={peak} /> : false}
         isAnimationActive={false}
       />
+      {partial && (
+        <Line
+          dataKey="rest"
+          type="linear"
+          stroke="var(--ink)"
+          strokeWidth={2}
+          strokeDasharray="5 4"
+          dot={(props: object) => <PartialDot {...props} last={last} />}
+          activeDot={{ r: 6, fill: 'var(--ink)', stroke: 'var(--surface)', strokeWidth: 2 }}
+          isAnimationActive={false}
+        />
+      )}
     </LineChart>
   );
 }

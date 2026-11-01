@@ -333,19 +333,21 @@ describe('StatisticsPage', () => {
       expect(within(section('Auslastung pro Raum')).getByRole('img')).toBeInTheDocument();
     });
 
-    it('zeigt die Zeitreihe als Tabelle je Woche und sagt, dass die erste Woche früher beginnt', async () => {
+    it('zeigt die Zeitreihe als Tabelle je Woche und sagt, dass die erste Woche früher beginnt und die letzte noch läuft', async () => {
       const u = user();
       renderPage();
 
       const table = await showTable(u, 'Buchungen über die Zeit');
 
       expect(table).toHaveAccessibleName(
-        'Buchungen je Woche nach ihrem Beginn, ohne Stornos. Die erste Woche beginnt vor dem Zeitraum; gezählt sind dort nur Buchungen ab 1. September 2026.',
+        'Buchungen je Woche nach ihrem Beginn, ohne Stornos. Die erste Woche beginnt vor dem Zeitraum; gezählt sind dort nur Buchungen ab 1. September 2026. Die letzte Woche läuft noch; gezählt sind dort nur Buchungen bis jetzt.',
       );
       const rows = within(table).getAllByRole('row').slice(1);
       expect(rows).toHaveLength(10);
       expect(plain(rows[0]!.textContent)).toBe('KW 36 ab Mo., 31. Aug.34,5 h');
-      expect(plain(rows.at(-1)!.textContent)).toMatch(/^KW 45 ab Mo., 2. Nov\./);
+      // Am Mittwoch zählt die KW 45 erst zweieinhalb Tage: Die Zeile sagt das
+      expect(plain(rows.at(-1)!.textContent)).toMatch(/^KW 45 ab Mo., 2. Nov., läuft noch\d/);
+      expect(within(rows[8]!).queryByText(/läuft noch/)).not.toBeInTheDocument();
     });
 
     it('zeigt die Stoßzeiten als Raster mit Zahlen und als Rangliste, die stärkste Stunde zuerst', async () => {

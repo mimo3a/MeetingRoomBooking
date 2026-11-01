@@ -78,7 +78,8 @@ test.describe('Kontrastmodus (emuliert)', () => {
     await expect(
       page
         .getByRole('region', { name: 'Buchungen über die Zeit', exact: true })
-        .locator('.recharts-line-curve'),
+        .locator('.recharts-line-curve')
+        .first(),
     ).toBeVisible();
 
     // SVG färbt der Browser nicht um: Raumnamen, Werte und Linie in `ink` stünden dunkel auf dem
@@ -91,13 +92,21 @@ test.describe('Kontrastmodus (emuliert)', () => {
         roomName: fill('.recharts-yAxis-tick-labels text'),
         value: fill('.recharts-label-list text'),
         bar: fill('.recharts-bar-rectangle path'),
-        line: getComputedStyle(document.querySelector('.recharts-line-curve')!).stroke,
+        lines: [...document.querySelectorAll('.recharts-line-curve')].map(
+          (path) => getComputedStyle(path).stroke,
+        ),
+        // Hohler Punkt der laufenden Woche: Rand in der Schriftfarbe, innen die Farbe der Seite
+        partialDot: getComputedStyle(document.querySelector('.stats-partial-dot')!).stroke,
       };
     });
     expect(colors.roomName, 'Raumname an der Achse').toBe(colors.text);
     expect(colors.value, 'Wert am Balken').toBe(colors.text);
     expect(colors.bar, 'Balken').toBe(colors.text);
-    expect(colors.line, 'Linie der Zeitreihe').toBe(colors.text);
+    expect(colors.lines, 'Linien der Zeitreihe (ganz und gestrichelt)').toEqual([
+      colors.text,
+      colors.text,
+    ]);
+    expect(colors.partialDot, 'Punkt der laufenden Woche').toBe(colors.text);
 
     // Die Stufen der Heatmap behalten ihre Flächen (sonst alle in der Farbe der Seite); die Zahl
     // steht in der geprüften Farbe ihrer Stufe

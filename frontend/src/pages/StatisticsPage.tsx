@@ -130,7 +130,13 @@ function StatsContent({ data, stale }: { data: StatsResponse; stale: boolean }) 
       </section>
       <UtilizationSection rooms={data.rooms} />
       <div className="grid gap-12 md:gap-14 xl:grid-cols-2 xl:gap-10">
-        <BookingsSection series={data.series} unit={unit} fromDate={data.fromDate} />
+        <BookingsSection
+          series={data.series}
+          unit={unit}
+          fromDate={data.fromDate}
+          toDate={data.toDate}
+          until={data.to}
+        />
         <PeakHoursSection cells={data.heatmap} />
       </div>
       <TopFlopSection top={data.top} flop={data.flop} />

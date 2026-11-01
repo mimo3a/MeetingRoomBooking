@@ -76,9 +76,13 @@ test.describe('Statistik', () => {
     await expect(
       section(page, 'Auslastung pro Raum').locator('.recharts-bar-rectangle').first(),
     ).toBeVisible();
+    // Zwei Linien: die ganzen Wochen und gestrichelt die laufende (der Zeitraum reicht bis jetzt)
     await expect(
       section(page, 'Buchungen über die Zeit').locator('.recharts-line-curve'),
-    ).toBeVisible();
+    ).toHaveCount(2);
+    await expect(section(page, 'Buchungen über die Zeit')).toContainText(
+      'Die letzte Woche läuft noch; gezählt sind dort nur Buchungen bis jetzt.',
+    );
     await expect(page.getByRole('table', { name: /^Top 5/ })).toBeVisible();
     await expect(page.getByRole('table', { name: /^Flop 5/ })).toBeVisible();
     await expectNoAxeViolations(page, 'Statistik, Diagramme');

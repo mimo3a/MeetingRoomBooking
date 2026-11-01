@@ -130,6 +130,7 @@ export function PeakHoursSection({ cells }: { cells: HeatmapCell[] }) {
     <ChartSection
       id="stats-peaks-heading"
       title="Stoßzeiten"
+      halfWidth
       description="Durchschnittlich gleichzeitig belegte Räume je Wochentag und Stunde (Ortszeit), über alle Wochen des Zeitraums."
       chart={<PeakGridTable cells={cells} />}
       table={(caption) =>

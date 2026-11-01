@@ -1,6 +1,6 @@
 import type { Granularity, HeatmapCell, RoomStats, StatsBucket } from '@/api/stats';
 import { zonedFormat } from '@/lib/time';
-import { parseIsoDate } from '@/lib/zone';
+import { addDays, parseIsoDate } from '@/lib/zone';
 
 /*
  * Zahlen, Beschriftungen und Rechnen der Statistik (INT-40), ohne React. Zahlen deutsch
@@ -96,6 +96,34 @@ export function bucketLabel(start: string, unit: Granularity): string {
 export function spansYears(series: StatsBucket[]): boolean {
   const years = new Set(series.map((bucket) => bucket.start.slice(0, 4)));
   return years.size > 1;
+}
+
+/** Erster Tag nach der Einheit (Wien), also ihr Ende: nächster Tag, nächste Woche, nächster Monat. */
+export function bucketEnd(start: string, unit: Granularity): Date {
+  if (unit !== 'month') return addDays(parseIsoDate(start), unit === 'week' ? 7 : 1);
+  const [year, month] = start.split('-').map(Number) as [number, number];
+  return parseIsoDate(
+    month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, '0')}-01`,
+  );
+}
+
+/**
+ * Ob die letzte Einheit der Reihe nur zum Teil gezählt ist: `running`, solange sie noch läuft (der
+ * Server schneidet bei jetzt ab, `until` liegt vor dem Ende von `toDate`), `cut`, wenn der
+ * Zeitraum vor ihrem Ende aufhört (Bis an einem Mittwoch, Einheit Woche). Sonst `null`. Ohne den
+ * Hinweis sähe die laufende Woche am Montag früh wie ein Einbruch auf fast null aus.
+ */
+export function lastBucketState(
+  series: StatsBucket[],
+  unit: Granularity,
+  until: string,
+  toDate: string,
+): 'running' | 'cut' | null {
+  const last = series.at(-1);
+  if (!last) return null;
+  const end = new Date(until).getTime();
+  if (bucketEnd(last.start, unit).getTime() <= end) return null;
+  return end < addDays(parseIsoDate(toDate), 1).getTime() ? 'running' : 'cut';
 }
 
 /**

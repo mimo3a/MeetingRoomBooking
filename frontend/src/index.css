@@ -366,6 +366,10 @@
     & .recharts-dot {
       stroke: Canvas;
     }
+    & .stats-partial-dot {
+      fill: Canvas;
+      stroke: CanvasText;
+    }
     & .recharts-cartesian-grid line {
       stroke: GrayText;
     }

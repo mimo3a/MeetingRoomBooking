@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { HeatmapCell, RoomStats } from '@/api/stats';
 import {
+  bucketEnd,
   bucketLabel,
   bucketTick,
   heatLevel,
   isoWeek,
+  lastBucketState,
   minutesText,
   peakGrid,
   percentText,
@@ -66,6 +68,37 @@ describe('Zeiteinheiten', () => {
     expect(bucketLabel('2026-11-03', 'day')).toBe('Di., 3. Nov.');
     expect(visibleText(bucketLabel('2026-11-02', 'week'))).toBe('KW 45 ab Mo., 2. Nov.');
     expect(bucketLabel('2026-11-01', 'month')).toBe('November 2026');
+  });
+
+  it('rechnet das Ende einer Einheit in Wiener Kalendertagen, auch über Monats- und Jahresende', () => {
+    // 25.10.2026 endet die Sommerzeit: Die Woche ab 19.10. endet trotzdem um Mitternacht in Wien
+    expect(bucketEnd('2026-10-19', 'week').toISOString()).toBe('2026-10-25T23:00:00.000Z');
+    expect(bucketEnd('2026-11-04', 'day').toISOString()).toBe('2026-11-04T23:00:00.000Z');
+    expect(bucketEnd('2026-11-01', 'month').toISOString()).toBe('2026-11-30T23:00:00.000Z');
+    expect(bucketEnd('2026-12-01', 'month').toISOString()).toBe('2026-12-31T23:00:00.000Z');
+  });
+
+  it('erkennt eine angebrochene letzte Einheit: läuft noch, endet nach dem Zeitraum oder ganz', () => {
+    const series = (...starts: string[]) =>
+      starts.map((start) => ({ start, bookings: 1, bookedHours: 1 }));
+    // Mittwoch 4.11. 10:42 Wien, Zeitraum bis heute: die KW 45 läuft noch
+    const now = '2026-11-04T09:42:00Z';
+    expect(lastBucketState(series('2026-10-26', '2026-11-02'), 'week', now, '2026-11-04')).toBe(
+      'running',
+    );
+    expect(lastBucketState(series('2026-11-03', '2026-11-04'), 'day', now, '2026-11-04')).toBe(
+      'running',
+    );
+    expect(lastBucketState(series('2026-11-01'), 'month', now, '2026-11-04')).toBe('running');
+    // Vergangener Zeitraum bis Mittwoch 28.10. (Server-Ende Mitternacht danach): Woche angebrochen
+    const pastEnd = '2026-10-28T23:00:00Z';
+    expect(lastBucketState(series('2026-10-26'), 'week', pastEnd, '2026-10-28')).toBe('cut');
+    expect(lastBucketState(series('2026-10-28'), 'day', pastEnd, '2026-10-28')).toBeNull();
+    // Bis Sonntag 25.10.: die Woche ist ganz
+    expect(
+      lastBucketState(series('2026-10-19'), 'week', '2026-10-25T23:00:00Z', '2026-10-25'),
+    ).toBeNull();
+    expect(lastBucketState([], 'week', now, '2026-11-04')).toBeNull();
   });
 
   it('erkennt eine Reihe über den Jahreswechsel', () => {
