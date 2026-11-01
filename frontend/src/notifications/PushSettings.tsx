@@ -20,7 +20,8 @@ function statusText(status: PushStatus): string | null {
       return 'Das hat gerade nicht geklappt. Prüfe deine Verbindung und versuch es noch einmal.';
     case 'on':
     case 'disabling':
-      return 'Erinnerungen sind auf diesem Gerät an. Du bekommst sie, solange du hier angemeldet bist.';
+      // Schließen der App beendet zwar die Sitzung, die Erinnerungen bleiben aber (pushController)
+      return 'Erinnerungen sind auf diesem Gerät an. Du bekommst sie auch bei geschlossener App, bis du dich hier abmeldest.';
     case 'denied':
       return 'Dein Browser blockiert Mitteilungen dieser Seite. Erlaube sie in den Einstellungen der Website, dann kannst du die Erinnerungen hier aktivieren.';
     case 'ios-install':

@@ -29,15 +29,26 @@ export interface PushPayload {
 
 const FALLBACK_TITLE = 'MCI Raumbuchung';
 
+/** Platzhalter-Ursprung, gegen den `appPath` auflöst (geht nie ins Netz). */
+const PATH_BASE = 'https://app.invalid';
+
 /**
- * Nur Pfade dieser App: beginnt mit genau einem `/`. Alles andere (fremde Adressen, `//host`,
- * `javascript:`, Backslashes, die manche Browser wie `/` lesen) wird zur Startseite, damit eine
- * Nachricht nie aus der App hinausführt.
+ * Nur Pfade dieser App: beginnt mit `/` und bleibt beim Auflösen wie im Browser auf demselben
+ * Ursprung. Alles andere (fremde Adressen, `//host`, `javascript:`, Backslashes, die der Browser wie
+ * `/` liest, Tabulator und Zeilenumbruch, die er still entfernt: aus `/⇥/host` wird `//host`) wird
+ * zur Startseite, damit eine Nachricht nie aus der App hinausführt. Zurück kommt der Pfad so, wie
+ * der Browser ihn auflöst, mit Suche und Anker.
  */
 export function appPath(url: unknown): string {
-  if (typeof url !== 'string' || !url.startsWith('/') || url.startsWith('//')) return '/';
-  if (url.includes('\\')) return '/';
-  return url;
+  if (typeof url !== 'string' || !url.startsWith('/')) return '/';
+  let resolved: URL;
+  try {
+    resolved = new URL(url, PATH_BASE);
+  } catch {
+    return '/';
+  }
+  if (resolved.origin !== PATH_BASE) return '/';
+  return `${resolved.pathname}${resolved.search}${resolved.hash}`;
 }
 
 function text(value: unknown): string | undefined {

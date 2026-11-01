@@ -142,10 +142,8 @@ export function createPushController(browser: PushBrowser, api: PushApi): PushCo
     const current = () => run === round;
     userId = id;
     const support = browser.support();
-    if (support === 'unsupported') {
-      set('unsupported');
-      return;
-    }
+    // Erst der Server: Ohne VAPID-Schlüssel gibt es nichts anzubieten und nichts zu erklären,
+    // auch nicht, dass dieser Browser es nicht könnte
     set('checking');
     let serverKey: PushPublicKey;
     try {
@@ -163,8 +161,8 @@ export function createPushController(browser: PushBrowser, api: PushApi): PushCo
       return;
     }
     key = serverKey.publicKey;
-    if (support === 'ios-install') {
-      set('ios-install');
+    if (support !== 'supported') {
+      set(support);
       return;
     }
 

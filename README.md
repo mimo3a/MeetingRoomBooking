@@ -204,7 +204,8 @@ PWA gegen den Build (INT-34): `npm run e2e:pwa` baut die App, startet `vite prev
 (`E2E_PWA_PORT`) und prüft mit Chrome und dem DevTools-Protokoll, was früher die Kategorie „PWA“ von
 Lighthouse prüfte (die gibt es in aktuellen Versionen nicht mehr): Manifest ohne Fehler,
 installierbar (`Page.getInstallabilityErrors` leer, eigenes Chrome-Profil statt Inkognito), Service
-Worker übernimmt sofort, App-Hülle im Cache und keine API-Antworten, ohne Netz App-Hülle bzw.
+Worker übernimmt sofort, App-Hülle im Cache und keine API-Antworten, eine neue Version übernimmt den
+offenen Tab ohne Warten (der Test ändert dafür kurz `dist/sw.js`), ohne Netz App-Hülle bzw.
 Ersatzseite `offline.html`, Push mit Titel, Text und Ziel (zugestellt über das DevTools-Protokoll),
 Tipp auf die Mitteilung öffnet die Buchung. Ohne Backend; Anfragen an `/api` beantwortet der Test.
 

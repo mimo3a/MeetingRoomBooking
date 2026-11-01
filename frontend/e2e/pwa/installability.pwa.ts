@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test as base, type BrowserContext, type Page } from '@playwright/test';
@@ -10,6 +10,7 @@ import { expect, test as base, type BrowserContext, type Page } from '@playwrigh
  *   eigenständiges Fenster, Icons 192/512 und maskierbar), `Page.getInstallabilityErrors` leer
  * - Service Worker übernimmt die Seite sofort (autoUpdate), App-Hülle und Code im Cache, keine
  *   Antworten von `/api` im Cache
+ * - eine neue Version übernimmt einen offenen Tab, ohne auf das Schließen zu warten (skipWaiting)
  * - ohne Netz: App-Hülle aus dem Cache, Ersatzseite `offline.html` für eine Seite, die nicht aus
  *   dem Cache kommt
  * - Push: Mitteilung mit Titel, Text, Tag (Mitteilungen zur selben Buchung ersetzen einander) und
@@ -163,6 +164,56 @@ test('Service Worker übernimmt sofort und hält App-Hülle und Code, nie die AP
     true,
   );
   expect(cached.filter((url) => url.startsWith('/api/'))).toEqual([]);
+});
+
+test('Neue Version übernimmt sofort, auch mit offenem Tab (autoUpdate)', async ({
+  tab: page,
+}, testInfo) => {
+  await openControlled(page);
+  const before = await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL);
+  expect(before).toMatch(/\/sw\.js$/);
+
+  // Nächster Build: derselbe Service Worker mit anderem Inhalt. `vite preview` liest die Datei bei
+  // jeder Anfrage neu (page.route erreicht die Update-Prüfung des Browsers nicht); danach zurück
+  const file = path.join(path.dirname(testInfo.config.configFile ?? '.'), 'dist', 'sw.js');
+  const original = readFileSync(file, 'utf8');
+  writeFileSync(file, `${original}\n// nächste Version\n`);
+  let switched: boolean;
+  try {
+    // Ohne skipWaiting bliebe die neue Version „waiting“, bis alle Tabs zu sind
+    switched = await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      const changed = new Promise<boolean>((resolve) =>
+        navigator.serviceWorker.addEventListener('controllerchange', () => resolve(true), {
+          once: true,
+        }),
+      );
+      await registration?.update();
+      return Promise.race([
+        changed,
+        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 10_000)),
+      ]);
+    });
+  } finally {
+    writeFileSync(file, original);
+  }
+  expect(switched, 'neue Version steuert den offenen Tab').toBe(true);
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const current = await navigator.serviceWorker.getRegistration();
+        return { waiting: current?.waiting !== null, active: current?.active?.state };
+      }),
+    )
+    .toEqual({ waiting: false, active: 'activated' });
+  // Die App läuft im selben Tab weiter, die App-Hülle bleibt im Cache (Workbox hängt die Revision
+  // als Suche an, daher ignoreSearch)
+  await expect(page.getByRole('heading', { level: 1, name: 'Anmelden' })).toBeVisible();
+  expect(
+    await page.evaluate(
+      async () => (await caches.match('/index.html', { ignoreSearch: true })) !== undefined,
+    ),
+  ).toBe(true);
 });
 
 test('Ohne Netz: App-Hülle aus dem Cache, sonst die Ersatzseite', async ({

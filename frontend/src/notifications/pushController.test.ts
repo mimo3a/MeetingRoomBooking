@@ -138,6 +138,12 @@ describe('Erinnerungen per Web Push (pushController)', () => {
     await old.controller.sync(LENA);
     expect(old.controller.getStatus()).toBe('unsupported');
     expect(old.server.saved).toEqual([]);
+
+    // Ohne VAPID-Schlüssel verschickt der Server nichts: dann auch kein „Dieser Browser kann keine
+    // Erinnerungen anzeigen“, der Abschnitt fehlt wie in jedem anderen Browser
+    const oldWithout = setup({ support: 'unsupported' }, { enabled: false, publicKey: null });
+    await oldWithout.controller.sync(LENA);
+    expect(oldWithout.controller.getStatus()).toBe('unavailable');
   });
 
   it('frischt die eigene Subscription beim nächsten Anmelden auf, ohne erneut zu fragen', async () => {

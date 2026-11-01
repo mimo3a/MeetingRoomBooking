@@ -53,6 +53,10 @@ describe('Inhalt einer Push-Nachricht', () => {
       '//example.org/x',
       'javascript:alert(1)',
       '/\\example.org',
+      // Tabulator und Zeilenumbruch entfernt der Browser beim Auflösen: daraus würde „//example.org“
+      '/\t/example.org',
+      '/\n/example.org',
+      '/\r\n/example.org/x',
       'raeume/12',
       '',
       null,
@@ -61,6 +65,7 @@ describe('Inhalt einer Push-Nachricht', () => {
       expect(appPath(foreign)).toBe('/');
     }
     expect(readPushPayload('{"title": "x", "url": "https://example.org"}').url).toBe('/');
+    expect(readPushPayload('{"title": "x", "url": "/\\t/example.org"}').url).toBe('/');
   });
 
   it('ersetzt Mitteilungen zur selben Buchung über das Tag und meldet sich dabei wieder', () => {
@@ -156,7 +161,8 @@ describe('Wohin ein Tipp auf die Mitteilung führt', () => {
     const { calls, steps: open } = steps([]);
 
     await openFromNotification('https://example.org/phishing', open);
+    await openFromNotification('/\t/example.org/phishing', open);
 
-    expect(calls).toEqual([`open ${ORIGIN}/`]);
+    expect(calls).toEqual([`open ${ORIGIN}/`, `open ${ORIGIN}/`]);
   });
 });

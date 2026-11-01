@@ -42,16 +42,32 @@ interface Setup {
   items?: AppNotification[];
   device?: Parameters<typeof createFakePushBrowser>[0];
   enabled?: boolean;
+  /**
+   * Hält Antworten auf `GET /notifications` zurück, solange `hold` gesetzt ist: Sie tragen den
+   * Stand vom Zeitpunkt der Anfrage, kommen aber erst, wenn das Versprechen erfüllt ist.
+   */
+  gate?: { hold: Promise<void> | null };
 }
 
-function renderBell({ items = [], device: deviceOptions, enabled = true }: Setup = {}) {
+function renderBell({ items = [], device: deviceOptions, enabled = true, gate }: Setup = {}) {
   const store = createFakeNotificationApi({
     items,
     publicKey: enabled
       ? { enabled: true, publicKey: FAKE_PUBLIC_KEY }
       : { enabled: false, publicKey: null },
   });
-  const fetchMock = installFakeApi({ notifications: store.handle });
+  const fetchMock = installFakeApi({
+    notifications: async (request) => {
+      const hold = gate?.hold;
+      const isList =
+        request.url.pathname.endsWith('/notifications') &&
+        (request.init?.method ?? 'GET') === 'GET';
+      if (!hold || !isList) return store.handle(request);
+      const snapshot = store.list();
+      await hold;
+      return json(200, snapshot);
+    },
+  });
   tokenStore.set(`token-${LENA.id}`);
   const device = createFakePushBrowser(deviceOptions);
   const controller = createPushController(device.browser, {
@@ -165,6 +181,29 @@ describe('Glocke im Header (INT-34)', () => {
     expect(entries[0]).toHaveTextContent('Neu, heute, 10:02');
   });
 
+  it('bleibt nach dem Öffnen bei null ungelesenen, auch wenn eine ältere Abfrage später ankommt', async () => {
+    const ui = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const gate: { hold: Promise<void> | null } = { hold: null };
+    const { store } = renderBell({ items: [fakeNotification({ id: 1 })], gate });
+    await screen.findByRole('button', { name: 'Benachrichtigungen, 1 ungelesen' });
+
+    // Das Polling fragt, die Antwort (noch 1 ungelesen) hängt; währenddessen öffnet man die Liste
+    let release: () => void = () => {};
+    gate.hold = new Promise((resolve) => {
+      release = resolve;
+    });
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    await ui.click(screen.getByRole('button', { name: 'Benachrichtigungen, 1 ungelesen' }));
+    await waitFor(() => expect(store.readCalls).toBe(1));
+    gate.hold = null;
+    release();
+    await act(() => vi.advanceTimersByTimeAsync(100));
+
+    expect(
+      screen.getByRole('button', { name: 'Benachrichtigungen', hidden: true }),
+    ).toBeInTheDocument();
+  });
+
   it('öffnet mit einem Eintrag die Seite dazu und setzt den Fokus auf den Inhalt', async () => {
     const ui = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderBell({
@@ -246,6 +285,25 @@ describe('Glocke im Header (INT-34)', () => {
     expect(
       screen.getByText('Neue Benachrichtigung: Deine Buchung beginnt um 10:10'),
     ).toHaveAttribute('role', 'status');
+  });
+
+  it('sagt auch eine zweite Nachricht mit demselben Titel wieder an', async () => {
+    const { store } = renderBell({ items: [fakeNotification({ id: 1, read: true })] });
+    await screen.findByRole('button', { name: 'Benachrichtigungen' });
+
+    store.items.push(fakeNotification({ id: 2, title: 'Buchung freigegeben' }));
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    const region = await screen.findByText('Neue Benachrichtigung: Buchung freigegeben');
+    const first = region.textContent;
+
+    // Die nächste Freigabe (zweite Buchung): gleicher Text. Bliebe der Inhalt der Live-Region
+    // gleich, sagte der Screenreader nichts
+    store.items = store.items.map((item) => ({ ...item, read: true }));
+    store.items.push(fakeNotification({ id: 3, title: 'Buchung freigegeben' }));
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+
+    await waitFor(() => expect(region.textContent).not.toBe(first));
+    expect(region).toHaveTextContent('Neue Benachrichtigung: Buchung freigegeben');
   });
 });
 

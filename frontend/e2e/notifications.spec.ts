@@ -12,7 +12,7 @@ import type { SeedUser } from './support/seed';
  * Max (Seed) nutzt sonst kein Test: Seine Liste und seine Subscriptions ändert nur diese Datei.
  * Einen echten Push-Dienst gibt es im Test nicht. `stubPush` ersetzt deshalb Service Worker und
  * PushManager im Browser (der Service Worker selbst läuft im Entwicklungsserver nicht; geprüft
- * wird er gegen den Build mit `npm run e2e:pwa`, e2e/pwa/pwa.spec.ts). Die Erlaubnis für
+ * wird er gegen den Build mit `npm run e2e:pwa`, e2e/pwa/installability.pwa.ts). Die Erlaubnis für
  * Mitteilungen gibt der Test erst kurz vor dem Klick (`grantPermissions`), wie ein Mensch, der im
  * Dialog des Browsers „Zulassen“ wählt.
  */

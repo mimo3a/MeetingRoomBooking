@@ -215,7 +215,8 @@ Verwaltung sie storniert oder den Zutritt zum Raum ändert. Bei einer Schlüssel
 
 Dasselbe Angebot kommt nach jeder Buchung in der Bestätigung (**Erinnerung**), bis du die
 Erinnerungen eingeschaltet hast. Tippst du auf eine Mitteilung, öffnet die App die Buchung (unter
-**Meine Buchungen**) oder den Raum.
+**Meine Buchungen**) oder den Raum. War die App geschlossen, meldest du dich zuerst an; danach geht
+es direkt dorthin.
 
 Alle Hinweise stehen auch ohne Erinnerungen bei der **Glocke**. Die Zahl an der Glocke zeigt, wie
 viele neu sind. Sobald du die Liste öffnest, gelten sie als gelesen; „Neu“ steht so lange davor, bis

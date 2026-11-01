@@ -2592,3 +2592,36 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Julian: Annahmen und die neuen devDependencies im Team bestätigen; mit Docker Compose und VAPID-Schlüsseln sowie auf einem echten Handy prüfen; dann `Fixes INT-34`, PR, Merge.
 - Team: entscheiden, ob `npm run e2e:pwa` das Kriterium „Lighthouse PWA-Audit besteht“ ersetzt.
+
+---
+
+## 2026-11-01 · Julian · INT-34 (Prüfung und Nacharbeit)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-34-frontend-push-berechtigung-service-worker-benachrichtigungen · **Commits/PR:** Part of INT-34 (PR folgt)
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Umsetzung von INT-34 kritisch gegen alle Akzeptanzkriterien, den Code des Backends und die laufende App prüfen und Gefundenes beheben.
+
+**Gemacht:**
+- Vertrag mit dem Backend nachgelesen (`PushSubscriptionController`, `NotificationController`, DTOs, `NotificationService.payload`, `NotificationTexts`, `SecurityConfig`): passt, alle Links der Texte sind Routen der App.
+- Gefunden und behoben: `appPath` ließ `/⇥/host` durch (der Browser macht daraus `//host`, der Service Worker hätte eine fremde Seite geöffnet); Browser ohne Push sah bei einem Server ohne VAPID den Satz „Dieser Browser kann keine Erinnerungen anzeigen“; zweite Ansage mit gleichem Text in der Live-Region blieb stumm; eine späte Abfrage brachte nach dem Öffnen der Glocke „1 ungelesen“ zurück; Text bei „an“ passte nicht zum Verhalten beim Schließen der App.
+- `npm run e2e:pwa` um das Update mit offenem Tab ergänzt (autoUpdate).
+- Doku: Manual (Tipp bei geschlossener App), README (e2e:pwa), TASKS.md (INT-34), Kommentar in `notifications.spec.ts` (Dateiname).
+
+**Entscheidungen:**
+- Keine neuen; die Annahmen aus der ersten Sitzung (TASKS.md, INT-34) bleiben im Team zu bestätigen. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- `page.route` erreicht die Update-Prüfung eines Service Workers nicht; `vite preview` liest Dateien aber bei jeder Anfrage neu, deshalb ändert der Update-Test kurz `dist/sw.js`.
+- Workbox legt die App-Hülle mit `?__WB_REVISION__=…` in den Cache; `caches.match` braucht `ignoreSearch`.
+- Startpaket: rund 13 kB von 142 kB sind Glocke und Erinnerungen (Sourcemap), gerechtfertigt, weil die Glocke auf jeder Seite steht.
+
+**KI-Einsatz:**
+- Wofür: Review gegen Code, Backend und App, Tests mit Gegenproben, Korrekturen, Sichtprüfung mit Playwright (1280, 768, 375, 320 px, iPhone 390 px, Kontrastmodus, dunkel mit reduzierter Bewegung, axe), Doku.
+- Selbst geprüft/angepasst: noch offen (Julian liest die Änderungen vor dem PR gegen).
+
+**Getestet:** prettier, lint, `tsc -b`, `npm test` (1750 grün), `npm run build` (`index` 142 kB, `vendor` 440 kB, `sw.js` 19 kB), `check:contrast`, `npm run e2e:fake` (56 grün), `npm run e2e:pwa` (5 grün). Gegenproben je Korrektur rot, danach zurückgesetzt. Nicht getestet: echter Push über FCM/Mozilla/Apple, echtes iPhone/iPad und Android, Safari, Firefox, echtes Backend und Docker Compose (Docker läuft hier nicht), Screenreader (NVDA/VoiceOver), Lighthouse selbst, Update von einem Stand mit `generateSW` auf diesen.
+
+**Nächste Schritte:**
+- Julian: Annahmen und devDependencies im Team bestätigen; Entscheidung zum Lighthouse-Kriterium; Test mit Docker Compose, VAPID-Schlüsseln und echtem Handy; dann `Fixes INT-34`, PR, Merge.
+- Offene Punkte aus dem Review (TASKS.md, INT-34): zwei Tabs nach dem Abmelden, `badge`-Icon für Android, iOS vor 16.4, Abmelden ohne Netz.

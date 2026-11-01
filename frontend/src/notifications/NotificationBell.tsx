@@ -52,16 +52,21 @@ export function NotificationBell() {
   });
   const unread = query.data?.unreadCount ?? 0;
 
-  // Neue Einträge beim Polling höflich ansagen; verglichen wird mit dem zuletzt gesehenen Stand
-  const [announcement, setAnnouncement] = useState('');
+  // Neue Einträge beim Polling höflich ansagen; verglichen wird mit dem zuletzt gesehenen Stand.
+  // Jede Ansage zählt hoch: Bei gleichem Text (zweimal „Buchung freigegeben“) hängt ein
+  // geschütztes Leerzeichen an oder fällt weg, sonst bliebe die Live-Region gleich und stumm
+  const [announcement, setAnnouncement] = useState({ text: '', count: 0 });
   const [seen, setSeen] = useState<NotificationList | undefined>(undefined);
   if (query.data !== seen) {
     setSeen(query.data);
-    if (query.data) setAnnouncement(arrivalText(seen, query.data) || announcement);
+    const text = query.data ? arrivalText(seen, query.data) : '';
+    if (text) setAnnouncement({ text, count: announcement.count + 1 });
   }
 
   const markRead = useMutation({
     mutationFn: markNotificationsRead,
+    // Eine Abfrage, die vor dem Markieren losging, brächte die alte Zahl zurück: verwerfen
+    onMutate: () => queryClient.cancelQueries({ queryKey: notificationKeys.list() }),
     onSuccess: () =>
       queryClient.setQueryData<NotificationList>(notificationKeys.list(), (old) =>
         old ? { unreadCount: 0, items: old.items.map((item) => ({ ...item, read: true })) } : old,
@@ -108,7 +113,8 @@ export function NotificationBell() {
         )}
       </Button>
       <p role="status" className="sr-only">
-        {announcement}
+        {announcement.text}
+        {announcement.count % 2 === 1 ? ' ' : ''}
       </p>
       <NotificationSheet open={open} onOpenChange={changeOpen} query={query} fresh={fresh} />
     </>
