@@ -1,22 +1,27 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Building2, CloudOff, SearchX } from 'lucide-react';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { ApiError } from '@/api/client';
+import { fetchBuildings } from '@/api/rooms';
 import { fetchBuildingTimeline } from '@/api/timeline';
 import { BookingSheet, type BookingDraft } from '@/booking/BookingSheet';
+import { effectiveNetworkChoice, networkBuildingIdFor, useNetworkChoice } from '@/booking/network';
+import { leadNote, leadTime, proposedStart } from '@/booking/rules';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useMinuteClock } from '@/lib/useMinuteClock';
-import { isSameDay, parseIsoDate } from '@/lib/zone';
+import { isoDate, isSameDay, parseIsoDate } from '@/lib/zone';
 import { loadErrorText } from '@/lib/loadError';
 import { buildingRows } from '@/timeline/fromApi';
 import { longDay } from '@/timeline/labels';
-import type { SlotSelection } from '@/timeline/slots';
+import type { SlotSelection, TimelineRowInput } from '@/timeline/slots';
 import { Timeline, type TimelineView } from '@/timeline/Timeline';
 
 /** Wie die Raumliste: alle 15 s neu laden (CLAUDE.md: Polling 10–30 s), zusätzlich bei Fokus. */
 const POLL_INTERVAL_MS = 15_000;
+/** Gebäude ändern sich selten; derselbe Cache wie Raumliste und Raumseite. */
+const MASTER_DATA_STALE_MS = 5 * 60_000;
 
 /** 404: Das Gebäude gibt es nicht mehr oder es ist deaktiviert (`TimelineService.buildingTimeline`). */
 function isGone(error: unknown): boolean {
@@ -31,6 +36,12 @@ export interface BuildingScheduleProps {
   roomIds?: ReadonlySet<number>;
   /** Die Filter laden gerade neu: bis dahin der Platzhalter statt einer veralteten Auswahl. */
   waiting?: boolean;
+  /**
+   * Gehzeit je Raum (aus der Raumsuche) für den Mindestvorlauf im simulierten Netz des Gebäudes
+   * (INT-29). Fehlt ein Raum, rechnet die Ansicht für ihn ohne Gehzeit; der Buchungsdialog prüft
+   * mit der echten.
+   */
+  walkMinutes?: ReadonlyMap<number, number>;
 }
 
 /** Platzhalter in der Form des Rasters, solange der Zeitplan zum ersten Mal lädt. */
@@ -53,13 +64,16 @@ function ScheduleSkeleton() {
 /**
  * Gebäudeansicht der Timeline: ein Tag, eine Zeile je Raum. Lädt `GET /buildings/{id}/timeline`,
  * aktualisiert sich wie die Raumliste und öffnet beim Wählen einer freien Zeit den
- * Buchungsdialog.
+ * Buchungsdialog. Heute bietet sie je Raum erst ab jetzt plus Vorlauf nach dem simulierten
+ * Standort an (Gehzeit im Netz dieses Gebäudes, sonst 60 Minuten, INT-29), mit einer Minute Luft
+ * wie „Jetzt buchen“; die Zeit davor ist „erst ab … buchbar“.
  */
 export function BuildingSchedule({
   building,
   date,
   roomIds,
   waiting = false,
+  walkMinutes,
 }: BuildingScheduleProps) {
   const headingId = useId();
   const now = useMinuteClock();
@@ -91,6 +105,51 @@ export function BuildingSchedule({
 
   const day = parseIsoDate(date);
   const dayText = longDay(day);
+
+  // Standort für den Mindestvorlauf; ohne Wahl „nicht im MCI-Netz“ (booking/network.ts). Ein
+  // gewähltes Gebäude, das es nicht mehr gibt, zählt ebenso (gleicher Cache wie die Raumliste)
+  const [stored] = useNetworkChoice();
+  const buildings = useQuery({
+    queryKey: ['buildings'],
+    queryFn: fetchBuildings,
+    staleTime: MASTER_DATA_STALE_MS,
+  });
+  const networkBuildingId = networkBuildingIdFor(effectiveNetworkChoice(stored, buildings.data));
+  const leadFor = useCallback(
+    (roomId: number) =>
+      leadTime(
+        { buildingId: building.id, walkMinutes: walkMinutes?.get(roomId) ?? 0 },
+        networkBuildingId,
+      ),
+    [building.id, walkMinutes, networkBuildingId],
+  );
+  const bookableFrom = useCallback(
+    (row: TimelineRowInput) => proposedStart(now, leadFor(Number(row.id))),
+    [now, leadFor],
+  );
+  // Der Satz dazu, nur heute und solange ein Raum offen hat: der früheste Beginn über alle Räume,
+  // im Netz des Gebäudes mit der Spanne der Gehzeiten
+  const isToday = date === isoDate(now);
+  const openToday = rows.flatMap((row) => (row.opening && now < row.opening.close ? [row] : []));
+  let note: string | null = null;
+  if (isToday && openToday.length > 0) {
+    const leads = openToday.map((row) => leadFor(Number(row.id)));
+    const minutes = leads.map((lead) => lead.minutes);
+    const lead = leads.reduce((a, b) => (b.minutes < a.minutes ? b : a));
+    const close = openToday.reduce(
+      (latest, row) => (row.opening!.close > latest ? row.opening!.close : latest),
+      openToday[0]!.opening!.close,
+    );
+    note = leadNote({
+      lead,
+      from: proposedStart(now, lead),
+      now,
+      close,
+      buildingName: building.name,
+      building: true,
+      walkRange: { min: Math.min(...minutes), max: Math.max(...minutes) },
+    });
+  }
 
   function select(selection: SlotSelection) {
     const row = rows.find((candidate) => candidate.id === selection.rowId);
@@ -167,6 +226,8 @@ export function BuildingSchedule({
           closedText={`Am ${dayText}, ist ${building.name} geschlossen.`}
           view={view}
           onViewChange={setView}
+          bookableFrom={bookableFrom}
+          leadNote={note}
         />
       )}
 

@@ -4,6 +4,7 @@ import {
   earliestStart,
   isOnGrid,
   latestStart,
+  leadNote,
   leadTime,
   overlapping,
   parallelCount,
@@ -176,5 +177,67 @@ describe('Buchungsregeln (booking/rules)', () => {
     // Reservierung mit abgelaufener Frist zählt nicht
     expect(parallelCount([own(at(10, 30), at(11, 30), 'RESERVED')], at(11), at(12), NOW)).toBe(0);
     expect(parallelCount([own(at(10, 30), at(11, 30), 'CHECKED_IN')], at(11), at(12), NOW)).toBe(1);
+  });
+
+  it('sagt am Zeitplan, ab wann heute gebucht werden kann und warum (INT-29)', () => {
+    const note = (lead: LeadTime, from: Date, extra = {}) =>
+      leadNote({ lead, from, now: NOW, close: at(22), buildingName: 'MCI I', ...extra });
+
+    expect(note(remote, at(11, 45))).toBe(
+      'Nicht im MCI-Netz: buchbar ab 11:45, 60 Minuten Vorlauf.',
+    );
+    expect(note({ minutes: 60, basis: 'otherBuilding' }, at(11, 45))).toBe(
+      'Im Netz eines anderen Gebäudes: buchbar ab 11:45, 60 Minuten Vorlauf.',
+    );
+    // Im Netz des Gebäudes: als Simulation gekennzeichnet, mit der Gehzeit
+    expect(note(walk4, at(11))).toBe(
+      'Im Netz von MCI I (Simulation): buchbar ab 11:00, Gehzeit 4 Min.',
+    );
+    expect(note({ minutes: 0, basis: 'walk' }, at(10, 45))).toBe(
+      'Im Netz von MCI I (Simulation): buchbar ab 10:45.',
+    );
+    // Gebäudeansicht: jeder Raum hat seine Gehzeit
+    expect(note(walk4, at(11), { building: true, walkRange: { min: 3, max: 9 } })).toBe(
+      'Im Netz von MCI I (Simulation): buchbar ab 11:00, Gehzeit 3 bis 9 Min je nach Raum.',
+    );
+    expect(note(walk4, at(11), { building: true, walkRange: { min: 4, max: 4 } })).toBe(
+      'Im Netz von MCI I (Simulation): buchbar ab 11:00, Gehzeit 4 Min.',
+    );
+  });
+
+  it('sagt am Zeitplan, wenn der früheste Beginn heute am Schluss oder danach liegt', () => {
+    const evening = at(21);
+    expect(
+      leadNote({
+        lead: remote,
+        from: at(22, 15),
+        now: evening,
+        close: at(22),
+        buildingName: 'MCI I',
+      }),
+    ).toBe(
+      'Nicht im MCI-Netz: buchbar ab 22:15, 60 Minuten Vorlauf. Heute ist der Raum aber nur bis 22:00 offen.',
+    );
+    expect(
+      leadNote({
+        lead: remote,
+        from: at(22),
+        now: evening,
+        close: at(22),
+        buildingName: 'MCI I',
+        building: true,
+      }),
+    ).toBe(
+      'Nicht im MCI-Netz: buchbar ab 22:00, 60 Minuten Vorlauf. Heute ist MCI I aber nur bis 22:00 offen.',
+    );
+    // Am nächsten Tag mit dem Tag davor
+    expect(
+      leadNote({
+        lead: remote,
+        from: viennaTime(2026, 10, 15, 0, 30),
+        now: viennaTime(2026, 10, 14, 23, 29),
+        buildingName: 'MCI I',
+      }),
+    ).toBe('Nicht im MCI-Netz: buchbar ab Do., 15.10., 00:30, 60 Minuten Vorlauf.');
   });
 });

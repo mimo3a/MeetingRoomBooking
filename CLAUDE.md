@@ -462,6 +462,14 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   Stunde in Ortszeit, auch außerhalb der Öffnungszeit, plus Ø gleichzeitig belegte Räume. (5) **Top/Flop** je 5 Räume
   nach Auslastung. (6) **CSV** eine Datei für deutsches Excel: Abschnitte untereinander, `;`, Dezimalkomma, UTF-8 mit
   BOM, Formelschutz für Text. Deaktivierte Räume zählen mit, wenn sie im Zeitraum Buchungen hatten.
+- **Standort als Header `X-Simulated-Location` statt Feld `networkBuildingId` (INT-29, 05.11.2026, Julian;
+  so in Linear INT-29 vorgegeben).** Das Frontend schickt den simulierten Standort aus dem Standort-Dialog
+  mit jeder Anfrage als `building:<id>` oder `remote`; fehlt der Header, gilt `remote`, ein ungültiger Wert ist
+  400 an `errors.X-Simulated-Location`. `POST /bookings` rechnet damit den Mindestvorlauf (Gehzeit nur im
+  Gebäude des Raums); die Meldung zu einem zu frühen Beginn nennt die früheste Uhrzeit in Wiener Zeit und den
+  Grund. Das Feld `networkBuildingId` im Body ist veraltet und zählt nur noch ohne Header (Rückfall für ältere
+  Aufrufer), es wird später entfernt (TASKS.md, INT-29). Im Betrieb ersetzt die Erkennung über IP-Bereiche
+  den Header (Ausblick, ADR-006).
 
 ## Offene Fragen
 

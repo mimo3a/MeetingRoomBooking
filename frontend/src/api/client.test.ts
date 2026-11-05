@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { API_TIMEOUT_MS, apiFetch, retryOnceUnlessTimeout } from '@/api/client';
+import { fetchBuildings } from '@/api/rooms';
+import { clearNetworkChoice, rememberActiveBuildings, saveNetworkChoice } from '@/booking/network';
 
 /** fetch, das nie antwortet, aber wie der Browser beim Abbruch des Signals scheitert. */
 function hangingFetch() {
@@ -47,5 +49,50 @@ describe('apiFetch', () => {
     own.abort(new DOMException('abgebrochen', 'AbortError'));
 
     await expect(request).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
+  // INT-29: der simulierte Standort geht mit jeder Anfrage als Header an den Server
+  describe('Header X-Simulated-Location', () => {
+    function answering(body: unknown = {}) {
+      return vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
+        async () => new Response(JSON.stringify(body), { status: 200 }),
+      );
+    }
+    const sent = (fetchMock: ReturnType<typeof answering>, call = -1) =>
+      new Headers(fetchMock.mock.calls.at(call)?.[1]?.headers).get('X-Simulated-Location');
+
+    afterEach(() => {
+      clearNetworkChoice();
+      rememberActiveBuildings([{ id: 1 }, { id: 4 }]);
+    });
+
+    it('sagt ohne Wahl „remote“ (die App nimmt nie an, dass jemand vor Ort ist)', async () => {
+      const fetchMock = answering();
+      vi.stubGlobal('fetch', fetchMock);
+      await apiFetch('/rooms');
+      expect(sent(fetchMock)).toBe('remote');
+      saveNetworkChoice('none');
+      await apiFetch('/bookings', { method: 'POST', body: '{}' });
+      expect(sent(fetchMock)).toBe('remote');
+    });
+
+    it('nennt nach der Simulation das Gebäude, an jeder Anfrage', async () => {
+      const fetchMock = answering();
+      vi.stubGlobal('fetch', fetchMock);
+      saveNetworkChoice(4);
+      await apiFetch('/me');
+      await apiFetch('/bookings', { method: 'POST', body: '{}' });
+      expect(sent(fetchMock, 0)).toBe('building:4');
+      expect(sent(fetchMock, 1)).toBe('building:4');
+    });
+
+    it('sagt „remote“ für ein gewähltes Gebäude, das GET /buildings nicht mehr liefert', async () => {
+      saveNetworkChoice(9);
+      const fetchMock = answering([{ id: 1, name: 'MCI I' }]);
+      vi.stubGlobal('fetch', fetchMock);
+      await fetchBuildings();
+      await apiFetch('/bookings', { method: 'POST', body: '{}' });
+      expect(sent(fetchMock)).toBe('remote');
+    });
   });
 });

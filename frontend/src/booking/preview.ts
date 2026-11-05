@@ -3,6 +3,7 @@ import {
   checkRules,
   overlapping,
   parallelCount,
+  proposedStart,
   BOOKING_RULES,
   type BookingField,
   type BusyTime,
@@ -10,6 +11,8 @@ import {
   type OwnBooking,
 } from '@/booking/rules';
 import { atClockTime, parseIsoDate, startOfDay } from '@/lib/zone';
+import { SPONTANEOUS_MIN_MINUTES } from '@/timeline/roomNow';
+import { DEFAULT_BOOKING_MINUTES } from '@/timeline/slots';
 
 /*
  * Vorschau des Buchungsdialogs ohne React: aus den Feldern (Tag, Beginn, Ende), der Uhr, dem
@@ -158,4 +161,39 @@ export function freeWindow(
   return next && next.start < day.opening.close
     ? { until: next.start, next }
     : { until: day.opening.close, next: null };
+}
+
+const MS_PER_MINUTE = 60_000;
+
+/**
+ * Vorschlag aus „Jetzt buchen“ nach einem Wechsel des Standorts (INT-29, Lücke aus INT-27): Hat die
+ * Person den Beginn nicht selbst geändert, rückt er auf den neuen frühesten Beginn (jetzt plus
+ * Vorlauf mit einer Minute Luft, wie `roomNow`). Das Ende rechnet wie „Jetzt buchen“: eine Stunde,
+ * höchstens bis zur nächsten Buchung, wenn dann noch 30 Minuten bleiben; sonst eine Stunde, und die
+ * Vorschau sagt, was im Weg ist. Hat die Person die Dauer gewählt (`duration`), bleibt sie.
+ */
+export function followProposal({
+  now,
+  lead,
+  day,
+  serverTaken,
+  duration,
+}: {
+  now: Date;
+  lead: LeadTime;
+  day: DayContext;
+  serverTaken: { start: Date; end: Date } | null;
+  /** Gewählte Dauer in Minuten; `null`, solange die vorgeschlagene gilt. */
+  duration: number | null;
+}): { start: Date; end: Date } {
+  const start = proposedStart(now, lead);
+  const at = (minutes: number) => new Date(start.getTime() + minutes * MS_PER_MINUTE);
+  if (duration !== null) return { start, end: at(duration) };
+  const free = freeWindow(day, start, serverTaken);
+  const room = free ? free.until.getTime() - start.getTime() : 0;
+  const end =
+    free && room >= SPONTANEOUS_MIN_MINUTES * MS_PER_MINUTE
+      ? new Date(Math.min(at(DEFAULT_BOOKING_MINUTES).getTime(), free.until.getTime()))
+      : at(DEFAULT_BOOKING_MINUTES);
+  return { start, end };
 }

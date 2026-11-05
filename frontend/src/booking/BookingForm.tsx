@@ -15,8 +15,22 @@ import { fetchBuildings, fetchRoom, type RoomDetails } from '@/api/rooms';
 import { fetchRoomTimeline } from '@/api/timeline';
 import { otherTimes, type TimeOption } from '@/booking/alternatives';
 import { BookingAlternatives } from '@/booking/BookingAlternatives';
-import { effectiveNetworkChoice, networkBuildingIdFor, useNetworkChoice } from '@/booking/network';
-import { dayContext, fieldTimes, freeWindow, preview, type Preview } from '@/booking/preview';
+import { LocationSheet } from '@/booking/LocationSheet';
+import {
+  effectiveNetworkChoice,
+  locationText,
+  networkBuildingIdFor,
+  useNetworkChoice,
+  type NetworkChoice,
+} from '@/booking/network';
+import {
+  dayContext,
+  fieldTimes,
+  followProposal,
+  freeWindow,
+  preview,
+  type Preview,
+} from '@/booking/preview';
 import {
   BOOKING_RULES,
   earliestStart,
@@ -31,8 +45,8 @@ import {
   type LeadTime,
   type OwnBooking,
 } from '@/booking/rules';
+import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
-import { SelectField } from '@/components/ui/SelectField';
 import { StatusGlyph } from '@/components/ui/StatusBadge';
 import { TextField } from '@/components/ui/TextField';
 import { ToggleButton } from '@/components/ui/ToggleButton';
@@ -118,7 +132,7 @@ function summaryText(result: Preview): string {
 }
 
 /**
- * Hinweis zum simulierten MCI-Netz: welcher Vorlauf gilt, wenn er am gewählten Tag zählt, was das
+ * Hinweis zum simulierten Standort: welcher Vorlauf gilt, wenn er am gewählten Tag zählt, was das
  * für den frühesten Beginn heißt (an einem späteren Tag hieß „Frühester Beginn: 20:00“ die Zeit von
  * heute und las sich wie eine Grenze für diesen Tag), und dass im Betrieb das MCI-Intranet den
  * Standort erkennt. Die 60 Minuten kommen aus dem Spiegel der Regeln, nie als zweite Zahl.
@@ -170,8 +184,13 @@ type FocusTarget = BookingField | 'alternatives' | 'submit';
 
 /**
  * Formular des Buchungsdialogs in drei Teilen: Raum (steht fest, gewählt vor dem Öffnen), Zeit
- * (Datum, Beginn, Dauer als Schnellwahl oder Ende, dazu das simulierte MCI-Netz für den Vorlauf) mit
- * Vorschau, und Bestätigen (was danach gilt; „Buchen“ steht in der Fußzeile des Sheets).
+ * (Datum, Beginn, Dauer als Schnellwahl oder Ende, dazu der simulierte Standort mit dem Vorlauf und
+ * „Ändern“, das den Standort-Dialog öffnet, INT-29) mit Vorschau, und Bestätigen (was danach gilt;
+ * „Buchen“ steht in der Fußzeile des Sheets).
+ *
+ * Kam die Zeit aus „Jetzt buchen“ und hat die Person den Beginn nicht selbst geändert, rückt er beim
+ * Wechsel des Standorts auf den neuen frühesten Beginn nach (`followProposal`); die Beschreibung
+ * „Spontan, so früh wie möglich“ bleibt dann wahr.
  *
  * Die Vorschau sagt, ob die Zeit frei oder belegt ist (aus der Belegung des Tages, alle 15 s neu)
  * und welche Regel nicht passt, mit der konkreten frühesten Zeit. Entscheiden tut der Server:
@@ -199,7 +218,10 @@ export function BookingForm({
   submitRef: RefObject<HTMLButtonElement | null>;
   /** Sendet die Buchung; `onError` bekommt die Antwort, wenn sie scheitert. */
   onSubmit: (request: NewBooking, onError: (error: unknown) => void) => void;
-  /** Jemand hat Tag, Beginn oder Ende geändert (eingetippt oder eine Alternative übernommen). */
+  /**
+   * Jemand hat Tag, Beginn oder Ende geändert (eingetippt oder eine Alternative übernommen). Ein
+   * Wechsel des Standorts zählt nicht dazu: ein Vorschlag rückt dann mit.
+   */
   onEdit?: () => void;
   /** Ein Link führt aus dem Dialog (Raumsuche, Meine Buchungen): vorher schließen. */
   onLeave: () => void;
@@ -210,6 +232,8 @@ export function BookingForm({
     end: `${formId}-end`,
   };
   const durationId = useId();
+  const locationLabelId = useId();
+  const locationValueId = useId();
   const networkHintId = useId();
   const queryClient = useQueryClient();
   const now = useMinuteClock();
@@ -224,6 +248,12 @@ export function BookingForm({
   // Meldung nach einer Handlung (Absenden, Übernehmen); `n` macht gleiche Sätze neu vorlesbar
   const [notice, setNotice] = useState<{ text: string; n: number } | null>(null);
   const [focusRequest, setFocusRequest] = useState<{ target: FocusTarget; n: number } | null>(null);
+  // Was die Person selbst geändert hat: den Beginn (Tag, Beginn, übernommene Alternative) bzw. die
+  // Dauer (Schnellwahl, Ende). Solange der Beginn der Vorschlag ist, rückt er mit dem Standort mit
+  const [touched, setTouched] = useState({ start: false, end: false });
+  const [locationOpen, setLocationOpen] = useState(false);
+  // Ansage nach dem Standort-Dialog, erst wenn er ganz zu ist (vorher hört man diese Region nicht)
+  const locationNotice = useRef<string | null>(null);
 
   const room = useQuery({
     queryKey: ['room', draft.roomId],
@@ -251,12 +281,12 @@ export function BookingForm({
     enabled: dayRange !== null,
   });
 
-  // Simuliertes MCI-Netz; ohne Wahl „nicht im MCI-Netz“ (booking/network.ts). Ein gewähltes
-  // Gebäude, das es nicht mehr gibt (deaktiviert), zählt ebenso, wie auf Raumseite und Raumliste
-  const [stored, setChoice] = useNetworkChoice();
+  // Simulierter Standort; ohne Wahl „nicht im MCI-Netz“ (booking/network.ts). Ein gewähltes
+  // Gebäude, das es nicht mehr gibt (deaktiviert), zählt ebenso, wie auf Raumseite und Raumliste.
+  // Zum Server geht er als Header mit jeder Anfrage (api/client.ts)
+  const [stored] = useNetworkChoice();
   const choice = effectiveNetworkChoice(stored, buildings.data);
-  const networkBuildingId = networkBuildingIdFor(choice);
-  const lead = room.data ? leadTime(room.data, networkBuildingId) : null;
+  const lead = room.data ? leadTime(room.data, networkBuildingIdFor(choice)) : null;
   const day = useMemo(() => dayContext(timeline.data, date), [timeline.data, date]);
   const own = useMemo<OwnBooking[] | undefined>(
     () =>
@@ -299,9 +329,10 @@ export function BookingForm({
   }
 
   /** Jede Eingabe gilt neu: alte Meldungen nach dem Absenden fallen weg, die Vorschau spricht. */
-  function edited() {
+  function edited(part: 'start' | 'end') {
     setSubmitError(null);
     setNotice(null);
+    setTouched((current) => ({ ...current, [part]: true }));
     onEdit?.();
   }
 
@@ -312,13 +343,54 @@ export function BookingForm({
     if (moved && duration) {
       setTo(fieldValue(new Date(moved.getTime() + duration * MS_PER_MINUTE)));
     }
-    edited();
+    edited('start');
   }
 
   function pickDuration(minutes: number) {
     if (!times.start) return;
     setTo(fieldValue(new Date(times.start.getTime() + minutes * MS_PER_MINUTE)));
-    edited();
+    edited('end');
+  }
+
+  /**
+   * Nach „Übernehmen“ im Standort-Dialog: Ein Vorschlag aus „Jetzt buchen“, dessen Beginn niemand
+   * geändert hat, rückt auf den neuen frühesten Beginn (eine selbst gewählte Dauer bleibt). Die
+   * Ansage sagt den neuen Standort und, was die Vorschau jetzt meint.
+   */
+  function locationChosen(next: NetworkChoice) {
+    if (!room.data) return;
+    const nextLead = leadTime(
+      room.data,
+      networkBuildingIdFor(effectiveNetworkChoice(next, buildings.data)),
+    );
+    const clicked = new Date();
+    let fields = { date, from, to };
+    let moved = '';
+    if (draft.spontaneous && !touched.start) {
+      const proposal = followProposal({
+        now: clicked,
+        lead: nextLead,
+        day,
+        serverTaken,
+        duration: touched.end ? duration : null,
+      });
+      fields = {
+        date: isoDate(proposal.start),
+        from: fieldValue(proposal.start),
+        to: fieldValue(proposal.end),
+      };
+      setDate(fields.date);
+      setFrom(fields.from);
+      setTo(fields.to);
+      if (proposal.start.getTime() !== times.start?.getTime()) {
+        moved = ` Der Vorschlag rückt auf ${timeRange(proposal.start, proposal.end)}.`;
+      }
+    }
+    setSubmitError(null);
+    setNotice(null);
+    const after = preview({ ...fields, now: clicked, lead: nextLead, day, serverTaken, own });
+    const summary = summaryText(after);
+    locationNotice.current = `Standort übernommen: ${locationText(next, buildings.data)}.${moved}${summary ? ` ${summary}` : ''}`;
   }
 
   function adopt(option: TimeOption) {
@@ -326,6 +398,7 @@ export function BookingForm({
     setFrom(fieldValue(option.start));
     setTo(fieldValue(option.end));
     setSubmitError(null);
+    setTouched({ start: true, end: true });
     onEdit?.();
     say(`Übernommen: ${timeRange(option.start, option.end)}, frei. Mit „Buchen“ bestätigst du.`);
     focus('submit');
@@ -407,11 +480,9 @@ export function BookingForm({
       say('Die Angaben zum Raum fehlen noch. Versuch es gleich noch einmal.');
       return;
     }
-    // Ohne geladene Belegung entscheidet der Server allein
+    // Ohne geladene Belegung entscheidet der Server allein. Den Standort trägt der Header
     const { start, end } = check;
-    onSubmit({ roomId: draft.roomId, start, end, networkBuildingId }, (error) =>
-      failed(error, start, end),
-    );
+    onSubmit({ roomId: draft.roomId, start, end }, (error) => failed(error, start, end));
   }
 
   const fieldError = (field: BookingField) =>
@@ -462,201 +533,212 @@ export function BookingForm({
       minSeats,
     })}`;
 
-  const sortedBuildings = [...(buildings.data ?? [])].sort((a, b) =>
-    a.name.localeCompare(b.name, 'de'),
-  );
-  const networkValue = choice === null ? 'none' : String(choice);
   const liveText = notice ? notice.text + (notice.n % 2 === 0 ? ' ' : '') : summaryText(result);
   const buildingName = room.data?.buildingName ?? draft.buildingName;
 
   return (
-    <form id={formId} noValidate onSubmit={submit} className="flex flex-col gap-5 pb-2">
-      {/* Raum: steht fest, gewählt in Liste, Zeitplan oder Raumseite */}
-      <dl className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5">
-        <dt className="text-meta text-ink-2">Raum</dt>
-        <dd className="min-w-0 font-semibold wrap-anywhere">
-          <bdi>{draft.roomName}</bdi>
-          {buildingName && (
-            <span className="font-normal text-ink-2">
-              , <bdi>{buildingName}</bdi>
-            </span>
-          )}
-        </dd>
-      </dl>
-
-      {/* Zeit */}
-      <fieldset className="flex min-w-0 flex-col gap-4">
-        <legend className="sr-only">Zeit</legend>
-        <TextField
-          id={ids.date}
-          label="Datum"
-          type="date"
-          min={isoDate(now)}
-          max={isoDate(latestStart(now))}
-          value={date}
-          onChange={(event) => {
-            setDate(event.target.value);
-            edited();
-          }}
-          // Der Tag ausgeschrieben: das Datumsfeld zeigt je nach Browser nur Ziffern
-          hint={times.day ? dateFormat.format(times.day) : undefined}
-          error={fieldError('date')}
-        />
-        <div className="grid grid-cols-2 gap-3">
-          <TextField
-            id={ids.start}
-            label="Beginn"
-            type="time"
-            step={BOOKING_RULES.gridMinutes * 60}
-            value={from}
-            onChange={(event) => changeStart(event.target.value)}
-            hint={startHint}
-            error={fieldError('start')}
-          />
-          <TextField
-            id={ids.end}
-            label="Ende"
-            type="time"
-            step={BOOKING_RULES.gridMinutes * 60}
-            value={to}
-            onChange={(event) => {
-              setTo(event.target.value);
-              edited();
-            }}
-            error={fieldError('end')}
-          />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <span id={durationId} className="text-sm font-medium text-ink">
-            Dauer
-          </span>
-          <div role="group" aria-labelledby={durationId} className="flex gap-1.5">
-            {DURATIONS.map((minutes) => {
-              const blocked = !fits(minutes);
-              return (
-                <ToggleButton
-                  key={minutes}
-                  compact
-                  className="flex-1"
-                  pressed={duration === minutes}
-                  aria-disabled={blocked || undefined}
-                  onClick={() => {
-                    if (!blocked) pickDuration(minutes);
-                  }}
-                >
-                  {minutes} Min
-                </ToggleButton>
-              );
-            })}
-          </div>
-        </div>
-        {/* Simulation der Netzwerk-Regel (Entscheidung 21.10.2026): zuerst und ohne Wahl „Nicht
-            im MCI-Netz“ mit dem längeren Vorlauf; im Netz eines Gebäudes zu sein, wählt man
-            ausdrücklich. Im Betrieb erkennt das MCI-Intranet den Standort, das Feld fällt dann weg
-            (bzw. das Pop-up aus INT-29 ersetzt es). */}
-        {room.data && (
-          <div className="flex flex-col gap-1.5">
-            <SelectField
-              label="MCI-Netz (Simulation)"
-              value={networkValue}
-              aria-describedby={lead ? networkHintId : undefined}
-              onChange={(event) => {
-                const value = event.target.value;
-                setChoice(value === 'none' ? 'none' : Number(value));
-                edited();
-              }}
-            >
-              <option value="none">Nicht im MCI-Netz</option>
-              {(sortedBuildings.length > 0
-                ? sortedBuildings
-                : [{ id: room.data.buildingId, name: room.data.buildingName }]
-              ).map((building) => (
-                <option key={building.id} value={String(building.id)}>
-                  Im Netz von {building.name}
-                </option>
-              ))}
-            </SelectField>
-            {lead && (
-              <p id={networkHintId} className="tnum text-meta text-ink-2">
-                {leadHint(lead, now, times.day, day.opening?.close, room.data.buildingName)}
-              </p>
+    <>
+      <form id={formId} noValidate onSubmit={submit} className="flex flex-col gap-5 pb-2">
+        {/* Raum: steht fest, gewählt in Liste, Zeitplan oder Raumseite */}
+        <dl className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5">
+          <dt className="text-meta text-ink-2">Raum</dt>
+          <dd className="min-w-0 font-semibold wrap-anywhere">
+            <bdi>{draft.roomName}</bdi>
+            {buildingName && (
+              <span className="font-normal text-ink-2">
+                , <bdi>{buildingName}</bdi>
+              </span>
             )}
-          </div>
-        )}
-      </fieldset>
+          </dd>
+        </dl>
 
-      {/* Vorschau: wie auf den Zeichenflächen die Auswahl gestrichelt in MCI-Blau, die Zeit als
+        {/* Zeit */}
+        <fieldset className="flex min-w-0 flex-col gap-4">
+          <legend className="sr-only">Zeit</legend>
+          <TextField
+            id={ids.date}
+            label="Datum"
+            type="date"
+            min={isoDate(now)}
+            max={isoDate(latestStart(now))}
+            value={date}
+            onChange={(event) => {
+              setDate(event.target.value);
+              edited('start');
+            }}
+            // Der Tag ausgeschrieben: das Datumsfeld zeigt je nach Browser nur Ziffern
+            hint={times.day ? dateFormat.format(times.day) : undefined}
+            error={fieldError('date')}
+          />
+          <div className="grid grid-cols-2 gap-3">
+            <TextField
+              id={ids.start}
+              label="Beginn"
+              type="time"
+              step={BOOKING_RULES.gridMinutes * 60}
+              value={from}
+              onChange={(event) => changeStart(event.target.value)}
+              hint={startHint}
+              error={fieldError('start')}
+            />
+            <TextField
+              id={ids.end}
+              label="Ende"
+              type="time"
+              step={BOOKING_RULES.gridMinutes * 60}
+              value={to}
+              onChange={(event) => {
+                setTo(event.target.value);
+                edited('end');
+              }}
+              error={fieldError('end')}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span id={durationId} className="text-sm font-medium text-ink">
+              Dauer
+            </span>
+            <div role="group" aria-labelledby={durationId} className="flex gap-1.5">
+              {DURATIONS.map((minutes) => {
+                const blocked = !fits(minutes);
+                return (
+                  <ToggleButton
+                    key={minutes}
+                    compact
+                    className="flex-1"
+                    pressed={duration === minutes}
+                    aria-disabled={blocked || undefined}
+                    onClick={() => {
+                      if (!blocked) pickDuration(minutes);
+                    }}
+                  >
+                    {minutes} Min
+                  </ToggleButton>
+                );
+              })}
+            </div>
+          </div>
+          {/* Standort für die Netzwerk-Regel (INT-29): ohne Wahl „Nicht im MCI-Netz“ mit dem längeren
+            Vorlauf (Entscheidung 21.10.2026). Gewählt wird im Standort-Dialog, der beim Start fragt;
+            hier steht, was gilt, mit „Ändern“. Im Betrieb erkennt das MCI-Intranet den Standort */}
+          {room.data && (
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <span id={locationLabelId} className="text-sm font-medium text-ink">
+                    Standort (Simulation)
+                  </span>
+                  <span id={locationValueId} className="text-base text-ink wrap-anywhere">
+                    {locationText(choice, buildings.data)}
+                  </span>
+                </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="shrink-0"
+                  aria-label="Standort ändern"
+                  aria-describedby={`${locationValueId}${lead ? ` ${networkHintId}` : ''}`}
+                  onClick={() => setLocationOpen(true)}
+                >
+                  Ändern
+                </Button>
+              </div>
+              {lead && (
+                <p id={networkHintId} className="tnum text-meta text-ink-2">
+                  {leadHint(lead, now, times.day, day.opening?.close, room.data.buildingName)}
+                </p>
+              )}
+            </div>
+          )}
+        </fieldset>
+
+        {/* Vorschau: wie auf den Zeichenflächen die Auswahl gestrichelt in MCI-Blau, die Zeit als
           Schild, dazu frei oder belegt mit Zeichen und Wort. Vorgelesen wird sie über die
           Live-Region darunter, ein Satz auf einmal. */}
-      <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1.5">
-        {result.kind === 'free' && (
-          <>
-            <span
-              aria-hidden="true"
-              className="h-3 w-7 shrink-0 rounded-block border border-dashed border-accent bg-accent-soft"
-            />
-            <span className="text-label text-ink-2">Deine Auswahl</span>{' '}
-            <span className="schild text-xl">{timeRange(result.start, result.end)}</span>{' '}
-            <span className="inline-flex items-center gap-1.5 text-label font-semibold text-free">
-              <StatusGlyph glyph="ring" size={12} />
-              Frei
-            </span>
-          </>
+        <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1.5">
+          {result.kind === 'free' && (
+            <>
+              <span
+                aria-hidden="true"
+                className="h-3 w-7 shrink-0 rounded-block border border-dashed border-accent bg-accent-soft"
+              />
+              <span className="text-label text-ink-2">Deine Auswahl</span>{' '}
+              <span className="schild text-xl">{timeRange(result.start, result.end)}</span>{' '}
+              <span className="inline-flex items-center gap-1.5 text-label font-semibold text-free">
+                <StatusGlyph glyph="ring" size={12} />
+                Frei
+              </span>
+            </>
+          )}
+          {result.kind === 'taken' && (
+            <>
+              <TakenWord result={result} />{' '}
+              <span className="tnum text-label text-ink">{takenText(result)}</span>
+            </>
+          )}
+          {result.kind === 'loading' && !room.isError && (
+            <span className="text-meta text-ink-2">Belegung wird geladen</span>
+          )}
+        </div>
+
+        {(result.kind === 'limit' || submitError?.limit) && (
+          <Notice>
+            {limitText()}{' '}
+            <Link to="/buchungen" onClick={onLeave}>
+              Meine Buchungen ansehen
+            </Link>
+          </Notice>
         )}
+        {submitError?.unsure && <Notice>{submitError.text}</Notice>}
+        {submitError && !submitError.field && !submitError.limit && !submitError.unsure && (
+          <Notice variant="danger">Buchen hat nicht geklappt. {submitError.text}</Notice>
+        )}
+        {room.isError && !room.data && (
+          <Notice variant="danger">
+            Die Angaben zum Raum lassen sich gerade nicht laden. {loadErrorText(room.error)}
+          </Notice>
+        )}
+        {timeline.isError && !timeline.data && validDate && (
+          <Notice>
+            Die Belegung lässt sich gerade nicht laden. Ob die Zeit frei ist, prüft der Server beim
+            Buchen.
+          </Notice>
+        )}
+
         {result.kind === 'taken' && (
-          <>
-            <TakenWord result={result} />{' '}
-            <span className="tnum text-label text-ink">{takenText(result)}</span>
-          </>
+          <BookingAlternatives
+            ref={alternativesRef}
+            options={alternatives}
+            durationMinutes={duration ?? 0}
+            otherRoomsPath={searchPath(null)}
+            largerRoomsPath={searchPath((room.data?.seats ?? 0) + 1)}
+            buildingName={room.data?.buildingName}
+            onAdopt={adopt}
+            onLeave={onLeave}
+          />
         )}
-        {result.kind === 'loading' && !room.isError && (
-          <span className="text-meta text-ink-2">Belegung wird geladen</span>
-        )}
-      </div>
 
-      {(result.kind === 'limit' || submitError?.limit) && (
-        <Notice>
-          {limitText()}{' '}
-          <Link to="/buchungen" onClick={onLeave}>
-            Meine Buchungen ansehen
-          </Link>
-        </Notice>
-      )}
-      {submitError?.unsure && <Notice>{submitError.text}</Notice>}
-      {submitError && !submitError.field && !submitError.limit && !submitError.unsure && (
-        <Notice variant="danger">Buchen hat nicht geklappt. {submitError.text}</Notice>
-      )}
-      {room.isError && !room.data && (
-        <Notice variant="danger">
-          Die Angaben zum Raum lassen sich gerade nicht laden. {loadErrorText(room.error)}
-        </Notice>
-      )}
-      {timeline.isError && !timeline.data && validDate && (
-        <Notice>
-          Die Belegung lässt sich gerade nicht laden. Ob die Zeit frei ist, prüft der Server beim
-          Buchen.
-        </Notice>
-      )}
+        {/* Bestätigen: was nach dem Buchen gilt */}
+        <p className="text-meta text-ink-2">{confirmText(room.data)}</p>
 
-      {result.kind === 'taken' && (
-        <BookingAlternatives
-          ref={alternativesRef}
-          options={alternatives}
-          durationMinutes={duration ?? 0}
-          otherRoomsPath={searchPath(null)}
-          largerRoomsPath={searchPath((room.data?.seats ?? 0) + 1)}
-          buildingName={room.data?.buildingName}
-          onAdopt={adopt}
-          onLeave={onLeave}
-        />
-      )}
+        <p role="status" className="sr-only">
+          {liveText}
+        </p>
+      </form>
 
-      {/* Bestätigen: was nach dem Buchen gilt */}
-      <p className="text-meta text-ink-2">{confirmText(room.data)}</p>
-
-      <p role="status" className="sr-only">
-        {liveText}
-      </p>
-    </form>
+      {/* Über dem Buchungsdialog, der Fokus kommt danach auf „Ändern“ zurück. Außerhalb des <form>:
+        React reicht Ereignisse durch Portale weiter, „Übernehmen“ hätte sonst auch gebucht */}
+      <LocationSheet
+        nested
+        open={locationOpen}
+        onClose={() => setLocationOpen(false)}
+        onChosen={locationChosen}
+        onClosed={() => {
+          const text = locationNotice.current;
+          locationNotice.current = null;
+          if (text) say(text);
+        }}
+      />
+    </>
   );
 }

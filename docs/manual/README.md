@@ -57,7 +57,7 @@ Das PDF ist nicht im Repository; es wird für die Abgabe erzeugt.
 | Abschnitt | Story | Bild (geplant) |
 |---|---|---|
 | Für alle: Einen Raum buchen, Schritt 5 | INT-24, INT-27 | `nutzer-buchung-bestaetigt.png` |
-| Für alle: Standort beim Start | INT-29 | – |
+| ~~Für alle: Standort beim Start~~ (Text steht seit 05.11., INT-29; ein Bild ist nicht geplant) | INT-29 | – |
 | Für alle: PIN und Code bei der Buchung | INT-35, INT-27, INT-36 | – |
 | Für alle: Einchecken | INT-31, INT-32 | `nutzer-meine-buchungen.png` |
 | Für alle: Meine Buchungen und Stornieren | INT-26, INT-28 | `nutzer-stornieren.png` |

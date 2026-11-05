@@ -1,4 +1,5 @@
 import { dateFormat, timeFormat, zonedFormat } from '@/lib/time';
+import { formatWhen } from '@/rooms/roomTime';
 import type { BlockKind, TimelineBlock, TimelineSlot } from '@/timeline/slots';
 
 /** Wort zu jeder Art, wie in Legende, Liste und Blöcken. */
@@ -27,6 +28,17 @@ export function blockLabel(block: Pick<TimelineBlock, 'kind' | 'start' | 'end'>)
   return `${kindWord[block.kind]} ${timeRange(block.start, block.end)}`;
 }
 
+/** Wort der Legende für freie Zeit, die der Mindestvorlauf noch sperrt (INT-29). */
+export const soonWord = 'Noch nicht buchbar';
+
+/**
+ * „erst ab 11:00 buchbar“: freie Zeit vor dem frühesten Beginn (Mindestvorlauf, INT-29). Liegt der
+ * früheste Beginn an einem anderen Tag als `on`, steht der Tag dabei.
+ */
+export function soonText(bookableFrom: Date, on: Date): string {
+  return `erst ab ${formatWhen(bookableFrom, on)} buchbar`;
+}
+
 const blockPhrase: Record<BlockKind, string> = {
   occupied: 'belegt von',
   reserved: 'reserviert von',
@@ -45,6 +57,10 @@ export function slotLabel(slot: TimelineSlot): string {
       return `${range}, frei`;
     case 'elapsed':
       return `${range}, vorbei`;
+    case 'tooSoon':
+      return slot.bookableFrom
+        ? `${range}, frei, ${soonText(slot.bookableFrom, slot.start)}`
+        : `${range}, frei, noch nicht buchbar`;
     case 'closed':
       return `${range}, geschlossen`;
     default:

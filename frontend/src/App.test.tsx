@@ -6,6 +6,7 @@ import { apiFetch } from '@/api/client';
 import { App } from '@/App';
 import { AuthProvider } from '@/auth/AuthContext';
 import { tokenStore } from '@/auth/tokenStore';
+import { clearNetworkChoice, saveNetworkChoice } from '@/booking/network';
 import type { Role } from '@/auth/types';
 import {
   areaFor,
@@ -46,6 +47,9 @@ async function signIn(user: UserEvent, email: string) {
 describe('App', () => {
   beforeEach(() => {
     tokenStore.clear();
+    // Standort schon gewählt: sonst fragt nach dem Anmelden der Standort-Dialog (INT-29) und
+    // verdeckt die Seite; den Dialog selbst prüfen die Tests unten unter „Standort“
+    saveNetworkChoice('none');
     installFakeApi();
     // jsdom kennt scrollTo nicht
     vi.stubGlobal('scrollTo', vi.fn());
@@ -54,6 +58,7 @@ describe('App', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    clearNetworkChoice();
   });
 
   it('schickt Abgemeldete zur Login-Seite', () => {
@@ -289,6 +294,9 @@ describe('App', () => {
       await user.click(screen.getByRole('button', { name: 'Abmelden' }));
       await signIn(user, users.STUDENT.email);
 
+      // Abmelden vergisst den Standort: Die nächste Person wird gefragt (INT-29)
+      await screen.findByRole('dialog', { name: 'Standort' });
+      await user.keyboard('{Escape}');
       expect(await screen.findByRole('heading', { level: 1, name: 'Räume' })).toBeInTheDocument();
       expect(screen.queryByText(FORBIDDEN)).not.toBeInTheDocument();
     });
@@ -316,9 +324,12 @@ describe('App', () => {
       renderAt('/', tokenFor('ADMIN'));
       const header = await screen.findByRole('banner');
 
-      // getByRole scheitert, sobald es im Header mehr als eine Schaltfläche gibt
-      const button = within(header).getByRole('button');
-      expect(button).toHaveAccessibleName('Abmelden');
+      // Genau eine heißt „Abmelden“; daneben steht seit INT-29 der Standort
+      const buttons = within(header).getAllByRole('button');
+      expect(
+        buttons.map((button) => button.getAttribute('aria-label') ?? button.textContent),
+      ).toEqual(['Standort (Simulation): Nicht im MCI-Netz, ändern', 'Abmelden']);
+      const button = within(header).getByRole('button', { name: 'Abmelden' });
       expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
 
       await user.click(button);

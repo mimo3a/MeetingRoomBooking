@@ -1,0 +1,166 @@
+import { useQuery } from '@tanstack/react-query';
+import { useId, useState, type FormEvent } from 'react';
+import { fetchBuildings } from '@/api/rooms';
+import {
+  buildingConsequence,
+  effectiveNetworkChoice,
+  readNetworkChoice,
+  remoteConsequence,
+  saveNetworkChoice,
+  useNetworkChoice,
+  type NetworkChoice,
+} from '@/booking/network';
+import { Button } from '@/components/ui/Button';
+import { Notice } from '@/components/ui/Notice';
+import { Radio } from '@/components/ui/Radio';
+import { Sheet } from '@/components/ui/Sheet';
+import { SimulationBadge } from '@/components/ui/SimulationBadge';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { loadErrorText } from '@/lib/loadError';
+
+/** Gebäude ändern sich selten; derselbe Cache wie Raumliste und Raumseite. */
+const MASTER_DATA_STALE_MS = 5 * 60_000;
+
+/**
+ * Standort-Dialog „Wo bist du gerade?“ (INT-29, Netzwerk-Regel als Simulation): „Nicht im
+ * MCI-Netz“ oder „Im MCI-Netz von …“ für jedes aktive Gebäude aus `GET /buildings`, je mit der Folge
+ * für den Mindestvorlauf. Als Simulation gekennzeichnet (Schild neben dem Titel, Satz in der
+ * Beschreibung): Im Betrieb erkennt das MCI-Intranet den Standort.
+ *
+ * Ein `Sheet` (Aufgabe mit Formular, wie der Buchungsdialog): Fokusfalle, Escape, Fokus zurück auf
+ * den Auslöser. Vorgewählt ist die gespeicherte Wahl, ohne Wahl „Nicht im MCI-Netz“ (die App nimmt
+ * nie an, dass jemand vor Ort ist, Entscheidung 21.10.2026). „Übernehmen“ speichert für den Tab
+ * (`booking/network.ts`); Schließen, Escape oder „Abbrechen“ ohne gespeicherte Wahl speichert „nicht
+ * im MCI-Netz“, damit der Tab nicht erneut fragt, und lässt eine gespeicherte Wahl, wie sie ist.
+ */
+export function LocationSheet({
+  open,
+  onClose,
+  onChosen,
+  onClosed,
+  nested = false,
+}: {
+  open: boolean;
+  /** Der Dialog geht zu (nach „Übernehmen“ oder ohne Wahl). */
+  onClose: () => void;
+  /** Nach „Übernehmen“ mit der neuen Wahl, vor `onClose`. */
+  onChosen?: (choice: NetworkChoice) => void;
+  /**
+   * Der Dialog ist ganz zu und der Fokus zurück. Erst dann sind Live-Regionen der Seite wieder
+   * hörbar (solange er offen ist, blendet Radix den Rest für Screenreader aus): Ansagen hierhin.
+   */
+  onClosed?: () => void;
+  /** Über dem Buchungsdialog geöffnet (`Sheet` eine Ebene höher). */
+  nested?: boolean;
+}) {
+  const formId = useId();
+  const name = useId();
+  const [stored, setChoice] = useNetworkChoice();
+  // Erst wenn der Dialog offen ist (meist schon im Cache, Raumliste und Raumseite laden dieselben)
+  const buildings = useQuery({
+    queryKey: ['buildings'],
+    queryFn: fetchBuildings,
+    staleTime: MASTER_DATA_STALE_MS,
+    enabled: open,
+  });
+  // Ein gespeichertes Gebäude, das es nicht mehr gibt, zählt wie keine Wahl
+  const current = effectiveNetworkChoice(stored, buildings.data) ?? 'none';
+  // Auswahl, solange der Dialog offen ist; jedes Öffnen beginnt bei der gespeicherten Wahl
+  // (abgeleiteter Zustand aus den Props, ohne Effekt)
+  const [draft, setDraft] = useState<NetworkChoice | null>(null);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setDraft(null);
+  }
+  const selected = draft ?? current;
+  const sorted = [...(buildings.data ?? [])].sort((a, b) => a.name.localeCompare(b.name, 'de'));
+
+  function close() {
+    // Ohne Wahl gilt „nicht im MCI-Netz“; gespeichert, damit dieser Tab nicht erneut fragt
+    if (readNetworkChoice() === null) saveNetworkChoice('none');
+    onClose();
+  }
+
+  function apply(event: FormEvent) {
+    event.preventDefault();
+    // Liegt der Dialog über einem anderen Formular (Buchungsdialog), soll dessen Absenden nicht
+    // mitlaufen: React reicht das Ereignis sonst durch das Portal weiter
+    event.stopPropagation();
+    setChoice(selected);
+    onChosen?.(selected);
+    onClose();
+  }
+
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) close();
+      }}
+      title="Standort"
+      badge={<SimulationBadge />}
+      nested={nested}
+      description="Im Betrieb erkennt das MCI-Intranet den Standort selbst. In dieser Simulation wählst du ihn hier; er gilt in diesem Tab, bis du dich abmeldest."
+      className="md:max-w-lg!"
+      onCloseAutoFocus={() => onClosed?.()}
+      footer={
+        <>
+          <Button variant="secondary" onClick={close}>
+            Abbrechen
+          </Button>
+          <Button type="submit" form={formId}>
+            Übernehmen
+          </Button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={apply} className="flex flex-col gap-3 pb-2">
+        <fieldset className="flex min-w-0 flex-col">
+          {/* Eine Frage, deshalb in der Lesestimme (Titel von Sheets sind Namen, docs/design) */}
+          <legend className="mb-1 text-lg font-semibold text-ink">Wo bist du gerade?</legend>
+          <Radio
+            name={name}
+            value="none"
+            checked={selected === 'none'}
+            onChange={() => setDraft('none')}
+            label="Nicht im MCI-Netz"
+            hint={remoteConsequence()}
+          />
+          {sorted.map((building) => (
+            <Radio
+              key={building.id}
+              name={name}
+              value={String(building.id)}
+              checked={selected === building.id}
+              onChange={() => setDraft(building.id)}
+              label={
+                <>
+                  Im MCI-Netz von <bdi>{building.name}</bdi>
+                </>
+              }
+              hint={buildingConsequence(building.name)}
+            />
+          ))}
+          {buildings.isPending && (
+            <div className="flex flex-col gap-3 py-2.5">
+              <span className="sr-only">Gebäude werden geladen</span>
+              <Skeleton aria-hidden="true" className="h-11 w-3/4" />
+              <Skeleton aria-hidden="true" className="h-11 w-2/3" />
+            </div>
+          )}
+        </fieldset>
+        {buildings.isError && !buildings.data && (
+          <div className="flex flex-col items-start gap-2">
+            <Notice>
+              Die Gebäude lassen sich gerade nicht laden. {loadErrorText(buildings.error)}
+            </Notice>
+            <Button variant="secondary" size="sm" onClick={() => buildings.refetch()}>
+              Erneut laden
+            </Button>
+          </div>
+        )}
+      </form>
+    </Sheet>
+  );
+}

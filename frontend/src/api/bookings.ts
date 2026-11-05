@@ -26,17 +26,15 @@ export type CheckinSource = 'APP' | 'DOOR_SYSTEM';
 export type BookingConflictCode =
   'ROOM_TAKEN' | 'LIMIT_REACHED' | 'INVALID_STATUS' | 'CHECKIN_NOT_OPEN';
 
-/** Neue Buchung (`CreateBookingRequest`); der Beginn liegt auf einer vollen Viertelstunde. */
+/**
+ * Neue Buchung (`CreateBookingRequest`); der Beginn liegt auf einer vollen Viertelstunde. Den
+ * Standort für den Mindestvorlauf schickt jede Anfrage als Header `X-Simulated-Location`
+ * (`api/client.ts`, INT-29); das alte Feld `networkBuildingId` im Body schickt die App nicht mehr.
+ */
 export interface NewBooking {
   roomId: number;
   start: Date;
   end: Date;
-  /**
-   * Gebäude, in dessen Netz das Gerät laut Standort-Pop-up ist (INT-29); fehlt es, gilt „nicht im
-   * MCI-Netz“ und damit `booking.min-lead-minutes-remote` (60 Minuten) als Mindestvorlauf. Nur im
-   * Gebäude des Raums reicht die Gehzeit.
-   */
-  networkBuildingId?: number | null;
 }
 
 /** `BookingResponse`: Antwort auf Anlegen (201), Einchecken und vorzeitiges Auschecken (200). */
@@ -149,21 +147,14 @@ function query(params: Record<string, number | Date | undefined>): string {
   return text ? `?${text}` : '';
 }
 
-/** Bucht einen Raum (`POST /bookings`); Status RESERVED, Raum ab sofort in Timeline und Suche belegt. */
-export function createBooking({
-  roomId,
-  start,
-  end,
-  networkBuildingId = null,
-}: NewBooking): Promise<Booking> {
+/**
+ * Bucht einen Raum (`POST /bookings`); Status RESERVED, Raum ab sofort in Timeline und Suche belegt.
+ * Der Mindestvorlauf hängt am Standort im Header (`api/client.ts`).
+ */
+export function createBooking({ roomId, start, end }: NewBooking): Promise<Booking> {
   return apiFetch<Booking>('/bookings', {
     method: 'POST',
-    body: JSON.stringify({
-      roomId,
-      start: start.toISOString(),
-      end: end.toISOString(),
-      networkBuildingId,
-    }),
+    body: JSON.stringify({ roomId, start: start.toISOString(), end: end.toISOString() }),
   });
 }
 

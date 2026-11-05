@@ -1,19 +1,21 @@
 import { useCallback, useSyncExternalStore } from 'react';
+import { BOOKING_RULES } from '@/booking/rules';
 
 /*
- * Netzwerk-Regel, kleinste Form (INT-27): Die Buchungs-API fragt, in welchem Gebäudenetz das
- * Gerät ist (`networkBuildingId`, leer = nicht im MCI-Netz; INT-24). Im Netz des Gebäudes, in dem
- * der Raum liegt, reicht die Gehzeit als Vorlauf, sonst gilt der längere Vorlauf
+ * Standort für die Netzwerk-Regel (INT-27, INT-29): Die Buchungs-API fragt, in welchem Gebäudenetz
+ * das Gerät ist (Header `X-Simulated-Location`, `building:<id>` oder `remote`). Im Netz des Gebäudes,
+ * in dem der Raum liegt, reicht die Gehzeit als Vorlauf, sonst gilt der längere Vorlauf
  * (`min-lead-minutes-remote`).
  *
  * Entscheidung (Julian, 21.10.2026, CLAUDE.md): Den Standort erkennt das MCI-Intranet; wer nicht
  * im MCI-Netz ist, bucht mit dem längeren Vorlauf. Die App nimmt deshalb nie an, dass jemand vor
- * Ort ist: Ohne Wahl gilt „nicht im MCI-Netz“, und die API bekommt kein Gebäude. Im Prototyp ist
- * das Netz simuliert; „im Netz von MCI I“ ist eine ausdrückliche Wahl im Buchungsdialog („MCI-Netz
- * (Simulation)“), bis das Pop-up beim App-Start kommt (INT-29, es ersetzt nur diese Datei). Die Wahl
- * gilt für diesen Tab (sessionStorage, wie das Token), damit nicht jeder Dialog neu fragt. Im
- * Betrieb leitet das Backend das Netz aus der Anfrage ab (IP-Bereiche des MCI-Intranets), statt
- * dem Wert des Clients zu trauen.
+ * Ort ist: Ohne Wahl gilt „nicht im MCI-Netz“. Im Prototyp ist das Netz simuliert; „im MCI-Netz von
+ * MCI I“ ist eine ausdrückliche Wahl im Standort-Dialog (`LocationSheet`), der nach dem Anmelden
+ * fragt und über den Header jederzeit offen ist (INT-29). Die Wahl gilt für diesen Tab
+ * (sessionStorage, wie das Token); schließt jemand den Dialog ohne Wahl, steht hier „nicht im
+ * MCI-Netz“, damit der Tab nicht erneut fragt. Jede Anfrage an die API trägt die Wahl als Header
+ * (`api/client.ts`). Im Betrieb leitet das Backend das Netz aus der Anfrage ab (IP-Bereiche des
+ * MCI-Intranets), statt dem Wert des Clients zu trauen.
  */
 
 const KEY = 'mrb.network';
@@ -51,7 +53,7 @@ export function saveNetworkChoice(choice: NetworkChoice): void {
   try {
     window.sessionStorage.setItem(KEY, raw);
   } catch {
-    // nur im Speicher; nach dem Neuladen gilt wieder „nicht im MCI-Netz“
+    // nur im Speicher; nach dem Neuladen fragt der Standort-Dialog wieder
   }
   for (const listener of listeners) listener();
 }
@@ -83,8 +85,8 @@ export function useNetworkChoice(): [NetworkChoice | null, (choice: NetworkChoic
 /**
  * Die Wahl, mit der gerechnet wird: Ein gespeichertes Gebäude, das es nicht mehr gibt
  * (deaktiviert, fehlt in `GET /buildings`), zählt wie keine Wahl, also „nicht im MCI-Netz“.
- * Sonst stünde in der Auswahl des Dialogs „Nicht im MCI-Netz“, Raumseite und Raumliste rechneten
- * aber mit „anderes Gebäude“. Solange die Gebäude laden (`undefined`), gilt die gespeicherte Wahl.
+ * Sonst stünde im Standort-Dialog „Nicht im MCI-Netz“, Raumseite und Raumliste rechneten aber mit
+ * „anderes Gebäude“. Solange die Gebäude laden (`undefined`), gilt die gespeicherte Wahl.
  */
 export function effectiveNetworkChoice(
   choice: NetworkChoice | null,
@@ -95,9 +97,66 @@ export function effectiveNetworkChoice(
 }
 
 /**
- * `networkBuildingId` für die API: das gewählte Gebäude; `null` für „nicht im MCI-Netz“, auch
- * ohne Wahl (siehe oben: die App nimmt nie an, dass jemand vor Ort ist).
+ * Das Gebäude, in dessen Netz das Gerät laut Wahl ist; `null` für „nicht im MCI-Netz“, auch ohne
+ * Wahl (siehe oben: die App nimmt nie an, dass jemand vor Ort ist). Damit rechnen die Regeln
+ * (`booking/rules.ts` `leadTime`).
  */
 export function networkBuildingIdFor(choice: NetworkChoice | null): number | null {
   return choice === null || choice === 'none' ? null : choice;
+}
+
+// ----- Header für die API -----
+
+/** Name des Headers, mit dem jede Anfrage den simulierten Standort mitschickt (INT-29). */
+export const SIMULATED_LOCATION_HEADER = 'X-Simulated-Location';
+
+/**
+ * Aktive Gebäude laut letzter Antwort von `GET /buildings` (`fetchBuildings` meldet sie hier);
+ * `undefined`, solange keine da ist. Damit zählt ein gespeichertes Gebäude, das es nicht mehr gibt,
+ * auch im Header wie keine Wahl (`effectiveNetworkChoice`), nicht nur in den Seiten.
+ */
+let activeBuildings: ReadonlySet<number> | undefined;
+
+/** Nach jedem `GET /buildings`: welche Gebäude es gibt. */
+export function rememberActiveBuildings(buildings: readonly { id: number }[]): void {
+  activeBuildings = new Set(buildings.map((building) => building.id));
+}
+
+/** Die Wahl, mit der eine Anfrage jetzt rechnet: gespeichert, ohne Gebäude, die es nicht mehr gibt. */
+export function currentNetworkChoice(): NetworkChoice | null {
+  const choice = readNetworkChoice();
+  if (typeof choice !== 'number' || !activeBuildings) return choice;
+  return activeBuildings.has(choice) ? choice : null;
+}
+
+/** Wert des Headers: `building:<id>` im Netz eines Gebäudes, sonst `remote` (auch ohne Wahl). */
+export function simulatedLocationValue(choice: NetworkChoice | null): string {
+  return typeof choice === 'number' ? `building:${choice}` : 'remote';
+}
+
+// ----- Texte -----
+
+/**
+ * Standort in Worten: „Nicht im MCI-Netz“ bzw. „Im MCI-Netz von MCI I“; `short` nur das Gebäude
+ * („MCI I“, für den Header). Fehlt der Name noch (Gebäude laden), „Im MCI-Netz“ bzw. „MCI-Netz“.
+ */
+export function locationText(
+  choice: NetworkChoice | null,
+  buildings: readonly { id: number; name: string }[] | undefined,
+  { short = false }: { short?: boolean } = {},
+): string {
+  if (typeof choice !== 'number') return 'Nicht im MCI-Netz';
+  const name = buildings?.find((building) => building.id === choice)?.name;
+  if (short) return name ?? 'MCI-Netz';
+  return name ? `Im MCI-Netz von ${name}` : 'Im MCI-Netz';
+}
+
+/** Was die Wahl „nicht im MCI-Netz“ bewirkt (Standort-Dialog); die Zahl aus dem Spiegel der Regeln. */
+export function remoteConsequence(): string {
+  return `Buchungen frühestens ${BOOKING_RULES.minLeadMinutesRemote} Minuten im Voraus.`;
+}
+
+/** Was die Wahl „im MCI-Netz von …“ bewirkt (Standort-Dialog). */
+export function buildingConsequence(name: string): string {
+  return `Gehzeit als Vorlauf für Räume in ${name}, sonst ${BOOKING_RULES.minLeadMinutesRemote} Minuten.`;
 }

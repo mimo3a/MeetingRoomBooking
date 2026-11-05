@@ -1,10 +1,14 @@
 import { act, renderHook } from '@testing-library/react';
 import {
   clearNetworkChoice,
+  currentNetworkChoice,
   effectiveNetworkChoice,
+  locationText,
   networkBuildingIdFor,
   readNetworkChoice,
+  rememberActiveBuildings,
   saveNetworkChoice,
+  simulatedLocationValue,
   useNetworkChoice,
 } from '@/booking/network';
 
@@ -55,5 +59,35 @@ describe('Standort für die Netzwerk-Regel (booking/network)', () => {
     });
     saveNetworkChoice(4);
     expect(readNetworkChoice()).toBe(4);
+  });
+
+  it('schickt die Wahl als Header-Wert: ohne Wahl und außerhalb „remote“ (INT-29)', () => {
+    expect(simulatedLocationValue(null)).toBe('remote');
+    expect(simulatedLocationValue('none')).toBe('remote');
+    expect(simulatedLocationValue(4)).toBe('building:4');
+  });
+
+  it('zählt für den Header ein Gebäude, das GET /buildings nicht mehr liefert, wie keine Wahl', () => {
+    saveNetworkChoice(9);
+    // Noch keine Gebäude bekannt: die gespeicherte Wahl gilt
+    rememberActiveBuildings([{ id: 9 }]);
+    expect(currentNetworkChoice()).toBe(9);
+    rememberActiveBuildings([{ id: 1 }, { id: 4 }]);
+    expect(currentNetworkChoice()).toBeNull();
+    saveNetworkChoice(4);
+    expect(currentNetworkChoice()).toBe(4);
+    saveNetworkChoice('none');
+    expect(currentNetworkChoice()).toBe('none');
+  });
+
+  it('nennt den Standort in Worten, lang für Dialog und Namen, kurz für den Header', () => {
+    const buildings = [{ id: 1, name: 'MCI I' }];
+    expect(locationText(null, buildings)).toBe('Nicht im MCI-Netz');
+    expect(locationText('none', buildings, { short: true })).toBe('Nicht im MCI-Netz');
+    expect(locationText(1, buildings)).toBe('Im MCI-Netz von MCI I');
+    expect(locationText(1, buildings, { short: true })).toBe('MCI I');
+    // Solange die Gebäude laden
+    expect(locationText(1, undefined)).toBe('Im MCI-Netz');
+    expect(locationText(1, undefined, { short: true })).toBe('MCI-Netz');
   });
 });

@@ -7,7 +7,9 @@ import { DayTrack, type DayTrackBlock } from '@/components/ui/DayTrack';
 import { Dialog } from '@/components/ui/Dialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Notice } from '@/components/ui/Notice';
+import { Radio } from '@/components/ui/Radio';
 import { Sheet } from '@/components/ui/Sheet';
+import { SimulationBadge } from '@/components/ui/SimulationBadge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Surface } from '@/components/ui/Surface';
@@ -335,6 +337,25 @@ export default function UiShowcasePage() {
               hint="Deaktiviert: der Raum steht für diese Buchung fest."
             />
           </div>
+          {/* Eine Wahl mit Folge (Standort-Dialog, INT-29) und das Schild „Simulation“ */}
+          <fieldset className="mt-6 flex max-w-3xl flex-col">
+            <legend className="mb-1 flex flex-wrap items-center gap-3 text-lg font-semibold text-ink">
+              Wo bist du gerade? <SimulationBadge />
+            </legend>
+            <Radio
+              name="ui-standort"
+              value="none"
+              defaultChecked
+              label="Nicht im MCI-Netz"
+              hint="Buchungen frühestens 60 Minuten im Voraus."
+            />
+            <Radio
+              name="ui-standort"
+              value="1"
+              label="Im MCI-Netz von MCI I"
+              hint="Gehzeit als Vorlauf für Räume in MCI I, sonst 60 Minuten."
+            />
+          </fieldset>
         </Section>
 
         <Section title="Hinweise">

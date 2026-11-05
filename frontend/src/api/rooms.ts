@@ -1,4 +1,5 @@
 import { apiFetch } from '@/api/client';
+import { rememberActiveBuildings } from '@/booking/network';
 import type { RoomStatus } from '@/components/ui/StatusBadge';
 
 export interface Tag {
@@ -123,8 +124,14 @@ export function fetchRoom(id: number): Promise<RoomDetails> {
   return apiFetch<RoomDetails>(`/rooms/${id}`);
 }
 
-export function fetchBuildings(): Promise<Building[]> {
-  return apiFetch<Building[]>('/buildings');
+/**
+ * Aktive Gebäude. Die Antwort geht auch an den Standort (`booking/network.ts`): Ein gewähltes
+ * Gebäude, das hier fehlt (deaktiviert), zählt dann auch im Header der Anfragen wie keine Wahl.
+ */
+export async function fetchBuildings(): Promise<Building[]> {
+  const buildings = await apiFetch<Building[]>('/buildings');
+  if (Array.isArray(buildings)) rememberActiveBuildings(buildings);
+  return buildings;
 }
 
 export function fetchTags(): Promise<Tag[]> {

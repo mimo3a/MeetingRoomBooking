@@ -262,6 +262,11 @@ export function RoomsPage() {
   const scheduleWaiting =
     filtersBeyondBuilding && ((!page && !rooms.isError) || rooms.isPlaceholderData);
   const scheduleUnfiltered = filtersBeyondBuilding && !page && rooms.isError;
+  // Gehzeit je Raum für den Mindestvorlauf in der Belegung (Netzwerk-Regel, INT-29)
+  const walkMinutes = useMemo(
+    () => new Map((rooms.data?.content ?? []).map((room) => [room.id, room.walkMinutes])),
+    [rooms.data],
+  );
 
   // Kennzahl in der Randspalte des Titels (wie auf der Zeichenfläche): wie viele Räume jetzt frei
   // sind bzw. mit Zeitfenster, wie viele in dem Fenster frei sind. Zugleich Live-Region: Screenreader
@@ -494,6 +499,7 @@ export function RoomsPage() {
                     date={filters.date || isoDate(new Date())}
                     roomIds={scheduleRoomIds}
                     waiting={scheduleWaiting}
+                    walkMinutes={walkMinutes}
                   />
                 </Suspense>
               )}

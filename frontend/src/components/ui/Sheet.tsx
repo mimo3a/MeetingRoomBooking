@@ -16,6 +16,16 @@ export interface SheetProps {
    * versteckte Beschreibung zu wiederholen, ließ Screenreader ihn zweimal sagen (Bug INT-73).
    */
   description?: string;
+  /**
+   * Kleines Schild neben dem Titel (etwa `SimulationBadge`); gehört nicht zum Namen des Sheets, den
+   * Zusammenhang sagt die Beschreibung.
+   */
+  badge?: ReactNode;
+  /**
+   * Liegt über einem anderen offenen Sheet (Standort-Dialog über dem Buchungsdialog, INT-29): eine
+   * Ebene höher, damit die Abdunkelung das untere mit abdeckt und klar ist, welches gilt.
+   */
+  nested?: boolean;
   children: ReactNode;
   footer?: ReactNode;
   className?: string;
@@ -38,6 +48,8 @@ export function Sheet({
   onOpenChange,
   title,
   description,
+  badge,
+  nested = false,
   children,
   footer,
   className,
@@ -72,8 +84,13 @@ export function Sheet({
       <AnimatePresence>
         {open && (
           <DialogPrimitive.Portal forceMount>
-            <Scrim />
-            <div className="pointer-events-none fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6">
+            <Scrim nested={nested} />
+            <div
+              className={cn(
+                'pointer-events-none fixed inset-0 flex items-end justify-center md:items-center md:p-6',
+                nested ? 'z-[70]' : 'z-50',
+              )}
+            >
               <DialogPrimitive.Content
                 ref={contentRef}
                 asChild
@@ -122,9 +139,18 @@ export function Sheet({
                   <div className="flex shrink-0 items-start justify-between gap-4 px-5 pt-3 pb-2 md:pt-5">
                     {/* Die Beschreibung trägt oft einen Namen (Raum, Gebäude): lange brechen um */}
                     <div className="min-w-0 wrap-anywhere">
-                      <DialogPrimitive.Title className="schild text-2xl text-ink">
-                        {title}
-                      </DialogPrimitive.Title>
+                      {badge ? (
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                          <DialogPrimitive.Title className="schild text-2xl text-ink">
+                            {title}
+                          </DialogPrimitive.Title>
+                          {badge}
+                        </div>
+                      ) : (
+                        <DialogPrimitive.Title className="schild text-2xl text-ink">
+                          {title}
+                        </DialogPrimitive.Title>
+                      )}
                       {description && (
                         <DialogPrimitive.Description className="mt-1 text-sm text-ink-2">
                           {description}

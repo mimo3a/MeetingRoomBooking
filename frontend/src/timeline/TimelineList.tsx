@@ -56,7 +56,10 @@ function RowSection({
   let note: string | null = null;
   if (rowModel.open === null) note = 'Geschlossen';
   else if (rowModel.isPast) note = 'Dieser Tag ist vorbei.';
-  else if (rowModel.gaps.length === 0) note = 'Keine freie Zeit mehr an diesem Tag.';
+  // Frei wäre noch etwas, aber erst nach dem Mindestvorlauf, und dann ist zu (INT-29)
+  else if (rowModel.gaps.length === 0 && rowModel.soon.length > 0) {
+    note = 'Mit dem Vorlauf ist an diesem Tag nichts mehr buchbar.';
+  } else if (rowModel.gaps.length === 0) note = 'Keine freie Zeit mehr an diesem Tag.';
 
   return (
     // Kein <section> mit Namen: bei 30 Räumen wären das 30 Landmarken; die Überschriften und die
@@ -75,12 +78,16 @@ function RowSection({
               <span
                 className={cn(
                   'schild min-w-[8.5rem] text-xl',
-                  entry.kind === 'past' ? 'text-ink-2' : 'text-ink',
+                  entry.kind === 'past' || entry.kind === 'tooSoon' ? 'text-ink-2' : 'text-ink',
                 )}
               >
                 {timeRange(entry.start, entry.end)}
               </span>
-              <EntryStatus kind={entry.kind} />
+              {entry.kind === 'tooSoon' ? (
+                <EntryStatus kind="tooSoon" bookableFrom={entry.bookableFrom} on={entry.start} />
+              ) : (
+                <EntryStatus kind={entry.kind} />
+              )}
               {entry.kind === 'free' && (
                 <Button
                   variant="secondary"
@@ -110,8 +117,9 @@ export interface TimelineListProps {
 /**
  * Gleichwertige Alternative zum Raster: je Raum oder Tag eine Überschrift, darunter Buchungen und
  * freie Zeiten als Zeilen mit Haarlinien. Jede freie Zeit hat eine eigene Schaltfläche „Buchen“
- * (44 px hoch), die dieselbe Vorauswahl auslöst wie ein Klick ins Raster. Für Screenreader und
- * sehr kleine Bildschirme.
+ * (44 px hoch), die dieselbe Vorauswahl auslöst wie ein Klick ins Raster. Freie Zeit vor dem
+ * frühesten Beginn (Mindestvorlauf, INT-29) steht als eigene Zeile „Erst ab 11:00 buchbar“ ohne
+ * „Buchen“. Für Screenreader und sehr kleine Bildschirme.
  */
 export function TimelineList({ model, rowKind, onSelectSlot }: TimelineListProps) {
   return (

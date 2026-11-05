@@ -397,3 +397,127 @@ describe('Timeline als Liste', () => {
     expect(screen.queryByRole('grid')).not.toBeInTheDocument();
   });
 });
+
+// Netzwerk-Regel (INT-29): freie Zeit vor dem frühesten Beginn bietet der Zeitplan nicht zum
+// Buchen an, sondern kennzeichnet sie mit Muster, Zeichen und Wort und sagt, ab wann es geht
+describe('Timeline mit Mindestvorlauf', () => {
+  // 10:42 nicht im MCI-Netz: buchbar ab 11:45
+  function renderWithLead(onSelectSlot = vi.fn()) {
+    render(
+      <Timeline
+        label="Zeitplan MCI I, Mittwoch, 14. Oktober"
+        rows={rooms}
+        now={NOW}
+        rowKind="room"
+        onSelectSlot={onSelectSlot}
+        closedText="Geschlossen."
+        bookableFrom={() => at(11, 45)}
+        leadNote="Nicht im MCI-Netz: buchbar ab 11:45, 60 Minuten Vorlauf."
+      />,
+    );
+    return onSelectSlot;
+  }
+
+  it('kennzeichnet die Zeit bis zum frühesten Beginn und nennt Beginn und Grund', () => {
+    renderWithLead();
+
+    expect(
+      screen.getByText('Nicht im MCI-Netz: buchbar ab 11:45, 60 Minuten Vorlauf.'),
+    ).toBeInTheDocument();
+    const meeting = within(rowOf('I-1.04 Meeting'));
+    const soon = meeting.getByRole('gridcell', {
+      name: '10:45 bis 11:00, frei, erst ab 11:45 buchbar',
+    });
+    expect(soon).toHaveAttribute('aria-disabled', 'true');
+    expect(soon).toHaveAttribute('data-state', 'tooSoon');
+    expect(soon).toHaveAttribute('title', 'Frei, erst ab 11:45 buchbar');
+    expect(meeting.getByRole('gridcell', { name: '11:45 bis 12:00, frei' })).not.toHaveAttribute(
+      'aria-disabled',
+    );
+    // Auf der Spur: Punkte mit Uhr und, wo Platz ist, „erst ab 11:45“ (nicht nur Farbe)
+    const marks = rowOf('I-1.04 Meeting').querySelectorAll('[data-soon]');
+    expect(marks).toHaveLength(1);
+    expect(marks[0]).toHaveClass('lead-dots');
+    expect(marks[0]).toHaveTextContent('erst ab 11:45');
+    expect(marks[0]!.querySelector('svg')).not.toBeNull();
+    // Legende
+    expect(
+      within(screen.getByRole('list', { name: 'Legende' })).getByText('Noch nicht buchbar'),
+    ).toBeInTheDocument();
+    // Belegte Zeit im Vorlauf bleibt belegt (I-2.01 ist bis 12:00 eingecheckt): keine Punkte
+    expect(rowOf('I-2.01 Konferenz').querySelectorAll('[data-soon]')).toHaveLength(0);
+  });
+
+  it('beginnt den Tab-Stopp beim frühesten Beginn und öffnet davor keine Buchung, sondern erklärt', async () => {
+    const user = userEvent.setup();
+    const onSelectSlot = renderWithLead();
+
+    await tabIntoGrid(user);
+    expect(screen.getAllByRole('gridcell', { name: '11:45 bis 12:00, frei' })[0]).toHaveFocus();
+    await user.keyboard('{ArrowLeft}{Enter}');
+    expect(onSelectSlot).not.toHaveBeenCalled();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '11:30 ist frei, aber erst ab 11:45 buchbar. Wähle eine Zeit ab 11:45.',
+    );
+    // Ein Klick erklärt ebenso; eine freie Viertelstunde danach öffnet die Buchung
+    await user.click(
+      within(rowOf('I-1.04 Meeting')).getByRole('gridcell', {
+        name: '11:00 bis 11:15, frei, erst ab 11:45 buchbar',
+      }),
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('11:00 ist frei, aber erst ab 11:45');
+    expect(onSelectSlot).not.toHaveBeenCalled();
+    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}{Enter}');
+    expect(onSelectSlot).toHaveBeenCalledWith(
+      expect.objectContaining({ rowId: '11', start: at(11, 45), end: at(12, 45) }),
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('');
+  });
+
+  it('nennt in der Liste die Zeit „Erst ab 11:45 buchbar“ ohne „Buchen“', async () => {
+    const user = userEvent.setup();
+    renderWithLead();
+    await user.click(screen.getByRole('button', { name: 'Liste' }));
+
+    const meeting = sectionOf('I-1.04 Meeting');
+    expect(
+      within(meeting)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      '08:00 bis 09:00Vorbei',
+      '10:45 bis 11:45Erst ab 11:45 buchbar',
+      '11:45 bis 13:00FreiBuchen',
+      '13:00 bis 14:00Meine Buchung',
+      '14:00 bis 15:00FreiBuchen',
+      '15:00 bis 17:00Reserviert',
+      '17:00 bis 22:00FreiBuchen',
+    ]);
+    expect(
+      within(meeting).queryByRole('button', { name: /^Buchen ab 10:45/ }),
+    ).not.toBeInTheDocument();
+    // Der Satz zum Vorlauf steht auch über der Liste
+    expect(
+      screen.getByText('Nicht im MCI-Netz: buchbar ab 11:45, 60 Minuten Vorlauf.'),
+    ).toBeInTheDocument();
+  });
+
+  it('sagt in der Liste, wenn mit dem Vorlauf heute nichts mehr buchbar ist', async () => {
+    const user = userEvent.setup();
+    render(
+      <Timeline
+        label="Zeitplan"
+        rows={[rooms[0]!]}
+        now={at(21)}
+        rowKind="room"
+        onSelectSlot={vi.fn()}
+        closedText="Geschlossen."
+        bookableFrom={() => at(22, 15)}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Liste' }));
+    expect(sectionOf('I-1.04 Meeting')).toHaveTextContent(
+      '21:00 bis 22:00Erst ab 22:15 buchbarMit dem Vorlauf ist an diesem Tag nichts mehr buchbar.',
+    );
+  });
+});

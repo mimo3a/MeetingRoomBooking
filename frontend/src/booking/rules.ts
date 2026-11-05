@@ -102,6 +102,56 @@ export function proposedStart(now: Date, lead: LeadTime): Date {
 }
 
 /**
+ * Satz an einem Zeitplan, der freie Zeiten zum Buchen anbietet (INT-29): ab wann heute gebucht
+ * werden kann und warum, etwa „Nicht im MCI-Netz: buchbar ab 11:00, 60 Minuten Vorlauf.“ oder „Im
+ * Netz von MCI I (Simulation): buchbar ab 10:00, Gehzeit 4 Min.“. `from` ist der früheste Beginn,
+ * den der Zeitplan anbietet (`proposedStart`, auf der Viertelstunde). Im Netz des Gebäudes steht
+ * „(Simulation)“ dabei, damit der kurze Vorlauf nie so aussieht, als wüsste die App, dass man vor
+ * Ort ist. `close` ist der Schluss heute: Liegt `from` dort oder danach, sagt ein zweiter Satz,
+ * dass heute nichts mehr geht. In der Gebäudeansicht (`building`) hat jeder Raum seine Gehzeit:
+ * `walkRange` nennt dann die kleinste und die größte statt einer Zahl.
+ */
+export function leadNote({
+  lead,
+  from,
+  now,
+  close,
+  buildingName,
+  building = false,
+  walkRange,
+}: {
+  lead: LeadTime;
+  from: Date;
+  now: Date;
+  close?: Date | null;
+  /** Gebäude des Raums bzw. der Gebäudeansicht. */
+  buildingName: string;
+  /** Gebäudeansicht (Zeilen sind Räume) statt Raumansicht. */
+  building?: boolean;
+  walkRange?: { min: number; max: number };
+}): string {
+  const reason =
+    lead.basis !== 'walk'
+      ? `${lead.minutes} Minuten Vorlauf`
+      : walkRange && walkRange.min !== walkRange.max
+        ? `Gehzeit ${walkRange.min} bis ${walkRange.max} Min je nach Raum`
+        : lead.minutes > 0
+          ? `Gehzeit ${lead.minutes} Min`
+          : null;
+  const where =
+    lead.basis === 'walk'
+      ? `Im Netz von ${buildingName} (Simulation)`
+      : lead.basis === 'otherBuilding'
+        ? 'Im Netz eines anderen Gebäudes'
+        : 'Nicht im MCI-Netz';
+  const late =
+    close && from.getTime() >= close.getTime() && isSameDay(close, now)
+      ? ` Heute ist ${building ? buildingName : 'der Raum'} aber nur bis ${timeFormat.format(close)} offen.`
+      : '';
+  return `${where}: buchbar ab ${formatWhen(from, now)}${reason ? `, ${reason}` : ''}.${late}`;
+}
+
+/**
  * Spätester Beginn: jetzt plus `max-advance-days` volle Tage zu 24 Stunden, wie
  * `now.plus(Duration.ofDays(30))` im Backend (auch über die Zeitumstellung).
  */

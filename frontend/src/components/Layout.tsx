@@ -2,6 +2,7 @@ import { LogOut } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
 import { roleLabel } from '@/auth/types';
+import { LocationControl } from '@/booking/LocationControl';
 import { Brand, BrandLine } from '@/components/Brand';
 import { Clock } from '@/components/Clock';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
@@ -12,8 +13,10 @@ import { areaFor, headerTitleFor, navItemsFor } from '@/navigation';
 
 /**
  * Grundlayout: Skip-Link, orange Markenlinie, weißer Header, Inhalt, am Handy die Tab-Leiste.
- * Ab 768 px trägt der Header Marke, Navigation und Abmelden, ab 1024 px auch Name und Rolle.
- * Darunter zeigt er Zeichen, Seitentitel und Uhrzeit; die Navigation übernimmt die Tab-Leiste.
+ * Ab 768 px trägt der Header Marke, Navigation, Standort und Abmelden, ab 1024 px auch Name und
+ * Rolle. Darunter zeigt er Zeichen, Seitentitel, Uhrzeit, Standort (nur das Zeichen) und Abmelden;
+ * die Navigation übernimmt die Tab-Leiste. Der Standort (`LocationControl`, INT-29) fragt nach dem
+ * Anmelden, wo man ist.
  */
 export function Layout() {
   const { user, logout } = useAuth();
@@ -95,6 +98,8 @@ export function Layout() {
             <Clock className="hidden text-xl min-[20rem]:block md:hidden" />
             {user && (
               <>
+                {/* Standort (Simulation, INT-29): fragt nach dem Anmelden, danach jederzeit änderbar */}
+                <LocationControl wideNavigation={navItems.length > 2} />
                 {/* Ein langer Name wird gekürzt, statt über die Navigation zu laufen; `title` zeigt ihn ganz */}
                 <p className="hidden min-w-0 text-right leading-tight lg:block" title={user.name}>
                   <span className="block truncate text-sm font-semibold text-ink">{user.name}</span>

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
+import { clearNetworkChoice, saveNetworkChoice } from '@/booking/network';
 import { RoomsPage } from '@/pages/RoomsPage';
 import { installFakeApi, json } from '@/test/fakeApi';
 import { viennaTime } from '@/lib/zone';
@@ -61,6 +62,43 @@ describe('RoomsPage, Belegung', () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    clearNetworkChoice();
+  });
+
+  // INT-29: Die Belegung bietet heute erst ab jetzt plus Vorlauf an, je Raum mit seiner Gehzeit
+  it('kennzeichnet in der Belegung die Zeit vor dem frühesten Beginn, ohne Wahl 60 Minuten', async () => {
+    renderAt('/?ansicht=belegung');
+
+    expect(
+      await screen.findByText('Nicht im MCI-Netz: buchbar ab 11:45, 60 Minuten Vorlauf.'),
+    ).toBeInTheDocument();
+    expect(
+      within(rowOf('I-1.04 Meeting')).getByRole('gridcell', {
+        name: '11:00 bis 11:15, frei, erst ab 11:45 buchbar',
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('rechnet im simulierten Netz des Gebäudes je Raum mit seiner Gehzeit', async () => {
+    saveNetworkChoice(1);
+    renderAt('/?ansicht=belegung');
+
+    // I-1.04 hat 4 Min Gehzeit (ab 11:00), I-2.01 hat 6 Min (10:42 plus 7 Minuten: ab 11:00)
+    expect(
+      await screen.findByText(
+        'Im Netz von MCI I (Simulation): buchbar ab 11:00, Gehzeit 4 bis 6 Min je nach Raum.',
+      ),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        within(rowOf('I-1.04 Meeting')).getByRole('gridcell', {
+          name: '10:45 bis 11:00, frei, erst ab 11:00 buchbar',
+        }),
+      ).toBeInTheDocument(),
+    );
+    expect(
+      within(rowOf('I-1.04 Meeting')).getByRole('gridcell', { name: '11:00 bis 11:15, frei' }),
+    ).toBeInTheDocument();
   });
 
   it('zeigt zuerst die Liste und schaltet auf die Belegung des ersten Gebäudes um', async () => {

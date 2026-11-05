@@ -270,7 +270,13 @@ export function RoomDetailPage() {
             so hat „Zeit wählen“ sofort ein Ziel. Anderer Raum, neue Timeline: Zeitraum und Woche
             beginnen wieder bei heute. */}
         <div ref={scheduleArea} className="min-w-0 lg:col-start-1 lg:row-start-1">
-          <RoomSchedule key={id} roomId={id} headingRef={scheduleHeading} />
+          <RoomSchedule
+            key={id}
+            roomId={id}
+            headingRef={scheduleHeading}
+            lead={lead}
+            buildingName={data.buildingName}
+          />
         </div>
       </div>
 
