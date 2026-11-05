@@ -47,4 +47,15 @@ describe('Vorschlag aus der Raumliste (booking/drafts)', () => {
     );
     expect(text(firstFreeHour(undefined, at(0, 0, 14), at(10, 42), walk4))).toBe('11:00 bis 12:00');
   });
+
+  it('abends nach dem Vorlauf: Geht heute nichts mehr, der nächste Tag ab 08:00 (INT-29)', () => {
+    const remote: LeadTime = { minutes: 60, basis: 'remote' };
+    // 21:36 nicht im MCI-Netz: frühestens 22:45, der Raum schließt um 22:00
+    const late = firstFreeHour(row(14, []), at(0, 0, 14), at(21, 36), remote);
+    expect(late).toEqual({ start: at(8, 0, 15), end: at(9, 0, 15) });
+    // Im Netz des Gebäudes geht es noch: 21:36 plus 5 Minuten, aufgerundet 21:45, bis Schluss
+    expect(text(firstFreeHour(row(14, []), at(0, 0, 14), at(21, 36), walk4))).toBe(
+      '21:45 bis 22:00',
+    );
+  });
 });

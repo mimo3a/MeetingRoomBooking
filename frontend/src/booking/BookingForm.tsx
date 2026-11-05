@@ -371,16 +371,19 @@ export function BookingForm({
         serverTaken,
         duration: touched.end ? duration : null,
       });
-      fields = {
-        date: isoDate(proposal.start),
-        from: fieldValue(proposal.start),
-        to: fieldValue(proposal.end),
-      };
-      setDate(fields.date);
-      setFrom(fields.from);
-      setTo(fields.to);
-      if (proposal.start.getTime() !== times.start?.getTime()) {
-        moved = ` Der Vorschlag rückt auf ${timeRange(proposal.start, proposal.end)}.`;
+      // `null`: Mit diesem Standort geht heute nichts mehr; die Zeit bleibt, die Vorschau sagt es
+      if (proposal) {
+        fields = {
+          date: isoDate(proposal.start),
+          from: fieldValue(proposal.start),
+          to: fieldValue(proposal.end),
+        };
+        setDate(fields.date);
+        setFrom(fields.from);
+        setTo(fields.to);
+        if (proposal.start.getTime() !== times.start?.getTime()) {
+          moved = ` Der Vorschlag rückt auf ${timeRange(proposal.start, proposal.end)}.`;
+        }
       }
     }
     setSubmitError(null);

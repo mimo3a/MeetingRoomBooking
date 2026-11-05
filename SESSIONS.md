@@ -2599,12 +2599,19 @@ und Installation als PWA in einem echten Browser.
 - Bausteine: `Radio` wie `Checkbox` mit dem Feld über der ganzen Zeile, damit die Zeile samt Hinweis über der Fußzeile bleibt (CR-2), Hinweise brechen lange Namen um (G4); jedes `Sheet` scrollt bei sehr wenig Höhe als Ganzes (G5, Variante `low:`).
 - Backend: `BookingServiceLocationTest` bringt den Standort durch den echten Dienst bis zur Regel (CR-1); „1 Minute“ statt „1 Minuten“ (CR-3). Drift-Test für Header und Meldungen zwischen Java, `network.ts` und beiden Ersatz-Backends (L5).
 - Aufgeräumt: eine Abfrage `buildingsQuery`, `effectiveNetworkBuildingId`, `spontaneousEnd` für „Jetzt buchen“ und das Nachrücken (CR-4, CR-5); Testfall „noch keine Gebäude bekannt“ (CR-7). CLAUDE.md trennt die Vorgabe aus Linear vom Vorschlag der KI (400, Rückfall, jede Anfrage) und führt diesen unter „Offene Fragen“ (CR-6).
-- Nur notiert: Header aus dem Cache von React Query statt aus `rememberActiveBuildings` (CR-4, Rest: `api/client.ts` kennt den `QueryClient` nicht, beide Quellen füllt dieselbe Antwort); Commit-Nachrichten „Fixes“ statt „Part of“ in den ersten beiden Commits (CR-8: Verlauf nicht umgeschrieben, Julian entscheidet vor dem Push).
+- Nur notiert: Header aus dem Cache von React Query statt aus `rememberActiveBuildings` (CR-4, Rest: `api/client.ts` kennt den `QueryClient` nicht, beide Quellen füllt dieselbe Antwort); Commit-Nachrichten „Fixes“ statt „Part of“ in den ersten beiden Commits (CR-8; vor dem Push umbenannt, siehe unten).
 - Getestet: Backend 275 Tests, alle 85 ohne Docker grün (5 neu), 190 nur ohne Docker rot, 0 Failures; Gegenproben rot. Frontend lint, `tsc -b`, `npm test` 1726 grün (vorher 1696), build, `check:contrast`, Prettier (Code); Vitest-Gegenproben je Befund rot. `npm run e2e:fake`: 61 Tests, 60 grün, 1 rot (wieder „Einchecken mit Countdown …“, INT-32); die 6 neuen E2E-Tests mit dem alten Stand rot. Sichtprüfung per Playwright (Header bei fünf Breiten, Standort-Dialog normal, Kontrastmodus, 400 % Zoom). Nicht getestet: echtes Backend mit Docker, Integrationstest mit Header, Screenreader, echte Handys, Safari/iOS, Firefox.
 - KI: Claude Code (Opus 5.5): Befunde nachgestellt (Messung im Browser, Mutationen), behoben, Tests mit Gegenproben, Doku. Selbst geprüft: Bilder des Headers und des Standort-Dialogs angesehen.
 
+**Eigene Prüfung im Browser (05.11. abends, Julian mit KI):** `dev:fake` mit echter Uhr um 21:30, Lena, 1280 und 375 px.
+- Gefunden und behoben: Standortwechsel im Buchungsdialog am Abend rückte den Vorschlag hinter Schluss (22:45 bis 23:45 mit Fehler zur Öffnungszeit); jetzt bleibt die Zeit, und das Feld nennt den frühesten Beginn (`followProposal` gibt `null`; kurz vor Schluss endet der Vorschlag mit dem Schluss).
+- Gefunden und behoben (seit INT-27): „Buchen“ in der Raumliste schlug abends außerhalb des MCI-Netzes 22:45 bis 23:45 vor; jetzt der nächste Tag ab 08:00 (`firstFreeHour`).
+- Rest aus der Endprüfung: `network.ts` nimmt nur IDs nach dem Muster des Backends an.
+- In Ordnung: Dialog nach dem Anmelden, Header mit Stecknadel, verschachtelter Dialog mit Abdunkelung, Raumseite kurz vor Schluss („buchbar ab 22:45 … nur bis 22:00 offen“, „Jetzt buchen“ aus), Handy.
+- Getestet: lint, `tsc -b`, Prettier, `npm test` 1734 grün (+8), `npm run e2e:fake` 60 von 61 (nur „Einchecken mit Countdown …“, wie auf a80279c). Commits vor dem Push in „Part of INT-29“ umbenannt, der letzte heißt „Fixes INT-29“ (CR-8).
+- KI: Claude Code (Opus 5.5): Prüfung im Browser, Korrekturen mit Tests. Selbst geprüft: Ablauf im Browser angesehen.
+
 **Nächste Schritte:**
-- Julian: Diff lesen, pushen, PR, Linear INT-29 auf „In Review“; Annahmen bestätigen.
-- Julian: vor dem Push entscheiden, ob die drei Commits zu einem zusammengefasst werden (Teamregel „Part of“ während der Arbeit, CR-8).
+- Team: PR prüfen (nach PR #41), Annahmen bestätigen.
 - Josef: veraltetes Feld `networkBuildingId` mit den Integrationstests entfernen, Integrationstest mit Header (Notiz bei INT-24/INT-29).
 - INT-34: beim Merge die Glocke neben den Standort setzen und den Header am Handy prüfen.

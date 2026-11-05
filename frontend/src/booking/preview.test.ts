@@ -177,5 +177,22 @@ describe('Vorschau des Buchungsdialogs (booking/preview)', () => {
         followProposal({ now: NOW, lead: remote, day, serverTaken: null, duration: 90 }),
       ).toEqual({ start: at(11, 45), end: at(13, 15) });
     });
+
+    it('rückt nicht hinter Schluss: Geht heute nichts mehr, bleibt die Zeit (null)', () => {
+      // 21:33 nicht im MCI-Netz: frühestens 22:45, der Raum schließt um 22:00
+      expect(
+        followProposal({ now: at(21, 33), lead: remote, day, serverTaken: null, duration: null }),
+      ).toBeNull();
+      expect(
+        followProposal({ now: at(20, 59), lead: remote, day, serverTaken: null, duration: 30 }),
+      ).toBeNull();
+    });
+
+    it('endet kurz vor Schluss mit dem Schluss statt einer Stunde darüber hinaus', () => {
+      // 21:33 im Netz von MCI I: 21:33 plus 5 Minuten, aufgerundet 21:45; bis 22:00
+      expect(
+        followProposal({ now: at(21, 33), lead: walk4, day, serverTaken: null, duration: null }),
+      ).toEqual({ start: at(21, 45), end: at(22) });
+    });
   });
 });

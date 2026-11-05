@@ -56,6 +56,17 @@ describe('Standort für die Netzwerk-Regel (booking/network)', () => {
     expect(second.result.current[0]).toBeNull();
   });
 
+  it('nimmt aus dem sessionStorage nur IDs, die auch das Backend annimmt (sonst keine Wahl)', () => {
+    // Von Hand verstellte Werte: sonst ginge `building:0` hinaus, und POST /bookings scheiterte
+    // mit 400 am Header, statt wie ohne Wahl mit „remote“ zu rechnen
+    for (const raw of ['0', '007', '-1', '1.5', '1234567890123456789', 'MCI I']) {
+      sessionStorage.setItem('mrb.network', raw);
+      expect(readNetworkChoice()).toBeNull();
+    }
+    sessionStorage.setItem('mrb.network', '42');
+    expect(readNetworkChoice()).toBe(42);
+  });
+
   it('läuft ohne sessionStorage weiter (privater Modus)', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('gesperrt');

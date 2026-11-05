@@ -44,7 +44,9 @@ function read(): string | null {
 
 function parse(raw: string | null): NetworkChoice | null {
   if (raw === OUTSIDE) return 'none';
-  if (raw && /^\d+$/.test(raw)) return Number(raw);
+  // Wie das Muster im Backend (SimulatedLocation): sonst ginge aus einem verstellten Wert wie „0“
+  // `building:0` hinaus, und die Buchung scheiterte mit 400 am Header statt mit „remote“ zu rechnen
+  if (raw && /^[1-9]\d{0,17}$/.test(raw)) return Number(raw);
   return null;
 }
 
