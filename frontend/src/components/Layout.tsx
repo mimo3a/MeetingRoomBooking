@@ -24,6 +24,8 @@ export function Layout() {
   // Auf Unterseiten (Raumdetails) bleibt der Bereich markiert, zu dem sie gehören
   const current = areaFor(pathname);
   const navItems = navItemsFor(user?.role);
+  // Admins: vier Einträge in der Navigation; dafür wird es zwischen 1024 und 1279 px eng
+  const wideNavigation = navItems.length > 2;
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -36,8 +38,15 @@ export function Layout() {
 
       <header className="sticky top-0 z-30 border-b border-line bg-surface pt-[var(--safe-top)]">
         <BrandLine />
-        {/* `header-row`: 56 px, ab 768 px 64 px; --header-height hält auch Sprungziele frei (index.css) */}
-        <div className="header-row page-frame flex items-center gap-3 md:gap-6 lg:gap-10">
+        {/* `header-row`: 56 px, ab 768 px 64 px; --header-height hält auch Sprungziele frei (index.css).
+            Bei Admins bleiben die Abstände bis 1279 px wie am Tablet (24 px) und rechts 12 px statt
+            16 px: Sonst wurde bei 1024 px schon „Admin Demo“ gekürzt, seit der Standort dazukam */}
+        <div
+          className={cn(
+            'header-row page-frame flex items-center gap-3 md:gap-6',
+            wideNavigation ? 'xl:gap-10' : 'lg:gap-10',
+          )}
+        >
           {/*
            * Link statt NavLink: sonst trügen auf der Startseite zwei Links aria-current. Der Name
            * steht am Link, weil der Schriftzug je nach Breite ganz oder teilweise ausgeblendet ist.
@@ -90,7 +99,12 @@ export function Layout() {
             </ul>
           </nav>
 
-          <div className="flex shrink-0 items-center gap-1 md:gap-4 lg:min-w-0 lg:shrink">
+          <div
+            className={cn(
+              'flex shrink-0 items-center gap-1 md:gap-4 lg:min-w-0 lg:shrink',
+              wideNavigation && 'lg:gap-3 xl:gap-4',
+            )}
+          >
             {/*
              * Am Handy auf jeder Breite ab 320 px. Die Schwelle ist in rem: nur wer die Schrift
              * stark vergrößert, kommt darunter, und dann braucht der Titel den Platz der Uhr.
@@ -99,7 +113,7 @@ export function Layout() {
             {user && (
               <>
                 {/* Standort (Simulation, INT-29): fragt nach dem Anmelden, danach jederzeit änderbar */}
-                <LocationControl wideNavigation={navItems.length > 2} />
+                <LocationControl wideNavigation={wideNavigation} />
                 {/* Ein langer Name wird gekürzt, statt über die Navigation zu laufen; `title` zeigt ihn ganz */}
                 <p className="hidden min-w-0 text-right leading-tight lg:block" title={user.name}>
                   <span className="block truncate text-sm font-semibold text-ink">{user.name}</span>

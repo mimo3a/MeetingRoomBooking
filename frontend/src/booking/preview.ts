@@ -11,7 +11,7 @@ import {
   type OwnBooking,
 } from '@/booking/rules';
 import { atClockTime, parseIsoDate, startOfDay } from '@/lib/zone';
-import { SPONTANEOUS_MIN_MINUTES } from '@/timeline/roomNow';
+import { spontaneousEnd } from '@/timeline/roomNow';
 import { DEFAULT_BOOKING_MINUTES } from '@/timeline/slots';
 
 /*
@@ -168,9 +168,12 @@ const MS_PER_MINUTE = 60_000;
 /**
  * Vorschlag aus „Jetzt buchen“ nach einem Wechsel des Standorts (INT-29, Lücke aus INT-27): Hat die
  * Person den Beginn nicht selbst geändert, rückt er auf den neuen frühesten Beginn (jetzt plus
- * Vorlauf mit einer Minute Luft, wie `roomNow`). Das Ende rechnet wie „Jetzt buchen“: eine Stunde,
- * höchstens bis zur nächsten Buchung, wenn dann noch 30 Minuten bleiben; sonst eine Stunde, und die
- * Vorschau sagt, was im Weg ist. Hat die Person die Dauer gewählt (`duration`), bleibt sie.
+ * Vorlauf mit einer Minute Luft, wie `roomNow`). Das Ende rechnet wie „Jetzt buchen“ mit derselben
+ * Funktion (`spontaneousEnd`): eine Stunde, höchstens bis zur nächsten Buchung, wenn dann noch
+ * 30 Minuten bleiben. Bleiben weniger, rückt der Vorschlag trotzdem nach, mit einer Stunde, und die
+ * Vorschau sagt, was im Weg ist, samt anderen Zeiten („Jetzt buchen“ böte hier nichts an; der
+ * Dialog ist aber schon offen, Annahme in TASKS.md INT-29). Hat die Person die Dauer gewählt
+ * (`duration`), bleibt sie.
  */
 export function followProposal({
   now,
@@ -190,10 +193,6 @@ export function followProposal({
   const at = (minutes: number) => new Date(start.getTime() + minutes * MS_PER_MINUTE);
   if (duration !== null) return { start, end: at(duration) };
   const free = freeWindow(day, start, serverTaken);
-  const room = free ? free.until.getTime() - start.getTime() : 0;
-  const end =
-    free && room >= SPONTANEOUS_MIN_MINUTES * MS_PER_MINUTE
-      ? new Date(Math.min(at(DEFAULT_BOOKING_MINUTES).getTime(), free.until.getTime()))
-      : at(DEFAULT_BOOKING_MINUTES);
+  const end = (free && spontaneousEnd(start, free.until)) ?? at(DEFAULT_BOOKING_MINUTES);
   return { start, end };
 }

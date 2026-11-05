@@ -497,14 +497,16 @@ export function leadTimeMessage(
     isoDate(earliest) === isoDate(start)
       ? `ab ${timeFormat.format(earliest)}`
       : `ab ${dateFormat.format(earliest)}, ${timeFormat.format(earliest)}`;
+  // „1 Minute“, sonst „4 Minuten“ (`LeadTime.minutes`)
+  const count = minutes === 1 ? '1 Minute' : `${minutes} Minuten`;
   if (basis === 'walk') {
     return minutes > 0
-      ? `Im Netz von ${buildingName} frühestens ${when} buchbar (${minutes} Minuten Gehzeit).`
+      ? `Im Netz von ${buildingName} frühestens ${when} buchbar (${count} Gehzeit).`
       : `Im Netz von ${buildingName} frühestens ${when} buchbar.`;
   }
   return basis === 'otherBuilding'
-    ? `Aus dem Netz eines anderen Gebäudes frühestens ${when} buchbar (${minutes} Minuten Vorlauf).`
-    : `Nicht im MCI-Netz frühestens ${when} buchbar (${minutes} Minuten Vorlauf).`;
+    ? `Aus dem Netz eines anderen Gebäudes frühestens ${when} buchbar (${count} Vorlauf).`
+    : `Nicht im MCI-Netz frühestens ${when} buchbar (${count} Vorlauf).`;
 }
 
 function invalidField(field: string, message: string) {

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { useId, useState, type FormEvent } from 'react';
-import { fetchBuildings } from '@/api/rooms';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { buildingsQuery } from '@/api/rooms';
 import {
   buildingConsequence,
   effectiveNetworkChoice,
@@ -17,9 +17,6 @@ import { Sheet } from '@/components/ui/Sheet';
 import { SimulationBadge } from '@/components/ui/SimulationBadge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { loadErrorText } from '@/lib/loadError';
-
-/** Gebäude ändern sich selten; derselbe Cache wie Raumliste und Raumseite. */
-const MASTER_DATA_STALE_MS = 5 * 60_000;
 
 /**
  * Standort-Dialog „Wo bist du gerade?“ (INT-29, Netzwerk-Regel als Simulation): „Nicht im
@@ -57,12 +54,7 @@ export function LocationSheet({
   const name = useId();
   const [stored, setChoice] = useNetworkChoice();
   // Erst wenn der Dialog offen ist (meist schon im Cache, Raumliste und Raumseite laden dieselben)
-  const buildings = useQuery({
-    queryKey: ['buildings'],
-    queryFn: fetchBuildings,
-    staleTime: MASTER_DATA_STALE_MS,
-    enabled: open,
-  });
+  const buildings = useQuery({ ...buildingsQuery, enabled: open });
   // Ein gespeichertes Gebäude, das es nicht mehr gibt, zählt wie keine Wahl
   const current = effectiveNetworkChoice(stored, buildings.data) ?? 'none';
   // Auswahl, solange der Dialog offen ist; jedes Öffnen beginnt bei der gespeicherten Wahl
@@ -75,6 +67,15 @@ export function LocationSheet({
   }
   const selected = draft ?? current;
   const sorted = [...(buildings.data ?? [])].sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  // „Erneut laden“ verschwindet, sobald die Gebäude da sind; der Fokus stünde dann auf dem Dialog
+  // selbst, und die neuen Wahlen hörte niemand. Deshalb danach auf die gewählte Wahl
+  const checkedRef = useRef<HTMLInputElement>(null);
+  const focusAfterReload = useRef(false);
+  useEffect(() => {
+    if (!focusAfterReload.current || !buildings.data) return;
+    focusAfterReload.current = false;
+    checkedRef.current?.focus();
+  }, [buildings.data]);
 
   function close() {
     // Ohne Wahl gilt „nicht im MCI-Netz“; gespeichert, damit dieser Tab nicht erneut fragt
@@ -120,6 +121,7 @@ export function LocationSheet({
           {/* Eine Frage, deshalb in der Lesestimme (Titel von Sheets sind Namen, docs/design) */}
           <legend className="mb-1 text-lg font-semibold text-ink">Wo bist du gerade?</legend>
           <Radio
+            ref={selected === 'none' ? checkedRef : undefined}
             name={name}
             value="none"
             checked={selected === 'none'}
@@ -130,6 +132,7 @@ export function LocationSheet({
           {sorted.map((building) => (
             <Radio
               key={building.id}
+              ref={selected === building.id ? checkedRef : undefined}
               name={name}
               value={String(building.id)}
               checked={selected === building.id}
@@ -155,7 +158,14 @@ export function LocationSheet({
             <Notice>
               Die Gebäude lassen sich gerade nicht laden. {loadErrorText(buildings.error)}
             </Notice>
-            <Button variant="secondary" size="sm" onClick={() => buildings.refetch()}>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                focusAfterReload.current = true;
+                void buildings.refetch();
+              }}
+            >
               Erneut laden
             </Button>
           </div>

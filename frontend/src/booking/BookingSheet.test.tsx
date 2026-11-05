@@ -765,14 +765,15 @@ describe('BookingSheet', () => {
     });
 
     it('sagt am Abend, dass der früheste Beginn erst nach dem Schluss läge', async () => {
-      // 21:00 plus 60 Minuten ist 22:00, genau der Schluss: heute geht ohne Simulation nichts mehr
+      // 21:00 plus 60 Minuten und eine Minute Luft (wie im Zeitplan) ist 22:15, nach dem Schluss
+      // um 22:00: heute geht ohne Simulation nichts mehr
       vi.setSystemTime(at(21, 0));
       const actor = user();
       renderSheet({ ...meeting, start: at(21, 15), end: at(21, 45) });
       const dialog = await openDialog();
 
       expect(changeLocation(dialog)).toHaveAccessibleDescription(
-        'Nicht im MCI-Netz Außerhalb des MCI-Netzes gilt ein Vorlauf von 60 Minuten. Frühester Beginn wäre 22:00, der Raum ist heute aber nur bis 22:00 offen. Im Betrieb erkennt das MCI-Intranet den Standort selbst.',
+        'Nicht im MCI-Netz Außerhalb des MCI-Netzes gilt ein Vorlauf von 60 Minuten. Frühester Beginn wäre 22:15, der Raum ist heute aber nur bis 22:00 offen. Im Betrieb erkennt das MCI-Intranet den Standort selbst.',
       );
       expect(dialog.getByLabelText('Beginn')).toHaveAttribute('aria-invalid', 'true');
 
@@ -782,6 +783,34 @@ describe('BookingSheet', () => {
         'Im MCI-Netz von MCI I Im Netz von MCI I reicht die Gehzeit als Vorlauf (4 Min), außerhalb des MCI-Netzes gelten 60 Minuten. Frühester Beginn: 21:15. Im Betrieb erkennt das MCI-Intranet den Standort selbst.',
       );
       expect(dialog.getByLabelText('Beginn')).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('nennt in der Minute vor einer Viertelstunde denselben frühesten Beginn wie der Zeitplan', async () => {
+      // 10:59:30: jetzt plus 60 Minuten wäre 12:00 (aufgerundet), Zeitplan und „Jetzt buchen“
+      // bieten mit einer Minute Luft erst 12:15 an; der Dialog sagt dasselbe
+      vi.setSystemTime(new Date(at(10, 59).getTime() + 30_000));
+      renderSheet({ ...meeting, start: at(11, 45), end: at(12, 45) });
+      const dialog = await openDialog();
+
+      expect(changeLocation(dialog)).toHaveAccessibleDescription(
+        'Nicht im MCI-Netz Außerhalb des MCI-Netzes gilt ein Vorlauf von 60 Minuten. Frühester Beginn: 12:15. Im Betrieb erkennt das MCI-Intranet den Standort selbst.',
+      );
+      expect(dialog.getByLabelText('Beginn')).toHaveAccessibleDescription(
+        /Außerhalb des MCI-Netzes sind Buchungen frühestens ab 12:15 möglich/,
+      );
+    });
+
+    it('nennt vor der Öffnung keinen frühesten Beginn, der vor der Öffnung läge', async () => {
+      // 05:30 plus 60 Minuten ist 06:45; der Raum öffnet erst um 07:00, da begrenzt nicht der Vorlauf
+      vi.setSystemTime(at(5, 30));
+      renderSheet();
+      const dialog = await openDialog();
+
+      await waitFor(() =>
+        expect(changeLocation(dialog)).toHaveAccessibleDescription(
+          'Nicht im MCI-Netz Außerhalb des MCI-Netzes gilt ein Vorlauf von 60 Minuten. Im Betrieb erkennt das MCI-Intranet den Standort selbst.',
+        ),
+      );
     });
 
     it('zählt ein gespeichertes Gebäude, das es nicht mehr gibt, als „nicht im MCI-Netz“', async () => {

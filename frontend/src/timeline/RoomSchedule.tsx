@@ -126,7 +126,8 @@ export function RoomSchedule({
     () => (fromTime === null ? undefined : () => new Date(fromTime)),
     [fromTime],
   );
-  // Der Satz dazu, solange heute im Plan steht und der Raum heute noch offen hat
+  // Der Satz dazu, solange heute im Plan steht und der Raum heute noch offen hat (und nur, wenn der
+  // Vorlauf etwas sperrt: vor der Öffnung begrenzt die Öffnung, `leadNote` gibt dann `null`)
   const today = rows.find((row) => isSameDay(row.day, now));
   const note =
     lead && fromTime !== null && today?.opening && now < today.opening.close
@@ -134,6 +135,7 @@ export function RoomSchedule({
           lead,
           from: new Date(fromTime),
           now,
+          open: today.opening.open,
           close: today.opening.close,
           buildingName: buildingName ?? '',
         })

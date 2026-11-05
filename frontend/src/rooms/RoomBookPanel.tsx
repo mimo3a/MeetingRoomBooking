@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import type { RoomDetails } from '@/api/rooms';
 import { BookingSheet, type BookingDraft } from '@/booking/BookingSheet';
-import { earliestStart, proposedStart, remoteLeadText, type LeadTime } from '@/booking/rules';
+import { proposedStart, remoteLeadText, type LeadTime } from '@/booking/rules';
 import { Button } from '@/components/ui/Button';
 import type { RoomStatus } from '@/components/ui/StatusBadge';
 import { Surface } from '@/components/ui/Surface';
@@ -92,7 +92,8 @@ function describeNow(
     remote &&
     state.freeUntil.getTime() - onSite.getTime() >= SPONTANEOUS_MIN_MINUTES * 60_000
   ) {
-    const earliest = earliestStart(now, lead);
+    // Derselbe früheste Beginn wie Zeitplan und Buchungsdialog (eine Minute Luft)
+    const earliest = proposedStart(now, lead);
     const when = formatWhen(earliest, now);
     // Liegt der früheste Beginn am Schluss oder danach, geht heute nichts mehr: „frühestens ab
     // 22:00“ hätte bei Schluss um 22:00 wie eine Möglichkeit geklungen

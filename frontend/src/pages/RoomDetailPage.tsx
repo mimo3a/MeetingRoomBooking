@@ -5,9 +5,9 @@ import { useContext, useRef } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { AuthContext } from '@/auth/useAuth';
-import { fetchBuildings, fetchRoom } from '@/api/rooms';
+import { buildingsQuery, fetchRoom } from '@/api/rooms';
 import { fetchRoomTimeline } from '@/api/timeline';
-import { effectiveNetworkChoice, networkBuildingIdFor, useNetworkChoice } from '@/booking/network';
+import { effectiveNetworkBuildingId, useNetworkChoice } from '@/booking/network';
 import { leadTime, proposedStart } from '@/booking/rules';
 import { useOwnDocumentTitle } from '@/components/documentTitle';
 import { JoinedValues } from '@/components/JoinedValues';
@@ -37,8 +37,6 @@ const POLL_INTERVAL_MS = 15_000;
  * nächste freie Zeit, wenn heute nichts mehr frei ist, und für die nächste Öffnung.
  */
 const AHEAD_DAYS = 7;
-/** Gebäude (mit Öffnungszeiten) ändern sich selten; derselbe Cache wie auf der Raumliste. */
-const MASTER_DATA_STALE_MS = 5 * 60_000;
 /** Titel, solange der Raum nicht geladen ist; wie in der Titeltabelle (`navigation.ts`). */
 const FALLBACK_TITLE = 'Raumdetails';
 
@@ -129,12 +127,8 @@ export function RoomDetailPage() {
     refetchInterval: POLL_INTERVAL_MS,
     refetchOnWindowFocus: 'always',
   });
-  const buildings = useQuery({
-    queryKey: ['buildings'],
-    queryFn: fetchBuildings,
-    staleTime: MASTER_DATA_STALE_MS,
-    enabled: valid,
-  });
+  // Gebäude mit Öffnungszeiten, derselbe Cache wie auf der Raumliste
+  const buildings = useQuery({ ...buildingsQuery, enabled: valid });
   // Derselbe Schlüssel wie die erste Woche des Zeitplans (sieben Tage ab heute): eine Abfrage für
   // beide. Lädt neben dem Raum statt danach; gibt es den Raum nicht, zählt nur dessen 404.
   const ahead = useQuery({
@@ -205,10 +199,7 @@ export function RoomDetailPage() {
   const weekState = week ? 'ready' : buildings.isPending ? 'pending' : 'error';
   const [today = null, ...later] = ahead.data ? roomDayRows(ahead.data, todayIso, AHEAD_DAYS) : [];
   // Ein gespeichertes Gebäude, das es nicht mehr gibt, zählt wie „nicht im MCI-Netz“ (wie im Dialog)
-  const lead = leadTime(
-    data,
-    networkBuildingIdFor(effectiveNetworkChoice(network, buildings.data)),
-  );
+  const lead = leadTime(data, effectiveNetworkBuildingId(network, buildings.data));
   const state = today ? roomNow(today, now, later, proposedStart(now, lead)) : null;
   const todayState = today ? 'ready' : ahead.isError ? 'error' : 'pending';
 

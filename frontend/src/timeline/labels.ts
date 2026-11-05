@@ -39,6 +39,18 @@ export function soonText(bookableFrom: Date, on: Date): string {
   return `erst ab ${formatWhen(bookableFrom, on)} buchbar`;
 }
 
+/**
+ * Freie Zeit im Vorlauf, nach der an diesem Tag nichts Buchbares mehr kommt (der früheste Beginn
+ * liegt am Schluss oder danach, oder der Rest ist belegt; `TimelineSlot.bookableFrom` fehlt dann).
+ * Wie der Satz der Liste „Mit dem Vorlauf ist an diesem Tag nichts mehr buchbar.“
+ */
+export const noLongerText = 'an diesem Tag nicht mehr buchbar';
+
+/** „erst ab 11:00 buchbar“ oder, ohne frühesten Beginn an diesem Tag, `noLongerText`. */
+export function tooSoonText(bookableFrom: Date | undefined, on: Date): string {
+  return bookableFrom ? soonText(bookableFrom, on) : noLongerText;
+}
+
 const blockPhrase: Record<BlockKind, string> = {
   occupied: 'belegt von',
   reserved: 'reserviert von',
@@ -58,9 +70,7 @@ export function slotLabel(slot: TimelineSlot): string {
     case 'elapsed':
       return `${range}, vorbei`;
     case 'tooSoon':
-      return slot.bookableFrom
-        ? `${range}, frei, ${soonText(slot.bookableFrom, slot.start)}`
-        : `${range}, frei, noch nicht buchbar`;
+      return `${range}, frei, ${tooSoonText(slot.bookableFrom, slot.start)}`;
     case 'closed':
       return `${range}, geschlossen`;
     default:

@@ -8,6 +8,7 @@ import {
   leadTime,
   overlapping,
   parallelCount,
+  proposedStart,
   remoteLeadText,
   type LeadTime,
 } from '@/booking/rules';
@@ -89,6 +90,21 @@ describe('Buchungsregeln (booking/rules)', () => {
     expect(
       checkRules({ start: at(10, 45), end: at(11), now: at(10, 41), lead: walk4, opening }),
     ).toBeNull();
+  });
+
+  it('nennt in der Minute vor einer Viertelstunde denselben frühesten Beginn wie der Zeitplan', () => {
+    // 10:59:30, nicht im MCI-Netz: jetzt plus 60 Minuten wäre 11:59:30, also 12:00. Zeitplan, Liste
+    // und „Jetzt buchen“ rechnen mit einer Minute Luft und bieten erst 12:15 an; die Meldung auch
+    const now = new Date(at(10, 59).getTime() + 30_000);
+    expect(earliestStart(now, remote)).toEqual(at(12));
+    expect(proposedStart(now, remote)).toEqual(at(12, 15));
+    expect(checkRules({ start: at(11, 45), end: at(13), now, lead: remote, opening })).toEqual({
+      field: 'start',
+      message:
+        'Außerhalb des MCI-Netzes sind Buchungen frühestens ab 12:15 möglich (60 Minuten Vorlauf).',
+    });
+    // Geprüft wird weiter genau wie im Backend: 12:00 lehnt die Vorschau nicht ab
+    expect(checkRules({ start: at(12), end: at(13), now, lead: remote, opening })).toBeNull();
   });
 
   it('nennt beim Vorlauf das Datum, wenn die früheste Zeit an einem anderen Tag liegt', () => {
@@ -239,5 +255,33 @@ describe('Buchungsregeln (booking/rules)', () => {
         buildingName: 'MCI I',
       }),
     ).toBe('Nicht im MCI-Netz: buchbar ab Do., 15.10., 00:30, 60 Minuten Vorlauf.');
+  });
+
+  it('sagt vor der Öffnung nichts zum Vorlauf, wenn er nichts sperrt', () => {
+    const note = (now: Date, lead: LeadTime, from: Date) =>
+      leadNote({ lead, from, now, open: at(7), close: at(22), buildingName: 'MCI I' });
+    // 05:30 nicht im MCI-Netz: „buchbar ab 06:45“ hieße eine Zeit vor der Öffnung um 07:00
+    expect(note(at(5, 30), remote, at(6, 45))).toBeNull();
+    // 06:30 im Netz von MCI I: ab 06:45 mit der Gehzeit, der Raum öffnet aber erst um 07:00
+    expect(note(at(6, 30), walk4, at(6, 45))).toBeNull();
+    // Genau zur Öffnung begrenzt ebenso die Öffnung
+    expect(note(at(5, 59), remote, at(7))).toBeNull();
+    // Danach sperrt der Vorlauf wieder etwas: der Satz steht
+    expect(note(at(6, 30), remote, at(7, 45))).toBe(
+      'Nicht im MCI-Netz: buchbar ab 07:45, 60 Minuten Vorlauf.',
+    );
+    // Gebäudeansicht: mit der frühesten Öffnung der Räume
+    expect(
+      leadNote({
+        lead: walk4,
+        from: at(6, 45),
+        now: at(6, 30),
+        open: at(7),
+        close: at(22),
+        buildingName: 'MCI I',
+        building: true,
+        walkRange: { min: 2, max: 6 },
+      }),
+    ).toBeNull();
   });
 });

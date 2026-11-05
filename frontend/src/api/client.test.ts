@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { API_TIMEOUT_MS, apiFetch, retryOnceUnlessTimeout } from '@/api/client';
 import { fetchBuildings } from '@/api/rooms';
-import { clearNetworkChoice, rememberActiveBuildings, saveNetworkChoice } from '@/booking/network';
+import { clearNetworkChoice, forgetActiveBuildings, saveNetworkChoice } from '@/booking/network';
 
 /** fetch, das nie antwortet, aber wie der Browser beim Abbruch des Signals scheitert. */
 function hangingFetch() {
@@ -63,7 +63,7 @@ describe('apiFetch', () => {
 
     afterEach(() => {
       clearNetworkChoice();
-      rememberActiveBuildings([{ id: 1 }, { id: 4 }]);
+      forgetActiveBuildings();
     });
 
     it('sagt ohne Wahl „remote“ (die App nimmt nie an, dass jemand vor Ort ist)', async () => {

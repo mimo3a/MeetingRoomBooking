@@ -173,10 +173,12 @@ Gut zu wissen:
   den Standort tippen, oder im Fenster **Raum buchen** bei **Standort (Simulation)** auf **Ändern**.
   Hast du **Jetzt buchen** gewählt und die Zeit nicht selbst geändert, rückt der Vorschlag dann auf
   den neuen frühesten Beginn.
-- Nach dem Abmelden fragt die App die nächste Person wieder.
+- Nach dem Abmelden, und wenn deine Sitzung abgelaufen ist, fragt die App beim nächsten Anmelden
+  wieder.
 - Im Wochenplan steht über dem Plan, ab wann du heute buchen kannst und warum, etwa „Nicht im
   MCI-Netz: buchbar ab 11:00, 60 Minuten Vorlauf.“ Freie Zeit davor ist gepunktet und hat eine Uhr.
-  In der Liste steht dort „Erst ab 11:00 buchbar“ ohne **Buchen**.
+  In der Liste steht dort „Erst ab 11:00 buchbar“ ohne **Buchen**. Geht heute mit dem Vorlauf
+  nichts mehr (kurz vor Schluss), steht dort „An diesem Tag nicht mehr buchbar“.
 
 ## Zutritt: PIN, Schlüsselbox oder offen
 

@@ -2,10 +2,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Building2, CloudOff, SearchX } from 'lucide-react';
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { ApiError } from '@/api/client';
-import { fetchBuildings } from '@/api/rooms';
+import { buildingsQuery } from '@/api/rooms';
 import { fetchBuildingTimeline } from '@/api/timeline';
 import { BookingSheet, type BookingDraft } from '@/booking/BookingSheet';
-import { effectiveNetworkChoice, networkBuildingIdFor, useNetworkChoice } from '@/booking/network';
+import { effectiveNetworkBuildingId, useNetworkChoice } from '@/booking/network';
 import { leadNote, leadTime, proposedStart } from '@/booking/rules';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -20,8 +20,6 @@ import { Timeline, type TimelineView } from '@/timeline/Timeline';
 
 /** Wie die Raumliste: alle 15 s neu laden (CLAUDE.md: Polling 10–30 s), zusätzlich bei Fokus. */
 const POLL_INTERVAL_MS = 15_000;
-/** Gebäude ändern sich selten; derselbe Cache wie Raumliste und Raumseite. */
-const MASTER_DATA_STALE_MS = 5 * 60_000;
 
 /** 404: Das Gebäude gibt es nicht mehr oder es ist deaktiviert (`TimelineService.buildingTimeline`). */
 function isGone(error: unknown): boolean {
@@ -109,12 +107,8 @@ export function BuildingSchedule({
   // Standort für den Mindestvorlauf; ohne Wahl „nicht im MCI-Netz“ (booking/network.ts). Ein
   // gewähltes Gebäude, das es nicht mehr gibt, zählt ebenso (gleicher Cache wie die Raumliste)
   const [stored] = useNetworkChoice();
-  const buildings = useQuery({
-    queryKey: ['buildings'],
-    queryFn: fetchBuildings,
-    staleTime: MASTER_DATA_STALE_MS,
-  });
-  const networkBuildingId = networkBuildingIdFor(effectiveNetworkChoice(stored, buildings.data));
+  const buildings = useQuery(buildingsQuery);
+  const networkBuildingId = effectiveNetworkBuildingId(stored, buildings.data);
   const leadFor = useCallback(
     (roomId: number) =>
       leadTime(
@@ -128,7 +122,8 @@ export function BuildingSchedule({
     [now, leadFor],
   );
   // Der Satz dazu, nur heute und solange ein Raum offen hat: der früheste Beginn über alle Räume,
-  // im Netz des Gebäudes mit der Spanne der Gehzeiten
+  // im Netz des Gebäudes mit der Spanne der Gehzeiten. Vor der frühesten Öffnung der Räume begrenzt
+  // nicht der Vorlauf, dann kein Satz (`leadNote` gibt `null`)
   const isToday = date === isoDate(now);
   const openToday = rows.flatMap((row) => (row.opening && now < row.opening.close ? [row] : []));
   let note: string | null = null;
@@ -140,10 +135,15 @@ export function BuildingSchedule({
       (latest, row) => (row.opening!.close > latest ? row.opening!.close : latest),
       openToday[0]!.opening!.close,
     );
+    const open = openToday.reduce(
+      (earliest, row) => (row.opening!.open < earliest ? row.opening!.open : earliest),
+      openToday[0]!.opening!.open,
+    );
     note = leadNote({
       lead,
       from: proposedStart(now, lead),
       now,
+      open,
       close,
       buildingName: building.name,
       building: true,

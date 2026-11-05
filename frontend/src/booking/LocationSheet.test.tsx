@@ -158,7 +158,32 @@ describe('Standort-Dialog (LocationSheet, INT-29)', () => {
         dialog.queryByText(/Die Gebäude lassen sich gerade nicht laden/),
       ).not.toBeInTheDocument(),
     );
+    // „Erneut laden“ ist weg: Der Fokus steht auf der gewählten Wahl, nicht auf dem Dialog selbst
+    await waitFor(() =>
+      expect(dialog.getByRole('radio', { name: 'Nicht im MCI-Netz' })).toHaveFocus(),
+    );
     await actor.click(dialog.getByRole('button', { name: 'Übernehmen' }));
     expect(onChosen).toHaveBeenCalledWith('none');
+  });
+
+  it('setzt den Fokus nach „Erneut laden“ auf eine gespeicherte Wahl, sobald es sie gibt', async () => {
+    const actor = userEvent.setup();
+    saveNetworkChoice(4);
+    let failing = true;
+    installFakeApi({
+      other: ({ url }) =>
+        failing && url.pathname.endsWith('/buildings')
+          ? json(500, { title: 'Internal Server Error' })
+          : undefined,
+    });
+    renderLocation();
+    const dialog = within(await screen.findByRole('dialog', { name: 'Standort' }));
+    await dialog.findByText(/Die Gebäude lassen sich gerade nicht laden/);
+
+    failing = false;
+    await actor.click(dialog.getByRole('button', { name: 'Erneut laden' }));
+    const chosen = await dialog.findByRole('radio', { name: 'Im MCI-Netz von MCI IV' });
+    expect(chosen).toBeChecked();
+    await waitFor(() => expect(chosen).toHaveFocus());
   });
 });

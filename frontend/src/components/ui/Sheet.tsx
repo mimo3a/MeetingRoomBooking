@@ -42,6 +42,11 @@ export interface SheetProps {
  * (räumliche Konsistenz). Am Handy lässt es sich am Griff nach unten ziehen; ein kurzer Wisch
  * reicht, weil die Geschwindigkeit zählt, nicht nur die Strecke. Oben federt es weich (Rubber-Band).
  * Bei reduzierter Bewegung blendet es nur ein und aus.
+ *
+ * Kopf und Fußzeile stehen fest, nur der Inhalt dazwischen scrollt. Bei sehr wenig Höhe (`low:`,
+ * höchstens 30 rem, etwa 400 % Zoom in einem 1280 × 1024 px großen Fenster) scrollt das ganze
+ * Sheet: Sonst brauchten Kopf und Fußzeile allein mehr als die Höhe, für den Inhalt blieben 16 px,
+ * und die Schaltflächen lagen unter dem Rand des Bildschirms (WCAG 1.4.10).
  */
 export function Sheet({
   open,
@@ -106,6 +111,7 @@ export function Sheet({
                 <motion.div
                   className={cn(
                     'pointer-events-auto flex max-h-[min(90dvh,48rem)] w-full flex-col bg-surface text-ink shadow-float outline-none',
+                    'low:overflow-y-auto low:overscroll-contain',
                     // Im Kontrastmodus (forced-colors) fällt der Schatten weg und die Fläche hat die
                     // Farbe der Seite: ohne Rahmen war das Sheet nicht von ihr zu trennen (Bug INT-71)
                     'forced-colors:border',
@@ -164,7 +170,7 @@ export function Sheet({
                       <X className="size-5" aria-hidden />
                     </DialogPrimitive.Close>
                   </div>
-                  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-2">
+                  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-2 low:flex-none low:overflow-visible">
                     {children}
                   </div>
                   {footer && (

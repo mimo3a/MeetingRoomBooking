@@ -258,6 +258,10 @@ describe('App', () => {
       expired = false;
       await signIn(user, users.USER.email);
 
+      // Mit der Sitzung ist auch der Standort vergessen (INT-29): der Dialog fragt neu
+      expect(await screen.findByRole('dialog', { name: 'Standort' })).toBeInTheDocument();
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
       expect(
         await screen.findByRole('heading', { level: 1, name: 'Meine Buchungen' }),
       ).toBeInTheDocument();

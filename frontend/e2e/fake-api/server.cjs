@@ -834,16 +834,18 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
       time.dayOf(earliest) === time.dayOf(start)
         ? `ab ${leadClock.format(earliest)}`
         : `ab ${leadDay.format(earliest)}, ${leadClock.format(earliest)}`;
+    // „1 Minute“, sonst „4 Minuten“ (`LeadTime.minutes`)
+    const minutes = lead === 1 ? '1 Minute' : `${lead} Minuten`;
     let message;
     if (inBuilding) {
       message =
         lead > 0
-          ? `Im Netz von ${building.name} frühestens ${when} buchbar (${lead} Minuten Gehzeit).`
+          ? `Im Netz von ${building.name} frühestens ${when} buchbar (${minutes} Gehzeit).`
           : `Im Netz von ${building.name} frühestens ${when} buchbar.`;
     } else if (networkBuildingId !== null) {
-      message = `Aus dem Netz eines anderen Gebäudes frühestens ${when} buchbar (${lead} Minuten Vorlauf).`;
+      message = `Aus dem Netz eines anderen Gebäudes frühestens ${when} buchbar (${minutes} Vorlauf).`;
     } else {
-      message = `Nicht im MCI-Netz frühestens ${when} buchbar (${lead} Minuten Vorlauf).`;
+      message = `Nicht im MCI-Netz frühestens ${when} buchbar (${minutes} Vorlauf).`;
     }
     throw invalidField('start', message);
   }

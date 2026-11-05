@@ -2,7 +2,9 @@ import { act, renderHook } from '@testing-library/react';
 import {
   clearNetworkChoice,
   currentNetworkChoice,
+  effectiveNetworkBuildingId,
   effectiveNetworkChoice,
+  forgetActiveBuildings,
   locationText,
   networkBuildingIdFor,
   readNetworkChoice,
@@ -14,8 +16,9 @@ import {
 
 describe('Standort für die Netzwerk-Regel (booking/network)', () => {
   afterEach(() => {
-    clearNetworkChoice();
     vi.restoreAllMocks();
+    clearNetworkChoice();
+    forgetActiveBuildings();
   });
 
   it('gilt ohne Wahl als „nicht im MCI-Netz“ (kein Gebäude); nur eine Wahl schickt ein Gebäude', () => {
@@ -33,9 +36,12 @@ describe('Standort für die Netzwerk-Regel (booking/network)', () => {
     expect(effectiveNetworkChoice(null, buildings)).toBeNull();
     // Gebäude 9 wurde deaktiviert: „nicht im MCI-Netz“, kein `networkBuildingId`
     expect(effectiveNetworkChoice(9, buildings)).toBeNull();
-    expect(networkBuildingIdFor(effectiveNetworkChoice(9, buildings))).toBeNull();
+    expect(effectiveNetworkBuildingId(9, buildings)).toBeNull();
+    expect(effectiveNetworkBuildingId(4, buildings)).toBe(4);
+    expect(effectiveNetworkBuildingId('none', buildings)).toBeNull();
     // Solange die Gebäude laden, gilt die gespeicherte Wahl
     expect(effectiveNetworkChoice(9, undefined)).toBe(9);
+    expect(effectiveNetworkBuildingId(9, undefined)).toBe(9);
   });
 
   it('merkt sich die Wahl für den Tab, und alle Stellen sehen sie', () => {
@@ -61,6 +67,32 @@ describe('Standort für die Netzwerk-Regel (booking/network)', () => {
     expect(readNetworkChoice()).toBe(4);
   });
 
+  it('behält die Wahl im Speicher, wenn nur das Schreiben scheitert (Speicher voll)', () => {
+    // Ein älterer Wert steht noch im sessionStorage; lesen geht, schreiben nicht
+    sessionStorage.setItem('mrb.network', '1');
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('voll', 'QuotaExceededError');
+    });
+    const { result } = renderHook(() => useNetworkChoice());
+    act(() => saveNetworkChoice('none'));
+    // Die Wahl gilt, nicht der alte Wert, auch für den Header
+    expect(readNetworkChoice()).toBe('none');
+    expect(result.current[0]).toBe('none');
+    expect(currentNetworkChoice()).toBe('none');
+    // Der alte Wert gilt auch nach dem Neuladen nicht: dann fragt der Standort-Dialog neu
+    expect(sessionStorage.getItem('mrb.network')).toBeNull();
+    act(() => saveNetworkChoice(4));
+    expect(readNetworkChoice()).toBe(4);
+
+    // Geht das Schreiben wieder, zählt wieder der sessionStorage
+    vi.mocked(Storage.prototype.setItem).mockRestore();
+    act(() => saveNetworkChoice(1));
+    expect(sessionStorage.getItem('mrb.network')).toBe('1');
+    expect(readNetworkChoice()).toBe(1);
+    act(() => clearNetworkChoice());
+    expect(readNetworkChoice()).toBeNull();
+  });
+
   it('schickt die Wahl als Header-Wert: ohne Wahl und außerhalb „remote“ (INT-29)', () => {
     expect(simulatedLocationValue(null)).toBe('remote');
     expect(simulatedLocationValue('none')).toBe('remote');
@@ -69,9 +101,13 @@ describe('Standort für die Netzwerk-Regel (booking/network)', () => {
 
   it('zählt für den Header ein Gebäude, das GET /buildings nicht mehr liefert, wie keine Wahl', () => {
     saveNetworkChoice(9);
-    // Noch keine Gebäude bekannt: die gespeicherte Wahl gilt
+    // Noch keine Antwort von GET /buildings (wie beim Start): die gespeicherte Wahl gilt
+    forgetActiveBuildings();
+    expect(currentNetworkChoice()).toBe(9);
+    // Gebäude 9 gibt es
     rememberActiveBuildings([{ id: 9 }]);
     expect(currentNetworkChoice()).toBe(9);
+    // Gebäude 9 ist weg (deaktiviert)
     rememberActiveBuildings([{ id: 1 }, { id: 4 }]);
     expect(currentNetworkChoice()).toBeNull();
     saveNetworkChoice(4);

@@ -264,6 +264,20 @@ describe('RoomDetailPage', () => {
     expect(await screen.findByRole('dialog', { name: 'Raum buchen' })).toBeInTheDocument();
   });
 
+  it('sagt vor der Öffnung nichts zum Vorlauf, wenn er nichts sperrt', async () => {
+    // 05:30 nicht im MCI-Netz: ab 06:45, der Raum öffnet aber erst um 07:00 (kein „buchbar ab 06:45“)
+    vi.setSystemTime(viennaTime(2026, 10, 14, 5, 30));
+    renderAt('/raeume/11');
+
+    const today = (await screen.findByRole('rowheader', { name: /, heute$/ })).closest<HTMLElement>(
+      '[role="row"]',
+    )!;
+    expect(
+      within(today).getByRole('gridcell', { name: '07:00 bis 07:15, frei' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/buchbar ab/)).not.toBeInTheDocument();
+  });
+
   it('nennt im simulierten Netz des Gebäudes die Gehzeit als Grund', async () => {
     saveNetworkChoice(1);
     renderAt('/raeume/11');
@@ -328,10 +342,11 @@ describe('RoomDetailPage', () => {
       'Jetzt frei bis 22:00. Außerhalb des MCI-Netzes gilt ein Vorlauf von 60 Minuten. Buchungen gehen also frühestens ab 21:45. Eine freie Zeit wählst du im Wochenplan.',
     ],
     [
-      // 21:00: vor Ort ginge es ab 21:15; außerhalb wäre der früheste Beginn 22:00, der Schluss.
-      // „frühestens ab 22:00“ klänge wie eine Möglichkeit, heute geht aber nichts mehr
+      // 21:00: vor Ort ginge es ab 21:15; außerhalb wäre der früheste Beginn (mit einer Minute
+      // Luft wie im Zeitplan) 22:15, nach dem Schluss. „frühestens ab 22:15“ klänge wie eine
+      // Möglichkeit, heute geht aber nichts mehr
       '21:00',
-      'Jetzt frei bis 22:00. Außerhalb des MCI-Netzes gilt ein Vorlauf von 60 Minuten. Frühester Beginn wäre 22:00, der Raum ist heute aber nur bis 22:00 offen. Eine freie Zeit an einem anderen Tag wählst du im Wochenplan.',
+      'Jetzt frei bis 22:00. Außerhalb des MCI-Netzes gilt ein Vorlauf von 60 Minuten. Frühester Beginn wäre 22:15, der Raum ist heute aber nur bis 22:00 offen. Eine freie Zeit an einem anderen Tag wählst du im Wochenplan.',
     ],
   ])(
     'sagt um %s, wenn nur der längere Vorlauf außerhalb des MCI-Netzes „Jetzt buchen“ verhindert',

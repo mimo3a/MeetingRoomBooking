@@ -83,6 +83,21 @@ class LeadTimeTest {
     }
 
     @Test
+    void oneMinuteIsSingular() {
+        // Seed-Raum II-0.03 hat 1 Minute Gehzeit; der Vorlauf kann ebenso auf 1 stehen
+        Instant now = at(MONDAY, 9, 59).plusSeconds(30);
+        assertThat(lead(SimulatedLocation.inBuilding(MCI_I), 1).message(now, at(MONDAY, 10, 0)))
+                .isEqualTo("Im Netz von MCI I frühestens ab 10:15 buchbar (1 Minute Gehzeit).");
+        LeadTime oneMinuteRemote = LeadTime.of(MCI_I, "MCI I", 4, SimulatedLocation.REMOTE, 1);
+        assertThat(oneMinuteRemote.message(now, at(MONDAY, 10, 0)))
+                .isEqualTo("Nicht im MCI-Netz frühestens ab 10:15 buchbar (1 Minute Vorlauf).");
+        LeadTime oneMinuteOther = LeadTime.of(MCI_I, "MCI I", 4, SimulatedLocation.inBuilding(2), 1);
+        assertThat(oneMinuteOther.message(now, at(MONDAY, 10, 0)))
+                .isEqualTo("Aus dem Netz eines anderen Gebäudes frühestens ab 10:15 buchbar (1 Minute Vorlauf).");
+        assertThat(LeadTime.minutes(2)).isEqualTo("2 Minuten");
+    }
+
+    @Test
     void messageNamesTheDayWhenTheEarliestStartIsOnAnotherDay() {
         Instant lateEvening = at(MONDAY, 23, 30);
         assertThat(lead(SimulatedLocation.REMOTE, 4).message(lateEvening, at(MONDAY, 23, 45)))

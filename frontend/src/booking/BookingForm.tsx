@@ -11,12 +11,13 @@ import {
   type NewBooking,
 } from '@/api/bookings';
 import { ApiError, isTimeoutError } from '@/api/client';
-import { fetchBuildings, fetchRoom, type RoomDetails } from '@/api/rooms';
+import { buildingsQuery, fetchRoom, type RoomDetails } from '@/api/rooms';
 import { fetchRoomTimeline } from '@/api/timeline';
 import { otherTimes, type TimeOption } from '@/booking/alternatives';
 import { BookingAlternatives } from '@/booking/BookingAlternatives';
 import { LocationSheet } from '@/booking/LocationSheet';
 import {
+  effectiveNetworkBuildingId,
   effectiveNetworkChoice,
   locationText,
   networkBuildingIdFor,
@@ -33,7 +34,6 @@ import {
 } from '@/booking/preview';
 import {
   BOOKING_RULES,
-  earliestStart,
   latestStart,
   leadTime,
   limitText,
@@ -63,8 +63,6 @@ import type { BookingDraft } from '@/booking/BookingSheet';
 const DURATIONS = [30, 60, 90, 120] as const;
 /** Belegung so oft wie Raumseite und Raumliste neu laden (CLAUDE.md: Polling 10–30 s). */
 const POLL_INTERVAL_MS = 15_000;
-/** Gebäude ändern sich selten; derselbe Cache wie Raumliste und Raumseite. */
-const MASTER_DATA_STALE_MS = 5 * 60_000;
 const MS_PER_MINUTE = 60_000;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -136,23 +134,29 @@ function summaryText(result: Preview): string {
  * für den frühesten Beginn heißt (an einem späteren Tag hieß „Frühester Beginn: 20:00“ die Zeit von
  * heute und las sich wie eine Grenze für diesen Tag), und dass im Betrieb das MCI-Intranet den
  * Standort erkennt. Die 60 Minuten kommen aus dem Spiegel der Regeln, nie als zweite Zahl.
- * `close` ist der Schluss am gewählten Tag: Liegt der früheste Beginn heute am Schluss oder danach,
- * sagt der Hinweis das, statt „Frühester Beginn: 22:00“ wie eine Möglichkeit klingen zu lassen.
+ *
+ * Der früheste Beginn ist derselbe wie in Zeitplan, Liste und „Jetzt buchen“ (`proposedStart`,
+ * eine Minute Luft): In der Minute vor einer Viertelstunde sagte der Dialog sonst „11:00“, der
+ * Zeitplan daneben „ab 11:15“. `opening` ist die Öffnungszeit am gewählten Tag: Öffnet der Raum
+ * erst nach dem frühesten Beginn, begrenzt nicht der Vorlauf (der Satz fällt weg, wie an einem
+ * späteren Tag); liegt der früheste Beginn heute am Schluss oder danach, sagt der Hinweis das,
+ * statt „Frühester Beginn: 22:00“ wie eine Möglichkeit klingen zu lassen.
  */
 function leadHint(
   lead: LeadTime,
   now: Date,
   day: Date | null,
-  close: Date | undefined,
+  opening: { open: Date; close: Date } | null | undefined,
   buildingName: string,
 ): string {
-  const earliest = earliestStart(now, lead);
+  const earliest = proposedStart(now, lead);
   const rule =
     remoteLeadText(lead) ??
     `Im Netz von ${buildingName} reicht die Gehzeit als Vorlauf (${lead.minutes} Min), außerhalb des MCI-Netzes gelten ${BOOKING_RULES.minLeadMinutesRemote} Minuten.`;
   const time = formatWhen(earliest, now);
+  const close = opening?.close;
   const when =
-    day && earliest < day
+    (day && earliest < day) || (opening && earliest <= opening.open)
       ? ''
       : day && close && isSameDay(day, now) && earliest >= close
         ? ` Frühester Beginn wäre ${time}, der Raum ist heute aber nur bis ${timeFormat.format(close)} offen.`
@@ -259,11 +263,7 @@ export function BookingForm({
     queryKey: ['room', draft.roomId],
     queryFn: () => fetchRoom(draft.roomId),
   });
-  const buildings = useQuery({
-    queryKey: ['buildings'],
-    queryFn: fetchBuildings,
-    staleTime: MASTER_DATA_STALE_MS,
-  });
+  const buildings = useQuery(buildingsQuery);
   // Dieselbe Abfrage wie der Zeitplan der Raumseite in der Ansicht „Tag“ (gleicher Schlüssel)
   const validDate = DATE.test(date);
   const timeline = useQuery({
@@ -359,10 +359,7 @@ export function BookingForm({
    */
   function locationChosen(next: NetworkChoice) {
     if (!room.data) return;
-    const nextLead = leadTime(
-      room.data,
-      networkBuildingIdFor(effectiveNetworkChoice(next, buildings.data)),
-    );
+    const nextLead = leadTime(room.data, effectiveNetworkBuildingId(next, buildings.data));
     const clicked = new Date();
     let fields = { date, from, to };
     let moved = '';
@@ -644,8 +641,9 @@ export function BookingForm({
                 </Button>
               </div>
               {lead && (
-                <p id={networkHintId} className="tnum text-meta text-ink-2">
-                  {leadHint(lead, now, times.day, day.opening?.close, room.data.buildingName)}
+                // Nennt das Gebäude aus den Daten: ein langer Name ohne Leerzeichen bricht um
+                <p id={networkHintId} className="tnum text-meta text-ink-2 wrap-anywhere">
+                  {leadHint(lead, now, times.day, day.opening, room.data.buildingName)}
                 </p>
               )}
             </div>

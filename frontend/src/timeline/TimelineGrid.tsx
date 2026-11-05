@@ -10,6 +10,7 @@ import {
   soonText,
   splitRoomName,
   timeRange,
+  tooSoonText,
 } from '@/timeline/labels';
 import {
   fractionOf,
@@ -192,10 +193,16 @@ function RowTrack({
         >
           <span className="sticky left-(--head) flex min-w-0 items-center gap-1 rounded-block bg-surface-2 px-1 text-meta leading-none font-semibold whitespace-nowrap">
             <SoonGlyph />
-            <span className="tnum hidden @min-[5.5rem]:inline">
-              <span className="hidden @min-[7.75rem]:inline">erst </span>
-              ab {formatTime(rowModel.bookableFrom)}
-            </span>
+            {/* Kommt danach an diesem Tag nichts Buchbares mehr (Schluss, belegt), kein „erst ab
+                22:30“ bei Schluss um 22:00: „nicht mehr“, den ganzen Satz sagen Name und Titel */}
+            {rowModel.gaps.length > 0 ? (
+              <span className="tnum hidden @min-[5.5rem]:inline">
+                <span className="hidden @min-[7.75rem]:inline">erst </span>
+                ab {formatTime(rowModel.bookableFrom)}
+              </span>
+            ) : (
+              <span className="hidden @min-[6.25rem]:inline">nicht mehr</span>
+            )}
           </span>
         </span>
       ))}
@@ -290,8 +297,11 @@ export function TimelineGrid({ model, label, rowKind, onSelectSlot }: TimelineGr
   }
 
   function explainSoon(slot: TimelineSlot) {
-    if (!slot.bookableFrom) return;
-    const text = `${formatTime(slot.start)} ist frei, aber ${soonText(slot.bookableFrom, slot.start)}. Wähle eine Zeit ab ${formatTime(slot.bookableFrom)}.`;
+    // Ohne frühesten Beginn an diesem Tag (Schluss oder belegt) nicht „Wähle eine Zeit ab 22:30“
+    // bei Schluss um 22:00 (wie die Liste)
+    const text = slot.bookableFrom
+      ? `${formatTime(slot.start)} ist frei, aber ${soonText(slot.bookableFrom, slot.start)}. Wähle eine Zeit ab ${formatTime(slot.bookableFrom)}.`
+      : `${formatTime(slot.start)} ist frei, aber mit dem Vorlauf ist an diesem Tag nichts mehr buchbar.`;
     setSoonHint((current) => ({ text, n: (current?.n ?? 0) + 1 }));
   }
 
@@ -409,7 +419,7 @@ export function TimelineGrid({ model, label, rowKind, onSelectSlot }: TimelineGr
               {rowModel.slots.map((slot) => {
                 const cell = { row, col: slot.index };
                 const free = slot.state === 'free';
-                const soon = slot.state === 'tooSoon' && slot.bookableFrom;
+                const soon = slot.state === 'tooSoon';
                 const isActive = current.row === row && current.col === slot.index;
                 return (
                   <div
@@ -429,7 +439,7 @@ export function TimelineGrid({ model, label, rowKind, onSelectSlot }: TimelineGr
                       free
                         ? `Ab ${formatTime(slot.start)} buchen`
                         : soon
-                          ? `Frei, ${soonText(soon, slot.start)}`
+                          ? `Frei, ${tooSoonText(slot.bookableFrom, slot.start)}`
                           : slot.block && blockLabel(slot.block)
                     }
                     onFocus={() => {

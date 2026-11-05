@@ -101,6 +101,19 @@ describe('RoomsPage, Belegung', () => {
     ).toBeInTheDocument();
   });
 
+  it('sagt vor der Öffnung nichts zum Vorlauf, wenn er nichts sperrt', async () => {
+    // 06:30 im Netz von MCI I: mit der Gehzeit ab 06:45, die Räume öffnen aber erst um 07:00
+    vi.setSystemTime(viennaTime(2026, 10, 14, 6, 30));
+    saveNetworkChoice(1);
+    renderAt('/?ansicht=belegung');
+
+    expect(await screen.findByRole('rowheader', { name: 'I-1.04 Meeting' })).toBeInTheDocument();
+    expect(screen.queryByText(/buchbar ab/)).not.toBeInTheDocument();
+    expect(
+      within(rowOf('I-1.04 Meeting')).getByRole('gridcell', { name: '07:00 bis 07:15, frei' }),
+    ).toBeInTheDocument();
+  });
+
   it('zeigt zuerst die Liste und schaltet auf die Belegung des ersten Gebäudes um', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderAt('/');

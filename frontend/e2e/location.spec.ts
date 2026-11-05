@@ -183,6 +183,24 @@ test.describe('Standort beim Start', () => {
     ).toBeVisible();
   });
 
+  test('Header der Admins bei 1024 px: Standort als Zeichen, Name ungekürzt, nichts scrollt seitlich', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await signIn(page, seedUsers.admin);
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1, name: 'Räume' })).toBeVisible();
+    await expect(locationButton(page)).toBeVisible();
+    // Name der angemeldeten Person (mit `title`), seit dem Standort im Header bei 1024 px gekürzt
+    const name = page.getByRole('banner').locator('p[title] > span').first();
+    await expect(name).toBeVisible();
+    const widths = await name.evaluate((element) => [element.scrollWidth, element.clientWidth]);
+    expect(widths[0], 'Name passt ungekürzt').toBeLessThanOrEqual(widths[1]!);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+  });
+
   test.describe('am Handy', () => {
     test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
 
@@ -210,6 +228,67 @@ test.describe('Standort beim Start', () => {
       const box = (await button.boundingBox())!;
       expect(box.width).toBeGreaterThanOrEqual(44);
       expect(box.height).toBeGreaterThanOrEqual(44);
+    });
+
+    test('320 px: die mit den Pfeiltasten gewählte letzte Wahl steht samt Hinweis über der Fußzeile', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 320, height: 568 });
+      await pinClockToNextWeekday(page);
+      await signIn(page, seedUsers.user, { location: 'ask' });
+      await page.goto('/');
+
+      const dialog = page.getByRole('dialog', { name: 'Standort' });
+      const radios = dialog.getByRole('radio');
+      await expect(dialog.getByRole('radio', { name: /^Im MCI-Netz von / }).first()).toBeVisible();
+      await waitUntilStill(dialog);
+      const count = await radios.count();
+      // Der Fokus steht beim Öffnen auf „Schließen“; Tab in die Gruppe, dann bis zur letzten Wahl
+      await page.keyboard.press('Tab');
+      await expect(radios.first()).toBeFocused();
+      for (let index = 1; index < count; index += 1) await page.keyboard.press('ArrowDown');
+      await expect(radios.last()).toBeFocused();
+      await expect(radios.last()).toBeChecked();
+
+      // Die ganze Zeile (Beschriftung, Hinweis, Fokusrahmen) liegt über der Fußzeile, nicht darunter
+      // (wie Bug INT-67 beim Ankreuzfeld, WCAG 2.4.11)
+      const [row, footer] = await page.evaluate(() => {
+        const label = document.activeElement?.closest('label')?.getBoundingClientRect();
+        const apply = [...document.querySelectorAll('[role="dialog"] button')].find(
+          (button) => button.textContent === 'Übernehmen',
+        );
+        return [label?.bottom ?? Infinity, apply?.parentElement?.getBoundingClientRect().top ?? 0];
+      });
+      expect(row, 'Unterkante der gewählten Zeile über der Fußzeile').toBeLessThanOrEqual(footer);
+    });
+
+    test('400 % Zoom (320 × 256 px): Wahlen und Schaltflächen sind mit der Tastatur im Bild', async ({
+      page,
+    }) => {
+      // 1280 × 1024 px bei 400 % Zoom (docs/design/README.md, „Prüfen“)
+      await page.setViewportSize({ width: 320, height: 256 });
+      await pinClockToNextWeekday(page);
+      await signIn(page, seedUsers.user, { location: 'ask' });
+      await page.goto('/');
+
+      const dialog = page.getByRole('dialog', { name: 'Standort' });
+      await expect(dialog.getByRole('radio', { name: /^Im MCI-Netz von / }).first()).toBeAttached();
+      await waitUntilStill(dialog);
+      // Das ganze Sheet scrollt: Jedes Ziel der Tastatur kommt ins Bild, auch die Fußzeile
+      await page.keyboard.press('Tab');
+      await expect(dialog.getByRole('radio', { name: 'Nicht im MCI-Netz' })).toBeFocused();
+      await expect(dialog.getByRole('radio', { name: 'Nicht im MCI-Netz' })).toBeInViewport();
+      await page.keyboard.press('Tab');
+      const cancel = dialog.getByRole('button', { name: 'Abbrechen' });
+      await expect(cancel).toBeFocused();
+      await expect(cancel).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press('Tab');
+      const apply = dialog.getByRole('button', { name: 'Übernehmen' });
+      await expect(apply).toBeFocused();
+      await expect(apply).toBeInViewport({ ratio: 1 });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      ).toBe(true);
     });
   });
 });

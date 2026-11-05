@@ -26,10 +26,15 @@ const OUTSIDE = 'none';
 export type NetworkChoice = number | 'none';
 
 const listeners = new Set<() => void>();
-// Rückfall, wenn sessionStorage wirft (privater Modus, gesperrte Website-Daten)
+// Rückfall, wenn sessionStorage wirft (privater Modus, gesperrte Website-Daten, Speicher voll)
 let memory: string | null = null;
+// Das letzte Schreiben in den sessionStorage ist gescheitert: Dort steht dann nicht die Wahl (nur
+// ein alter Wert oder nichts), sie gilt nur aus dem Speicher. Sonst ginge sie verloren, wenn nur
+// `setItem` wirft und `getItem` funktioniert (Speicher voll, älteres Safari im privaten Modus).
+let memoryOnly = false;
 
 function read(): string | null {
+  if (memoryOnly) return memory;
   try {
     return window.sessionStorage.getItem(KEY);
   } catch {
@@ -52,19 +57,28 @@ export function saveNetworkChoice(choice: NetworkChoice): void {
   memory = raw;
   try {
     window.sessionStorage.setItem(KEY, raw);
+    memoryOnly = false;
   } catch {
-    // nur im Speicher; nach dem Neuladen fragt der Standort-Dialog wieder
+    // Nur im Speicher. Ein älterer Wert im sessionStorage darf nach dem Neuladen nicht wieder
+    // gelten (er wäre nicht mehr die Wahl): entfernen, dann fragt der Standort-Dialog neu
+    memoryOnly = true;
+    try {
+      window.sessionStorage.removeItem(KEY);
+    } catch {
+      // nichts zu tun
+    }
   }
   for (const listener of listeners) listener();
 }
 
-/** Vergisst die Wahl (Abmelden, Tests). */
+/** Vergisst die Wahl (Abmelden, abgelaufene Sitzung, Tests). */
 export function clearNetworkChoice(): void {
   memory = null;
   try {
     window.sessionStorage.removeItem(KEY);
+    memoryOnly = false;
   } catch {
-    // nichts zu tun
+    // nichts zu tun; `memory` ist leer, ein gesperrter sessionStorage liest sich ebenso
   }
   for (const listener of listeners) listener();
 }
@@ -105,6 +119,19 @@ export function networkBuildingIdFor(choice: NetworkChoice | null): number | nul
   return choice === null || choice === 'none' ? null : choice;
 }
 
+/**
+ * Das Gebäude für die Regeln aus einer gespeicherten Wahl und den aktiven Gebäuden: ein Gebäude, das
+ * es nicht mehr gibt, zählt wie keine Wahl (`effectiveNetworkChoice`), dann `networkBuildingIdFor`.
+ * Eine Stelle für Raumseite, Raumliste, Belegung und Buchungsdialog, damit keine den ersten Schritt
+ * vergisst.
+ */
+export function effectiveNetworkBuildingId(
+  choice: NetworkChoice | null,
+  buildings: readonly { id: number }[] | undefined,
+): number | null {
+  return networkBuildingIdFor(effectiveNetworkChoice(choice, buildings));
+}
+
 // ----- Header für die API -----
 
 /** Name des Headers, mit dem jede Anfrage den simulierten Standort mitschickt (INT-29). */
@@ -117,9 +144,19 @@ export const SIMULATED_LOCATION_HEADER = 'X-Simulated-Location';
  */
 let activeBuildings: ReadonlySet<number> | undefined;
 
-/** Nach jedem `GET /buildings`: welche Gebäude es gibt. */
+/**
+ * Nach jedem `GET /buildings`: welche Gebäude es gibt (`fetchBuildings`). Bewusst ein Wert hier und
+ * nicht der Cache von React Query: `api/client.ts` kennt den `QueryClient` der App nicht (Tests
+ * haben je einen eigenen), und beide füllt dieselbe Antwort. Nach `queryClient.clear()` (Abmelden)
+ * bleibt hier die letzte Liste, bis zur nächsten Antwort die richtige Annahme.
+ */
 export function rememberActiveBuildings(buildings: readonly { id: number }[]): void {
   activeBuildings = new Set(buildings.map((building) => building.id));
+}
+
+/** Nur für Tests: wie beim Start, noch keine Antwort von `GET /buildings`. */
+export function forgetActiveBuildings(): void {
+  activeBuildings = undefined;
 }
 
 /** Die Wahl, mit der eine Anfrage jetzt rechnet: gespeichert, ohne Gebäude, die es nicht mehr gibt. */

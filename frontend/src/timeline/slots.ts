@@ -65,7 +65,11 @@ export interface TimelineSlot {
   state: SlotState;
   /** Der Block, der die Viertelstunde bedeckt (bei mehreren der wichtigste). */
   block?: TimelineBlock;
-  /** Nur bei `tooSoon`: ab wann in dieser Zeile gebucht werden kann. */
+  /**
+   * Nur bei `tooSoon`: ab wann in dieser Zeile gebucht werden kann. Fehlt, wenn an diesem Tag
+   * danach nichts Buchbares mehr kommt (der früheste Beginn liegt am Schluss oder danach, oder der
+   * Rest ist belegt): „erst ab 22:30“ klänge bei Schluss um 22:00 wie eine Möglichkeit.
+   */
   bookableFrom?: Date;
 }
 
@@ -85,7 +89,10 @@ export interface TimelineRowModel {
   gaps: FreeGap[];
   /** Freie Zeit, die der Mindestvorlauf noch sperrt (`tooSoon`), zusammengefasst wie `gaps`. */
   soon: FreeGap[];
-  /** Frühester Beginn, den die Zeile anbietet (jetzt oder jetzt plus Vorlauf). */
+  /**
+   * Frühester Beginn, den die Zeile anbietet (jetzt oder jetzt plus Vorlauf). Auch dann, wenn an
+   * diesem Tag nichts mehr buchbar ist (`gaps` leer); die Viertelstunden davor tragen ihn dann nicht.
+   */
   bookableFrom: Date;
   /** Öffnungszeit in Minuten seit Mitternacht; `null` = geschlossen. */
   open: { from: number; to: number } | null;
@@ -273,6 +280,11 @@ export function buildRow(
 
   const gaps = runsOf(slots, 'free');
   const soon = runsOf(slots, 'tooSoon');
+  // Kommt nach dem frühesten Beginn an diesem Tag nichts Buchbares mehr (Schluss, belegt), nennt
+  // keine Viertelstunde davor ein „erst ab …“ (INT-29)
+  if (gaps.length === 0) {
+    for (const slot of slots) delete slot.bookableFrom;
+  }
 
   const isToday = isSameDay(now, row.day);
   const nowMinutes = isToday ? minutesInDay(now, row.day) : null;
@@ -374,7 +386,7 @@ export function selectionForGap(model: TimelineRowModel, gap: FreeGap): SlotSele
 export type ListEntry =
   | { kind: BlockKind; start: Date; end: Date; from: number }
   | { kind: 'free'; start: Date; end: Date; from: number; gap: FreeGap }
-  | { kind: 'tooSoon'; start: Date; end: Date; from: number; bookableFrom: Date };
+  | { kind: 'tooSoon'; start: Date; end: Date; from: number; bookableFrom?: Date };
 
 /**
  * Blöcke, freie Lücken und freie Zeit, die der Vorlauf noch sperrt, einer Zeile in zeitlicher
@@ -393,7 +405,8 @@ export function listEntries(model: TimelineRowModel): ListEntry[] {
       start: run.start,
       end: run.end,
       from: run.from,
-      bookableFrom: model.bookableFrom,
+      // Ohne buchbare Zeit danach kein „erst ab …“ (wie im Raster)
+      bookableFrom: model.gaps.length > 0 ? model.bookableFrom : undefined,
     })),
     ...model.gaps.map((gap) => ({
       kind: 'free' as const,

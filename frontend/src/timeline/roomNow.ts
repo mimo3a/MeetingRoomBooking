@@ -22,6 +22,20 @@ import {
  */
 export const SPONTANEOUS_MIN_MINUTES = 30;
 
+const MS_PER_MINUTE = 60_000;
+
+/**
+ * Ende einer Spontanbuchung ab `start` (die Regel von „Jetzt buchen“, an einer Stelle): eine Stunde
+ * (`DEFAULT_BOOKING_MINUTES`), höchstens bis `freeUntil` (nächste Buchung oder Schluss); `null`,
+ * wenn bis dahin keine `SPONTANEOUS_MIN_MINUTES` bleiben. `roomNow` bietet dann „Jetzt buchen“ nicht
+ * an; der Buchungsdialog rückt einen Vorschlag trotzdem nach (`booking/preview.ts` `followProposal`).
+ */
+export function spontaneousEnd(start: Date, freeUntil: Date): Date | null {
+  const from = start.getTime();
+  if (freeUntil.getTime() - from < SPONTANEOUS_MIN_MINUTES * MS_PER_MINUTE) return null;
+  return new Date(Math.min(from + DEFAULT_BOOKING_MINUTES * MS_PER_MINUTE, freeUntil.getTime()));
+}
+
 export interface RoomNow {
   /** Jetzt liegt in der Öffnungszeit von heute. */
   open: boolean;
@@ -120,15 +134,10 @@ export function roomNow(
   const gap = model.gaps.find(
     (candidate) => candidate.start.getTime() <= from && from < candidate.end.getTime(),
   );
+  const end = freeUntil && gap ? spontaneousEnd(earliest, gap.end) : null;
   const spontaneous: SlotSelection | null =
-    freeUntil && gap && gap.end.getTime() - from >= SPONTANEOUS_MIN_MINUTES * 60_000
-      ? {
-          rowId: today.id,
-          start: new Date(from),
-          end: new Date(Math.min(from + DEFAULT_BOOKING_MINUTES * 60_000, gap.end.getTime())),
-          freeFrom: gap.start,
-          freeUntil: gap.end,
-        }
+    gap && end
+      ? { rowId: today.id, start: new Date(from), end, freeFrom: gap.start, freeUntil: gap.end }
       : null;
 
   return {

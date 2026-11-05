@@ -40,8 +40,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     (sessionEnd: SessionEnd) => {
       tokenStore.clear();
       queryClient.clear();
-      // Der Standort aus dem Buchungsdialog gehört zur Person, die sich abmeldet (INT-27)
-      if (sessionEnd === 'logout') clearNetworkChoice();
+      // Der simulierte Standort gehört zur Person, deren Sitzung endet (INT-27, INT-29): auch wenn
+      // sie abläuft, sonst übernähme die nächste Person im selben Tab „im Netz von MCI I“, ohne es
+      // gewählt zu haben (die App nimmt nie an, dass jemand vor Ort ist). Nach dem Anmelden fragt
+      // der Standort-Dialog dann neu, auch dieselbe Person.
+      clearNetworkChoice();
       setState({ status: 'anonymous', user: null, sessionEnd });
     },
     [queryClient],

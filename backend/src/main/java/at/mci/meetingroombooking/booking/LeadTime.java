@@ -79,12 +79,17 @@ record LeadTime(int minutes, Basis basis, String buildingName) {
         String when = "ab " + (sameDay ? TIME : DAY_AND_TIME).format(earliest);
         return switch (basis) {
             case WALK -> minutes > 0
-                    ? "Im Netz von " + buildingName + " frühestens " + when + " buchbar (" + minutes
-                            + " Minuten Gehzeit)."
+                    ? "Im Netz von " + buildingName + " frühestens " + when + " buchbar (" + minutes(minutes)
+                            + " Gehzeit)."
                     : "Im Netz von " + buildingName + " frühestens " + when + " buchbar.";
             case OTHER_BUILDING -> "Aus dem Netz eines anderen Gebäudes frühestens " + when + " buchbar ("
-                    + minutes + " Minuten Vorlauf).";
-            case REMOTE -> "Nicht im MCI-Netz frühestens " + when + " buchbar (" + minutes + " Minuten Vorlauf).";
+                    + minutes(minutes) + " Vorlauf).";
+            case REMOTE -> "Nicht im MCI-Netz frühestens " + when + " buchbar (" + minutes(minutes) + " Vorlauf).";
         };
+    }
+
+    /** „1 Minute“, sonst „4 Minuten“: Seed-Raum II-0.03 hat 1 Minute Gehzeit (erlaubt sind 0 bis 120). */
+    static String minutes(int count) {
+        return count == 1 ? "1 Minute" : count + " Minuten";
     }
 }

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { MapPin, MapPinOff } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { fetchBuildings } from '@/api/rooms';
+import { buildingsQuery } from '@/api/rooms';
 import { LocationSheet } from '@/booking/LocationSheet';
 import {
   effectiveNetworkChoice,
@@ -12,21 +12,20 @@ import {
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
 
-/** Gebäude ändern sich selten; derselbe Cache wie Raumliste und Raumseite. */
-const MASTER_DATA_STALE_MS = 5 * 60_000;
-
 /**
  * Standort im Header (INT-29): eine Schaltfläche mit Standort-Zeichen und ab 768 px dem kurzen
- * Text der Wahl („Nicht im MCI-Netz“ bzw. „MCI I“), am Handy nur das Zeichen auf 44 × 44 px. Mit
- * `wideNavigation` (Admins: vier Einträge in der Navigation) steht der Text erst ab 1280 px, darunter
- * reicht der Platz im Header nur für das Zeichen (sonst scrollte die Seite seitlich). Das Zeichen
- * trägt den Zustand mit (durchgestrichen außerhalb des MCI-Netzes), nicht nur der Text. Ein Tipp
- * öffnet den Standort-Dialog (`LocationSheet`).
+ * Text der Wahl („Nicht im MCI-Netz“ bzw. „MCI I“, ein langer Gebäudename gekürzt auf 9 rem), am
+ * Handy nur das Zeichen auf 44 × 44 px. Mit `wideNavigation` (Admins: vier Einträge in der
+ * Navigation) steht der Text erst ab 1280 px, darunter reicht der Platz im Header nur für das
+ * Zeichen (sonst scrollte die Seite seitlich). Das Zeichen trägt den Zustand mit (durchgestrichen
+ * außerhalb des MCI-Netzes), nicht nur der Text. Ein Tipp öffnet den Standort-Dialog
+ * (`LocationSheet`).
  *
  * Steht nur im angemeldeten Rahmen der App (`Layout`), nicht auf der Anmeldung und nicht auf der
  * Türanzeige. Ist in diesem Tab noch nichts gewählt, öffnet der Dialog beim ersten Zeichnen von
- * selbst: also gleich nach dem Anmelden, und nach dem Abmelden wieder (`AuthContext` vergisst die
- * Wahl). Nach „Übernehmen“ sagt eine höfliche Live-Region, was jetzt gilt.
+ * selbst: also gleich nach dem Anmelden, und nach dem Abmelden oder einer abgelaufenen Sitzung
+ * wieder (`AuthContext` vergisst die Wahl). Nach „Übernehmen“ sagt eine höfliche Live-Region, was
+ * jetzt gilt.
  *
  * Eigene Komponente, damit `Layout` nur eine Zeile dazubekommt (die Glocke aus INT-34 kommt an
  * derselben Stelle dazu).
@@ -36,12 +35,7 @@ export function LocationControl({ wideNavigation = false }: { wideNavigation?: b
   // Beim App-Start (nach dem Anmelden) fragen, wenn in diesem Tab noch nichts gewählt ist
   const [open, setOpen] = useState(() => readNetworkChoice() === null);
   // Gebäude nur für den Namen der Wahl (und ob es sie noch gibt); „nicht im MCI-Netz“ braucht sie nicht
-  const buildings = useQuery({
-    queryKey: ['buildings'],
-    queryFn: fetchBuildings,
-    staleTime: MASTER_DATA_STALE_MS,
-    enabled: typeof stored === 'number' || open,
-  });
+  const buildings = useQuery({ ...buildingsQuery, enabled: typeof stored === 'number' || open });
   const choice = effectiveNetworkChoice(stored, buildings.data);
   // `n` macht denselben Satz beim zweiten Mal wieder vorlesbar. Gesagt wird erst, wenn der Dialog
   // ganz zu ist: solange er offen ist, hört ein Screenreader die Region im Header nicht
@@ -60,7 +54,8 @@ export function LocationControl({ wideNavigation = false }: { wideNavigation?: b
         variant="ghost"
         onClick={() => setOpen(true)}
         aria-label={`Standort (Simulation): ${long}, ändern`}
-        title="Standort (Simulation) ändern"
+        // Der Text ist gekürzt, wenn der Gebäudename lang ist: `title` zeigt ihn ganz
+        title={`Standort (Simulation): ${long}, ändern`}
         leadingIcon={<Icon className="size-5" aria-hidden />}
         className={
           wideNavigation
@@ -68,9 +63,10 @@ export function LocationControl({ wideNavigation = false }: { wideNavigation?: b
             : 'max-md:w-11 max-md:px-0 md:px-2.5 md:text-sm md:font-medium'
         }
       >
-        <span
-          className={cn('hidden whitespace-nowrap', wideNavigation ? 'xl:inline' : 'md:inline')}
-        >
+        {/* Höchstens 9 rem: Ein Gebäudename aus den Daten kann 100 Zeichen lang sein und hätte
+            Name und „Abmelden“ aus dem Header geschoben (die Seite scrollte seitlich). Gekürzt wie
+            der Name rechts daneben (`truncate`, ganz im `title`); „Nicht im MCI-Netz“ passt ganz */}
+        <span className={cn('hidden max-w-36 truncate', wideNavigation ? 'xl:block' : 'md:block')}>
           {locationText(choice, buildings.data, { short: true })}
         </span>
       </Button>

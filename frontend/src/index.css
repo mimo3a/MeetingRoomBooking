@@ -14,6 +14,13 @@
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
 /*
+ * `low:` für sehr wenig Höhe: 400 % Zoom in einem 1280 × 1024 px großen Fenster (256 CSS-px),
+ * Handy quer. In rem, damit vergrößerte Schrift ebenso zählt. Sheets scrollen dann als Ganzes
+ * (`Sheet`), statt Kopf und Fußzeile festzuhalten.
+ */
+@custom-variant low (@media (max-height: 30rem));
+
+/*
  * Noto Sans, die Schrift der MCI-Website, selbst gehostet. latin, latin-ext, cyrillic und
  * cyrillic-ext der Variante mit Breiten-Achse (wdth): die wdth.css des Pakets zöge alle
  * Schriftsysteme in den Build. Die unicode-range-Werte stammen aus dieser Datei. Der Browser lädt

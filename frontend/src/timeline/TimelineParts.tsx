@@ -2,7 +2,7 @@ import { Clock, UserRound } from 'lucide-react';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { cn } from '@/lib/cn';
 import { blockClasses, blockTextClasses } from '@/timeline/kindStyles';
-import { kindWord, soonText, soonWord } from '@/timeline/labels';
+import { kindWord, noLongerText, soonText, soonWord } from '@/timeline/labels';
 import type { BlockKind } from '@/timeline/slots';
 
 /**
@@ -46,7 +46,8 @@ export function SoonGlyph({ className }: { className?: string }) {
 /**
  * Status einer Zeile in der Liste: frei, reserviert und belegt wie überall mit `StatusBadge`
  * (Zeichen und Wort), die eigene Buchung blau, Vergangenes gedämpft. Freie Zeit vor dem frühesten
- * Beginn (`tooSoon`) nennt mit einer Uhr, ab wann sie buchbar ist („Erst ab 11:00 buchbar“).
+ * Beginn (`tooSoon`) nennt mit einer Uhr, ab wann sie buchbar ist („Erst ab 11:00 buchbar“), oder
+ * dass an diesem Tag nichts mehr geht.
  */
 export function EntryStatus({
   kind,
@@ -59,7 +60,8 @@ export function EntryStatus({
   on?: Date;
 }) {
   if (kind === 'tooSoon') {
-    const text = bookableFrom ? soonText(bookableFrom, on ?? bookableFrom) : soonWord;
+    // Ohne frühesten Beginn kommt an diesem Tag nichts Buchbares mehr („An diesem Tag nicht mehr buchbar“)
+    const text = bookableFrom ? soonText(bookableFrom, on ?? bookableFrom) : noLongerText;
     return (
       <span className="inline-flex items-center gap-2 text-sm font-semibold text-ink-2">
         <SoonGlyph />

@@ -516,8 +516,43 @@ describe('Timeline mit Mindestvorlauf', () => {
       />,
     );
     await user.click(screen.getByRole('button', { name: 'Liste' }));
+    // Kein „Erst ab 22:15“ bei Schluss um 22:00
     expect(sectionOf('I-1.04 Meeting')).toHaveTextContent(
-      '21:00 bis 22:00Erst ab 22:15 buchbarMit dem Vorlauf ist an diesem Tag nichts mehr buchbar.',
+      '21:00 bis 22:00An diesem Tag nicht mehr buchbarMit dem Vorlauf ist an diesem Tag nichts mehr buchbar.',
     );
+  });
+
+  it('sagt im Raster kurz vor dem Schluss nicht „erst ab 22:30“, sondern dass heute nichts mehr geht', async () => {
+    const user = userEvent.setup();
+    const onSelectSlot = vi.fn();
+    render(
+      <Timeline
+        label="Zeitplan"
+        rows={[rooms[0]!]}
+        now={at(21, 20)}
+        rowKind="room"
+        onSelectSlot={onSelectSlot}
+        closedText="Geschlossen."
+        // 21:20 nicht im MCI-Netz: frühester Beginn 22:30, der Raum schließt um 22:00
+        bookableFrom={() => at(22, 30)}
+      />,
+    );
+    const cell = within(rowOf('I-1.04 Meeting')).getByRole('gridcell', {
+      name: '21:30 bis 21:45, frei, an diesem Tag nicht mehr buchbar',
+    });
+    expect(cell).toHaveAttribute('aria-disabled', 'true');
+    expect(cell).toHaveAttribute('title', 'Frei, an diesem Tag nicht mehr buchbar');
+    // Auf der Spur „nicht mehr“ statt „erst ab 22:30“
+    const marks = rowOf('I-1.04 Meeting').querySelectorAll('[data-soon]');
+    expect(marks).toHaveLength(1);
+    expect(marks[0]).toHaveTextContent('nicht mehr');
+    expect(marks[0]).not.toHaveTextContent('22:30');
+
+    await user.click(cell);
+    expect(onSelectSlot).not.toHaveBeenCalled();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '21:30 ist frei, aber mit dem Vorlauf ist an diesem Tag nichts mehr buchbar.',
+    );
+    expect(screen.getByRole('status')).not.toHaveTextContent('22:30');
   });
 });

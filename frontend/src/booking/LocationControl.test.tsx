@@ -24,11 +24,8 @@ function renderAt(path: string, token?: string) {
   );
 }
 
-async function signInWithForm(actor: UserEvent) {
-  await actor.type(
-    await screen.findByLabelText(/^E-Mail/, { selector: 'input' }),
-    users.USER.email,
-  );
+async function signInWithForm(actor: UserEvent, user = users.USER) {
+  await actor.type(await screen.findByLabelText(/^E-Mail/, { selector: 'input' }), user.email);
   await actor.type(screen.getByLabelText(/^Passwort/, { selector: 'input' }), 'demo1234');
   await actor.click(screen.getByRole('button', { name: 'Anmelden' }));
 }
@@ -108,6 +105,27 @@ describe('Standort im Header und beim Start (LocationControl, INT-29)', () => {
     renderAt('/', `token-${users.USER.id}`);
     await screen.findByRole('heading', { level: 1, name: 'Räume' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('vergisst die Wahl, wenn die Sitzung abläuft, und fragt die nächste Person neu', async () => {
+    const actor = userEvent.setup();
+    // Die vorige Person hatte „im Netz von MCI I“ gewählt; ihr Token gilt nicht mehr (401 von /me)
+    saveNetworkChoice(1);
+    renderAt('/', 'abgelaufen');
+    expect(
+      await screen.findByText('Deine Sitzung ist abgelaufen. Melde dich erneut an.'),
+    ).toBeInTheDocument();
+    expect(sessionStorage.getItem('mrb.network')).toBeNull();
+
+    // Eine andere Person meldet sich im selben Tab an: Sie übernimmt nichts, der Dialog fragt
+    await signInWithForm(actor, users.STUDENT);
+    const dialog = within(await screen.findByRole('dialog', { name: 'Standort' }));
+    expect(dialog.getByRole('radio', { name: 'Nicht im MCI-Netz' })).toBeChecked();
+    await actor.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(locationButton()).toHaveAccessibleName(
+      'Standort (Simulation): Nicht im MCI-Netz, ändern',
+    );
   });
 
   it('fragt nicht auf der Türanzeige', async () => {

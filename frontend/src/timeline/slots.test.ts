@@ -523,11 +523,32 @@ describe('Mindestvorlauf', () => {
     // Genau zur Öffnung: 07:00 ist buchbar
     const atOpening = buildTimeline([row()], at(6, 10), () => at(7, 0))!.rows[0]!;
     expect(slotAt(atOpening, 7, 0).state).toBe('free');
-    // 21:00 nicht im MCI-Netz: frühester Beginn 22:15, nach dem Schluss um 22:00
+    // 21:00 nicht im MCI-Netz: frühester Beginn 22:15, nach dem Schluss um 22:00. Kein „erst ab
+    // 22:15“: an diesem Tag geht nichts mehr (die Zeile kennt den Beginn trotzdem)
     const late = buildTimeline([row()], at(21, 0), () => at(22, 15))!.rows[0]!;
     expect(late.gaps).toEqual([]);
     expect(late.soon.map((run) => [run.start, run.end])).toEqual([[at(21, 0), at(22, 0)]]);
-    expect(slotLabel(slotAt(late, 21, 45))).toBe('21:45 bis 22:00, frei, erst ab 22:15 buchbar');
+    expect(late.bookableFrom).toEqual(at(22, 15));
+    expect(slotAt(late, 21, 45).bookableFrom).toBeUndefined();
+    expect(slotLabel(slotAt(late, 21, 45))).toBe(
+      '21:45 bis 22:00, frei, an diesem Tag nicht mehr buchbar',
+    );
+    expect(listEntries(late)).toContainEqual(
+      expect.objectContaining({ kind: 'tooSoon', start: at(21, 0), bookableFrom: undefined }),
+    );
+  });
+
+  it('sagt auch dann „nicht mehr buchbar“, wenn nach dem Vorlauf alles belegt ist', () => {
+    // 20:30, frühester Beginn 21:45; von 21:30 bis zum Schluss ist der Raum reserviert
+    const busy = row({ bookings: [booking([21, 30], [22, 0], 'RESERVED')] });
+    const rowModel = buildTimeline([busy], at(20, 30), () => at(21, 45))!.rows[0]!;
+    expect(rowModel.gaps).toEqual([]);
+    expect(slotLabel(slotAt(rowModel, 20, 45))).toBe(
+      '20:45 bis 21:00, frei, an diesem Tag nicht mehr buchbar',
+    );
+    // Kommt danach noch freie Zeit, nennt sie den Beginn wie bisher
+    const open = buildTimeline([row()], at(20, 30), () => at(21, 45))!.rows[0]!;
+    expect(slotLabel(slotAt(open, 20, 45))).toBe('20:45 bis 21:00, frei, erst ab 21:45 buchbar');
   });
 
   it.each([
