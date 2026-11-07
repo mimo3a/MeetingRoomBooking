@@ -58,6 +58,16 @@ Link den Akzentbalken der Navigation. Am Handy wird es damit im Header enger: Vo
 dort die Uhrzeit, sonst bräche der Seitentitel mitten im Wort um („Buchung|en“), denn viele Browser
 trennen Deutsch nicht. „Alle Buchungen“ steht am Handy auf zwei Zeilen.
 
+Stand 07.11.2026 abends (INT-14 zusammen mit INT-29 und INT-34, gemeinsamer Header; Vorschlag, das
+Team bestätigt im Review): Rechts im Header stehen Standort, Glocke und Konto, in dieser
+Reihenfolge. „Abmelden“ ist auf die Seite „Konto“ umgezogen (Randspalte des Titels). Mit allen
+vier Teilen passte der Header nicht: Am Handy brach jeder Titel im Wort um („Buch|unge|n“), bei
+768 px lief „Abmelden“ aus dem Bild, bei 1024 px war „Admin Demo“ auf 0 px gekürzt. Am Handy stehen
+neben dem Titel nur Uhr (ab 360 px), Glocke und Konto; der Standort hat dort keine Schaltfläche,
+fragt aber nach dem Anmelden weiter und lässt sich auf der Seite „Konto“ (Abschnitt „Standort“) und
+im Buchungsdialog ändern. Bei stark vergrößerter Schrift steht der Titel am Handy in einer eigenen
+Zeile unter Marke, Glocke und Konto.
+
 ## Leitidee: ein Leitsystem
 
 Die App beantwortet im Gang, am Handy, in Eile eine Frage: Wo kann ich jetzt hin, und bin ich drin?
@@ -189,7 +199,7 @@ ist bei 390, 768 und 1440 px.
 | | Handy: bis 767 px (gezeichnet bei 390, funktioniert ab 320 ohne seitliches Scrollen) | Tablet: 768 bis 1023 px | Desktop: ab 1024 px |
 |---|---|---|---|
 | Seitenrand | 16 px | 24 px | 32 px, Inhalt höchstens 1240 px breit |
-| Oben | orange Linie 3 px, Header 56 px: Zeichen der Marke, Seitentitel in der Schildstimme 26 px, rechts die Uhrzeit, der Standort (nur das Zeichen), das Zeichen für „Konto“, die Glocke und „Abmelden“ als Icon | orange Linie 3 px, Header 64 px: Marke, Navigation, Standort (Zeichen und kurzer Text; bei Admins nur das Zeichen), das Zeichen für „Konto“, die Glocke, „Abmelden“; ohne Name und Rolle | orange Linie 3 px, Header 64 px: Marke, Navigation, Standort (bei Admins der Text erst ab 1280 px), Name und Rolle (Link zu „Konto“), die Glocke, „Abmelden“ |
+| Oben | orange Linie 3 px, Header 56 px: Zeichen der Marke, Seitentitel in der Schildstimme 26 px, rechts die Uhrzeit (ab 360 px), die Glocke und das Zeichen für „Konto“, also höchstens zwei Zeichen neben dem Titel; bei stark vergrößerter Schrift steht der Titel in eigener Zeile darunter | orange Linie 3 px, Header 64 px: Marke, Navigation, Standort (Zeichen und kurzer Text; bei Admins nur das Zeichen), die Glocke, das Zeichen für „Konto“; ohne Name und Rolle | orange Linie 3 px, Header 64 px: Marke, Navigation, Standort (bei Admins der Text erst ab 1280 px), die Glocke, Name und Rolle mit dem Zeichen davor (Link zu „Konto“) |
 | Navigation | Tab-Leiste unten, 64 px (2 Tabs für Mitarbeitende und Studierende, 4 für Admins) | im Header | im Header |
 | Seitentitel | im Header (26 px); Raumcodes als großer Titel bis 56 px | Kontextzeile und `<h1>` in der Schildstimme 48 px | Kontextzeile und `<h1>` in der Schildstimme 56 px |
 | Spalten | eine | eine; eine Seitenspalte rückt über den langen Inhalt, wenn sie die Hauptaktion trägt, sonst darunter. Die Raumliste hat hier keine Filterspalte: „Filter“ öffnet wie am Handy ein Sheet, Liste und Zeitplan bekommen die volle Breite | zwei (Raumliste: Filter links in 16 rem) |
@@ -213,22 +223,36 @@ Dazu gilt auf jeder Breite:
   („Nicht im MCI-Netz“ bzw. „MCI I“). Admins haben vier Einträge in der Navigation; bei ihnen steht
   der Text erst ab 1280 px, darunter scrollte der Header sonst seitlich; zwischen 1024 und 1279 px
   sind bei ihnen die Abstände im Header enger (24 px, rechts 12 px), damit „Admin Demo“ ganz
-  bleibt. Ein langer Gebäudename (bis 100 Zeichen) wird auf 9 rem gekürzt (`truncate`, ganz im
-  `title`), „Nicht im MCI-Netz“ passt ganz. Der Name sagt immer alles:
-  „Standort (Simulation): Nicht im MCI-Netz, ändern“. Am Handy nur das Zeichen auf 44 × 44 px.
-- Im Header am Handy steht rechts neben der Uhrzeit „Abmelden“ als Icon (44 × 44 px, mit Namen für
-  Screenreader); die Zeichenflächen zeigen es nicht, es muss aber erreichbar bleiben. Davor steht seit
-  INT-34 die Glocke (ebenso 44 × 44 px, auf jeder Breite), davor seit INT-14 das Zeichen der Person
-  (`UserRound`, 44 × 44 px, Name „Konto“), bis 1023 px; ab
-  1024 px sind Name und Rolle selbst der Link, mit demselben Zeichen davor (sonst sähen sie aus wie
-  Text). Auf `/konto` trägt er `aria-current="page"` und, weil dort kein Eintrag der Navigation aktiv
-  ist, den 3 px hohen Balken in `accent` an seiner Unterkante (als Rahmen eines `::before`, bleibt im
-  Kontrastmodus). Wie „Abmelden“ hat er einen durchsichtigen 1-px-Rahmen, den erst der Kontrastmodus
-  zeigt. Die Uhrzeit steht ab 360 px (22,5 rem) da; darunter überlässt sie dem Titel den Platz, seit
-  dort das Zeichen für „Konto“ steht (INT-14). Der Seitentitel im Header und die Namen in der
-  Tab-Leiste werden nie abgeschnitten: Reicht der Platz nicht (lange Titel wie „Alle Buchungen“,
-  stark vergrößerte Schrift), brechen sie zwischen den Wörtern um. Die Schwelle ist in rem, damit
-  vergrößerte Schrift mitzählt; geprüft wird sie in `e2e/users.spec.ts` bei 320 px.
+  bleibt, von 768 bis 1023 px 20 px und rechts 12 px, sonst stünde das Konto bei 768 px 10 px im
+  Seitenrand (INT-14). Ein langer Gebäudename (bis 100 Zeichen) wird auf 9 rem gekürzt (`truncate`,
+  ganz im `title`), „Nicht im MCI-Netz“ passt ganz. Der Name sagt immer alles:
+  „Standort (Simulation): Nicht im MCI-Netz, ändern“. Unter 768 px hat der Standort keine
+  Schaltfläche im Header (INT-14, sonst bräche der Titel im Wort um); geändert wird er dort auf der
+  Seite „Konto“ (Abschnitt „Standort“) oder im Buchungsdialog. `LocationControl` bleibt trotzdem
+  eingebunden: Die Frage nach dem Anmelden kommt auch am Handy, und die Live-Region sagt die Wahl.
+  Schließt die Frage und ist die Schaltfläche nicht zu sehen (oder hat niemand sie benutzt), steht
+  der Fokus auf dem Inhalt (`#main`), wie nach einem Seitenwechsel, nie auf `body`.
+- Im Header am Handy stehen rechts die Uhrzeit (ab 360 px), die Glocke (INT-34) und das Zeichen der
+  Person (`UserRound`, Name „Konto“, INT-14), beide 44 × 44 px; das Konto rückt wie vorher
+  „Abmelden“ 8 px in den Seitenrand. So stehen höchstens zwei Zeichen neben dem Titel. Ab 768 px steht
+  davor der Standort; ab 1024 px sind Name und Rolle selbst der Link zum Konto, mit demselben Zeichen
+  davor (sonst sähen sie aus wie Text). Auf `/konto` trägt er `aria-current="page"` und, weil dort
+  kein Eintrag der Navigation aktiv ist, den 3 px hohen Balken in `accent` an seiner Unterkante (als
+  Rahmen eines `::before`, bleibt im Kontrastmodus). Er hat einen durchsichtigen 1-px-Rahmen, den
+  erst der Kontrastmodus zeigt. Reihenfolge für Auge und Tastatur: Skip-Link, Marke, Navigation,
+  Standort, Glocke, Konto. „Abmelden“ steht nicht im Header, sondern auf der Seite „Konto“ in der
+  Randspalte des Titels (Vorschlag aus INT-14, CLAUDE.md „Offene Fragen“): Mit Standort, Glocke,
+  Konto und „Abmelden“ brach am Handy jeder Titel im Wort um, bei 768 px lief „Abmelden“ aus dem
+  Bild, bei 1024 px war „Admin Demo“ auf 0 px gekürzt. Die Uhrzeit steht ab 360 px (22,5 rem) da;
+  darunter überlässt sie dem Titel den Platz. Der Seitentitel im Header und die Namen in der
+  Tab-Leiste werden nie abgeschnitten: Reicht der Platz nicht (lange Titel wie „Alle Buchungen“),
+  brechen sie zwischen den Wörtern um. Ist der Header schmaler als 19,25 rem (bei Standardschrift
+  nie, ab 320 px sind es 20 rem; bei 150 % Schrift bis 461 px), steht der Titel in einer eigenen
+  Zeile unter Marke, Glocke und Konto, und der Header wird höher: Daneben blieben bei 320 px und
+  150 % Schrift 82 px, und er brach Buchstabe für Buchstabe um. Beide Schwellen messen in rem die
+  Breite des Headers (Container Query `@container/header`), damit vergrößerte Schrift mitzählt, ob
+  sie aus dem Browser oder aus der Seite kommt; eine Media Query sähe nur die des Browsers. Geprüft
+  in `e2e/header.spec.ts` (320 bis 1280 px, 150 und 200 % Schrift) und `e2e/users.spec.ts` bei 320 px.
 - Am Handy zählt die Haarlinie zur gezeichneten Höhe von Header (56 px) und Tab-Leiste (64 px), ab
   768 px liegt sie unter den 64 px des Headers. Seitenrand und Breite kommen von der Klasse
   `page-frame`, die Zeile des Headers von `header-row` (beide in `index.css`); der Startrahmen in
@@ -307,7 +331,7 @@ Behälter, die den Fokus per Skript bekommen (Dialog, Sheet, `main`).
 | `AccessLine`, `AccessPanel` (in `frontend/src/booking/AccessInfo.tsx`) | Zutritt zur eigenen Buchung | Je Zugangsart: PIN für die Tür (DIGITAL), Code der Schlüsselbox mit Abholhinweis (KEYBOX), „Raum ist offen“ (OPEN). In der Zeile eine Angabe mit Icon (Code halbfett), in der Fläche von „Aktuell“ der Code Ziffer für Ziffer in der Schildstimme (`text-4xl`, Abstand über `gap`, kopiert ohne Lücken) mit Beschriftung. Fehlt der Code, sagt der Text warum („noch kein PIN vergeben“, „noch kein Code hinterlegt, frag bei der Verwaltung nach“), statt einen leeren Platz zu zeigen. Vergangene Buchungen zeigen keinen Zutritt (der Code gilt nicht mehr). |
 | `BookingActionDialog`, `useBookingActions` (in `frontend/src/booking/`) | Stornieren und Auschecken mit Rückfrage („Meine Buchungen“, „Alle Buchungen“) | `Dialog` mit der Buchung, wie sie im Satz steht („I-0.15 Projektraum am Do., 15. Okt. von 09:00 bis 10:30“, „… heute von …“), in der Admin-Liste mit der Person (bei der eigenen Buchung des Admins ohne) und, wenn sie gerade eingecheckt ist, mit diesem Hinweis; Stornieren sagt, dass es nicht rückgängig geht. Stornieren: „Behalten“ (Fokus) und „Stornieren“ (`danger`); Auschecken: „Weiter nutzen“ (Fokus) und „Auschecken“ (`primary`). Nach Erfolg ein Toast mit Raum und Zeit (die Buchung wechselt den Reiter), Neuladen aller Buchungsansichten (`refreshAfterBookingChange`), Fokus auf den offenen Reiter bzw. die Überschrift der Liste; nach Abbruch zurück auf die Schaltfläche. „Auschecken“ hat wie „Stornieren“ einen Namen mit dem Raum („Aus I-0.15 Projektraum auschecken“), weil bis zu zwei Buchungen gleichzeitig laufen. In „Alle Buchungen“ gehen auch die Personenwahl und „Alle Personen zeigen“ mit dem Fokus auf die Überschrift der Liste (beide Schaltflächen verschwinden dabei). Ein 409 (Status passt nicht mehr) schließt mit einem Toast, der den Grund in Worten sagt (nicht die Meldung des Servers mit Statuscode); fehlt die Verbindung, bleibt der Dialog mit einem Hinweis offen. |
 | `UsersPage`, `UserRow`, `UserSheet`, `UserStatusDialog` (in `frontend/src/admin/`) | Verwaltung → „Nutzer“ (INT-14): Konten suchen, anlegen, bearbeiten, deaktivieren | Oben ein Suchformular (`role="search"`, „Konten filtern“): „Suche“ (Teil von Name oder E-Mail, fragt nach 300 ms Pause beim Tippen), „Rolle“ und „Status“ als `SelectField`; alles in der Adresse (`suche`, `rolle`, `status`, `seite`). Darunter „Konten“ (`h2`) mit der Zahl als `role="status"` und die Zeilen: am Handy gestapelt (Name, E-Mail, Link „Buchungen“, Rolle und Status, dann „Bearbeiten“ und „Deaktivieren“ je halbe Breite), am Tablet Aktionen rechts, ab 1024 px vier Spalten mit Köpfen darüber („Name und E-Mail“, „Rolle“, „Status“), die nur fürs Auge da sind (`aria-hidden`): Rolle und Status tragen davor „Rolle:“ und „Status:“ für Screenreader. Kein `<table>`, weil die Zeile am Handy ein Block wird. Deaktiviert: Name in `ink-2`, Status mit durchgestrichenem Kreis (`Ban`) und Wort. Das eigene Konto trägt „Dein Konto“ und hat kein „Deaktivieren“. Die Schaltflächen nennen die Person („Lena Lehrende deaktivieren“). „Buchungen“ ist ein Link nach „Alle Buchungen“ mit der Person als Filter. Anlegen und Bearbeiten im `Sheet` über `FormSheet`: Name, E-Mail, „Rolle“ als Radiogruppe mit Satz je Rolle (Name und Satz direkt im `label`, sonst findet ESLint die Beschriftung nicht), „Startpasswort“ bzw. „Neues Passwort (optional)“ mit Auge und „Passwort vorschlagen“ (zufällig, vier Gruppen zu vier Zeichen, danach sichtbar und einmal höflich angesagt); am eigenen Konto steht die Rolle als Text (Begriff und Wert, darunter wer sie ändern kann) statt gesperrter Optionen, und statt des Passworts ein Hinweis auf die Seite „Konto“ ohne Link (ein Link verwürfe die Eingaben ohne „Änderungen verwerfen?“). Der Hinweis zur neuen Rolle („… überall abgemeldet …“) hängt an jeder Option, nicht nur an der Gruppe. Das Speichern schickt keinen Status mit: Wer ein Konto bearbeitet, das inzwischen jemand deaktiviert hat, aktiviert es nicht wieder. „Deaktivieren“ und „Aktivieren“ fragen mit `Dialog` nach und sagen die Folgen: abgemeldet, wie viele laufende oder kommende Buchungen storniert werden (aus „Alle Buchungen“ der Person gezählt, höflich nachgereicht), dass vergangene bleiben und Aktivieren sie nicht zurückholt. Fokus zuerst auf „Aktiv lassen“ bzw. „Deaktiviert lassen“. Bestätigt ändert nur den Status (`POST …/deactivate`, `…/activate`), damit eine veraltete Zeile keine Rolle oder E-Mail zurücksetzt. Nach dem Speichern bzw. Bestätigen wartet die Seite auf die neue Liste und setzt den Fokus dann auf dieselbe Schaltfläche der Zeile oder, wenn die Zeile wegen eines Filters weg ist, auf „Konten“. Schutzregeln des Servers (letzter Admin, eigenes Konto) stehen mit seinem Satz als `Notice` im Sheet bzw. Dialog. |
-| `AccountPage`, `PasswordForm` (in `frontend/src/pages/` und `frontend/src/account/`) | Eigenes Konto (`/konto`, INT-14) | `PageTitle` „Konto“, darunter „Angaben“ als Liste aus Begriff und Wert (`dl`, Zeilen mit Haarlinien) und wer sie ändert, dann „Passwort ändern“: „Aktuelles Passwort“, „Neues Passwort“ (Regel als Hinweis), „Neues Passwort wiederholen“, ein Ankreuzfeld „Passwörter anzeigen“ für alle drei statt drei Augen, „Passwort ändern“ als Hauptaktion (am Handy volle Breite). Ein verborgenes Feld mit der E-Mail (`autocomplete="username"`) hilft Passwort-Managern. Fehler wie in allen Formularen am Feld, Fokus aufs erste; ein falsches aktuelles Passwort meldet der Server am Feld. Nach dem Ändern übernimmt die App das neue Token (`updateSession` im `AuthContext`), leert die Felder und setzt den Fokus auf einen Hinweis (`role="status"`), der sagt, dass alle anderen Geräte abgemeldet sind. Kein Toast: der Hinweis steht vor einem. |
+| `AccountPage`, `LocationSection`, `PasswordForm` (in `frontend/src/pages/` und `frontend/src/account/`) | Eigenes Konto (`/konto`, INT-14) | `PageTitle` „Konto“ mit „Abmelden“ in der Randspalte (`secondary` mit `LogOut`; am Handy unter dem Titel): Seit Standort und Glocke im Header stehen, ist dort kein Platz mehr dafür (Vorschlag, CLAUDE.md „Offene Fragen“). Darunter „Angaben“ als Liste aus Begriff und Wert (`dl`, Zeilen mit Haarlinien) und wer sie ändert, dann „Standort“ mit dem Schild „Simulation“ (Name der Überschrift „Standort (Simulation)“, das Schild nur fürs Auge; „(Simulation)“ in der Schildstimme lief bei 200 % Schrift über den Rand): die Wahl in Worten (`locationText`), ein Satz, warum sie zählt (Gehzeit im MCI-Netz, sonst 60 Minuten; Simulation, im Betrieb das MCI-Intranet), und „Standort ändern“ (`secondary`), das denselben Standort-Dialog öffnet wie der Header (`LocationDialog`: Fokus zurück auf die Schaltfläche, danach die Ansage „Standort übernommen: …“). „Standort ändern“ und „Passwort ändern“ brechen bei 200 % Schrift am Handy in der Schaltfläche um, statt die Seite seitlich scrollen zu lassen. Dann „Passwort ändern“: „Aktuelles Passwort“, „Neues Passwort“ (Regel als Hinweis), „Neues Passwort wiederholen“, ein Ankreuzfeld „Passwörter anzeigen“ für alle drei statt drei Augen, „Passwort ändern“ als Hauptaktion (am Handy volle Breite). Ein verborgenes Feld mit der E-Mail (`autocomplete="username"`) hilft Passwort-Managern. Fehler wie in allen Formularen am Feld, Fokus aufs erste; ein falsches aktuelles Passwort meldet der Server am Feld. Nach dem Ändern übernimmt die App das neue Token (`updateSession` im `AuthContext`), leert die Felder und setzt den Fokus auf einen Hinweis (`role="status"`), der sagt, dass alle anderen Geräte abgemeldet sind. Kein Toast: der Hinweis steht vor einem. |
 | `Toaster` / `toast()` | Rückmeldung nach Handlungen | Oben zentriert unter dem Header (`--brand-line` + `--header-height` + 8 px), damit Navigation und Uhr sichtbar bleiben. Erfolg kurz und konkret („Buchung bestätigt“ plus Raum und Zeit). Fehler mit Grund. Keine Toasts für Dinge, die der Nutzer gerade vor sich sieht. Toasts stehen nicht in der Tab-Reihenfolge (sonst lief Tab am Ende der Seite zwischen letzter Schaltfläche und Toast im Kreis, Bug INT-70); vorgelesen werden sie über `aria-live`, Alt+T fokussiert die Liste, dann tragen die Toasts den Fokusrahmen (Regel in `index.css` außerhalb von `@layer`). Darum keine Schaltflächen in Toasts: was man tun kann, steht auf der Seite. |
 | `Skeleton` | Laden von Listen | Form des späteren Inhalts andeuten, nicht Spinner. Statisch bei reduzierter Bewegung. |
 | `EmptyState` | Leere Listen | Linksbündig: ein schlichtes Strich-Icon ohne Kachel, Titel, Text, eine Handlung. Titel sagt, was fehlt; Text sagt, was man tun kann. Keine Entschuldigungen. Der Titel darf fehlen, wenn die Überschrift der Seite schon dasselbe sagt (404). Bei Ladefehlern kommt der Text aus `lib/loadError.ts` (`loadErrorText`: Fehler des Servers, Berechtigung, Zeitlimit, keine Verbindung), nie fest „Der Server antwortet nicht“. Der Titel ist eine Überschrift eine Ebene unter dem Abschnitt (`headingLevel`, Standard 2; unter einem h2 wie „Alle Tags“ oder dem Gebäude der Belegung 3). |
@@ -316,7 +340,7 @@ Behälter, die den Fokus per Skript bekommen (Dialog, Sheet, `main`).
 | `ListStatusBadge` (in `frontend/src/rooms/`) | Status in der Raumliste | `StatusBadge` mit Zeit („bis 11:30“, wie Raumseite und Türanzeige) oder außerhalb der Öffnungszeit „Geschlossen“ mit Schloss und „öffnet morgen um 07:00“. Gerechnet in `rooms/roomStatus.ts` (`listStatus`): der Server rechnet den Status bis INT-24 nur aus Buchungen. |
 | `JoinedValues` | Werte aus Daten mit Trennzeichen („MCI I, Erdgeschoss, Universitätsstraße 15“) | Jeder Wert in `<bdi>`, leere fallen ohne hängendes Komma weg. |
 | `ErrorBoundary` | Fehlergrenze um jede Seite (im `Layout`) und um die Türanzeige | Scheitert das Nachladen nach einem Update, „Neue Version verfügbar“, sonst „Seite konnte nicht angezeigt werden“, jeweils mit „Neu laden“; Header und Navigation bleiben. Setzt sich beim Seitenwechsel zurück. Erkennung der Meldungen in `components/chunkError.ts`. |
-| `NotificationBell`, `PushSettings`, `IosInstallHint` (in `frontend/src/notifications/`) | Benachrichtigungen und Erinnerungen (INT-34) | Glocke im Header auf jeder Breite, links von „Abmelden“: `Button` `ghost` nur mit Icon (44 × 44 px), Name „Benachrichtigungen, 2 ungelesen“. Die Zahl steht als kleines Schild oben rechts am Icon (`accent` mit `on-accent`, Radius 4 px wie jedes Bedienelement, ab zehn „9+“), nur fürs Auge; im Kontrastmodus mit Rahmen. Ein Klick öffnet ein `Sheet` „Benachrichtigungen“: oben der Abschnitt „Erinnerungen“ (`h3` in `schild text-xl`) mit der Erklärung „Wir erinnern dich an den Check-in …“ und „Erinnerungen aktivieren“ (`secondary`; erst dieser Klick fragt den Browser, nie das Laden einer Seite), danach „Erinnerungen ausschalten“ an derselben Stelle (der Fokus bleibt), sonst ein Satz, warum es nicht geht (blockiert, iPhone ohne Installation, Browser ohne Push); ohne VAPID-Schlüssel auf dem Server fehlt der Abschnitt. Darunter die Einträge als Zeilen mit Haarlinien, jede Zeile ein Link zur Seite der Buchung: Titel (ungelesen halbfett), Text in `ink-2`, Zeit in `text-meta` („heute, 09:55“), davor „Neu“ in `accent`. Öffnen markiert alles als gelesen, „Neu“ bleibt bis zum Schließen. Ein Tipp schließt das Sheet und setzt den Fokus auf den Inhalt der neuen Seite. Neue Einträge beim Polling sagt eine höfliche Live-Region an. Dasselbe Angebot steht nach dem Buchen in der Bestätigung (`PushOffer`, Abschnitt „Erinnerung“). `IosInstallHint`: nur auf iPhone und iPad in Safari ohne installierte App, ruhige Fläche über dem Inhalt mit Teilen-Icon, „Zum Home-Bildschirm hinzufügen, um Erinnerungen zu erhalten“ und kurzer Anleitung, „Hinweis schließen“ (X) merkt sich das Gerät (localStorage). Keine eigene Zeichenfläche; gebaut aus den Bausteinen oben. |
+| `NotificationBell`, `PushSettings`, `IosInstallHint` (in `frontend/src/notifications/`) | Benachrichtigungen und Erinnerungen (INT-34) | Glocke im Header auf jeder Breite, zwischen Standort und Konto (am Handy, wo der Standort keine Schaltfläche hat, links vom Konto; INT-14): `Button` `ghost` nur mit Icon (44 × 44 px), Name „Benachrichtigungen, 2 ungelesen“. Die Zahl steht als kleines Schild oben rechts am Icon (`accent` mit `on-accent`, Radius 4 px wie jedes Bedienelement, ab zehn „9+“), nur fürs Auge; im Kontrastmodus mit Rahmen. Ein Klick öffnet ein `Sheet` „Benachrichtigungen“: oben der Abschnitt „Erinnerungen“ (`h3` in `schild text-xl`) mit der Erklärung „Wir erinnern dich an den Check-in …“ und „Erinnerungen aktivieren“ (`secondary`; erst dieser Klick fragt den Browser, nie das Laden einer Seite), danach „Erinnerungen ausschalten“ an derselben Stelle (der Fokus bleibt), sonst ein Satz, warum es nicht geht (blockiert, iPhone ohne Installation, Browser ohne Push); ohne VAPID-Schlüssel auf dem Server fehlt der Abschnitt. Darunter die Einträge als Zeilen mit Haarlinien, jede Zeile ein Link zur Seite der Buchung: Titel (ungelesen halbfett), Text in `ink-2`, Zeit in `text-meta` („heute, 09:55“), davor „Neu“ in `accent`. Öffnen markiert alles als gelesen, „Neu“ bleibt bis zum Schließen. Ein Tipp schließt das Sheet und setzt den Fokus auf den Inhalt der neuen Seite. Neue Einträge beim Polling sagt eine höfliche Live-Region an. Dasselbe Angebot steht nach dem Buchen in der Bestätigung (`PushOffer`, Abschnitt „Erinnerung“). `IosInstallHint`: nur auf iPhone und iPad in Safari ohne installierte App, ruhige Fläche über dem Inhalt mit Teilen-Icon, „Zum Home-Bildschirm hinzufügen, um Erinnerungen zu erhalten“ und kurzer Anleitung, „Hinweis schließen“ (X) merkt sich das Gerät (localStorage). Keine eigene Zeichenfläche; gebaut aus den Bausteinen oben. |
 
 Icons kommen aus `lucide-react`, als Striche mit 1,75 px Stärke, 18 bis 20 px groß, in leeren
 Zuständen 24 px. Die Regel in `index.css` ersetzt nur die Strichstärke 2 der Bibliothek; wer einem
@@ -328,7 +352,7 @@ Icon ein eigenes `strokeWidth` gibt (etwa 3 für einen Haken), behält es.
 |---|---|
 | `api/` | Aufrufe und Typen der REST-API (`client.ts`: Token, Fehler als `ApiError`, Zeitlimit 20 s; `bookings.ts`: Buchungen mit Abfrage-Schlüsseln und Neuladen nach Änderungen) |
 | `auth/` | Anmeldung, `AuthContext` (mit `updateSession` für ein neues Token oder geänderte Angaben), `RequireAuth`, Passwortregel wie im Backend (`passwordPolicy.ts`) |
-| `account/` | Seite „Konto“: Formular „Passwort ändern“ und seine Prüfung (`passwordChange.ts`) |
+| `account/` | Seite „Konto“: Formular „Passwort ändern“ und seine Prüfung (`passwordChange.ts`), Abschnitt „Standort“ (`LocationSection`) |
 | `components/ui/` | Bausteine aus dieser Tabelle (Button, Felder, Sheet, Dialog, StatusBadge, DayTrack …) |
 | `components/` | Rahmen der App: `Layout`, `PageTitle`, `Brand`, `Clock`, `TabBar`, `SubNav`, `ErrorBoundary`, `JoinedValues` |
 | `lib/` | Zeit (`zone.ts`, `time.ts`), Hooks (`useMinuteClock`, `useMediaQuery`, `useLatestSearchParams`), `loadError.ts` |
@@ -362,10 +386,15 @@ erkennt im Betrieb das MCI-Intranet; die App nimmt nie an, dass jemand vor Ort i
   öffnet der Dialog von selbst, also gleich nach dem Anmelden und nach dem Abmelden wieder (der
   Standort gehört zur Person). Nur im angemeldeten Rahmen, nie auf der Anmeldung oder der Türanzeige.
   Die Wahl gilt für den Tab (`sessionStorage` `mrb.network`), auch nach dem Neuladen.
-- **Header**: Schaltfläche mit Stecknadel (siehe Layout), sie öffnet den Dialog. Nach „Übernehmen“
-  sagt eine höfliche Live-Region im Header „Standort übernommen: Im MCI-Netz von MCI I
-  (Simulation).“, erst wenn der Dialog ganz zu ist (vorher blendet Radix den Rest für Screenreader
-  aus).
+- **Header**: ab 768 px Schaltfläche mit Stecknadel (siehe Layout), sie öffnet den Dialog; am Handy
+  keine Schaltfläche (INT-14). Nach „Übernehmen“ sagt eine höfliche Live-Region im Header „Standort
+  übernommen: Im MCI-Netz von MCI I (Simulation).“, erst wenn der Dialog ganz zu ist (vorher blendet
+  Radix den Rest für Screenreader aus); sie steht auch am Handy im Header. Nach der Frage beim Start
+  steht der Fokus auf dem Inhalt (`#main`), nach einem Klick auf die Schaltfläche wieder auf ihr.
+- **Seite „Konto“** (`account/LocationSection`, INT-14): Abschnitt „Standort“ mit dem Schild
+  „Simulation“, der Wahl in Worten, warum sie zählt, und „Standort ändern“; derselbe Dialog mit
+  derselben Ansage (`LocationDialog`), der Fokus kommt auf „Standort ändern“ zurück. Auf jeder
+  Breite; am Handy neben dem Buchungsdialog der einzige Weg zum Dialog.
 - **Buchungsdialog**: Zeile „Standort (Simulation)“ mit der Wahl in Worten und „Ändern“ (Name
   „Standort ändern“, Beschreibung: Wahl und Hinweis zum Vorlauf). Der Hinweis nennt den Vorlauf, den
   frühesten Beginn (nur am Tag, an dem er gilt; liegt er heute am Schluss oder danach, sagt er das)
@@ -434,7 +463,7 @@ Orange außerhalb der Marke, rot gefüllte Schaltflächen, getönte Status-Pille
 Schatten auf Flächen, Karten mit farbigem linken Rand, Verläufe als Schmuck, durchscheinende
 Leisten, die Schildstimme für Sätze oder unter 18 px, Großbuchstaben-Labels, Pfeile hinter
 Linktexten, Emojis als Icons, Icons ohne Text (Ausnahme: „Schließen“, „Passwort anzeigen“ sowie
-Standort am Handy, „Konto“ und „Abmelden“ im Header bis 1023 px und die Glocke im Header, immer mit Namen für Screenreader), Farbe als einziges Merkmal,
+der Standort im Header bei Admins von 768 bis 1279 px, „Konto“ im Header bis 1023 px und die Glocke im Header, immer mit Namen für Screenreader), Farbe als einziges Merkmal,
 Animationen zur Zierde.
 
 ## Prüfen

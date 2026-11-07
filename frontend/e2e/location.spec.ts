@@ -205,14 +205,23 @@ test.describe('Standort beim Start', () => {
   test.describe('am Handy', () => {
     test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
 
-    test('Pop-up mit axe bei 375 px, Standort im Header als Symbol mit Namen', async ({ page }) => {
+    // Am Handy steht der Standort nicht im Header (INT-14, sonst bräche der Titel im Wort um): Die
+    // Frage nach dem Anmelden kommt trotzdem, danach steht der Fokus auf dem Inhalt (nie auf
+    // `body`), die Live-Region im Header sagt die Wahl, geändert wird sie auf der Seite „Konto“
+    test('Pop-up mit axe bei 375 px, danach Fokus auf dem Inhalt; ändern über „Konto“', async ({
+      page,
+    }) => {
       await pinClockToNextWeekday(page);
       await signIn(page, seedUsers.user, { location: 'ask' });
       await page.goto('/');
 
       const dialog = page.getByRole('dialog', { name: 'Standort' });
       await expect(dialog).toBeVisible();
-      await expect(dialog.getByRole('radio', { name: /^Im MCI-Netz von / }).first()).toBeVisible();
+      const inBuilding = dialog.getByRole('radio', {
+        name: `Im MCI-Netz von ${bookingRoom.building}`,
+        exact: true,
+      });
+      await expect(inBuilding).toBeVisible();
       await waitUntilStill(dialog);
       await expectNoAxeViolations(page, 'Standort-Dialog bei 375 px');
       // Nichts scrollt seitlich
@@ -220,15 +229,41 @@ test.describe('Standort beim Start', () => {
         await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
       ).toBe(true);
 
-      await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+      await inBuilding.check();
+      await dialog.getByRole('button', { name: 'Übernehmen' }).click();
       await expect(dialog).toBeHidden();
-      // Am Handy nur das Zeichen, mit Namen und einer Trefferfläche von 44 × 44 px
-      const button = locationButton(page);
-      await expect(button).toHaveAccessibleName('Standort (Simulation): Nicht im MCI-Netz, ändern');
-      await expect(button.getByText('Nicht im MCI-Netz')).toBeHidden();
-      const box = (await button.boundingBox())!;
-      expect(box.width).toBeGreaterThanOrEqual(44);
+      // Die Schaltfläche im Header ist ausgeblendet; der Fokus steht auf dem Inhalt, der zu sehen ist
+      await expect(locationButton(page)).toBeHidden();
+      await expect(page.locator('#main')).toBeFocused();
+      expect(
+        await page.evaluate(() => {
+          const active = document.activeElement;
+          return active !== document.body && !!active?.checkVisibility();
+        }),
+        'Fokus auf einem sichtbaren Element',
+      ).toBe(true);
+      await expect(
+        page.getByRole('banner').getByRole('status').filter({ hasText: 'Standort übernommen' }),
+      ).toHaveText(`Standort übernommen: Im MCI-Netz von ${bookingRoom.building} (Simulation).`);
+
+      // Ändern über die Seite „Konto“: dieselbe Wahl in Worten, „Standort ändern“ öffnet denselben
+      // Dialog, danach steht der Fokus wieder auf der Schaltfläche
+      await page.getByRole('banner').getByRole('link', { name: 'Konto', exact: true }).click();
+      const section = page.getByRole('region', { name: 'Standort (Simulation)' });
+      await expect(section).toContainText(`Im MCI-Netz von ${bookingRoom.building}`);
+      const change = section.getByRole('button', { name: 'Standort ändern' });
+      const box = (await change.boundingBox())!;
       expect(box.height).toBeGreaterThanOrEqual(44);
+      await change.click();
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole('radio', { name: 'Nicht im MCI-Netz' }).check();
+      await dialog.getByRole('button', { name: 'Übernehmen' }).click();
+      await expect(dialog).toBeHidden();
+      await expect(change).toBeFocused();
+      await expect(section).toContainText('Nicht im MCI-Netz');
+      await expect(section.getByRole('status')).toHaveText(
+        'Standort übernommen: Nicht im MCI-Netz (Simulation).',
+      );
     });
 
     test('320 px: die mit den Pfeiltasten gewählte letzte Wahl steht samt Hinweis über der Fußzeile', async ({

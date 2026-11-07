@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from '@/auth/AuthContext';
 import { tokenStore } from '@/auth/tokenStore';
 import { useAuth } from '@/auth/useAuth';
+import { clearNetworkChoice, saveNetworkChoice } from '@/booking/network';
 import { AccountPage } from '@/pages/AccountPage';
 import { installFakeApi, json, networkError, users, type FakeApiOverrides } from '@/test/fakeApi';
 import { createFakeUsersApi, type FakeUsersApi } from '@/test/fakeUsersApi';
@@ -73,8 +74,57 @@ async function fill(current: string, next: string, repeat = next) {
 describe('AccountPage', () => {
   afterEach(() => {
     tokenStore.clear();
+    clearNetworkChoice();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  });
+
+  // INT-14 mit INT-29 und INT-34: „Abmelden“ steht nicht mehr im Header, sondern hier
+  it('meldet über „Abmelden“ in der Randspalte des Titels ab', async () => {
+    const user = userEvent.setup();
+    saveNetworkChoice(1);
+    renderAccount();
+    await waitFor(() => expect(screen.getByTestId('session')).toHaveTextContent('Lena Lehrende'));
+
+    await user.click(screen.getByRole('button', { name: 'Abmelden' }));
+
+    await waitFor(() => expect(screen.getByTestId('session')).toHaveTextContent('anonymous'));
+    expect(tokenStore.get()).toBeNull();
+    // Der Standort gehört zur Sitzung (INT-29): Die nächste Person wird neu gefragt
+    expect(sessionStorage.getItem('mrb.network')).toBeNull();
+  });
+
+  it('zeigt den Standort in Worten und ändert ihn über denselben Dialog wie der Header', async () => {
+    const user = userEvent.setup();
+    saveNetworkChoice('none');
+    renderAccount();
+
+    const section = await screen.findByRole('region', { name: 'Standort (Simulation)' });
+    expect(section).toHaveTextContent('Nicht im MCI-Netz');
+    // Warum es zählt: Gehzeit im MCI-Netz, sonst 60 Minuten; Simulation, im Betrieb das Intranet
+    expect(section).toHaveTextContent(
+      'Im MCI-Netz eines Gebäudes reicht für Räume dort die Gehzeit als Vorlauf, sonst buchst du frühestens 60 Minuten im Voraus. In dieser Simulation wählst du den Standort selbst; im Betrieb erkennt ihn das MCI-Intranet.',
+    );
+    const change = within(section).getByRole('button', { name: 'Standort ändern' });
+    expect(change).toHaveAccessibleDescription('Nicht im MCI-Netz');
+
+    await user.click(change);
+    const dialog = within(await screen.findByRole('dialog', { name: 'Standort' }));
+    expect(dialog.getByRole('radio', { name: 'Nicht im MCI-Netz' })).toBeChecked();
+    await user.click(await dialog.findByRole('radio', { name: 'Im MCI-Netz von MCI I' }));
+    await user.click(dialog.getByRole('button', { name: 'Übernehmen' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(sessionStorage.getItem('mrb.network')).toBe('1');
+    await waitFor(() => expect(section).toHaveTextContent('Im MCI-Netz von MCI I'));
+    expect(change).toHaveAccessibleDescription('Im MCI-Netz von MCI I');
+    // Fokus zurück auf „Standort ändern“, danach sagt die Region, was gilt
+    await waitFor(() => expect(change).toHaveFocus());
+    await waitFor(() =>
+      expect(within(section).getByRole('status')).toHaveTextContent(
+        'Standort übernommen: Im MCI-Netz von MCI I (Simulation).',
+      ),
+    );
   });
 
   it('zeigt Name, E-Mail und Rolle und sagt, wer sie ändert', async () => {

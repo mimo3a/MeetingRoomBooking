@@ -1,4 +1,4 @@
-import { LogOut, UserRound } from 'lucide-react';
+import { UserRound } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
 import { roleLabel } from '@/auth/types';
@@ -7,7 +7,6 @@ import { Brand, BrandLine } from '@/components/Brand';
 import { Clock } from '@/components/Clock';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { TabBar } from '@/components/TabBar';
-import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
 import { areaFor, headerTitleFor, navItemsFor } from '@/navigation';
 import { IosInstallHint } from '@/notifications/IosInstallHint';
@@ -15,13 +14,17 @@ import { NotificationBell } from '@/notifications/NotificationBell';
 
 /**
  * Grundlayout: Skip-Link, orange Markenlinie, weißer Header, Inhalt, am Handy die Tab-Leiste.
- * Ab 768 px trägt der Header Marke, Navigation, Standort und Abmelden, ab 1024 px auch Name und
- * Rolle. Darunter zeigt er Zeichen, Seitentitel, Uhrzeit, Standort (nur das Zeichen) und Abmelden;
- * die Navigation übernimmt die Tab-Leiste. Der Standort (`LocationControl`, INT-29) fragt nach dem
- * Anmelden, wo man ist.
+ * Ab 768 px trägt der Header Marke, Navigation und rechts Standort (INT-29), Glocke (INT-34) und
+ * Konto (INT-14), in dieser Reihenfolge auch für die Tastatur; das Konto ab 1024 px mit Name und
+ * Rolle. Darunter zeigt er Zeichen, Seitentitel, die Uhrzeit (ab 360 px), Glocke und Konto, also
+ * höchstens zwei Zeichen neben dem Titel; die Navigation übernimmt die Tab-Leiste. „Abmelden“ steht
+ * auf der Seite „Konto“, nicht im Header (INT-14, Vorschlag; sonst brach der Titel am Handy mitten
+ * im Wort um, und bei 768 px lief der Header aus dem Bild). Der Standort (`LocationControl`) bleibt
+ * auch am Handy eingebunden, ohne Schaltfläche: Er fragt nach dem Anmelden, wo man ist; ändern lässt
+ * er sich dort auf der Seite „Konto“ und im Buchungsdialog.
  */
 export function Layout() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const { pathname } = useLocation();
   // Auf Unterseiten (Raumdetails) bleibt der Bereich markiert, zu dem sie gehören
   const current = areaFor(pathname);
@@ -40,133 +43,143 @@ export function Layout() {
 
       <header className="sticky top-0 z-30 border-b border-line bg-surface pt-[var(--safe-top)]">
         <BrandLine />
-        {/* `header-row`: 56 px, ab 768 px 64 px; --header-height hält auch Sprungziele frei (index.css).
-            Bei Admins bleiben die Abstände bis 1279 px wie am Tablet (24 px) und rechts 12 px statt
-            16 px: Sonst wurde bei 1024 px schon „Admin Demo“ gekürzt, seit der Standort dazukam */}
-        <div
-          className={cn(
-            'header-row page-frame flex items-center gap-3 md:gap-6',
-            wideNavigation ? 'xl:gap-10' : 'lg:gap-10',
-          )}
-        >
+        {/*
+         * Container `header` für die Schwellen am Handy: Sie messen die Breite des Headers in rem,
+         * damit vergrößerte Schrift mitzählt, auch wenn nur die Schrift der Seite wächst (eine
+         * Media Query rechnet mit der Schriftgröße des Browsers, nicht mit der der Seite).
+         */}
+        <div className="@container/header">
           {/*
-           * Link statt NavLink: sonst trügen auf der Startseite zwei Links aria-current. Der Name
-           * steht am Link, weil der Schriftzug je nach Breite ganz oder teilweise ausgeblendet ist.
+           * `header-row`: 56 px, ab 768 px 64 px; --header-height hält auch Sprungziele frei
+           * (index.css). Bei Admins (vier Einträge in der Navigation) stehen Marke, Navigation und
+           * der Block rechts bis 1279 px 24 px statt 40 px auseinander, von 768 bis 1023 px 20 px,
+           * und rechts 12 px statt 16 px: Sonst wurde bei 1024 px „Admin Demo“ gekürzt (INT-29), und
+           * bei 768 px stand das Konto 10 px im Seitenrand (INT-14, gemessen). Unter 19,25 rem
+           * Breite (bei Standardschrift nie, ab 320 px sind es 20 rem) steht der Titel in einer
+           * eigenen Zeile unter Marke, Glocke und Konto: Bei 150 % Schrift blieben ihm daneben 82 px,
+           * und er brach Buchstabe für Buchstabe um.
            */}
-          <Link
-            to="/"
-            aria-label="MCI Raumbuchung"
-            className="hit-44 flex shrink-0 items-center rounded-control"
-          >
-            <Brand responsive />
-          </Link>
-
-          {/*
-           * Handy: der Seitentitel steht im Header. Nur fürs Auge, die Hauptüberschrift der Seite
-           * (PageTitle) trägt denselben Titel für Screenreader. Er wird nie abgeschnitten: Reicht
-           * der Platz nicht (320 px, vergrößerte Schrift), bricht er um. Seit dort auch das Zeichen
-           * für das Konto steht (INT-14), trennt er nach Silben, wo der Browser Deutsch trennen kann.
-           */}
-          <p
-            aria-hidden="true"
-            className="schild min-w-0 flex-1 text-[1.625rem] wrap-anywhere hyphens-auto md:hidden"
-          >
-            {headerTitleFor(pathname, user?.role)}
-          </p>
-
-          {/* Die Navigation behält die Breite ihrer Einträge; wird es eng, gibt der Name rechts nach */}
-          <nav aria-label="Hauptnavigation" className="hidden shrink-0 grow self-stretch md:block">
-            <ul className="flex h-full gap-2 lg:gap-1">
-              {navItems.map(({ to, label, end }) => (
-                <li key={to} className="flex">
-                  <NavLink
-                    to={to}
-                    end={end}
-                    className={({ isActive }) =>
-                      cn(
-                        // So hoch wie der Header, deshalb der Fokusrahmen nach innen
-                        'pressable relative flex items-center px-3 text-label whitespace-nowrap outline-offset-[-3px] active:bg-surface-2 lg:px-3.5',
-                        // Aktiv: kräftigere Schrift und ein Akzentbalken an der Unterkante des
-                        // Headers, nicht nur ein Farbton. Als Rahmen eines ::before, denn ein
-                        // Rahmen bleibt im Kontrastmodus (forced-colors) sichtbar, ein Schatten nicht
-                        isActive || current?.to === to
-                          ? 'font-semibold text-ink before:absolute before:inset-x-0 before:bottom-0 before:border-b-[3px] before:border-accent'
-                          : 'font-medium text-ink-2 hover:text-ink',
-                      )
-                    }
-                  >
-                    {label}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          </nav>
-
           <div
             className={cn(
-              'flex shrink-0 items-center gap-1 md:gap-4 lg:min-w-0 lg:shrink',
-              wideNavigation && 'lg:gap-3 xl:gap-4',
+              'header-row page-frame flex items-center gap-3',
+              'max-md:@max-[19.25rem]/header:flex-wrap',
+              wideNavigation ? 'md:gap-5 lg:gap-6 xl:gap-10' : 'md:gap-6 lg:gap-10',
             )}
           >
             {/*
-             * Am Handy ab 360 px (22,5 rem): Darunter braucht der Titel den Platz, seit dort auch
-             * das Zeichen für das Konto steht (INT-14); sonst bräche „Buchungen“ mitten im Wort um,
-             * wo der Browser Deutsch nicht trennt. In rem, damit vergrößerte Schrift mitzählt.
+             * Link statt NavLink: sonst trügen auf der Startseite zwei Links aria-current. Der Name
+             * steht am Link, weil der Schriftzug je nach Breite ganz oder teilweise ausgeblendet ist.
              */}
-            <Clock className="hidden text-xl min-[22.5rem]:block md:hidden" />
-            {user && (
-              <>
-                {/* Standort (Simulation, INT-29): fragt nach dem Anmelden, danach jederzeit änderbar */}
-                <LocationControl wideNavigation={wideNavigation} />
-                {/*
-                 * Name und Rolle führen zum eigenen Konto (INT-14). Ab 1024 px als Text mit dem
-                 * Zeichen der Person davor, damit der Block als Link erkennbar ist; ein langer Name
-                 * wird gekürzt, statt über die Navigation zu laufen, `title` zeigt ihn ganz.
-                 * Darunter nur das Zeichen auf 44 × 44 px, mit „Konto“ für Screenreader. Der Rahmen
-                 * ist durchsichtig wie bei „Abmelden“ und erscheint erst im Kontrastmodus. Auf
-                 * /konto trägt der Link den Akzentbalken der Navigation (als Rahmen eines ::before,
-                 * damit er im Kontrastmodus bleibt), denn dort ist kein Eintrag der Navigation aktiv.
-                 */}
-                <NavLink
-                  to="/konto"
-                  title={user.name}
-                  className={({ isActive }) =>
-                    cn(
-                      'pressable relative flex min-w-0 items-center justify-center gap-2 rounded-control border border-transparent text-ink no-underline max-lg:size-11 max-lg:shrink-0 lg:justify-end lg:text-right lg:leading-tight',
-                      'hover:bg-surface-2 active:bg-surface-2 lg:px-2 lg:py-1',
-                      isActive &&
-                        'before:absolute before:inset-x-1 before:bottom-0 before:border-b-[3px] before:border-accent',
-                    )
-                  }
-                >
-                  <UserRound className="size-5 shrink-0 lg:text-ink-2" aria-hidden />
-                  <span className="sr-only lg:hidden">Konto</span>
-                  <span className="hidden min-w-0 lg:block">
-                    <span className="sr-only">Konto: </span>
-                    <span className="block truncate text-sm font-semibold text-ink">
-                      {user.name}
+            <Link
+              to="/"
+              aria-label="MCI Raumbuchung"
+              className="hit-44 flex shrink-0 items-center rounded-control"
+            >
+              <Brand responsive />
+            </Link>
+
+            {/*
+             * Handy: der Seitentitel steht im Header. Nur fürs Auge, die Hauptüberschrift der Seite
+             * (PageTitle) trägt denselben Titel für Screenreader. Er wird nie abgeschnitten: Reicht
+             * der Platz nicht (320 px, vergrößerte Schrift), bricht er um. Seit dort auch das Zeichen
+             * für das Konto steht (INT-14), trennt er nach Silben, wo der Browser Deutsch trennen kann;
+             * bei stark vergrößerter Schrift steht er in eigener Zeile (siehe oben).
+             */}
+            <p
+              aria-hidden="true"
+              className="schild min-w-0 flex-1 text-[1.625rem] wrap-anywhere hyphens-auto md:hidden @max-[19.25rem]/header:order-last @max-[19.25rem]/header:basis-full @max-[19.25rem]/header:pb-2"
+            >
+              {headerTitleFor(pathname, user?.role)}
+            </p>
+
+            {/* Die Navigation behält die Breite ihrer Einträge; wird es eng, gibt der Name rechts nach */}
+            <nav
+              aria-label="Hauptnavigation"
+              className="hidden shrink-0 grow self-stretch md:block"
+            >
+              <ul className="flex h-full gap-2 lg:gap-1">
+                {navItems.map(({ to, label, end }) => (
+                  <li key={to} className="flex">
+                    <NavLink
+                      to={to}
+                      end={end}
+                      className={({ isActive }) =>
+                        cn(
+                          // So hoch wie der Header, deshalb der Fokusrahmen nach innen
+                          'pressable relative flex items-center px-3 text-label whitespace-nowrap outline-offset-[-3px] active:bg-surface-2 lg:px-3.5',
+                          // Aktiv: kräftigere Schrift und ein Akzentbalken an der Unterkante des
+                          // Headers, nicht nur ein Farbton. Als Rahmen eines ::before, denn ein
+                          // Rahmen bleibt im Kontrastmodus (forced-colors) sichtbar, ein Schatten nicht
+                          isActive || current?.to === to
+                            ? 'font-semibold text-ink before:absolute before:inset-x-0 before:bottom-0 before:border-b-[3px] before:border-accent'
+                            : 'font-medium text-ink-2 hover:text-ink',
+                        )
+                      }
+                    >
+                      {label}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+
+            <div
+              className={cn(
+                // `ml-auto` hält Glocke und Konto rechts, wenn der Titel in eigener Zeile steht
+                'ml-auto flex shrink-0 items-center gap-1 lg:min-w-0 lg:shrink',
+                wideNavigation ? 'md:gap-3 xl:gap-4' : 'md:gap-4',
+              )}
+            >
+              {/*
+               * Am Handy ab 360 px (22,5 rem Breite des Headers): Darunter braucht der Titel den
+               * Platz neben Glocke und Konto (INT-14); sonst bräche „Buchungen“ mitten im Wort um,
+               * wo der Browser Deutsch nicht trennt. In rem, damit vergrößerte Schrift mitzählt.
+               */}
+              <Clock className="hidden text-xl max-md:@min-[22.5rem]/header:block" />
+              {user && (
+                <>
+                  {/* Standort (Simulation, INT-29): fragt nach dem Anmelden, ab 768 px auch als
+                    Schaltfläche; darunter ändert man ihn auf der Seite „Konto“ */}
+                  <LocationControl wideNavigation={wideNavigation} />
+                  {/* Benachrichtigungen mit Zahl der ungelesenen, auf jeder Breite (INT-34) */}
+                  <NotificationBell />
+                  {/*
+                   * Name und Rolle führen zum eigenen Konto (INT-14), dort steht auch „Abmelden“.
+                   * Ab 1024 px als Text mit dem Zeichen der Person davor, damit der Block als Link
+                   * erkennbar ist; ein langer Name wird gekürzt, statt über die Navigation zu laufen,
+                   * `title` zeigt ihn ganz. Darunter nur das Zeichen auf 44 × 44 px, mit „Konto“ für
+                   * Screenreader; am Handy rückt es wie vorher „Abmelden“ 8 px an den Rand. Der Rahmen
+                   * ist durchsichtig und erscheint erst im Kontrastmodus. Auf /konto trägt der Link
+                   * den Akzentbalken der Navigation (als Rahmen eines ::before, damit er im
+                   * Kontrastmodus bleibt), denn dort ist kein Eintrag der Navigation aktiv.
+                   */}
+                  <NavLink
+                    to="/konto"
+                    title={user.name}
+                    className={({ isActive }) =>
+                      cn(
+                        'pressable relative flex min-w-0 items-center justify-center gap-2 rounded-control border border-transparent text-ink no-underline max-lg:size-11 max-lg:shrink-0 max-md:-mr-2 lg:justify-end lg:text-right lg:leading-tight',
+                        'hover:bg-surface-2 active:bg-surface-2 lg:px-2 lg:py-1',
+                        isActive &&
+                          'before:absolute before:inset-x-1 before:bottom-0 before:border-b-[3px] before:border-accent',
+                      )
+                    }
+                  >
+                    <UserRound className="size-5 shrink-0 lg:text-ink-2" aria-hidden />
+                    <span className="sr-only lg:hidden">Konto</span>
+                    <span className="hidden min-w-0 lg:block">
+                      <span className="sr-only">Konto: </span>
+                      <span className="block truncate text-sm font-semibold text-ink">
+                        {user.name}
+                      </span>
+                      <span className="block truncate text-meta text-ink-2">
+                        {roleLabel[user.role]}
+                      </span>
                     </span>
-                    <span className="block truncate text-meta text-ink-2">
-                      {roleLabel[user.role]}
-                    </span>
-                  </span>
-                </NavLink>
-                {/* Benachrichtigungen mit Zahl der ungelesenen, auf jeder Breite (INT-34) */}
-                <NotificationBell />
-                {/*
-                 * Eine Schaltfläche für alle Breiten: ab 768 px umrandet mit Text, darunter nur
-                 * das Icon auf 44 × 44 px ohne Rahmen. Der Text bleibt dort für Screenreader.
-                 */}
-                <Button
-                  variant="secondary"
-                  onClick={logout}
-                  leadingIcon={<LogOut className="size-5 md:hidden" aria-hidden />}
-                  className="max-md:-mr-2 max-md:w-11 max-md:border-transparent max-md:px-0 md:px-3.5 md:text-sm md:font-medium"
-                >
-                  <span className="sr-only md:not-sr-only">Abmelden</span>
-                </Button>
-              </>
-            )}
+                  </NavLink>
+                </>
+              )}
+            </div>
           </div>
         </div>
       </header>

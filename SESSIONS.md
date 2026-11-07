@@ -2599,9 +2599,21 @@ und Installation als PWA in einem echten Browser.
 - KI-Nutzung: Claude Code (Opus 5.5) hat jeden Befund nachgestellt (Tests, Proben im Browser), behoben, Gegenproben gefahren und die Doku nachgezogen. Zwei der eigenen neuen Tests waren bei der Gegenprobe aus dem falschen Grund grün und wurden schärfer.
 - Getestet: Backend ohne Docker 80 Tests der INT-14-Klassen grün, `./mvnw -o test` gesamt 325 Tests, 124 grün, 201 Fehler nur wegen fehlendem Docker (dieselben 21 Klassen mit Testcontainers, 2 Tests mehr in `UserAdminIntegrationTest`); 12 Gegenproben rot. Frontend `npm run lint`, `npx tsc -b`, `npm run build`, `npm run check:contrast` grün; `npm test` 1786 grün in 128 Dateien (beide Zeitzonen, je Zone 36 neu: `users` 27, `passwordChange` 4, `useAuth` 2, `UsersPage` 3); `npm run e2e:fake` 66 grün (7 neu in `e2e/users.spec.ts`, der bekannte INT-32-Test lief diesmal ebenfalls grün; „scrollt nichts seitlich“ war in einem von drei Läufen der Datei unter Last einmal rot, allein und in den beiden anderen grün); Prettier auf allen geänderten Code-Dateien und ADR-019 grün, die übrigen Doku-Dateien ohne neue Abweichungen; 12 Gegenproben Vitest und 7 E2E rot. Im Browser bei 320 bis 375 px, 1280 px und im Kontrastmodus angesehen. Nicht getestet: Integrationstests und Migration V8 mit Docker, die neuen API-Tests in `e2e/users.spec.ts` gegen das echte Backend.
 
+**Nacharbeit 07.11. abends (gemeinsamer Header, vor dem PR):**
+- Ziel: Den Header so bauen, dass er mit INT-29 (Standort), INT-34 (Glocke, PR #44) und INT-14 (Konto) zusammen auf main passt, und INT-14 für das Review fertig machen. Auftrag von Julian; die Gestaltung ist ein Vorschlag seiner KI, das Team bestätigt sie im Review.
+- Gemacht: ADR-018 dieses Branches in ADR-019 umbenannt (INT-41 kommt wegen Flyway V7 vor V8 und behält ADR-018), Kommentare zum Sitzungsstand (`JwtConfig`, `server.cjs`). INT-34 und danach INT-29 hereingeholt (`merge --no-ff`, rerere), Konflikte nur Ergänzungen, beide Seiten behalten; vier Tests nachgezogen, die erst zusammen scheitern. Vorher gemessen: 6 E2E-Tests rot, 5 davon am zu vollen Header. Dann der Header: rechts Standort, Glocke, Konto; „Abmelden“ auf der Seite „Konto“; am Handy neben dem Titel nur Uhr (ab 360 px), Glocke und Konto, der Standort ohne Schaltfläche, aber weiter mit Frage nach dem Anmelden (Fokus danach auf `#main`) und mit Abschnitt „Standort“ samt „Standort ändern“ auf „Konto“. Mit gemessenem Grund abgewichen: Abstände der Admins bei 768 bis 1023 px (Konto stand 10 px im Seitenrand), Titel in eigener Zeile bei großer Schrift (bei 150 % blieben ihm 82 px, bei 200 % 12 px), Schild „Simulation“ neben „Standort“ statt „(Simulation)“ im Titel (lief bei 200 % über den Rand), „Passwort ändern“ bricht bei 200 % um (lief 33 px über den Rand). Doku: CLAUDE.md (offene Frage INT-14 (3) als Vorschlag umgesetzt, mit verworfenen Alternativen), TASKS.md (INT-14 mit Zahlen und Merge-Reihenfolge, Hinweise bei INT-29 und INT-34), `docs/design/README.md`, Manual (`nutzer.md`, `admin.md`, Liste der Bilder mit altem Header in `docs/manual/README.md`), README (E2E-Tabelle).
+- Entscheidungen: Vorschlag der KI, umgesetzt, im Team bestätigen (CLAUDE.md „Offene Fragen“, TASKS.md „Annahmen“ (11) bis (15)). In CLAUDE.md eingetragen: als offene Frage, die mit „Vorschlag umgesetzt“ geschlossen ist, nicht als getroffene Entscheidung.
+- Probleme / Erkenntnisse: Eine Media Query in rem rechnet mit der Schriftgröße des Browsers, nicht mit der der Seite; die Schwellen im Header sind deshalb Container Queries auf den Header (`@container/header`). Chrome unter Windows trennt Deutsch hier nicht (`hyphens: auto` wirkt nicht), der Titel brach bei großer Schrift beliebig („Kont|o“). `dom-accessibility-api` (Vitest) verliert das Leerzeichen am Anfang eines `sr-only`-Spans im Namen („Standort(Simulation)“); das Leerzeichen steht jetzt davor. Ein voller E2E-Lauf, während eine Datei der App gespeichert wird, lässt Vite neu laden und einen Test scheitern.
+- KI-Nutzung: Claude Code (Opus 5.5) hat zusammengeführt, gemessen (Playwright-Skript über 13 Breiten, beide Rollen, 150/200 % Schrift, langer Gebäudename), umgesetzt, Tests geschrieben und mit Gegenproben geprüft, die Seiten angesehen und die Doku nachgezogen.
+- Getestet: Backend `./mvnw -o test` 361 Tests, 160 grün, 201 Fehler nur wegen fehlendem Docker (21 Klassen mit Testcontainers); Frontend `npm run lint`, `npx tsc -b`, `npm run build`, `npm run check:contrast` grün, `npm test` 2042 grün (beide Zeitzonen), `npm run e2e:fake` 88 Tests, 87 grün, 1 rot (bekannter INT-32-Test, auch vorher und allein rot); neu `e2e/header.spec.ts` (9); Gegenproben: Vitest 6, E2E 9, Backend 1, alle rot. Nicht getestet: echtes Backend, Docker Compose, Screenreader, echte Handys, Safari, Firefox, Kontrastmodus des Abschnitts „Standort“, Sprungziele unter dem höheren Header bei großer Schrift.
+
 **Nächste Schritte:**
-- Julian: gegenlesen, Annahmen im Team klären (CLAUDE.md „Offene Fragen“), mit Docker `./mvnw verify` und `npm run e2e` gegen das echte Backend laufen lassen, pushen, PR, Linear auf In Review.
-- Beim Merge mit INT-29, INT-34 und INT-36: Header und Unternavigation der Verwaltung zusammenführen (TASKS.md INT-14, „Achtung (Merge)“); INT-41 (V7) vor INT-14 (V8) mergen.
+- Julian: gegenlesen, Annahmen im Team klären (CLAUDE.md „Offene Fragen“, INT-14 (1) bis (3)), mit Docker `./mvnw verify` und `npm run e2e` gegen das echte Backend laufen lassen, pushen, PR, Linear auf In Review.
+- Merge-Reihenfolge #41 → #42 → #43 → #44 → #45 → INT-41 → INT-29 → INT-25 → INT-14 → INT-91; die Integrationsfixes für INT-36, INT-38, INT-25 und INT-41 stehen in TASKS.md (INT-14, „Merge-Reihenfolge“).
+- INT-53 (Freeze 23.11.): Bilder mit dem alten Header neu erzeugen (Liste in `docs/manual/README.md`).
+
+---
+
 ## 2026-11-01 · Julian · INT-34 (Push-Berechtigung, Service Worker, Glocke, iOS-Hinweis)
 
 **Dauer:** ca. 4 h · **Branch:** aj8725/int-34-frontend-push-berechtigung-service-worker-benachrichtigungen · **Commits/PR:** Part of INT-34 (PR folgt)
@@ -2667,6 +2679,9 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Julian: Annahmen und devDependencies im Team bestätigen; Entscheidung zum Lighthouse-Kriterium; Test mit Docker Compose, VAPID-Schlüsseln und echtem Handy; dann `Fixes INT-34`, PR, Merge.
 - Offene Punkte aus dem Review (TASKS.md, INT-34): zwei Tabs nach dem Abmelden, `badge`-Icon für Android, iOS vor 16.4, Abmelden ohne Netz.
+
+---
+
 ## 2026-11-05 · Julian · INT-29 (Netzwerk-Regel: Standort-Pop-up, Header, Vorlauf im Zeitplan)
 
 **Dauer:** ca. 5 h · **Branch:** aj8725/int-29-netzwerk-regel-als-pop-up-simulation-standortwahl-und (auf INT-97, a80279c) · **Commits/PR:** „Fixes INT-29“, lokal, noch nicht gepusht, kein PR

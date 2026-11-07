@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { signInWithForm } from './support/auth';
+import { signInWithForm, signOut } from './support/auth';
 import { seedUsers, type SeedRole } from './support/seed';
 
 /** Was jede Rolle in der Hauptnavigation sieht (src/navigation.ts) und wie der Header sie nennt. */
@@ -27,9 +27,14 @@ test.describe('Anmeldung über das Formular', () => {
       await page.reload();
       await expect(page.getByRole('heading', { level: 1, name: 'Räume' })).toBeVisible();
 
-      await header.getByRole('button', { name: 'Abmelden' }).click();
+      // „Abmelden“ steht seit INT-14 auf der Seite „Konto“ (Header mit Standort und Glocke)
+      await expect(header.getByRole('button', { name: 'Abmelden' })).toHaveCount(0);
+      await signOut(page);
+      // „Zurück“ im Browser führt nicht wieder hinein
+      await page.goBack();
       await expect(page.getByRole('heading', { level: 1, name: 'Anmelden' })).toBeVisible();
       await expect(page).toHaveURL(/\/login$/);
+      await expect(page.getByRole('heading', { level: 1, name: 'Konto' })).toHaveCount(0);
     });
   }
 

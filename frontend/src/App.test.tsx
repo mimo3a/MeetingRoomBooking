@@ -44,6 +44,14 @@ async function signIn(user: UserEvent, email: string) {
   await user.click(screen.getByRole('button', { name: 'Anmelden' }));
 }
 
+/** Abmelden wie ein Mensch: im Header zum Konto, dort „Abmelden“ (seit INT-14 nicht im Header). */
+async function signOut(user: UserEvent) {
+  const header = await screen.findByRole('banner');
+  await user.click(within(header).getByRole('link', { name: /^Konto/ }));
+  await screen.findByRole('heading', { level: 1, name: 'Konto' });
+  await user.click(screen.getByRole('button', { name: 'Abmelden' }));
+}
+
 describe('App', () => {
   beforeEach(() => {
     tokenStore.clear();
@@ -105,11 +113,11 @@ describe('App', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('meldet über den Header ab', async () => {
+  it('meldet über die Seite „Konto“ ab', async () => {
     const user = userEvent.setup();
     renderAt('/', 'token-2');
 
-    await user.click(await screen.findByRole('button', { name: 'Abmelden' }));
+    await signOut(user);
 
     expect(screen.getByRole('heading', { name: 'Anmelden' })).toBeInTheDocument();
     expect(tokenStore.get()).toBeNull();
@@ -295,7 +303,7 @@ describe('App', () => {
       renderAt('/verwaltung', tokenFor('ADMIN'));
       await screen.findByRole('heading', { level: 1, name: 'Verwaltung' });
 
-      await user.click(screen.getByRole('button', { name: 'Abmelden' }));
+      await signOut(user);
       await signIn(user, users.STUDENT.email);
 
       // Abmelden vergisst den Standort: Die nächste Person wird gefragt (INT-29)
@@ -342,23 +350,41 @@ describe('App', () => {
       },
     );
 
-    // Eine Schaltfläche für alle Breiten: am Handy bleibt nur das Icon sichtbar, der Name bleibt
-    it('hat genau eine Schaltfläche „Abmelden“ mit Icon und Namen, und sie meldet ab', async () => {
+    // INT-14 mit INT-29 und INT-34: rechts im Header Standort, Glocke, Konto, in dieser Reihenfolge;
+    // „Abmelden“ steht auf der Seite „Konto“ (sonst passte der Header am Handy und bei 768 px nicht)
+    it.each<Role>(['ADMIN', 'USER'])(
+      'hat als %s im Header Standort, Glocke und Konto, aber kein „Abmelden“',
+      async (role) => {
+        renderAt('/', tokenFor(role));
+        const header = await screen.findByRole('banner');
+        const account = await within(header).findByRole('link', { name: /^Konto/ });
+
+        const buttons = within(header).getAllByRole('button');
+        expect(
+          buttons.map((button) => button.getAttribute('aria-label') ?? button.textContent),
+        ).toEqual(['Standort (Simulation): Nicht im MCI-Netz, ändern', 'Benachrichtigungen']);
+        expect(within(header).queryByRole('button', { name: /Abmelden/ })).toBeNull();
+        expect(within(header).queryByText('Abmelden')).toBeNull();
+        // Reihenfolge im Dokument = Reihenfolge der Tastatur: Standort, Glocke, Konto
+        const [location, bell] = buttons;
+        expect(location!.compareDocumentPosition(bell!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+        expect(bell!.compareDocumentPosition(account)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      },
+    );
+
+    it('meldet über „Abmelden“ auf der Seite „Konto“ ab: Token und Standort sind weg', async () => {
       const user = userEvent.setup();
+      saveNetworkChoice(1);
       renderAt('/', tokenFor('ADMIN'));
       const header = await screen.findByRole('banner');
+      await user.click(within(header).getByRole('link', { name: /^Konto/ }));
+      await screen.findByRole('heading', { level: 1, name: 'Konto' });
 
-      // Im Header stehen genau drei Schaltflächen: der Standort (INT-29), die Glocke (INT-34) und
-      // „Abmelden“, einmal
-      const names = within(header)
-        .getAllByRole('button')
-        .map((button) => button.getAttribute('aria-label') ?? button.textContent);
-      expect(names).toEqual([
-        'Standort (Simulation): Nicht im MCI-Netz, ändern',
-        'Benachrichtigungen',
-        'Abmelden',
-      ]);
-      const button = within(header).getByRole('button', { name: 'Abmelden' });
+      // In der Randspalte des Titels, mit Icon (nur fürs Auge) und Text
+      const button = screen.getByRole('button', { name: 'Abmelden' });
+      expect(within(screen.getByRole('main')).getByRole('button', { name: 'Abmelden' })).toBe(
+        button,
+      );
       expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
 
       await user.click(button);
@@ -367,6 +393,8 @@ describe('App', () => {
         await screen.findByRole('heading', { level: 1, name: 'Anmelden' }),
       ).toBeInTheDocument();
       expect(tokenStore.get()).toBeNull();
+      expect(sessionStorage.getItem('mrb.network')).toBeNull();
+      expect(screen.queryByRole('banner')).not.toBeInTheDocument();
     });
 
     // Am Handy steht der Titel im Header, in Kurzform, wo es eine gibt. Ohne CSS ist er im Test
@@ -408,10 +436,11 @@ describe('App', () => {
       const clock = within(header).getByText('10:42');
       // Für Screenreader ausgeblendet: die Uhr des Geräts sagt dasselbe
       expect(clock).toHaveAttribute('aria-hidden', 'true');
-      // Am Handy ab 360 px da (darunter braucht der Titel neben dem Konto den Platz, INT-14), ab
-      // md übernimmt der Titelblock der Seite. Die Schwelle ist in rem, damit vergrößerte Schrift
-      // mitzählt (ohne CSS ein Rauchtest; die Breiten prüft `e2e/users.spec.ts` bei 320 px)
-      expect(clock).toHaveClass('hidden', 'min-[22.5rem]:block', 'md:hidden');
+      // Am Handy ab 360 px da (darunter braucht der Titel neben Glocke und Konto den Platz,
+      // INT-14), ab md übernimmt der Titelblock der Seite. Die Schwelle ist in rem und misst den
+      // Header, damit vergrößerte Schrift mitzählt (ohne CSS ein Rauchtest; die Breiten prüft
+      // `e2e/header.spec.ts`)
+      expect(clock).toHaveClass('hidden', 'max-md:@min-[22.5rem]/header:block');
 
       act(() => {
         vi.advanceTimersByTime(30_000);
@@ -546,7 +575,7 @@ describe('App', () => {
       const user = userEvent.setup();
       renderAt('/', tokenFor('USER'));
 
-      await user.click(await screen.findByRole('button', { name: 'Abmelden' }));
+      await signOut(user);
 
       expect(
         await screen.findByRole('heading', { level: 1, name: 'Anmelden' }),

@@ -29,12 +29,15 @@ import { loadErrorText } from '@/lib/loadError';
  * nie an, dass jemand vor Ort ist, Entscheidung 21.10.2026). „Übernehmen“ speichert für den Tab
  * (`booking/network.ts`); Schließen, Escape oder „Abbrechen“ ohne gespeicherte Wahl speichert „nicht
  * im MCI-Netz“, damit der Tab nicht erneut fragt, und lässt eine gespeicherte Wahl, wie sie ist.
+ * Wohin der Fokus nach dem Schließen geht, legt mit `onCloseAutoFocus` die aufrufende Stelle fest,
+ * wenn der Auslöser nicht zu sehen ist (Standort im Header am Handy, INT-14).
  */
 export function LocationSheet({
   open,
   onClose,
   onChosen,
   onClosed,
+  onCloseAutoFocus,
   nested = false,
 }: {
   open: boolean;
@@ -47,6 +50,11 @@ export function LocationSheet({
    * hörbar (solange er offen ist, blendet Radix den Rest für Screenreader aus): Ansagen hierhin.
    */
   onClosed?: () => void;
+  /**
+   * Eigenes Fokusziel nach dem Schließen (wie bei `Sheet`): `event.preventDefault()` und selbst
+   * fokussieren. Ohne Handler geht der Fokus an das Element zurück, das ihn beim Öffnen hatte.
+   */
+  onCloseAutoFocus?: (event: Event) => void;
   /** Über dem Buchungsdialog geöffnet (`Sheet` eine Ebene höher). */
   nested?: boolean;
 }) {
@@ -104,7 +112,10 @@ export function LocationSheet({
       nested={nested}
       description="Im Betrieb erkennt das MCI-Intranet den Standort selbst. In dieser Simulation wählst du ihn hier; er gilt in diesem Tab, bis du dich abmeldest."
       className="md:max-w-lg!"
-      onCloseAutoFocus={() => onClosed?.()}
+      onCloseAutoFocus={(event) => {
+        onCloseAutoFocus?.(event);
+        onClosed?.();
+      }}
       footer={
         <>
           <Button variant="secondary" onClick={close}>

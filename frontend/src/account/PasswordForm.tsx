@@ -157,10 +157,12 @@ export function PasswordForm({
         </Notice>
       )}
       <ErrorSummary count={fieldCount} />
+      {/* Bei 200 % Schrift am Handy passt „Passwort ändern“ nicht in eine Zeile: dann bricht der
+          Text in der Schaltfläche um, statt die Seite seitlich scrollen zu lassen (INT-14) */}
       <Button
         type="submit"
         size="lg"
-        className="self-start max-md:w-full"
+        className="h-auto! min-h-14 self-start py-2 whitespace-normal! max-md:w-full md:min-h-13"
         loading={change.isPending}
         loadingLabel="Passwort wird geändert"
       >

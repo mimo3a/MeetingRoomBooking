@@ -66,6 +66,17 @@ Das PDF ist nicht im Repository; es wird für die Abgabe erzeugt.
 | Admins: Türsystem-Simulator | INT-35, INT-36 | `admin-simulator.png` |
 | Admins: Alle Buchungen | INT-26, INT-28 | – |
 
+**Header seit INT-14 (07.11., zusammen mit INT-29 und INT-34):** Rechts im Header stehen jetzt
+Standort, Glocke und Konto; „Abmelden“ steht auf der Seite „Konto“, und am Handy hat der Standort
+im Header keine Schaltfläche mehr. Diese Bilder zeigen den Header noch ohne Standort und Glocke
+bzw. mit „Abmelden“ und entstehen beim Freeze (23.11.) mit allen anderen neu:
+`nutzer-raeume-filter.png`, `nutzer-belegung.png`, `nutzer-raum.png`, `nutzer-raeume-handy.png`,
+`nutzer-filter-handy.png`, `nutzer-raum-handy.png`, `nutzer-buchen-handy.png`,
+`studierende-raeume-handy.png`, `admin-verwaltung.png`, `admin-tags.png`, `admin-nutzer.png`. Ohne
+Header und damit nicht betroffen: `nutzer-anmelden.png`, `nutzer-raum-woche.png`, `nutzer-konto.png`,
+`admin-gebaeude-anlegen.png`, `admin-raum-anlegen.png`, `admin-zugangsart.png`,
+`admin-tueranzeige.png`. Ein Bild der Seite „Konto“ mit „Abmelden“ und „Standort“ gibt es nicht.
+
 1. In `screenshots.spec.ts` beim passenden Test `test.fixme` zu `test` machen und Beschriftungen
    an die echte Oberfläche anpassen.
 2. Den Platzhalter im Kapitel durch Schritte nach dem Muster der anderen ersetzen, das Bild

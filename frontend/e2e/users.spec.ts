@@ -306,15 +306,21 @@ test.describe('Nutzerverwaltung', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: 'Räume' })).toBeAttached();
 
-    // Vom Inhalt rückwärts in den Header: vor „Abmelden“ steht die Glocke (INT-34), davor das Konto
-    await page.getByRole('banner').getByRole('button', { name: 'Abmelden' }).focus();
+    // Vom Inhalt rückwärts in den Header: zuerst das Konto (ganz rechts, seit INT-14 ohne
+    // „Abmelden“ dahinter), davor die Glocke (INT-34) und der Standort (INT-29)
+    const banner = page.getByRole('banner');
+    const account = banner.getByRole('link', { name: /^Konto/ });
+    await page.locator('#main').focus();
     await page.keyboard.press('Shift+Tab');
-    await expect(
-      page.getByRole('banner').getByRole('button', { name: /^Benachrichtigungen/ }),
-    ).toBeFocused();
-    await page.keyboard.press('Shift+Tab');
+    await expect(account).toBeFocused();
     await expectFocusVisible(page);
-    await expect(page.getByRole('banner').getByRole('link', { name: /^Konto/ })).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(banner.getByRole('button', { name: /^Benachrichtigungen/ })).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(banner.getByRole('button', { name: /^Standort \(Simulation\)/ })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(account).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { level: 1, name: 'Konto' })).toBeVisible();
 
@@ -456,7 +462,7 @@ test.describe('Nutzerverwaltung und Konto: Barrierefreiheit (axe, WCAG 2.2 AA)',
   test.describe('bei 320 px', () => {
     test.use({ viewport: { width: 320, height: 640 } });
 
-    // Seit das Zeichen für das Konto im Header steht (INT-14), fehlt dort die Uhr bis 359 px:
+    // Neben dem Titel stehen am Handy Glocke und Konto (INT-14 mit INT-34), die Uhr erst ab 360 px:
     // sonst bräche der Titel mitten im Wort um, wo der Browser Deutsch nicht trennt
     test('der Titel im Header bricht nicht mitten im Wort um', async ({ page }) => {
       await signIn(page, seedUsers.admin);
@@ -477,8 +483,15 @@ test.describe('Nutzerverwaltung und Konto: Barrierefreiheit (axe, WCAG 2.2 AA)',
         page.getByRole('banner').getByRole('link', { name: 'Konto', exact: true }),
       ).toBeVisible();
       await expect(
-        page.getByRole('banner').getByRole('button', { name: 'Abmelden' }),
+        page.getByRole('banner').getByRole('button', { name: /^Benachrichtigungen/ }),
       ).toBeVisible();
+      // „Abmelden“ steht auf der Seite „Konto“, der Standort ist am Handy nicht im Header
+      await expect(page.getByRole('banner').getByRole('button', { name: 'Abmelden' })).toHaveCount(
+        0,
+      );
+      await expect(
+        page.getByRole('banner').getByRole('button', { name: /^Standort/ }),
+      ).toBeHidden();
     });
 
     test('scrollt nichts seitlich', async ({ page }) => {

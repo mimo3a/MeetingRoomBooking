@@ -1,21 +1,41 @@
+import { LogOut } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { LocationSection } from '@/account/LocationSection';
 import { PasswordForm } from '@/account/PasswordForm';
 import { roleLabel } from '@/auth/types';
 import { useAuth } from '@/auth/useAuth';
 import { PageTitle } from '@/components/PageTitle';
+import { Button } from '@/components/ui/Button';
 
 /**
- * Eigenes Konto (`/konto`, alle Angemeldeten, INT-14): Name, E-Mail und Rolle zum Lesen, darunter
- * das Passwort ändern. Erreichbar über Name und Rolle im Header (am Handy und Tablet das Zeichen
- * mit der Person); in der Navigation steht es nicht. Name, E-Mail und Rolle ändert die Verwaltung.
+ * Eigenes Konto (`/konto`, alle Angemeldeten, INT-14): Name, E-Mail und Rolle zum Lesen, der
+ * simulierte Standort mit „Standort ändern“ (INT-29) und das Passwort ändern. „Abmelden“ steht hier
+ * in der Randspalte des Titels (am Handy darunter), nicht im Header: Dort war neben Standort, Glocke
+ * und Konto kein Platz mehr (Vorschlag, CLAUDE.md „Offene Fragen“). Erreichbar über Name und Rolle
+ * im Header (am Handy und Tablet das Zeichen mit der Person); in der Navigation steht es nicht.
+ * Name, E-Mail und Rolle ändert die Verwaltung.
  */
 export function AccountPage() {
-  const { user, updateSession } = useAuth();
+  const { user, updateSession, logout } = useAuth();
   if (!user) return null;
 
   return (
     <section aria-labelledby="account-heading">
-      <PageTitle id="account-heading" title="Konto" context="Deine Angaben und dein Passwort" />
+      <PageTitle
+        id="account-heading"
+        title="Konto"
+        context="Deine Angaben, dein Standort und dein Passwort"
+        aside={
+          // Dasselbe Abmelden wie früher im Header: Token, Standort und Cache weg, dann /login
+          <Button
+            variant="secondary"
+            leadingIcon={<LogOut className="size-5" aria-hidden />}
+            onClick={logout}
+          >
+            Abmelden
+          </Button>
+        }
+      />
       <div className="flex max-w-3xl flex-col gap-10 pt-6 md:pt-8">
         <section aria-labelledby="account-details-heading">
           <h2 id="account-details-heading" className="schild pb-3 text-2xl">
@@ -50,6 +70,8 @@ export function AccountPage() {
             )}
           </p>
         </section>
+
+        <LocationSection />
 
         <section aria-labelledby="account-password-heading">
           <h2 id="account-password-heading" className="schild pb-1 text-2xl">

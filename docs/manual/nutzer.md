@@ -36,13 +36,15 @@ Gut zu wissen:
   du dich wieder anmelden.
 - Nach 12 Stunden endet die Anmeldung. Dann steht da: „Deine Sitzung ist abgelaufen. Melde dich
   erneut an.“
-- Abmelden: Tippe oben rechts auf **Abmelden**. Am Handy ist das das Symbol mit dem Pfeil.
+- Abmelden: Tippe oben rechts auf deinen Namen, am Handy und Tablet auf das Symbol der Person.
+  Auf der Seite **Konto** steht oben **Abmelden**.
 
 ## Konto und Passwort
 
 Oben rechts stehen dein Name und deine Rolle mit dem Symbol der Person davor. Am Handy und Tablet
 ist dort nur das Symbol. Tippe darauf, dann siehst du die Seite **Konto** mit Name, E-Mail und
-Rolle. Diese Angaben ändert die Verwaltung.
+Rolle. Diese Angaben ändert die Verwaltung. Auf derselben Seite stehen ganz oben **Abmelden** und
+weiter unten dein **Standort** (Abschnitt „Wo du gerade bist“).
 
 So änderst du dein Passwort:
 
@@ -188,14 +190,16 @@ Im Betrieb erkennt das MCI-Intranet selbst, wo du bist. In dieser Version ist da
    Unter jeder Wahl steht, was sie bewirkt.
 2. Wähle, wo du bist, zum Beispiel **Im MCI-Netz von MCI I**.
 3. Tippe auf **Übernehmen**.\
-   Oben rechts steht jetzt dein Standort, etwa „MCI I“. Am Handy ist das das Symbol mit der
-   Stecknadel.
+   Am Computer und Tablet steht oben rechts jetzt dein Standort, etwa „MCI I“; als Admin siehst du
+   dort bis zu einer Fensterbreite von 1280 px nur die Stecknadel. Am Handy steht er nicht oben,
+   sondern auf der Seite **Konto**.
 
 Gut zu wissen:
 
 - Schließt du das Fenster ohne Wahl (**Abbrechen**, **X** oder Escape), gilt **Nicht im MCI-Netz**.
-- Die App fragt in diesem Tab nur einmal. Ändern kannst du den Standort jederzeit: oben rechts auf
-  den Standort tippen, oder im Fenster **Raum buchen** bei **Standort (Simulation)** auf **Ändern**.
+- Die App fragt in diesem Tab nur einmal. Ändern kannst du den Standort jederzeit: auf der Seite
+  **Konto** bei **Standort** auf **Standort ändern**, am Computer und Tablet auch oben rechts auf den
+  Standort, oder im Fenster **Raum buchen** bei **Standort (Simulation)** auf **Ändern**.
   Hast du **Jetzt buchen** gewählt und die Zeit nicht selbst geändert, rückt der Vorschlag dann auf
   den neuen frühesten Beginn.
 - Nach dem Abmelden, und wenn deine Sitzung abgelaufen ist, fragt die App beim nächsten Anmelden

@@ -505,9 +505,23 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   „inzwischen geändert“) für alle Formulare der Verwaltung einführen? (2) Die Unternavigation der
   Verwaltung bricht mit „Nutzer“ am Handy auf jeder Breite in zwei Zeilen um, mit INT-36 kommt ein
   fünfter Eintrag: am Handy waagrecht scrollbar machen (ein Tab-Stopp je Link, aktuelle Seite ins
-  Bild) oder kürzere Namen? (3) Header am Handy: Von 320 bis 359 px fehlt jetzt die Uhrzeit, damit
+  Bild) oder kürzere Namen? (3) ~~Header am Handy: Von 320 bis 359 px fehlt jetzt die Uhrzeit, damit
   der Titel neben „Konto“ und „Abmelden“ nicht im Wort umbricht; mit Standort (INT-29) und Glocke
-  (INT-34) reicht der Platz auch darüber nicht mehr (etwa Konto und Abmelden in einem Menü).
+  (INT-34) reicht der Platz auch darüber nicht mehr.~~ Vorschlag umgesetzt (KI, 07.11.2026, Julian hat
+  ihn in Auftrag gegeben), Team bestätigt im Review: Rechts im Header stehen Standort (ab 768 px),
+  Glocke und Konto, in dieser Reihenfolge; „Abmelden“ ist auf die Seite „Konto“ umgezogen (Randspalte
+  des Titels). Am Handy stehen neben dem Titel nur Uhr (ab 360 px), Glocke und Konto; der Standort
+  fragt dort weiter nach dem Anmelden und lässt sich auf „Konto“ und im Buchungsdialog ändern.
+  Begründung (gemessen im Probe-Merge aller offenen Branches): Mit allen vier Teilen brach am Handy
+  jeder Titel im Wort um („Buch|unge|n“), bei 320 px mit 150 % Schrift scrollte die Seite 50 bis
+  101 px seitlich, bei 768 px lag „Abmelden“ bei Admins 100 px außerhalb, bei 1024 px war „Admin Demo“
+  auf 0 px gekürzt. Danach auf 13 Breiten von 320 bis 1440 px für beide Rollen nichts davon (Zahlen
+  in TASKS.md, INT-14). Abmelden braucht man selten, die Glocke und das Konto oft; ein Schritt mehr
+  zum Abmelden kostet weniger als ein Titel, der im Wort bricht. Verworfen: ein Konto-Menü mit Konto
+  und Abmelden (neue Menü-Komponente mit eigenem Tastatur- und Screenreader-Muster, ein Tipp mehr
+  auch zum Konto), Konto als Tab in der Tab-Leiste (nur am Handy, bei Admins fünf Tabs; der Header
+  ab 768 px wäre damit nicht gelöst), Titel am Handy in einer eigenen Zeile unter dem Header (rund
+  40 px weniger Inhalt auf jeder Seite; umgesetzt nur, wenn die Schrift stark vergrößert ist).
 - Im Team (Julian, Josef): Standort-Header `X-Simulated-Location` bei ungültigem oder leerem Wert 400 statt
   stiller Rückfall, Feld `networkBuildingId` als Rückfall bis zum Entfernen, Header an jeder Anfrage (Vorschlag
   der KI, umgesetzt in INT-29, siehe „Getroffene Entscheidungen“).

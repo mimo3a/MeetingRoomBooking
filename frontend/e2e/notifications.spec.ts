@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { roomIdFor } from './support/api';
-import { apiToken, authHeaders, signIn } from './support/auth';
+import { apiToken, authHeaders, signIn, signOut } from './support/auth';
 import { expectNoAxeViolations, waitUntilStill } from './support/axe';
 import type { SeedUser } from './support/seed';
 
@@ -227,7 +227,8 @@ test.describe('Benachrichtigungen (INT-34)', () => {
       (candidate) =>
         candidate.url().endsWith('/api/v1/push/subscriptions') && candidate.method() === 'DELETE',
     );
-    await page.getByRole('banner').getByRole('button', { name: 'Abmelden' }).click();
+    // „Abmelden“ steht seit INT-14 auf der Seite „Konto“, nicht mehr im Header
+    await signOut(page);
     const deletion = await removed;
     expect(deletion.postDataJSON()).toEqual({ endpoint: 'https://push.example.test/e2e-1' });
     // Mit dem Token von vorher, obwohl die App schon abgemeldet ist

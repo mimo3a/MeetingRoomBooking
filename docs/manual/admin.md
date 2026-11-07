@@ -6,6 +6,11 @@ für dich wie im Kapitel [Für alle](nutzer.md).
 Nur Admins sehen oben die Bereiche **Verwaltung** und **Statistik**. Auf jeder Raumseite steht
 für dich unten zusätzlich der Link **Türanzeige öffnen (neuer Tab)**.
 
+Rechts oben stehen wie bei allen der Standort, die Glocke und dein Name. Weil bei dir vier Bereiche
+in der Leiste stehen, zeigt der Standort bis zu einer Fensterbreite von 1280 px nur die Stecknadel;
+der Name der Schaltfläche sagt trotzdem, was gilt. **Abmelden** steht auf der Seite **Konto**: Tippe
+auf deinen Namen (am Handy und Tablet auf das Symbol der Person).
+
 ## Die Verwaltung
 
 Tippe oben auf **Verwaltung**. Du siehst die Bereiche **Gebäude & Räume**, **Tags**, **Alle
