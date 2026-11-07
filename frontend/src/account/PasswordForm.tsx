@@ -185,7 +185,7 @@ function serverErrors(error: unknown): FormErrors {
     if (sent.newPassword) errors.newPassword = sent.newPassword;
     if (Object.keys(errors).length === 0) {
       errors.notice =
-        'Der Server hat die Eingaben nicht angenommen. Prüf sie und versuch es noch einmal.';
+        'Der Server hat die Eingaben nicht angenommen. Prüfe sie und versuch es noch einmal.';
     }
     return errors;
   }

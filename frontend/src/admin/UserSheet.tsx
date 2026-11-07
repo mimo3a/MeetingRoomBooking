@@ -1,7 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Eye, EyeOff } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { createUser, refreshUsers, updateUser, type AdminUser } from '@/api/users';
 import {
@@ -50,8 +49,10 @@ const focusOrder: [string, string][] = [
 /**
  * Konto anlegen (`user` fehlt) oder bearbeiten (INT-14): Name, E-Mail, Rolle und beim Anlegen das
  * Startpasswort, beim Bearbeiten optional ein neues (die Person hat ihres vergessen). Am eigenen
- * Konto (`own`) ändert ein Admin nur Name und E-Mail: Rolle nur lesbar, kein Passwortfeld (dafür
- * gibt es „Konto“). Deaktivieren und Aktivieren gehen über die Zeile, nicht hier.
+ * Konto (`own`) ändert ein Admin nur Name und E-Mail: die Rolle steht als Text da, ein Passwortfeld
+ * gibt es nicht (dafür gibt es „Konto“, ohne Link: er verwürfe die Eingaben ohne Rückfrage).
+ * Deaktivieren und Aktivieren gehen über die Zeile, nicht hier; das Speichern lässt den Status,
+ * wie er gerade gespeichert ist.
  */
 export function UserSheet({
   user,
@@ -78,9 +79,7 @@ export function UserSheet({
 
   const save = useMutation({
     mutationFn: (current: UserValues) =>
-      user
-        ? updateUser(user.id, toUpdateRequest(current, user.active))
-        : createUser(toCreateRequest(current)),
+      user ? updateUser(user.id, toUpdateRequest(current)) : createUser(toCreateRequest(current)),
     // Erst wenn die Liste neu da ist, schließt das Sheet: dann findet der Fokus die neue Zeile
     onSuccess: async (saved, current) => {
       await refreshUsers(queryClient);
@@ -184,71 +183,83 @@ export function UserSheet({
           onChange={(event) => change({ email: event.target.value })}
         />
 
-        <fieldset
-          className="min-w-0"
-          aria-describedby={
-            [mode !== 'create' ? ids.roleHint : null, errors.role ? ids.roleError : null]
-              .filter(Boolean)
-              .join(' ') || undefined
-          }
-        >
-          <legend className="text-sm font-medium text-ink">Rolle</legend>
-          {mode !== 'create' && (
-            <p id={ids.roleHint} className="mt-1 text-meta text-ink-2">
-              {mode === 'own'
-                ? 'Deine eigene Rolle kann nur ein anderer Admin ändern.'
-                : 'Mit einer neuen Rolle ist die Person überall abgemeldet und meldet sich neu an.'}
-            </p>
-          )}
-          <div className="mt-1 border-b border-line">
-            {roleOptions.map((option) => {
-              const descriptionId = `${ids.role(option.value)}-description`;
-              const label = roleLabel[option.value];
-              return (
-                <label
-                  key={option.value}
-                  // Name und Beschreibung stehen direkt im label (ein Raster statt verschachtelter
-                  // Spans): am Handy die Beschreibung unter dem Namen, ab 640 px daneben
-                  className="grid min-h-11 cursor-pointer grid-cols-[1.25rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5 border-t border-line py-3 has-[:disabled]:cursor-default sm:grid-cols-[1.25rem_8rem_minmax(0,1fr)]"
-                >
-                  <input
-                    type="radio"
-                    id={ids.role(option.value)}
-                    name="user-role"
-                    value={option.value}
-                    checked={values.role === option.value}
-                    disabled={mode === 'own'}
-                    onChange={() => change({ role: option.value })}
-                    // Der Fehler hängt auch an jeder Option: die Beschreibung der Gruppe lesen
-                    // nicht alle Screenreader vor, wenn der Fokus auf eine Option springt
-                    aria-describedby={
-                      errors.role ? `${descriptionId} ${ids.roleError}` : descriptionId
-                    }
-                    className="row-span-2 size-5 self-start cursor-pointer disabled:cursor-default sm:row-span-1"
-                  />
-                  <span className="text-label font-semibold text-ink">{label}</span>
-                  <span
-                    id={descriptionId}
-                    aria-hidden="true"
-                    className="col-start-2 text-sm text-ink-2 sm:col-start-3"
+        {mode === 'own' ? (
+          // Nur eine Angabe, die sich hier nicht ändern lässt: als Text statt drei gesperrter Optionen
+          <dl>
+            <dt className="text-sm font-medium text-ink">Rolle</dt>
+            <dd className="mt-1 text-label font-semibold text-ink">{roleLabel[values.role]}</dd>
+            <dd className="mt-1 text-meta text-ink-2">
+              Deine eigene Rolle kann nur ein anderer Admin ändern.
+            </dd>
+          </dl>
+        ) : (
+          <fieldset
+            className="min-w-0"
+            aria-describedby={
+              [mode === 'edit' ? ids.roleHint : null, errors.role ? ids.roleError : null]
+                .filter(Boolean)
+                .join(' ') || undefined
+            }
+          >
+            <legend className="text-sm font-medium text-ink">Rolle</legend>
+            {mode === 'edit' && (
+              <p id={ids.roleHint} className="mt-1 text-meta text-ink-2">
+                Mit einer neuen Rolle ist die Person überall abgemeldet und meldet sich neu an.
+              </p>
+            )}
+            <div className="mt-1 border-b border-line">
+              {roleOptions.map((option) => {
+                const descriptionId = `${ids.role(option.value)}-description`;
+                const label = roleLabel[option.value];
+                return (
+                  <label
+                    key={option.value}
+                    // Name und Beschreibung stehen direkt im label (ein Raster statt verschachtelter
+                    // Spans): am Handy die Beschreibung unter dem Namen, ab 640 px daneben
+                    className="grid min-h-11 cursor-pointer grid-cols-[1.25rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5 border-t border-line py-3 sm:grid-cols-[1.25rem_8rem_minmax(0,1fr)]"
                   >
-                    {option.description}
-                  </span>
-                </label>
-              );
-            })}
-          </div>
-          {errors.role && (
-            <p id={ids.roleError} className="mt-2 text-sm font-medium text-danger">
-              {errors.role}
-            </p>
-          )}
-        </fieldset>
+                    <input
+                      type="radio"
+                      id={ids.role(option.value)}
+                      name="user-role"
+                      value={option.value}
+                      checked={values.role === option.value}
+                      onChange={() => change({ role: option.value })}
+                      // Hinweis und Fehler hängen auch an jeder Option: die Beschreibung der Gruppe
+                      // lesen nicht alle Screenreader vor, wenn der Fokus auf eine Option springt
+                      aria-describedby={[
+                        descriptionId,
+                        mode === 'edit' ? ids.roleHint : null,
+                        errors.role ? ids.roleError : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                      className="row-span-2 size-5 self-start cursor-pointer sm:row-span-1"
+                    />
+                    <span className="text-label font-semibold text-ink">{label}</span>
+                    <span
+                      id={descriptionId}
+                      aria-hidden="true"
+                      className="col-start-2 text-sm text-ink-2 sm:col-start-3"
+                    >
+                      {option.description}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            {errors.role && (
+              <p id={ids.roleError} className="mt-2 text-sm font-medium text-danger">
+                {errors.role}
+              </p>
+            )}
+          </fieldset>
+        )}
 
         {mode === 'own' ? (
           <Notice>
-            Dein eigenes Passwort änderst du unter <Link to="/konto">Konto</Link>, mit deinem
-            aktuellen Passwort.
+            Dein eigenes Passwort änderst du auf der Seite „Konto“, mit deinem aktuellen Passwort.
+            Dorthin führt oben im Kopf der Seite dein Name oder das Zeichen der Person.
           </Notice>
         ) : (
           <div className="flex flex-col gap-2">

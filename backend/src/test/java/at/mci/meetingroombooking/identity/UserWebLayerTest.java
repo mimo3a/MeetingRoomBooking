@@ -61,16 +61,20 @@ class UserWebLayerTest {
 
     @BeforeEach
     void setUp() {
-        when(accounts.cached(1L)).thenReturn(Optional.of(new Account(Role.ADMIN, true, STAMP)));
-        when(accounts.cached(2L)).thenReturn(Optional.of(new Account(Role.USER, true, STAMP)));
+        when(accounts.cached(1L)).thenReturn(Optional.of(new Account(Role.ADMIN, true, STAMP, 0)));
+        when(accounts.cached(2L)).thenReturn(Optional.of(new Account(Role.USER, true, STAMP, 0)));
     }
 
     /** Token wie aus {@code AuthService.issue}. */
     private String token(long userId, Role role) {
         Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
-        JwtClaimsSet claims = JwtClaimsSet.builder().subject(String.valueOf(userId)).issuedAt(now)
-                .expiresAt(now.plusSeconds(3600)).claim(AuthService.ROLE_CLAIM, role.name())
-                .claim(AuthService.PASSWORD_STAMP_CLAIM, STAMP).build();
+        return token(userId, role, now, now.plusSeconds(3600));
+    }
+
+    private String token(long userId, Role role, Instant issuedAt, Instant expiresAt) {
+        JwtClaimsSet claims = JwtClaimsSet.builder().subject(String.valueOf(userId)).issuedAt(issuedAt)
+                .expiresAt(expiresAt).claim(AuthService.ROLE_CLAIM, role.name())
+                .claim(AuthService.PASSWORD_STAMP_CLAIM, STAMP).claim(AuthService.SESSION_CLAIM, 0).build();
         return jwtEncoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
                 .getTokenValue();
     }
@@ -96,7 +100,7 @@ class UserWebLayerTest {
     /** Kriterium 4 und die Lücke beim noch gültigen Token: deaktiviert heißt sofort 401, auch für Admins. */
     @Test
     void tokenOfADeactivatedAccountIsRejectedEverywhere() throws Exception {
-        Account inactive = new Account(Role.ADMIN, false, STAMP);
+        Account inactive = new Account(Role.ADMIN, false, STAMP, 0);
         when(accounts.cached(1L)).thenReturn(Optional.of(inactive));
         when(accounts.fresh(1L)).thenReturn(Optional.of(inactive));
 
@@ -108,10 +112,36 @@ class UserWebLayerTest {
         verify(userAdminService, never()).list(any(), any(), any(), anyInt(), anyInt());
     }
 
+    /**
+     * Die Kontoprüfung kommt zu den Standardprüfungen dazu, sie ersetzt sie nicht: Ein abgelaufenes Token eines
+     * aktiven Kontos ist 401, auch wenn Rolle, Passwort und Sitzungsstand passen.
+     */
+    @Test
+    void expiredTokenIsRejectedEvenIfTheAccountFits() throws Exception {
+        Instant twoHoursAgo = Instant.now().truncatedTo(ChronoUnit.SECONDS).minusSeconds(7200);
+        String expired = token(1L, Role.ADMIN, twoHoursAgo.minusSeconds(3600), twoHoursAgo);
+
+        mvc.perform(get("/api/v1/admin/users").header(HttpHeaders.AUTHORIZATION, "Bearer " + expired))
+                .andExpect(status().isUnauthorized());
+        verify(userAdminService, never()).list(any(), any(), any(), anyInt(), anyInt());
+    }
+
+    /** Deaktiviert und wieder aktiviert: das Token von vorher trägt einen alten Sitzungsstand und bleibt beendet. */
+    @Test
+    void tokenFromBeforeADeactivationStaysInvalidAfterReactivation() throws Exception {
+        Account reactivated = new Account(Role.ADMIN, true, STAMP, 2);
+        when(accounts.cached(1L)).thenReturn(Optional.of(reactivated));
+        when(accounts.fresh(1L)).thenReturn(Optional.of(reactivated));
+
+        mvc.perform(get("/api/v1/admin/users").header(HttpHeaders.AUTHORIZATION, admin()))
+                .andExpect(status().isUnauthorized());
+        verify(userAdminService, never()).list(any(), any(), any(), anyInt(), anyInt());
+    }
+
     /** Neue Rolle: das alte Token gilt nicht mehr, auch wenn es noch nicht abgelaufen ist. */
     @Test
     void tokenWithAnOutdatedRoleIsRejected() throws Exception {
-        Account demoted = new Account(Role.USER, true, STAMP);
+        Account demoted = new Account(Role.USER, true, STAMP, 0);
         when(accounts.cached(1L)).thenReturn(Optional.of(demoted));
         when(accounts.fresh(1L)).thenReturn(Optional.of(demoted));
 
@@ -183,11 +213,49 @@ class UserWebLayerTest {
                 eq(new UpdateUserRequest("Lena Lehrende", "lena@test.local", Role.USER, false, null)), eq(1L));
     }
 
+    /** Ohne {@code active} bleibt der Status: das Formular der Verwaltung schickt ihn nicht mit. */
     @Test
-    void updateWithoutStatusIsBadRequestInsteadOfDeactivating() throws Exception {
+    void updateWithoutStatusLeavesItAsItIs() throws Exception {
+        when(userAdminService.update(eq(2L), any(), eq(1L))).thenReturn(
+                new AdminUserResponse(2L, "Lena", "lena@test.local", Role.USER, false));
+
         putUser("{\"name\":\"Lena\",\"email\":\"lena@test.local\",\"role\":\"USER\"}")
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors.active").value("Status fehlt."));
+                .andExpect(status().isOk());
+        verify(userAdminService).update(eq(2L),
+                eq(new UpdateUserRequest("Lena", "lena@test.local", Role.USER, null, null)), eq(1L));
+    }
+
+    // ---------- Nur den Status ändern ----------
+
+    @Test
+    void deactivateAndActivateChangeOnlyTheStatusAndNeedNoBody() throws Exception {
+        when(userAdminService.changeStatus(2L, false, 1L)).thenReturn(
+                new AdminUserResponse(2L, "Lena Lehrende", "lena@test.local", Role.ADMIN, false));
+        when(userAdminService.changeStatus(2L, true, 1L)).thenReturn(
+                new AdminUserResponse(2L, "Lena Lehrende", "lena@test.local", Role.ADMIN, true));
+
+        mvc.perform(post("/api/v1/admin/users/2/deactivate").header(HttpHeaders.AUTHORIZATION, admin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(false))
+                .andExpect(jsonPath("$.role").value("ADMIN"));
+        mvc.perform(post("/api/v1/admin/users/2/activate").header(HttpHeaders.AUTHORIZATION, admin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(true));
+        verify(userAdminService, never()).update(any(), any(), any());
+    }
+
+    @Test
+    void statusChangeIsAdminOnlyAndGuardsComeWithCode() throws Exception {
+        mvc.perform(post("/api/v1/admin/users/2/deactivate")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token(2L, Role.USER)))
+                .andExpect(status().isForbidden());
+        when(userAdminService.changeStatus(1L, false, 1L)).thenThrow(
+                new UserConflictException(Code.OWN_ACCOUNT, "Dein eigenes Konto kannst du nicht deaktivieren."));
+
+        mvc.perform(post("/api/v1/admin/users/1/deactivate").header(HttpHeaders.AUTHORIZATION, admin()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("OWN_ACCOUNT"));
+        verify(userAdminService, never()).changeStatus(2L, false, 2L);
     }
 
     @Test

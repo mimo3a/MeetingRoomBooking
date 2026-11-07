@@ -153,13 +153,26 @@ class UserAdminServiceTest {
         assertThat(events).containsExactly(new AccountChanged(BEN));
     }
 
-    /** Nur wer Admins weniger macht, sperrt alle Admins. */
+    /** Wer ADMIN als Rolle setzt und nicht deaktiviert, kann keinen Admin weniger machen: keine Sperre. */
     @Test
-    void changesThatKeepAdminsDoNotLockThem() {
+    void changesThatSetAdminAndDoNotDeactivateDoNotLockAdmins() {
         service.update(LENA, new UpdateUserRequest("Lena L.", "lena@test.local", Role.ADMIN, true, null), ADA);
+        service.update(LENA, new UpdateUserRequest("Lena L.", "lena@test.local", Role.ADMIN, null, null), ADA);
+        service.changeStatus(LENA, true, ADA);
 
         verify(users, never()).lockActiveAdminIds();
         assertThat(lena.getRole()).isEqualTo(Role.ADMIN);
+    }
+
+    /**
+     * Die bisherige Rolle steht vor der Sperre nicht fest: Jede andere Änderung sperrt vorher die Admins, auch nur ein
+     * neuer Name für Mitarbeitende (so steht es in der Klasse und in TASKS.md).
+     */
+    @Test
+    void everyOtherChangeLocksAdminsFirstBecauseTheOldRoleIsNotKnownYet() {
+        service.update(LENA, new UpdateUserRequest("Lena L.", "lena@test.local", Role.USER, true, null), ADA);
+
+        verify(users).lockActiveAdminIds();
     }
 
     // ---------- Folgen einer Änderung ----------
@@ -169,16 +182,46 @@ class UserAdminServiceTest {
         AdminUserResponse saved = service.update(LENA, change(lena, Role.USER, false), ADA);
 
         assertThat(saved.active()).isFalse();
+        assertThat(lena.getSessionVersion()).isEqualTo(1);
         assertThat(events).containsExactly(new AccountChanged(LENA), new UserDeactivated(LENA, ADA));
     }
 
+    /** Wieder aktiv: nichts storniert; der Sitzungsstand zählt weiter, alte Tokens bleiben beendet. */
     @Test
-    void reactivatingEndsNothingAndCancelsNothing() {
-        lena.setActive(false);
+    void reactivatingCancelsNothingAndOldSessionsStayEnded() {
+        service.update(LENA, change(lena, Role.USER, false), ADA);
+        events.clear();
 
         service.update(LENA, change(lena, Role.USER, true), ADA);
 
         assertThat(lena.isActive()).isTrue();
+        assertThat(lena.getSessionVersion()).isEqualTo(2);
+        assertThat(events).containsExactly(new AccountChanged(LENA));
+    }
+
+    /** USER, STUDENT, USER: die Rolle ist wieder dieselbe, der Sitzungsstand nicht. */
+    @Test
+    void roleThereAndBackLeavesANewSessionVersion() {
+        service.update(LENA, change(lena, Role.STUDENT, true), ADA);
+        service.update(LENA, change(lena, Role.USER, true), ADA);
+
+        assertThat(lena.getRole()).isEqualTo(Role.USER);
+        assertThat(lena.getSessionVersion()).isEqualTo(2);
+    }
+
+    /** Das Formular schickt keinen Status mit: ein aktives Konto bleibt aktiv, ein deaktiviertes deaktiviert. */
+    @Test
+    void updateWithoutStatusKeepsTheStoredStatus() {
+        assertThat(service.update(LENA, new UpdateUserRequest("Lena", "lena@test.local", Role.USER, null, null), ADA)
+                .active()).isTrue();
+        assertThat(events).isEmpty();
+        lena.setActive(false);
+
+        AdminUserResponse saved = service.update(LENA,
+                new UpdateUserRequest("Lena Neu", "lena@test.local", Role.USER, null, "vergessen-neu-1"), ADA);
+
+        assertThat(saved.active()).isFalse();
+        assertThat(lena.isActive()).isFalse();
         assertThat(events).containsExactly(new AccountChanged(LENA));
     }
 
@@ -197,6 +240,52 @@ class UserAdminServiceTest {
 
         assertThat(lena.getEmail()).isEqualTo("lena.neu@test.local");
         assertThat(lena.getPasswordHash()).isEqualTo("$2a$10$alt");
+        assertThat(lena.getSessionVersion()).isZero();
+        assertThat(events).isEmpty();
+    }
+
+    // ---------- Nur den Status ändern ----------
+
+    /**
+     * Die Zeile in der Liste kann veraltet sein (ein anderer Admin hat Ben inzwischen umbenannt): Deaktivieren
+     * ändert nur den Status, Name, E-Mail und Rolle bleiben, wie sie gespeichert sind.
+     */
+    @Test
+    void statusChangeKeepsNameEmailAndRoleAsStored() {
+        ben.setName("Ben Neu");
+        ben.setEmail("ben.neu@test.local");
+
+        AdminUserResponse saved = service.changeStatus(BEN, false, ADA);
+
+        assertThat(saved).isEqualTo(new AdminUserResponse(BEN, "Ben Neu", "ben.neu@test.local", Role.ADMIN, false));
+        assertThat(ben.getSessionVersion()).isEqualTo(1);
+        assertThat(events).containsExactly(new AccountChanged(BEN), new UserDeactivated(BEN, ADA));
+        verify(users).lockActiveAdminIds();
+    }
+
+    @Test
+    void statusChangeFollowsTheSameGuards() {
+        assertThatThrownBy(() -> service.changeStatus(ADA, false, ADA))
+                .isInstanceOfSatisfying(UserConflictException.class,
+                        e -> assertThat(e.getCode()).isEqualTo(Code.OWN_ACCOUNT));
+        when(users.lockActiveAdminIds()).thenReturn(List.of(BEN));
+        assertThatThrownBy(() -> service.changeStatus(BEN, false, ADA))
+                .isInstanceOfSatisfying(UserConflictException.class,
+                        e -> assertThat(e.getCode()).isEqualTo(Code.LAST_ADMIN));
+        assertThat(ada.isActive()).isTrue();
+        assertThat(ben.isActive()).isTrue();
+        assertThat(events).isEmpty();
+    }
+
+    @Test
+    void statusChangeToTheCurrentStatusChangesNothing() {
+        lena.setActive(false);
+
+        service.changeStatus(LENA, false, ADA);
+        service.changeStatus(ADA, true, ADA);
+
+        assertThat(lena.isActive()).isFalse();
+        assertThat(lena.getSessionVersion()).isZero();
         assertThat(events).isEmpty();
     }
 

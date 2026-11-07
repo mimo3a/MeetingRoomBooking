@@ -8,7 +8,16 @@ import type { Role } from '@/auth/types';
 import { AuthContext, type AuthContextValue } from '@/auth/useAuth';
 import { Toaster } from '@/components/ui/Toaster';
 import { AdminPage } from '@/pages/AdminPage';
-import { installFakeApi, json, networkError, users, type FakeApiOverrides } from '@/test/fakeApi';
+import {
+  createFakeBookingApi,
+  fakeBooking,
+  installFakeApi,
+  json,
+  networkError,
+  users,
+  type FakeApiOverrides,
+  type FakeBooking,
+} from '@/test/fakeApi';
 import { createFakeUsersApi, type FakeUsersApi } from '@/test/fakeUsersApi';
 
 type Handler = NonNullable<FakeApiOverrides['other']>;
@@ -21,19 +30,27 @@ function Location() {
 
 /**
  * Seite „Nutzer“ hinter der Route der Verwaltung, angemeldet als Admin (ID 1), mit Toaster und der
- * Nutzerverwaltung im Speicher. `before` darf einzelne Anfragen abfangen (Fehlerfälle).
+ * Nutzerverwaltung im Speicher. `before` darf einzelne Anfragen abfangen (Fehlerfälle), `bookings`
+ * ersetzt die Buchungen aus dem Seed (Zahl in der Rückfrage).
  */
 function renderUsers({
   path = '/verwaltung/nutzer',
   before,
   setup,
-}: { path?: string; before?: Handler; setup?: (api: FakeUsersApi) => void } = {}) {
+  bookings,
+}: {
+  path?: string;
+  before?: Handler;
+  setup?: (api: FakeUsersApi) => void;
+  bookings?: FakeBooking[];
+} = {}) {
   const api = createFakeUsersApi();
   setup?.(api);
   // Angemeldet als Admin: „Alle Buchungen“ (Zahl in der Rückfrage) braucht ein gültiges Token
   tokenStore.set(`token-${users.ADMIN.id}`);
   const fetchMock = installFakeApi({
     other: async (request) => (await before?.(request)) ?? api.handle(request),
+    bookings: bookings ? createFakeBookingApi({ bookings }).handle : undefined,
   });
   const updateSession = vi.fn();
   const me = users.ADMIN;
@@ -123,7 +140,10 @@ describe('UsersPage', () => {
       renderUsers();
 
       const own = await rowOf('Admin Demo');
-      expect(within(own).getByText('Dein Konto')).toBeInTheDocument();
+      // Mit Leerzeichen: sonst läse ein Screenreader „DemoDein“
+      expect(
+        within(own).getByRole('heading', { level: 3, name: 'Admin Demo Dein Konto' }),
+      ).toBeInTheDocument();
       expect(
         within(own).getByRole('button', { name: 'Admin Demo bearbeiten' }),
       ).toBeInTheDocument();
@@ -298,6 +318,12 @@ describe('UsersPage', () => {
       );
       const sheet = await screen.findByRole('dialog', { name: 'Konto bearbeiten' });
       expect(within(sheet).getByRole('radio', { name: 'Mitarbeitende' })).toBeChecked();
+      // Die Folge hängt an jeder Option, nicht nur an der Gruppe
+      for (const role of ['Mitarbeitende', 'Studierende', 'Admin']) {
+        expect(within(sheet).getByRole('radio', { name: role })).toHaveAccessibleDescription(
+          /Mit einer neuen Rolle ist die Person überall abgemeldet und meldet sich neu an\.$/,
+        );
+      }
       expect(within(sheet).getByLabelText(/Neues Passwort/)).toHaveValue('');
       await user.click(within(sheet).getByRole('radio', { name: 'Admin' }));
       await user.click(within(sheet).getByRole('button', { name: 'Speichern' }));
@@ -346,14 +372,18 @@ describe('UsersPage', () => {
         within(await rowOf('Admin Demo')).getByRole('button', { name: 'Admin Demo bearbeiten' }),
       );
       const sheet = await screen.findByRole('dialog', { name: 'Konto bearbeiten' });
-      for (const role of ['Mitarbeitende', 'Studierende', 'Admin']) {
-        expect(within(sheet).getByRole('radio', { name: role })).toBeDisabled();
-      }
-      expect(within(sheet).getByRole('group', { name: 'Rolle' })).toHaveAccessibleDescription(
-        'Deine eigene Rolle kann nur ein anderer Admin ändern.',
-      );
+      // Die eigene Rolle als Text statt drei gesperrter Optionen
+      expect(within(sheet).queryByRole('radio')).not.toBeInTheDocument();
+      expect(within(sheet).getByRole('term')).toHaveTextContent('Rolle');
+      expect(
+        within(sheet)
+          .getAllByRole('definition')
+          .map((entry) => entry.textContent),
+      ).toEqual(['Admin', 'Deine eigene Rolle kann nur ein anderer Admin ändern.']);
       expect(within(sheet).queryByLabelText(/Passwort/)).not.toBeInTheDocument();
-      expect(within(sheet).getByRole('link', { name: 'Konto' })).toHaveAttribute('href', '/konto');
+      // Kein Link nach „Konto“: er verwürfe die Eingaben ohne „Änderungen verwerfen?“
+      expect(within(sheet).getByText(/Seite „Konto“/)).toBeInTheDocument();
+      expect(within(sheet).queryByRole('link')).not.toBeInTheDocument();
 
       const name = within(sheet).getByRole('textbox', { name: 'Name' });
       await user.clear(name);
@@ -366,13 +396,40 @@ describe('UsersPage', () => {
         }),
       );
       const [, init] = requests(fetchMock, 'PUT', '/api/v1/admin/users/1')[0]!;
-      expect(JSON.parse(String(init?.body))).toEqual({
+      expect(JSON.parse(String(init?.body))).toStrictEqual({
         name: 'Ada Admin',
         email: 'admin@demo.mci.local',
         role: 'ADMIN',
-        active: true,
         password: null,
       });
+    });
+
+    it('aktiviert beim Speichern kein Konto, das inzwischen jemand deaktiviert hat', async () => {
+      const user = userEvent.setup();
+      const { api, fetchMock } = renderUsers();
+
+      await user.click(
+        within(await rowOf('Max Mitarbeiter')).getByRole('button', { name: /bearbeiten/ }),
+      );
+      const sheet = await screen.findByRole('dialog', { name: 'Konto bearbeiten' });
+      // Ein anderer Admin deaktiviert Max, während das Sheet offen ist
+      api.accounts.find((account) => account.id === 3)!.active = false;
+      const name = within(sheet).getByRole('textbox', { name: 'Name' });
+      await user.clear(name);
+      await user.type(name, 'Max Neu');
+      await user.click(within(sheet).getByRole('button', { name: 'Speichern' }));
+
+      expect(await screen.findByText('Konto von Max Neu gespeichert')).toBeInTheDocument();
+      expect(api.accounts.find((account) => account.id === 3)).toMatchObject({
+        name: 'Max Neu',
+        active: false,
+      });
+      const [, init] = requests(fetchMock, 'PUT', '/api/v1/admin/users/3')[0]!;
+      expect(JSON.parse(String(init?.body))).not.toHaveProperty('active');
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Max Neu bearbeiten' })).toHaveFocus(),
+      );
+      expect(await rowOf('Max Neu')).toHaveTextContent('Status: Deaktiviert');
     });
   });
 
@@ -429,14 +486,92 @@ describe('UsersPage', () => {
 
       await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
       expect(screen.getByRole('button', { name: 'Max Mitarbeiter deaktivieren' })).toHaveFocus();
+      expect(requests(fetchMock, 'POST', '/api/v1/admin/users/3/deactivate')).toHaveLength(0);
+    });
+
+    it('zählt in der Rückfrage nur Buchungen, die das Deaktivieren storniert', async () => {
+      const user = userEvent.setup();
+      const hour = 3_600_000;
+      const now = Date.now();
+      const sara = users.STUDENT.id;
+      renderUsers({
+        bookings: [
+          fakeBooking({
+            id: 1,
+            roomId: 12,
+            userId: sara,
+            start: new Date(now + 24 * hour),
+            end: new Date(now + 25 * hour),
+          }),
+          // Endet noch, zählt aber nicht: schon storniert und vorzeitig ausgecheckt
+          fakeBooking({
+            id: 2,
+            roomId: 12,
+            userId: sara,
+            start: new Date(now + 26 * hour),
+            end: new Date(now + 27 * hour),
+            status: 'CANCELLED',
+          }),
+          fakeBooking({
+            id: 3,
+            roomId: 11,
+            userId: sara,
+            start: new Date(now - hour),
+            end: new Date(now + hour),
+            status: 'COMPLETED',
+          }),
+        ],
+      });
+
+      await user.click(
+        within(await rowOf('Sara Studentin')).getByRole('button', { name: /deaktivieren/ }),
+      );
+
+      expect(
+        await within(await screen.findByRole('alertdialog')).findByText(
+          '1 laufende oder kommende Buchung von Sara Studentin wird storniert, die PINs dazu gelten nicht mehr.',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('ändert aus einer veralteten Zeile nur den Status, nicht Rolle und E-Mail', async () => {
+      const user = userEvent.setup();
+      const { api, fetchMock } = renderUsers();
+      const max = await rowOf('Max Mitarbeiter');
+      // Ein anderer Admin hat Max inzwischen zum Admin gemacht und die E-Mail geändert
+      Object.assign(
+        api.accounts.find((account) => account.id === 3)!,
+        {
+          role: 'ADMIN',
+          email: 'max.neu@demo.mci.local',
+        },
+      );
+
+      await user.click(within(max).getByRole('button', { name: 'Max Mitarbeiter deaktivieren' }));
+      await user.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', {
+          name: 'Deaktivieren',
+        }),
+      );
+
+      expect(await screen.findByText('Konto von Max Mitarbeiter deaktiviert')).toBeInTheDocument();
+      expect(api.accounts.find((account) => account.id === 3)).toMatchObject({
+        role: 'ADMIN',
+        email: 'max.neu@demo.mci.local',
+        active: false,
+      });
       expect(requests(fetchMock, 'PUT', '/api/v1/admin/users/3')).toHaveLength(0);
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Max Mitarbeiter aktivieren' })).toHaveFocus(),
+      );
+      expect(await rowOf('Max Mitarbeiter')).toHaveTextContent('Rolle: Admin');
     });
 
     it('zeigt die Schutzregel des Servers im Dialog und lässt ihn offen', async () => {
       const user = userEvent.setup();
       renderUsers({
         before: ({ url, init }) =>
-          init?.method === 'PUT' && url.pathname.endsWith('/admin/users/2')
+          init?.method === 'POST' && url.pathname.endsWith('/admin/users/2/deactivate')
             ? json(409, {
                 status: 409,
                 code: 'LAST_ADMIN',
@@ -473,6 +608,8 @@ describe('UsersPage', () => {
       expect(dialog).toHaveAccessibleDescription(
         'Inge Inaktiv kann sich danach wieder mit dem bisherigen Passwort anmelden.',
       );
+      // Die harmlose Aktion sagt, was bleibt, wie „Aktiv lassen“ beim Deaktivieren
+      expect(within(dialog).getByRole('button', { name: 'Deaktiviert lassen' })).toHaveFocus();
       await user.click(within(dialog).getByRole('button', { name: 'Aktivieren' }));
 
       expect(await screen.findByText('Konto von Inge Inaktiv wieder aktiv')).toBeInTheDocument();
@@ -490,7 +627,7 @@ describe('UsersPage', () => {
       renderUsers({
         path: '/verwaltung/nutzer?status=aktiv',
         before: async ({ url, init }) => {
-          if (init?.method === 'PUT') changed = true;
+          if (init?.method === 'POST' && url.pathname.endsWith('/deactivate')) changed = true;
           else if (changed && url.pathname.endsWith('/admin/users')) {
             await new Promise((resolve) => setTimeout(resolve, 600));
           }

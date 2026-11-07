@@ -79,5 +79,7 @@ class PasswordPolicyTest {
                 .doesNotContain("start-geheim-3").contains("mia@mci.edu");
         assertThat(new UpdateUserRequest("Mia", "mia@mci.edu", Role.USER, true, "reset-geheim-4").toString())
                 .doesNotContain("reset-geheim-4");
+        assertThat(new LoginRequest("mia@mci.edu", "login-geheim-5").toString())
+                .doesNotContain("login-geheim-5").contains("mia@mci.edu");
     }
 }

@@ -5,7 +5,7 @@ import type { LoginResponse, Role } from '@/auth/types';
 
 /**
  * Nutzerverwaltung (`/admin/users`, nur Admin) und das eigene Passwort (`POST /me/password`), INT-14.
- * Gelöscht wird kein Konto: deaktivieren ist `PUT` mit `active: false`.
+ * Gelöscht wird kein Konto: deaktiviert wird mit `POST /admin/users/{id}/deactivate`.
  */
 
 /** Konto aus Sicht der Verwaltung (`AdminUserResponse`), ohne Passwort. */
@@ -43,12 +43,16 @@ export interface CreateUserRequest {
   password: string;
 }
 
-/** `UpdateUserRequest`: PUT ersetzt Name, E-Mail, Rolle und Status; `password` nur für ein neues. */
+/**
+ * `UpdateUserRequest`: PUT ersetzt Name, E-Mail und Rolle; `password` nur für ein neues. Ohne
+ * `active` bleibt der Status, wie er gerade gespeichert ist: Das Formular schickt ihn nie mit,
+ * damit es ein inzwischen deaktiviertes Konto nicht wieder aktiviert.
+ */
 export interface UpdateUserRequest {
   name: string;
   email: string;
   role: Role;
-  active: boolean;
+  active?: boolean;
   password: string | null;
 }
 
@@ -85,6 +89,17 @@ export function updateUser(id: number, request: UpdateUserRequest): Promise<Admi
   return apiFetch<AdminUser>(`/admin/users/${id}`, {
     method: 'PUT',
     body: JSON.stringify(request),
+  });
+}
+
+/**
+ * Deaktiviert oder aktiviert ein Konto und ändert sonst nichts (`POST …/deactivate`, `…/activate`).
+ * So setzt eine veraltete Zeile der Liste keine Rolle, E-Mail oder Namen zurück, die ein anderer
+ * Admin inzwischen gespeichert hat. Die Antwort ist das Konto, wie es jetzt gespeichert ist.
+ */
+export function setUserActive(id: number, active: boolean): Promise<AdminUser> {
+  return apiFetch<AdminUser>(`/admin/users/${id}/${active ? 'activate' : 'deactivate'}`, {
+    method: 'POST',
   });
 }
 

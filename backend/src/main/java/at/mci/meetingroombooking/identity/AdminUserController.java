@@ -20,8 +20,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Nutzerverwaltung, nur ADMIN (INT-14). Kein DELETE: Konten werden deaktiviert ({@code PUT} mit
- * {@code active: false}), damit Buchungen ihre Person behalten.
+ * Nutzerverwaltung, nur ADMIN (INT-14). Kein DELETE: Konten werden deaktiviert ({@code POST .../deactivate}),
+ * damit Buchungen ihre Person behalten.
  */
 @RestController
 @RequestMapping("/api/v1/admin/users")
@@ -71,10 +71,9 @@ public class AdminUserController {
     }
 
     @PutMapping("/{id}")
-    @Operation(summary = "Konto ändern: Name, E-Mail, Rolle, Status, optional neues Passwort",
-            description = "active: false deaktiviert: Anmelden geht nicht mehr, laufende Sitzungen enden sofort, "
-                    + "laufende und künftige Buchungen werden storniert. Neue Rolle und neues Passwort beenden "
-                    + "ebenfalls die laufenden Sitzungen der Person.",
+    @Operation(summary = "Konto ändern: Name, E-Mail, Rolle, optional Status und neues Passwort",
+            description = "active: false deaktiviert wie POST .../deactivate; fehlt active, bleibt der Status. Neue "
+                    + "Rolle, neues Passwort und ein anderer Status beenden die laufenden Sitzungen der Person.",
             responses = {
                     @ApiResponse(responseCode = "200", description = "Geändert"),
                     @ApiResponse(responseCode = "400", description = "Ungültige Eingabe, Details in errors"),
@@ -84,5 +83,30 @@ public class AdminUserController {
     public AdminUserResponse update(@PathVariable Long id, @Valid @RequestBody UpdateUserRequest request,
             @AuthenticationPrincipal Jwt jwt) {
         return userAdminService.update(id, request, Long.valueOf(jwt.getSubject()));
+    }
+
+    @PostMapping("/{id}/deactivate")
+    @Operation(summary = "Konto deaktivieren, sonst nichts ändern",
+            description = "Anmelden geht nicht mehr, laufende Sitzungen enden sofort, laufende und künftige Buchungen "
+                    + "werden storniert. Ist das Konto schon deaktiviert, ändert sich nichts.",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Deaktiviert"),
+                    @ApiResponse(responseCode = "404", description = "Konto existiert nicht"),
+                    @ApiResponse(responseCode = "409", description = "code OWN_ACCOUNT (eigenes Konto) oder "
+                            + "LAST_ADMIN (letzter aktiver Admin)")})
+    public AdminUserResponse deactivate(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        return userAdminService.changeStatus(id, false, Long.valueOf(jwt.getSubject()));
+    }
+
+    @PostMapping("/{id}/activate")
+    @Operation(summary = "Konto wieder aktivieren, sonst nichts ändern",
+            description = "Anmelden geht wieder mit dem bisherigen Passwort; Tokens von vor dem Deaktivieren gelten "
+                    + "nicht wieder, stornierte Buchungen bleiben storniert. Ist das Konto schon aktiv, ändert sich "
+                    + "nichts.",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Aktiv"),
+                    @ApiResponse(responseCode = "404", description = "Konto existiert nicht")})
+    public AdminUserResponse activate(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        return userAdminService.changeStatus(id, true, Long.valueOf(jwt.getSubject()));
     }
 }

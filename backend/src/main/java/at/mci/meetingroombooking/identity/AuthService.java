@@ -27,6 +27,11 @@ public class AuthService {
      * nicht mehr, ältere Tokens gelten dann nicht mehr ({@link AccountTokenValidator}).
      */
     public static final String PASSWORD_STAMP_CLAIM = "pwv";
+    /**
+     * Claim mit dem Sitzungsstand des Kontos ({@link User#getSessionVersion()}, INT-14): Deaktivieren, Aktivieren, neue
+     * Rolle und neues Passwort zählen ihn hoch, ältere Tokens gelten dann nicht mehr ({@link AccountTokenValidator}).
+     */
+    public static final String SESSION_CLAIM = "sv";
 
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
@@ -84,11 +89,12 @@ public class AuthService {
             throw new InvalidFieldException("newPassword", "Das neue Passwort muss sich vom aktuellen unterscheiden.");
         }
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        user.endSessions();
         events.publishEvent(new AccountChanged(user.getId()));
         return issue(user);
     }
 
-    /** Token für ein Konto mit Rolle und Fingerabdruck des Passworts, so wie es jetzt ist. */
+    /** Token für ein Konto mit Rolle, Fingerabdruck des Passworts und Sitzungsstand, so wie es jetzt ist. */
     LoginResponse issue(User user) {
         Instant now = Instant.now();
         Instant expiresAt = now.plus(Duration.ofMinutes(jwtProperties.expirationMinutes()));
@@ -99,6 +105,7 @@ public class AuthService {
                 .expiresAt(expiresAt)
                 .claim(ROLE_CLAIM, user.getRole().name())
                 .claim(PASSWORD_STAMP_CLAIM, PasswordStamp.of(user.getPasswordHash()))
+                .claim(SESSION_CLAIM, user.getSessionVersion())
                 .build();
         String token = jwtEncoder.encode(JwtEncoderParameters.from(
                 JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();

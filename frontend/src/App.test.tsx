@@ -388,9 +388,10 @@ describe('App', () => {
       const clock = within(header).getByText('10:42');
       // Für Screenreader ausgeblendet: die Uhr des Geräts sagt dasselbe
       expect(clock).toHaveAttribute('aria-hidden', 'true');
-      // Am Handy ab 320 px auf jeder Breite da, ab md übernimmt der Titelblock der Seite. Die
-      // Schwelle ist in rem: sie greift nur bei stark vergrößerter Schrift (ohne CSS ein Rauchtest)
-      expect(clock).toHaveClass('hidden', 'min-[20rem]:block', 'md:hidden');
+      // Am Handy ab 360 px da (darunter braucht der Titel neben dem Konto den Platz, INT-14), ab
+      // md übernimmt der Titelblock der Seite. Die Schwelle ist in rem, damit vergrößerte Schrift
+      // mitzählt (ohne CSS ein Rauchtest; die Breiten prüft `e2e/users.spec.ts` bei 320 px)
+      expect(clock).toHaveClass('hidden', 'min-[22.5rem]:block', 'md:hidden');
 
       act(() => {
         vi.advanceTimersByTime(30_000);

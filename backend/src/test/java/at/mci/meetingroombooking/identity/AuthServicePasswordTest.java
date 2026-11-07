@@ -57,6 +57,7 @@ class AuthServicePasswordTest {
         assertThat(token.getClaimAsString(AuthService.ROLE_CLAIM)).isEqualTo("USER");
         assertThat(token.getClaimAsString(AuthService.PASSWORD_STAMP_CLAIM))
                 .isEqualTo(PasswordStamp.of(lena.getPasswordHash()));
+        assertThat(token.<Object>getClaim(AuthService.SESSION_CLAIM)).isEqualTo(0L);
     }
 
     @Test
@@ -69,6 +70,8 @@ class AuthServicePasswordTest {
         assertThat(encoder.matches("ganz-neu-geheim-2", lena.getPasswordHash())).isTrue();
         String after = decoder.decode(response.accessToken()).getClaimAsString(AuthService.PASSWORD_STAMP_CLAIM);
         assertThat(after).isNotEqualTo(before).isEqualTo(PasswordStamp.of(lena.getPasswordHash()));
+        assertThat(lena.getSessionVersion()).isEqualTo(1);
+        assertThat(decoder.decode(response.accessToken()).<Object>getClaim(AuthService.SESSION_CLAIM)).isEqualTo(1L);
         assertThat(response.user().email()).isEqualTo("lena@test.local");
         assertThat(events).containsExactly(new AccountChanged(3L));
     }

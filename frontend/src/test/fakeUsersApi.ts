@@ -1,4 +1,5 @@
 import type { AdminUser, CreateUserRequest, UpdateUserRequest } from '@/api/users';
+import { isEmailAddress } from '@/admin/users';
 import type { Role } from '@/auth/types';
 import { passwordProblem } from '@/auth/passwordPolicy';
 import { json, type FakeApiOverrides } from '@/test/fakeApi';
@@ -79,8 +80,16 @@ function invalid(errors: Record<string, string>) {
   return problem(400, 'Die Eingaben sind ungültig.', { title: 'Ungültige Eingabe', errors });
 }
 
-const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const ROLES: Role[] = ['ADMIN', 'USER', 'STUDENT'];
+
+/** `@RequestParam Boolean` wie Springs `StringToBooleanConverter`; `undefined`: nicht lesbar (400). */
+function booleanParam(raw: string | null): boolean | null | undefined {
+  if (raw === null || raw === '') return null;
+  const value = raw.trim().toLowerCase();
+  if (['true', 'on', 'yes', '1'].includes(value)) return true;
+  if (['false', 'off', 'no', '0'].includes(value)) return false;
+  return undefined;
+}
 
 const response = ({ id, name, email, role, active }: FakeAccount): AdminUser => ({
   id,
@@ -97,8 +106,10 @@ const response = ({ id, name, email, role, active }: FakeAccount): AdminUser => 
  *   alphabetisch nach Name, Seiten.
  * - `POST /admin/users`: Bean Validation (`errors`), Passwortregel an `password`, E-Mail
  *   klein und eindeutig (409 `EMAIL_TAKEN`).
- * - `PUT /admin/users/{id}`: wie Anlegen; am eigenen Konto 409 `OWN_ACCOUNT` (deaktivieren, Rolle)
- *   bzw. 400 an `password`; der letzte aktive Admin 409 `LAST_ADMIN`; 404 für unbekannte.
+ * - `PUT /admin/users/{id}`: wie Anlegen, ohne `active` bleibt der Status; am eigenen Konto 409
+ *   `OWN_ACCOUNT` (deaktivieren, Rolle) bzw. 400 an `password`; der letzte aktive Admin 409
+ *   `LAST_ADMIN`; 404 für unbekannte.
+ * - `POST /admin/users/{id}/deactivate`, `/activate`: nur der Status, dieselben Schutzregeln.
  * - `POST /me/password`: aktuelles falsch 400 an `currentPassword`, Regel und „anders als bisher“
  *   an `newPassword`; Antwort wie eine Anmeldung mit dem Token `token-<id>` (wie `fakeApi.ts`).
  * Angemeldet ist, wessen Token `token-<id>` lautet (Standard: der Admin mit ID 1).
@@ -118,12 +129,11 @@ export function createFakeUsersApi(): FakeUsersApi {
     else if (name.length > 100) errors.name = 'Höchstens 100 Zeichen.';
     if (!email.trim()) errors.email = 'E-Mail fehlt.';
     else if (email.length > 255) errors.email = 'Höchstens 255 Zeichen.';
-    else if (!EMAIL_PATTERN.test(email)) errors.email = 'Keine gültige E-Mail-Adresse.';
+    else if (!isEmailAddress(email)) errors.email = 'Keine gültige E-Mail-Adresse.';
     if (!ROLES.includes(body.role as Role)) errors.role = 'Rolle fehlt.';
     if (create && (typeof body.password !== 'string' || !body.password.trim())) {
       errors.password = 'Passwort fehlt.';
     }
-    if (!create && typeof body.active !== 'boolean') errors.active = 'Status fehlt.';
     return errors;
   }
 
@@ -143,7 +153,10 @@ export function createFakeUsersApi(): FakeUsersApi {
   function list(query: URLSearchParams) {
     const text = (query.get('q') ?? '').trim().toLowerCase();
     const role = query.get('role');
-    const active = query.get('active');
+    const active = booleanParam(query.get('active'));
+    if (active === undefined) {
+      return problem(400, `Failed to convert 'active' with value: '${query.get('active')}'`);
+    }
     const page = Number(query.get('page') ?? 0);
     const size = Number(query.get('size') ?? 20);
     const hits = state.accounts
@@ -154,7 +167,7 @@ export function createFakeUsersApi(): FakeUsersApi {
           account.email.toLowerCase().includes(text),
       )
       .filter((account) => !role || account.role === role)
-      .filter((account) => active === null || String(account.active) === active)
+      .filter((account) => active === null || account.active === active)
       .sort(
         (a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase(), 'de') || a.id - b.id,
       );
@@ -220,6 +233,45 @@ export function createFakeUsersApi(): FakeUsersApi {
       return json(201, response(account));
     }
 
+    /** `UserAdminService.checkOwnAccount` und `checkLastAdmin`; `undefined`, wenn es passt. */
+    function guard(account: FakeAccount, role: Role, active: boolean) {
+      if (account.id === me.id) {
+        if (!active)
+          return conflict('OWN_ACCOUNT', 'Dein eigenes Konto kannst du nicht deaktivieren.');
+        if (role !== account.role) {
+          return conflict(
+            'OWN_ACCOUNT',
+            'Deine eigene Rolle kannst du nicht ändern. Das kann nur ein anderer Admin.',
+          );
+        }
+      }
+      const activeAdmins = state.accounts.filter((entry) => entry.role === 'ADMIN' && entry.active);
+      if (
+        account.role === 'ADMIN' &&
+        account.active &&
+        (role !== 'ADMIN' || !active) &&
+        activeAdmins.length <= 1
+      ) {
+        return conflict(
+          'LAST_ADMIN',
+          `${account.name} ist der letzte aktive Admin. Mach zuerst eine andere Person zum Admin.`,
+        );
+      }
+      return undefined;
+    }
+
+    const status = path.match(/^\/admin\/users\/(\d+)\/(deactivate|activate)$/);
+    if (status && method === 'POST') {
+      const target = state.accounts.find((entry) => entry.id === Number(status[1]));
+      if (!target) return problem(404, `Konto ${status[1]} existiert nicht.`);
+      const active = status[2] === 'activate';
+      const refused = guard(target, target.role, active);
+      if (refused) return refused;
+      if (target.active && !active) state.deactivated.push(target.id);
+      target.active = active;
+      return json(200, response(target));
+    }
+
     const match = path.match(/^\/admin\/users\/(\d+)$/);
     if (!match) return undefined;
     const id = Number(match[1]);
@@ -234,34 +286,14 @@ export function createFakeUsersApi(): FakeUsersApi {
     const errors = fields(request, false);
     if (Object.keys(errors).length > 0) return invalid(errors);
     const role = request.role!;
-    const active = request.active!;
-    if (account.id === me.id) {
-      if (!active)
-        return conflict('OWN_ACCOUNT', 'Dein eigenes Konto kannst du nicht deaktivieren.');
-      if (role !== account.role) {
-        return conflict(
-          'OWN_ACCOUNT',
-          'Deine eigene Rolle kannst du nicht ändern. Das kann nur ein anderer Admin.',
-        );
-      }
-      if (request.password != null) {
-        return invalid({
-          password:
-            'Dein eigenes Passwort änderst du unter „Konto“, mit deinem aktuellen Passwort.',
-        });
-      }
-    }
-    const activeAdmins = state.accounts.filter((entry) => entry.role === 'ADMIN' && entry.active);
-    if (
-      account.role === 'ADMIN' &&
-      account.active &&
-      (role !== 'ADMIN' || !active) &&
-      activeAdmins.length <= 1
-    ) {
-      return conflict(
-        'LAST_ADMIN',
-        `${account.name} ist der letzte aktive Admin. Mach zuerst eine andere Person zum Admin.`,
-      );
+    // Ohne `active` bleibt der Status, wie er gespeichert ist
+    const active = typeof request.active === 'boolean' ? request.active : account.active;
+    const refused = guard(account, role, active);
+    if (refused) return refused;
+    if (account.id === me.id && request.password != null) {
+      return invalid({
+        password: 'Dein eigenes Passwort änderst du unter „Konto“, mit deinem aktuellen Passwort.',
+      });
     }
     const email = request.email!.trim().toLowerCase();
     if (email !== account.email && taken(email, id)) return emailTaken(email);

@@ -315,8 +315,9 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
   // ----- Anmeldung -----
 
   /**
-   * Token dieses Ersatzes (kein JWT): Nutzer-ID, Ablauf, Rolle und Stand des Passworts
-   * (`passwordVersion`, wie der Claim `pwv` im Backend), Base64url.
+   * Token dieses Ersatzes (kein JWT): Nutzer-ID, Ablauf, Rolle, Stand des Passworts
+   * (`passwordVersion`, wie der Claim `pwv` im Backend) und Sitzungsstand (`sessionVersion`, wie
+   * `sv`), Base64url.
    */
   function issueToken(user) {
     const expiresAt = new Date(now().getTime() + TOKEN_MINUTES * MS_PER_MINUTE);
@@ -326,20 +327,25 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
         exp: expiresAt.getTime(),
         role: user.role,
         pwv: user.passwordVersion ?? 0,
+        sv: user.sessionVersion ?? 0,
       }),
     );
     return { token: `fake.${payload.toString('base64url')}`, expiresAt };
   }
 
-  /** Wie `AccountTokenValidator`: nur aktive Konten mit derselben Rolle und demselben Passwort. */
+  /**
+   * Wie `AccountTokenValidator`: nur aktive Konten mit derselben Rolle, demselben Passwort und
+   * demselben Sitzungsstand (sonst gälte ein Token nach dem Wiederaktivieren wieder).
+   */
   function userFromToken(token) {
     const match = /^fake\.([A-Za-z0-9_-]+)$/.exec(token);
     if (!match) return null;
     try {
-      const { sub, exp, role, pwv } = JSON.parse(Buffer.from(match[1], 'base64url').toString());
+      const { sub, exp, role, pwv, sv } = JSON.parse(Buffer.from(match[1], 'base64url').toString());
       if (typeof exp !== 'number' || exp <= now().getTime()) return null;
       const user = db.users.find((candidate) => candidate.id === sub);
       if (!user || !user.active || user.role !== role) return null;
+      if (sv !== (user.sessionVersion ?? 0)) return null;
       return pwv === (user.passwordVersion ?? 0) ? user : null;
     } catch {
       return null;
@@ -1463,6 +1469,7 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     readString,
     readEnum,
     readBoolean,
+    booleanParam,
     issueLogin,
     isActiveAt,
     defaultPassword: password,

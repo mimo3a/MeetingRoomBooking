@@ -93,8 +93,9 @@ export function UserStatusDialog({
           </>
         ) : (
           <>
+            {/* Wie „Aktiv lassen“: die harmlose Aktion sagt, was bleibt */}
             <Button variant="secondary" disabled={pending} onClick={() => onOpenChange(false)}>
-              Abbrechen
+              Deaktiviert lassen
             </Button>
             <Button
               loading={pending}

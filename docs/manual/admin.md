@@ -211,7 +211,8 @@ suchst du nach einem Teil von Name oder E-Mail-Adresse und filterst nach **Rolle
    ein. Lässt du das Feld leer, bleibt das bisherige.
 3. Tippe auf **Speichern**.\
    Mit einer neuen Rolle oder einem neuen Passwort ist die Person auf allen Geräten abgemeldet. Sie
-   meldet sich neu an und hat dann die neue Rolle.
+   meldet sich neu an und hat dann die neue Rolle. Ob das Konto aktiv ist, ändert das Speichern
+   nicht.
 
 **Ein Konto deaktivieren**
 
@@ -224,8 +225,10 @@ Konten werden nie gelöscht, damit vergangene Buchungen und die Statistik ihre P
    Die Person kann sich nicht mehr anmelden. Ist sie gerade angemeldet, ist sie sofort abgemeldet.
    Ihre laufenden und kommenden Buchungen sind storniert, die PINs dazu gelten nicht mehr.
 
-Mit **Aktivieren** in derselben Zeile kann sich die Person wieder mit ihrem bisherigen Passwort
-anmelden. Stornierte Buchungen kommen nicht zurück.
+Mit **Aktivieren** in derselben Zeile und in der Rückfrage noch einmal **Aktivieren** kann sich die
+Person wieder mit ihrem bisherigen Passwort anmelden; mit **Deaktiviert lassen** brichst du ab. Sie
+meldet sich neu an, eine frühere Anmeldung gilt nicht wieder. Stornierte Buchungen kommen nicht
+zurück.
 
 Gut zu wissen:
 

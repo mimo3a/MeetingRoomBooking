@@ -53,14 +53,7 @@ async function deactivateLeftovers(request: APIRequestContext, emails: string[])
     });
     const { content } = (await found.json()) as { content: ApiUser[] };
     for (const user of content.filter((entry) => entry.email === email && entry.active)) {
-      await request.put(`/api/v1/admin/users/${user.id}`, {
-        data: {
-          name: user.name,
-          email: user.email,
-          role: user.role,
-          active: false,
-          password: null,
-        },
+      await request.post(`/api/v1/admin/users/${user.id}/deactivate`, {
         headers: authHeaders(token),
       });
     }
@@ -70,6 +63,23 @@ async function deactivateLeftovers(request: APIRequestContext, emails: string[])
 async function loginStatus(request: APIRequestContext, email: string, password: string) {
   const response = await request.post('/api/v1/auth/login', { data: { email, password } });
   return response.status();
+}
+
+/** Antwortet `GET /api/v1/me` mit diesem Token? (200 gültig, 401 beendet) */
+async function meStatus(request: APIRequestContext, token: string): Promise<number> {
+  return (await request.get('/api/v1/me', { headers: authHeaders(token) })).status();
+}
+
+/** Zeilen, über die der sichtbare Titel im Header am Handy läuft (vor der Uhr, beide nur fürs Auge). */
+async function headerTitleLines(page: Page): Promise<number> {
+  return page
+    .locator('header p[aria-hidden="true"]')
+    .first()
+    .evaluate((title) => {
+      const range = document.createRange();
+      range.selectNodeContents(title);
+      return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+    });
 }
 
 /** Eine zweite Person im selben Test: eigener Browser-Kontext, eigene Sitzung. */
@@ -190,6 +200,105 @@ test.describe('Nutzerverwaltung', () => {
     await own.context().close();
   });
 
+  test('Ein beendetes Token gilt nach dem Wiederaktivieren und nach der Rolle hin und zurück nicht wieder', async ({
+    request,
+  }) => {
+    const person = await createAccount(request, 'USER');
+    created.push(person.email);
+    const admin = authHeaders(await apiToken(request, seedUsers.admin));
+    const before = await apiToken(request, person);
+
+    for (const step of ['deactivate', 'activate']) {
+      const response = await request.post(`/api/v1/admin/users/${person.id}/${step}`, {
+        headers: admin,
+      });
+      expect(response.status(), step).toBe(200);
+    }
+    expect(await meStatus(request, before), 'Token von vor dem Deaktivieren').toBe(401);
+
+    const second = await apiToken(request, person);
+    expect(await meStatus(request, second)).toBe(200);
+    for (const role of ['STUDENT', 'USER']) {
+      const response = await request.put(`/api/v1/admin/users/${person.id}`, {
+        data: { name: person.name, email: person.email, role, password: null },
+        headers: admin,
+      });
+      expect(response.status(), `Rolle ${role}`).toBe(200);
+    }
+    expect(await meStatus(request, second), 'Token von vor der Rolle hin und zurück').toBe(401);
+    expect(await meStatus(request, await apiToken(request, person))).toBe(200);
+  });
+
+  test('Nur den Status ändern lässt Name und Rolle, wie sie gespeichert sind', async ({
+    request,
+  }) => {
+    const person = await createAccount(request, 'USER');
+    created.push(person.email);
+    const admin = authHeaders(await apiToken(request, seedUsers.admin));
+    // Ein anderer Admin hat inzwischen umbenannt, das Formular schickt keinen Status mit
+    const renamed = await request.put(`/api/v1/admin/users/${person.id}`, {
+      data: { name: `${person.name} Neu`, email: person.email, role: 'STUDENT', password: null },
+      headers: admin,
+    });
+    expect(((await renamed.json()) as ApiUser).active).toBe(true);
+
+    const response = await request.post(`/api/v1/admin/users/${person.id}/deactivate`, {
+      headers: admin,
+    });
+
+    expect(response.status()).toBe(200);
+    expect(await response.json()).toMatchObject({
+      name: `${person.name} Neu`,
+      role: 'STUDENT',
+      active: false,
+    });
+  });
+
+  test('Liste und E-Mail-Regel wie im Backend (Spring, Hibernate)', async ({ request }) => {
+    const admin = authHeaders(await apiToken(request, seedUsers.admin));
+    const ids = async (params: Record<string, string>) => {
+      const response = await request.get('/api/v1/admin/users', {
+        params: { q: 'demo.mci.local', size: '100', ...params },
+        headers: admin,
+      });
+      expect(response.status(), JSON.stringify(params)).toBe(200);
+      const { content } = (await response.json()) as { content: ApiUser[] };
+      return content.map((user) => `${user.id}:${user.active}`);
+    };
+
+    const all = await ids({});
+    const active = await ids({ active: 'true' });
+    expect(active.length).toBeGreaterThan(0);
+    expect(active.every((entry) => entry.endsWith(':true'))).toBe(true);
+    // `StringToBooleanConverter`: auch 1, yes, on und Großbuchstaben; leer ist kein Filter
+    for (const value of ['TRUE', '1', 'yes', 'on'])
+      expect(await ids({ active: value })).toEqual(active);
+    expect(await ids({ active: '', role: '' })).toEqual(all);
+    const unreadable = await request.get('/api/v1/admin/users', {
+      params: { active: 'vielleicht' },
+      headers: admin,
+    });
+    expect(unreadable.status()).toBe(400);
+
+    // `@Email` von Hibernate dazu: was das Backend ablehnt, lehnt auch der Ersatz ab
+    for (const email of [
+      'a..b@x.de',
+      'lena.@x.de',
+      'lena@mci.at.',
+      'a@-x.de',
+      `${'a'.repeat(65)}@x.de`,
+    ]) {
+      const response = await request.post('/api/v1/admin/users', {
+        data: { name: 'E2E Ungültig', email, role: 'USER', password: 'start-geheim-123' },
+        headers: admin,
+      });
+      expect(response.status(), email).toBe(400);
+      expect(((await response.json()) as { errors?: Record<string, string> }).errors?.email).toBe(
+        'Keine gültige E-Mail-Adresse.',
+      );
+    }
+  });
+
   test('Konto über die Tastatur: Header, Formular und Rückmeldung', async ({ page, request }) => {
     const person = await createAccount(request, 'USER');
     created.push(person.email);
@@ -216,6 +325,68 @@ test.describe('Nutzerverwaltung', () => {
     const current = page.getByLabel('Aktuelles Passwort', { exact: true });
     await expect(current).toBeFocused();
     await expect(current).toHaveAccessibleDescription('Das aktuelle Passwort stimmt nicht.');
+  });
+});
+
+test.describe('Konto im Header: aktuelle Seite', () => {
+  /** Balken an der Unterkante des Links (::before) und sein eigener Rahmen. */
+  async function accountMarks(page: Page) {
+    return page
+      .getByRole('banner')
+      .getByRole('link', { name: /^Konto/ })
+      .evaluate((link) => {
+        const bar = getComputedStyle(link, '::before');
+        const own = getComputedStyle(link);
+        return {
+          bar: bar.content === 'none' ? 0 : parseFloat(bar.borderBottomWidth),
+          barStyle: bar.borderBottomStyle,
+          border: parseFloat(own.borderTopWidth),
+          borderStyle: own.borderTopStyle,
+          icon: (link.querySelector('svg')?.getBoundingClientRect().width ?? 0) > 0,
+        };
+      });
+  }
+
+  for (const width of [375, 1280]) {
+    test(`trägt auf /konto den Akzentbalken der Navigation (${width} px)`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await signIn(page, seedUsers.user);
+      await page.goto('/buchungen');
+      await expect(page.getByRole('heading', { level: 1, name: 'Meine Buchungen' })).toBeAttached();
+      expect((await accountMarks(page)).bar).toBe(0);
+
+      await page.goto('/konto');
+      await expect(page.getByRole('heading', { level: 1, name: 'Konto' })).toBeAttached();
+      const marks = await accountMarks(page);
+      expect(marks).toMatchObject({ bar: 3, barStyle: 'solid', border: 1, borderStyle: 'solid' });
+      // Auch ab 1024 px steht das Zeichen der Person vor Name und Rolle
+      expect(marks.icon).toBe(true);
+    });
+  }
+
+  test.describe('im Kontrastmodus (emuliert)', () => {
+    test.use({
+      forcedColors: 'active',
+      colorScheme: 'dark',
+      viewport: { width: 375, height: 800 },
+    });
+
+    test('zeigt Rahmen und Balken in Systemfarben', async ({ page }) => {
+      await signIn(page, seedUsers.user);
+      await page.goto('/konto');
+      await expect(page.getByRole('heading', { level: 1, name: 'Konto' })).toBeAttached();
+      expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
+
+      const colors = await page
+        .getByRole('banner')
+        .getByRole('link', { name: 'Konto', exact: true })
+        .evaluate((link) => ({
+          border: getComputedStyle(link).borderTopColor,
+          bar: getComputedStyle(link, '::before').borderBottomColor,
+        }));
+      expect(colors.border).not.toBe('rgba(0, 0, 0, 0)');
+      expect(colors.bar).not.toBe('rgba(0, 0, 0, 0)');
+    });
   });
 });
 
@@ -280,6 +451,31 @@ test.describe('Nutzerverwaltung und Konto: Barrierefreiheit (axe, WCAG 2.2 AA)',
 
   test.describe('bei 320 px', () => {
     test.use({ viewport: { width: 320, height: 640 } });
+
+    // Seit das Zeichen für das Konto im Header steht (INT-14), fehlt dort die Uhr bis 359 px:
+    // sonst bräche der Titel mitten im Wort um, wo der Browser Deutsch nicht trennt
+    test('der Titel im Header bricht nicht mitten im Wort um', async ({ page }) => {
+      await signIn(page, seedUsers.admin);
+      for (const [path, words] of [
+        ['/buchungen', 1],
+        ['/verwaltung', 1],
+        ['/verwaltung/nutzer', 1],
+        ['/konto', 1],
+        ['/verwaltung/buchungen', 2],
+      ] as const) {
+        await page.goto(path);
+        await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
+        expect(await headerTitleLines(page), `Zeilen des Titels auf ${path}`).toBeLessThanOrEqual(
+          words,
+        );
+      }
+      await expect(
+        page.getByRole('banner').getByRole('link', { name: 'Konto', exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('banner').getByRole('button', { name: 'Abmelden' }),
+      ).toBeVisible();
+    });
 
     test('scrollt nichts seitlich', async ({ page }) => {
       await signIn(page, seedUsers.admin);

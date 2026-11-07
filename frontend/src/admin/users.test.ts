@@ -1,6 +1,7 @@
 import { ApiError } from '@/api/client';
 import {
   isDefaultUserSearch,
+  isEmailAddress,
   readUserSearch,
   toUpdateRequest,
   userFilter,
@@ -61,14 +62,63 @@ describe('validateUser', () => {
     expect(validateUser({ ...valid, password: 'mia' }, 'own')).toEqual({});
   });
 
-  it('schickt ein leeres neues Passwort als null', () => {
-    expect(toUpdateRequest({ ...valid, name: ' Mia ', password: '' }, false)).toEqual({
+  it('schickt ein leeres neues Passwort als null und keinen Status (er bleibt, wie er ist)', () => {
+    expect(toUpdateRequest({ ...valid, name: ' Mia ', password: '' })).toStrictEqual({
       name: 'Mia',
       email: 'mia@mci.edu',
       role: 'USER',
-      active: false,
       password: null,
     });
+  });
+});
+
+/*
+ * Dieselben Beispiele wie `UserRequestsEmailTest` im Backend (`@Email` von Hibernate und
+ * `UserRequests.EMAIL_PATTERN`): was das Backend ablehnt, lehnt auch das Formular ab.
+ */
+describe('isEmailAddress', () => {
+  const valid = { name: 'Mia Muster', role: 'USER' as const };
+  const rejected = [
+    'lena@mci',
+    'lena mci@mci.edu',
+    'a@b@mci.edu',
+    '@mci.edu',
+    'lena@',
+    'a..b@x.de',
+    '.lena@x.de',
+    'lena.@x.de',
+    'lena@x..de',
+    'lena@mci.at.',
+    'lena@.mci.at',
+    'a@-x.de',
+    'a@x-.de',
+    'a@x.-de',
+    `${'a'.repeat(65)}@x.de`,
+    `a@${'b'.repeat(64)}.de`,
+  ];
+  const accepted = [
+    'lena@mci.edu',
+    'Mia.Muster@MCI.edu',
+    'max+test@mci.edu',
+    "o'brien@mci.edu",
+    'a-b@x-y.de',
+    'a_b@sub.mci.edu',
+    'jörg@mci.edu',
+    'lena@mül.de',
+    `${'a'.repeat(64)}@x.de`,
+    `a@${'b'.repeat(63)}.de`,
+    'a@b--c.de',
+  ];
+
+  it.each(rejected)('lehnt %s ab wie das Backend', (email) => {
+    expect(isEmailAddress(email)).toBe(false);
+    expect(validateUser({ ...valid, email, password: '' }, 'edit').email).toBe(
+      'Das ist keine gültige E-Mail-Adresse, zum Beispiel „name@mci.edu“.',
+    );
+  });
+
+  it.each(accepted)('nimmt %s an wie das Backend', (email) => {
+    expect(isEmailAddress(email)).toBe(true);
   });
 });
 

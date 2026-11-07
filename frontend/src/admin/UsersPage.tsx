@@ -3,7 +3,13 @@ import { CloudOff, Plus, UserSearch } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { refreshAfterBookingChange } from '@/api/bookings';
-import { fetchAdminUsers, refreshUsers, updateUser, userKeys, type AdminUser } from '@/api/users';
+import {
+  fetchAdminUsers,
+  refreshUsers,
+  setUserActive,
+  userKeys,
+  type AdminUser,
+} from '@/api/users';
 import { AdminSection } from '@/admin/AdminSection';
 import type { SheetControl } from '@/admin/FormSheet';
 import { UserListHeader, UserRow, UserRowSkeleton } from '@/admin/UserRow';
@@ -126,15 +132,11 @@ export function UsersPage() {
   // Wohin der Fokus nach der Rückfrage geht: zurück auf die Schaltfläche, sonst auf die Liste
   const statusFocus = useRef<string | null>(null);
 
+  // Nur der Status: Die Zeile kann veraltet sein, Name, E-Mail und Rolle nimmt der Server, wie
+  // sie gespeichert sind
   const toggle = useMutation({
     mutationFn: ({ user }: { user: AdminUser; cancelled: number | undefined }) =>
-      updateUser(user.id, {
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        active: !user.active,
-        password: null,
-      }),
+      setUserActive(user.id, !user.active),
     // Erst wenn die Liste neu da ist, schließt die Rückfrage: Verschwindet die Zeile (Filter
     // „Nur aktive“), geht der Fokus dann auf die Liste statt auf eine Schaltfläche, die gleich weg ist
     onSuccess: async (saved, { cancelled }) => {

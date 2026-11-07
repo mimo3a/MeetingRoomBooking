@@ -8,15 +8,20 @@
  *   Groß-/Kleinschreibung, alphabetisch nach Name, Seiten (höchstens 100).
  * - `POST /api/v1/admin/users`: Bean Validation (`errors`), Passwortregel an `password`, E-Mail
  *   klein geschrieben und eindeutig (409 `EMAIL_TAKEN`).
- * - `GET`/`PUT /api/v1/admin/users/{id}`: ändern wie anlegen, Passwort optional. Am eigenen Konto
- *   409 `OWN_ACCOUNT` (deaktivieren, Rolle) bzw. 400 an `password`; der letzte aktive Admin 409
- *   `LAST_ADMIN`. Deaktivieren storniert die aktiven Buchungen der Person. Kein DELETE (405).
+ * - `GET`/`PUT /api/v1/admin/users/{id}`: ändern wie anlegen, Passwort und Status optional (ohne
+ *   `active` bleibt der Status). Am eigenen Konto 409 `OWN_ACCOUNT` (deaktivieren, Rolle) bzw. 400
+ *   an `password`; der letzte aktive Admin 409 `LAST_ADMIN`. Deaktivieren storniert die aktiven
+ *   Buchungen der Person. Kein DELETE (405).
+ * - `POST /api/v1/admin/users/{id}/deactivate` und `/activate`: nur der Status, dieselben
+ *   Schutzregeln; Name, E-Mail und Rolle bleiben, wie sie gespeichert sind.
  * - `POST /api/v1/me/password`: aktuelles Passwort falsch 400 an `currentPassword`, Regel und
  *   „anders als bisher“ an `newPassword`; Antwort wie die Anmeldung, mit neuem Token.
  *
- * Wie im Backend gilt ein Token nur, solange das Konto aktiv ist und Rolle und Passwort dieselben
- * sind (`server.cjs`, `userFromToken`): Dafür zählt jedes Konto hier `passwordVersion` hoch, wenn
- * es ein neues Passwort bekommt. Ein Konto ohne eigenes `password` hat das der Testnutzer.
+ * Wie im Backend gilt ein Token nur, solange das Konto aktiv ist, Rolle und Passwort dieselben sind
+ * und seither keine Änderung die Sitzungen beendet hat (`server.cjs`, `userFromToken`): Dafür zählt
+ * jedes Konto hier `passwordVersion` (Claim `pwv`) bei einem neuen Passwort und `sessionVersion`
+ * (Claim `sv`, Spalte `session_version`) bei jeder Änderung hoch, die Sitzungen beendet. Ein Konto
+ * ohne eigenes `password` hat das der Testnutzer.
  */
 
 const MAX_PAGE_SIZE = 100;
@@ -25,6 +30,26 @@ const MAX_BYTES = 72;
 const ROLES = ['ADMIN', 'USER', 'STUDENT'];
 /** Wie `UserRequests.EMAIL_PATTERN`. */
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+// Dazu wie `@Email` von Hibernate, Regel und Beispiele wie `isEmailAddress` in `src/admin/users.ts`
+const LOCAL_ATOM = String.raw`(?:[a-z0-9!#$%&'*+/=?^_${'`'}{|}~\u0080-\uFFFF-]+|"(?:[a-z0-9!#$%&'*.(),<>\[\]:; @+/=?^_${'`'}{|}~\u0080-\uFFFF-]|\\\\|\\")+")`;
+const LOCAL_PART = new RegExp(String.raw`^${LOCAL_ATOM}(?:\.${LOCAL_ATOM})*$`, 'i');
+const DOMAIN_CHAR = String.raw`[a-z\u0080-\uFFFF0-9!#$%&'*+/=?^_${'`'}{|}~]`;
+const DOMAIN_LABEL = `(?:${DOMAIN_CHAR}-*)*${DOMAIN_CHAR}+`;
+const DOMAIN = new RegExp(
+  String.raw`^(?:${DOMAIN_LABEL}(?:\.${DOMAIN_LABEL})*|\[[0-9]{1,3}(?:\.[0-9]{1,3}){3}\])$`,
+  'i',
+);
+
+/** `@Email` und `UserRequests.EMAIL_PATTERN` (Beispiele: `UserRequestsEmailTest`). */
+function isEmailAddress(value) {
+  if (!EMAIL_PATTERN.test(value)) return false;
+  const at = value.lastIndexOf('@');
+  const local = value.slice(0, at);
+  const domain = value.slice(at + 1);
+  if (local.length > 64 || !LOCAL_PART.test(local)) return false;
+  if (domain.endsWith('.') || !DOMAIN.test(domain)) return false;
+  return domain.startsWith('[') || domain.split('.').every((label) => label.length <= 63);
+}
 
 /** `PasswordPolicy.problem`: Satz für das Feld oder `null`. */
 function passwordProblem(password, email) {
@@ -48,7 +73,8 @@ function passwordProblem(password, email) {
  */
 function createUserAdmin(ctx) {
   const { db, now, Problem, invalid, invalidField, ok, created, longParam, intParam } = ctx;
-  const { readString, readEnum, readBoolean, issueLogin, isActiveAt, defaultPassword } = ctx;
+  const { readString, readEnum, readBoolean, booleanParam, issueLogin, isActiveAt } = ctx;
+  const { defaultPassword } = ctx;
 
   const response = ({ id, name, email, role, active }) => ({ id, name, email, role, active });
   const conflict = (code, title, detail) => new Problem(409, detail, { title, code });
@@ -62,7 +88,10 @@ function createUserAdmin(ctx) {
     return user;
   }
 
-  /** Bean Validation von `CreateUserRequest`/`UpdateUserRequest`, Body in der Reihenfolge der Felder. */
+  /**
+   * Bean Validation von `CreateUserRequest`/`UpdateUserRequest`, Body in der Reihenfolge der Felder.
+   * `active` fehlt beim Ändern: `null`, der Status bleibt.
+   */
   function readRequest(body, create) {
     const name = readString(body.name);
     const email = readString(body.email);
@@ -74,10 +103,9 @@ function createUserAdmin(ctx) {
     else if (name.length > 100) errors.name = 'Höchstens 100 Zeichen.';
     if (email == null || email.trim() === '') errors.email = 'E-Mail fehlt.';
     else if (email.length > 255) errors.email = 'Höchstens 255 Zeichen.';
-    else if (!EMAIL_PATTERN.test(email)) errors.email = 'Keine gültige E-Mail-Adresse.';
+    else if (!isEmailAddress(email)) errors.email = 'Keine gültige E-Mail-Adresse.';
     if (role == null) errors.role = 'Rolle fehlt.';
     if (create && (password == null || password.trim() === '')) errors.password = 'Passwort fehlt.';
-    if (!create && active == null) errors.active = 'Status fehlt.';
     if (Object.keys(errors).length > 0) throw invalid(errors);
     return { name: name.trim(), email: email.trim().toLowerCase(), role, password, active };
   }
@@ -87,11 +115,12 @@ function createUserAdmin(ctx) {
 
   function listUsers({ params }) {
     const text = (params.get('q') ?? '').trim().toLowerCase();
-    const role = params.get('role');
+    // Wie Spring: leer ist kein Filter, `active` auch als 1/0, yes/no, on/off in jeder Schreibung
+    const role = params.get('role') || null;
     if (role !== null && !ROLES.includes(role)) {
       throw new Problem(400, `Failed to convert 'role' with value: '${role}'`);
     }
-    const active = params.get('active');
+    const active = booleanParam(params, 'active');
     const page = intParam(params, 'page', 0);
     const size = intParam(params, 'size', 20);
     if (page < 0) throw invalidField('page', 'page darf nicht negativ sein.');
@@ -106,7 +135,7 @@ function createUserAdmin(ctx) {
           user.email.toLowerCase().includes(text),
       )
       .filter((user) => role === null || user.role === role)
-      .filter((user) => active === null || String(user.active) === active)
+      .filter((user) => active === null || user.active === active)
       .sort(
         (a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase(), 'en') || a.id - b.id,
       );
@@ -139,25 +168,64 @@ function createUserAdmin(ctx) {
     return created(response(user));
   }
 
+  /** `UserAdminService.checkOwnAccount`: am eigenen Konto weder Status noch Rolle ändern. */
+  function checkOwnAccount(user, role, active) {
+    if (!active) {
+      throw conflict(
+        'OWN_ACCOUNT',
+        'Eigenes Konto',
+        'Dein eigenes Konto kannst du nicht deaktivieren.',
+      );
+    }
+    if (role !== user.role) {
+      throw conflict(
+        'OWN_ACCOUNT',
+        'Eigenes Konto',
+        'Deine eigene Rolle kannst du nicht ändern. Das kann nur ein anderer Admin.',
+      );
+    }
+  }
+
+  /** `UserAdminService.checkLastAdmin`: danach gibt es noch einen aktiven Admin. */
+  function checkLastAdmin(user, role, active) {
+    const activeAdmins = db().users.filter((entry) => entry.role === 'ADMIN' && entry.active);
+    const before = user.role === 'ADMIN' && user.active;
+    if (before && !(role === 'ADMIN' && active) && activeAdmins.length <= 1) {
+      throw conflict(
+        'LAST_ADMIN',
+        'Letzter Admin',
+        `${user.name} ist der letzte aktive Admin. Mach zuerst eine andere Person zum Admin.`,
+      );
+    }
+  }
+
+  /** `UserAdminService.apply`: speichern, Sitzungen beenden, beim Deaktivieren stornieren. */
+  function apply(user, { name, email, role, active, password }) {
+    const deactivated = user.active && !active;
+    const sessionsEnd = password != null || role !== user.role || active !== user.active;
+    Object.assign(user, { name, email, role, active });
+    if (password != null) {
+      user.password = password;
+      user.passwordVersion = (user.passwordVersion ?? 0) + 1;
+    }
+    if (sessionsEnd) user.sessionVersion = (user.sessionVersion ?? 0) + 1;
+    if (deactivated) {
+      // `BookingService.cancelAllActiveOf`: aktive Buchungen der Person storniert der Admin
+      const at = now();
+      for (const booking of db().bookings) {
+        if (booking.userId === user.id && isActiveAt(booking, at)) booking.status = 'CANCELLED';
+      }
+    }
+    return ok(response(user));
+  }
+
   function updateUser({ match, body, user: actor }) {
     const id = longParam('id', match[1]);
     const request = readRequest(body, false);
     const user = userFor(id);
+    const active = request.active ?? user.active;
     if (user.id === actor.id) {
-      if (!request.active) {
-        throw conflict(
-          'OWN_ACCOUNT',
-          'Eigenes Konto',
-          'Dein eigenes Konto kannst du nicht deaktivieren.',
-        );
-      }
-      if (request.role !== user.role) {
-        throw conflict(
-          'OWN_ACCOUNT',
-          'Eigenes Konto',
-          'Deine eigene Rolle kannst du nicht ändern. Das kann nur ein anderer Admin.',
-        );
-      }
+      checkOwnAccount(user, request.role, active);
       if (request.password != null) {
         throw invalidField(
           'password',
@@ -165,15 +233,7 @@ function createUserAdmin(ctx) {
         );
       }
     }
-    const activeAdmins = db().users.filter((entry) => entry.role === 'ADMIN' && entry.active);
-    const takesAdmin = request.role !== 'ADMIN' || !request.active;
-    if (user.role === 'ADMIN' && user.active && takesAdmin && activeAdmins.length <= 1) {
-      throw conflict(
-        'LAST_ADMIN',
-        'Letzter Admin',
-        `${user.name} ist der letzte aktive Admin. Mach zuerst eine andere Person zum Admin.`,
-      );
-    }
+    checkLastAdmin(user, request.role, active);
     if (request.email !== user.email.toLowerCase() && taken(request.email, id)) {
       throw emailTaken(request.email);
     }
@@ -181,26 +241,17 @@ function createUserAdmin(ctx) {
       const problem = passwordProblem(request.password, request.email);
       if (problem) throw invalidField('password', problem);
     }
+    return apply(user, { ...request, active });
+  }
 
-    const deactivated = user.active && !request.active;
-    Object.assign(user, {
-      name: request.name,
-      email: request.email,
-      role: request.role,
-      active: request.active,
-    });
-    if (request.password != null) {
-      user.password = request.password;
-      user.passwordVersion = (user.passwordVersion ?? 0) + 1;
-    }
-    if (deactivated) {
-      // `BookingService.cancelAllActiveOf`: aktive Buchungen der Person storniert der Admin
-      const at = now();
-      for (const booking of db().bookings) {
-        if (booking.userId === id && isActiveAt(booking, at)) booking.status = 'CANCELLED';
-      }
-    }
-    return ok(response(user));
+  /** `UserAdminService.changeStatus`: nur der Status, alles andere wie gespeichert. */
+  function changeStatus({ match, user: actor }) {
+    const id = longParam('id', match[1]);
+    const active = match[2] === 'activate';
+    const user = userFor(id);
+    if (user.id === actor.id) checkOwnAccount(user, user.role, active);
+    checkLastAdmin(user, user.role, active);
+    return apply(user, { name: user.name, email: user.email, role: user.role, active });
   }
 
   function changePassword({ body, user }) {
@@ -222,6 +273,7 @@ function createUserAdmin(ctx) {
     }
     user.password = next;
     user.passwordVersion = (user.passwordVersion ?? 0) + 1;
+    user.sessionVersion = (user.sessionVersion ?? 0) + 1;
     return ok(issueLogin(user));
   }
 
@@ -236,6 +288,7 @@ function createUserAdmin(ctx) {
         ({ match }) => ok(response(userFor(longParam('id', match[1])))),
       ],
       ['PUT', /^\/api\/v1\/admin\/users\/([^/]+)$/, 'admin', updateUser],
+      ['POST', /^\/api\/v1\/admin\/users\/([^/]+)\/(deactivate|activate)$/, 'admin', changeStatus],
       ['POST', /^\/api\/v1\/me\/password$/, 'user', changePassword],
     ],
     withBody: [createUser, updateUser, changePassword],
@@ -243,4 +296,4 @@ function createUserAdmin(ctx) {
   };
 }
 
-module.exports = { createUserAdmin, passwordProblem };
+module.exports = { createUserAdmin, passwordProblem, isEmailAddress };

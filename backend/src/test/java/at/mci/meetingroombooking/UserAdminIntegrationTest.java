@@ -44,8 +44,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 /**
  * INT-14 gegen PostgreSQL: Konten anlegen, suchen, Rolle ändern, deaktivieren (mit Storno der Buchungen und sofort
- * ungültigem Token), eigenes Passwort ändern, Schutzregeln (eigenes Konto, letzter Admin auch bei gleichzeitigen
- * Anfragen), E-Mail eindeutig über den Unique-Index.
+ * ungültigem Token, das auch nach dem Wiederaktivieren ungültig bleibt), eigenes Passwort ändern, Schutzregeln
+ * (eigenes Konto, letzter Admin auch bei gleichzeitigen Anfragen), E-Mail eindeutig über den Unique-Index.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(TestcontainersConfiguration.class)
@@ -207,6 +207,49 @@ class UserAdminIntegrationTest {
                 update(lena, Role.USER, true));
         assertThat(login("lena@test.local", PASSWORD).getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(bookings.findById(future.getId()).orElseThrow().getStatus()).isEqualTo(BookingStatus.CANCELLED);
+    }
+
+    /**
+     * Beendet heißt beendet: Ein Token von vor dem Deaktivieren gilt nach dem Wiederaktivieren nicht wieder, eines von
+     * vor einem Rollenwechsel nicht, wenn die Rolle zurückgesetzt wird (Sitzungsstand, V8).
+     */
+    @Test
+    void endedSessionsStayEndedAfterReactivatingOrRestoringTheRole() {
+        String admin = tokenFor("ada@test.local");
+        String before = tokenFor("lena@test.local");
+
+        assertThat(call(HttpMethod.POST, "/api/v1/admin/users/" + lena.getId() + "/deactivate", admin, null)
+                .getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(call(HttpMethod.POST, "/api/v1/admin/users/" + lena.getId() + "/activate", admin, null)
+                .getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(call(HttpMethod.GET, "/api/v1/me", before, null).getStatusCode())
+                .isEqualTo(HttpStatus.UNAUTHORIZED);
+
+        String second = tokenFor("lena@test.local");
+        assertThat(call(HttpMethod.GET, "/api/v1/me", second, null).getStatusCode()).isEqualTo(HttpStatus.OK);
+        call(HttpMethod.PUT, "/api/v1/admin/users/" + lena.getId(), admin, update(lena, Role.STUDENT, true));
+        call(HttpMethod.PUT, "/api/v1/admin/users/" + lena.getId(), admin, update(lena, Role.USER, true));
+        assertThat(call(HttpMethod.GET, "/api/v1/me", second, null).getStatusCode())
+                .isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(call(HttpMethod.GET, "/api/v1/me", tokenFor("lena@test.local"), null).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+    }
+
+    /** Nur den Status ändern: was ein anderer Admin inzwischen gespeichert hat, bleibt. */
+    @Test
+    void deactivatingKeepsNewerChangesOfAnotherAdmin() {
+        Map<String, Object> promoted = update(lena, Role.ADMIN, true);
+        promoted.put("email", "lena.neu@test.local");
+        call(HttpMethod.PUT, "/api/v1/admin/users/" + lena.getId(), tokenFor("ada@test.local"), promoted);
+
+        ResponseEntity<JsonNode> response = call(HttpMethod.POST,
+                "/api/v1/admin/users/" + lena.getId() + "/deactivate", tokenFor("ben@test.local"), null);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        User stored = users.findById(lena.getId()).orElseThrow();
+        assertThat(stored.isActive()).isFalse();
+        assertThat(stored.getRole()).isEqualTo(Role.ADMIN);
+        assertThat(stored.getEmail()).isEqualTo("lena.neu@test.local");
     }
 
     /** Die neue Rolle gilt sofort: das alte Token nicht mehr, das nächste hat die neue Rolle. */

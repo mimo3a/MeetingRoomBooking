@@ -90,29 +90,35 @@ export function Layout() {
 
           <div className="flex shrink-0 items-center gap-1 md:gap-4 lg:min-w-0 lg:shrink">
             {/*
-             * Am Handy auf jeder Breite ab 320 px. Die Schwelle ist in rem: nur wer die Schrift
-             * stark vergrößert, kommt darunter, und dann braucht der Titel den Platz der Uhr.
+             * Am Handy ab 360 px (22,5 rem): Darunter braucht der Titel den Platz, seit dort auch
+             * das Zeichen für das Konto steht (INT-14); sonst bräche „Buchungen“ mitten im Wort um,
+             * wo der Browser Deutsch nicht trennt. In rem, damit vergrößerte Schrift mitzählt.
              */}
-            <Clock className="hidden text-xl min-[20rem]:block md:hidden" />
+            <Clock className="hidden text-xl min-[22.5rem]:block md:hidden" />
             {user && (
               <>
                 {/*
-                 * Name und Rolle führen zum eigenen Konto (INT-14). Ab 1024 px als Text; ein langer
-                 * Name wird gekürzt, statt über die Navigation zu laufen, `title` zeigt ihn ganz.
-                 * Darunter nur das Zeichen der Person auf 44 × 44 px, mit „Konto“ für Screenreader.
+                 * Name und Rolle führen zum eigenen Konto (INT-14). Ab 1024 px als Text mit dem
+                 * Zeichen der Person davor, damit der Block als Link erkennbar ist; ein langer Name
+                 * wird gekürzt, statt über die Navigation zu laufen, `title` zeigt ihn ganz.
+                 * Darunter nur das Zeichen auf 44 × 44 px, mit „Konto“ für Screenreader. Der Rahmen
+                 * ist durchsichtig wie bei „Abmelden“ und erscheint erst im Kontrastmodus. Auf
+                 * /konto trägt der Link den Akzentbalken der Navigation (als Rahmen eines ::before,
+                 * damit er im Kontrastmodus bleibt), denn dort ist kein Eintrag der Navigation aktiv.
                  */}
                 <NavLink
                   to="/konto"
                   title={user.name}
                   className={({ isActive }) =>
                     cn(
-                      'pressable flex min-w-0 items-center justify-center rounded-control text-ink no-underline max-lg:size-11 max-lg:shrink-0 lg:justify-end lg:text-right lg:leading-tight',
+                      'pressable relative flex min-w-0 items-center justify-center gap-2 rounded-control border border-transparent text-ink no-underline max-lg:size-11 max-lg:shrink-0 lg:justify-end lg:text-right lg:leading-tight',
                       'hover:bg-surface-2 active:bg-surface-2 lg:px-2 lg:py-1',
-                      isActive && 'lg:bg-surface-2',
+                      isActive &&
+                        'before:absolute before:inset-x-1 before:bottom-0 before:border-b-[3px] before:border-accent',
                     )
                   }
                 >
-                  <UserRound className="size-5 lg:hidden" aria-hidden />
+                  <UserRound className="size-5 shrink-0 lg:text-ink-2" aria-hidden />
                   <span className="sr-only lg:hidden">Konto</span>
                   <span className="hidden min-w-0 lg:block">
                     <span className="sr-only">Konto: </span>

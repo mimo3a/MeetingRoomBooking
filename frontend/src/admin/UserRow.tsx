@@ -53,7 +53,9 @@ export function UserRow({
       <div className="min-w-0 md:col-start-1 md:row-start-1">
         <h3 className={cn('text-base font-semibold', user.active ? 'text-ink' : 'text-ink-2')}>
           <bdi>{user.name}</bdi>
-          {own && <span className="ml-2 text-meta font-medium text-ink-2">Dein Konto</span>}
+          {/* Das Leerzeichen trennt Name und Hinweis auch im Namen der Überschrift */}
+          {own && ' '}
+          {own && <span className="ml-1 text-meta font-medium text-ink-2">Dein Konto</span>}
         </h3>
         <p className="text-meta text-ink-2">
           <bdi>{user.email}</bdi>

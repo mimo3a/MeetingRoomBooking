@@ -20,13 +20,15 @@ import org.springframework.web.server.ResponseStatusException;
  * ihre Person behalten (CLAUDE.md, Datenmodell-Konventionen); stattdessen deaktivieren und wieder aktivieren.
  *
  * <p>Schutzregeln, beide 409 mit {@code code}: Ein Admin kann sich nicht selbst deaktivieren oder sich die Rolle
- * nehmen ({@code OWN_ACCOUNT}), und der letzte aktive Admin bleibt immer aktiver Admin ({@code LAST_ADMIN}). Wer
- * einem Admin die Rolle nimmt oder ihn deaktiviert, sperrt vorher alle aktiven Admins
- * ({@link UserRepository#lockActiveAdminIds}), damit zwei solche Änderungen gleichzeitig nicht beide gelingen.
+ * nehmen ({@code OWN_ACCOUNT}), und der letzte aktive Admin bleibt immer aktiver Admin ({@code LAST_ADMIN}). Jede
+ * Änderung, die einen Admin weniger machen könnte, sperrt vorher alle aktiven Admins
+ * ({@link UserRepository#lockActiveAdminIds}), damit zwei solche Änderungen gleichzeitig nicht beide gelingen. Weil die
+ * bisherige Rolle vor der Sperre nicht feststeht, ist das jede Änderung, die nicht ADMIN als Rolle setzt, und jedes
+ * Deaktivieren, auch bei Mitarbeitenden und Studierenden (wenige Admins, kurze Sperre).
  *
- * <p>Folgen einer Änderung: Neue Rolle, neues Passwort und Deaktivieren beenden die laufenden Sitzungen der Person
- * ({@link AccountChanged}, {@link AccountTokenValidator}); Deaktivieren storniert außerdem ihre laufenden und
- * künftigen Buchungen ({@link UserDeactivated}, Package {@code booking}).
+ * <p>Folgen einer Änderung: Neue Rolle, neues Passwort, Deaktivieren und Aktivieren beenden die laufenden Sitzungen
+ * der Person ({@link User#endSessions()}, {@link AccountChanged}, {@link AccountTokenValidator}); Deaktivieren
+ * storniert außerdem ihre laufenden und künftigen Buchungen ({@link UserDeactivated}, Package {@code booking}).
  */
 @Service
 public class UserAdminService {
@@ -79,27 +81,28 @@ public class UserAdminService {
     }
 
     /**
-     * Ändert ein Konto. {@code actorId} ist der Admin, der es tut (aus dem Token).
+     * Ändert ein Konto. {@code actorId} ist der Admin, der es tut (aus dem Token). Fehlt {@code active}, bleibt der
+     * Status, wie er gerade gespeichert ist (das Formular der Verwaltung ändert ihn nie).
      *
      * @throws UserConflictException {@code EMAIL_TAKEN}, {@code OWN_ACCOUNT} oder {@code LAST_ADMIN}
      */
     @Transactional
     public AdminUserResponse update(Long id, UpdateUserRequest request, Long actorId) {
-        boolean active = request.active();
-        boolean takesAdmin = request.role() != Role.ADMIN || !active;
+        boolean mayRemoveAdmin = request.role() != Role.ADMIN || Boolean.FALSE.equals(request.active());
         // Vor dem Konto selbst und immer in derselben Reihenfolge sperren, sonst können sich zwei solche Änderungen
         // gegenseitig blockieren (Deadlock statt 409)
-        List<Long> activeAdmins = takesAdmin ? users.lockActiveAdminIds() : List.of();
+        List<Long> activeAdmins = mayRemoveAdmin ? users.lockActiveAdminIds() : List.of();
         User user = users.findByIdForUpdate(id).orElseThrow(() -> notFound(id));
+        boolean active = request.active() != null ? request.active() : user.isActive();
 
         if (user.getId().equals(actorId)) {
-            checkOwnAccount(user, request);
+            checkOwnAccount(user, request.role(), active);
+            if (request.password() != null) {
+                throw new InvalidFieldException("password",
+                        "Dein eigenes Passwort änderst du unter „Konto“, mit deinem aktuellen Passwort.");
+            }
         }
-        boolean activeAdminBefore = user.getRole() == Role.ADMIN && user.isActive();
-        if (activeAdminBefore && takesAdmin && activeAdmins.size() <= 1) {
-            throw new UserConflictException(Code.LAST_ADMIN, user.getName()
-                    + " ist der letzte aktive Admin. Mach zuerst eine andere Person zum Admin.");
-        }
+        checkLastAdmin(user, request.role(), active, activeAdmins);
 
         String email = normalizedEmail(request.email());
         if (!email.equalsIgnoreCase(user.getEmail()) && users.existsByEmailIgnoreCaseAndIdNot(email, id)) {
@@ -108,39 +111,69 @@ public class UserAdminService {
         if (request.password() != null) {
             PasswordPolicy.check("password", request.password(), email);
         }
+        return apply(user, actorId, request.name().trim(), email, request.role(), active, request.password());
+    }
 
+    /**
+     * Deaktiviert oder aktiviert ein Konto und ändert sonst nichts (die Schaltfläche in der Liste). So setzt eine
+     * veraltete Zeile in der Liste keine Rolle, E-Mail oder Namen zurück, die ein anderer Admin inzwischen geändert
+     * hat. Ist der Status schon so, bleibt alles, wie es ist.
+     *
+     * @throws UserConflictException {@code OWN_ACCOUNT} (sich selbst deaktivieren) oder {@code LAST_ADMIN}
+     */
+    @Transactional
+    public AdminUserResponse changeStatus(Long id, boolean active, Long actorId) {
+        // Deaktivieren kann einen Admin weniger machen: sperren wie bei update
+        List<Long> activeAdmins = active ? List.of() : users.lockActiveAdminIds();
+        User user = users.findByIdForUpdate(id).orElseThrow(() -> notFound(id));
+        if (user.getId().equals(actorId)) {
+            checkOwnAccount(user, user.getRole(), active);
+        }
+        checkLastAdmin(user, user.getRole(), active, activeAdmins);
+        return apply(user, actorId, user.getName(), user.getEmail(), user.getRole(), active, null);
+    }
+
+    /** Speichert die neuen Werte und meldet, was daraus folgt (Sitzungen beenden, Buchungen stornieren). */
+    private AdminUserResponse apply(User user, Long actorId, String name, String email, Role role, boolean active,
+            String password) {
         boolean deactivated = user.isActive() && !active;
-        boolean sessionsEnd = request.password() != null || request.role() != user.getRole()
-                || active != user.isActive();
-        user.setName(request.name().trim());
+        boolean sessionsEnd = password != null || role != user.getRole() || active != user.isActive();
+        user.setName(name);
         user.setEmail(email);
-        user.setRole(request.role());
+        user.setRole(role);
         user.setActive(active);
-        if (request.password() != null) {
-            user.setPasswordHash(passwordEncoder.encode(request.password()));
+        if (password != null) {
+            user.setPasswordHash(passwordEncoder.encode(password));
         }
 
         if (sessionsEnd) {
-            events.publishEvent(new AccountChanged(id));
+            user.endSessions();
+            events.publishEvent(new AccountChanged(user.getId()));
         }
         if (deactivated) {
-            events.publishEvent(new UserDeactivated(id, actorId));
+            events.publishEvent(new UserDeactivated(user.getId(), actorId));
         }
         return AdminUserResponse.of(user);
     }
 
-    /** Am eigenen Konto ändert ein Admin nur Name und E-Mail; sein Passwort unter „Konto“ (POST /me/password). */
-    private static void checkOwnAccount(User user, UpdateUserRequest request) {
-        if (!request.active()) {
+    /** Am eigenen Konto ändert ein Admin weder Status noch Rolle; sein Passwort unter „Konto“ (POST /me/password). */
+    private static void checkOwnAccount(User user, Role role, boolean active) {
+        if (!active) {
             throw new UserConflictException(Code.OWN_ACCOUNT, "Dein eigenes Konto kannst du nicht deaktivieren.");
         }
-        if (request.role() != user.getRole()) {
+        if (role != user.getRole()) {
             throw new UserConflictException(Code.OWN_ACCOUNT,
                     "Deine eigene Rolle kannst du nicht ändern. Das kann nur ein anderer Admin.");
         }
-        if (request.password() != null) {
-            throw new InvalidFieldException("password",
-                    "Dein eigenes Passwort änderst du unter „Konto“, mit deinem aktuellen Passwort.");
+    }
+
+    /** Danach muss es noch einen aktiven Admin geben; {@code activeAdmins} sind die gesperrten (oder leer). */
+    private static void checkLastAdmin(User user, Role role, boolean active, List<Long> activeAdmins) {
+        boolean activeAdminBefore = user.getRole() == Role.ADMIN && user.isActive();
+        boolean activeAdminAfter = role == Role.ADMIN && active;
+        if (activeAdminBefore && !activeAdminAfter && activeAdmins.size() <= 1) {
+            throw new UserConflictException(Code.LAST_ADMIN, user.getName()
+                    + " ist der letzte aktive Admin. Mach zuerst eine andere Person zum Admin.");
         }
     }
 

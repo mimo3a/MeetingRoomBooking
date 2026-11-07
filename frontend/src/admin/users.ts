@@ -109,6 +109,35 @@ export const userLimits = { name: 100, email: 255 };
 
 /** Wie `UserRequests.EMAIL_PATTERN`: ein Punkt nach dem @, keine Leerzeichen. */
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+/*
+ * Dazu wie `@Email` von Hibernate (`AbstractEmailValidator`, `DomainNameUtil`): vor dem @ höchstens
+ * 64 Zeichen, Teile aus erlaubten Zeichen mit einzelnen Punkten dazwischen (oder in
+ * Anführungszeichen); danach Teile mit höchstens 63 Zeichen, die nicht mit einem Bindestrich
+ * beginnen oder enden, mit einzelnen Punkten dazwischen und keinem am Ende, oder eine IPv4-Adresse in
+ * eckigen Klammern. Ohne Flag `u`, damit Zeichen wie in Java (UTF-16) zählen.
+ */
+const LOCAL_ATOM = String.raw`(?:[a-z0-9!#$%&'*+/=?^_${'`'}{|}~\u0080-￿-]+|"(?:[a-z0-9!#$%&'*.(),<>\[\]:; @+/=?^_${'`'}{|}~\u0080-￿-]|\\\\|\\")+")`;
+const LOCAL_PART = new RegExp(String.raw`^${LOCAL_ATOM}(?:\.${LOCAL_ATOM})*$`, 'i');
+const DOMAIN_CHAR = String.raw`[a-z\u0080-￿0-9!#$%&'*+/=?^_${'`'}{|}~]`;
+const DOMAIN_LABEL = `(?:${DOMAIN_CHAR}-*)*${DOMAIN_CHAR}+`;
+const DOMAIN = new RegExp(
+  String.raw`^(?:${DOMAIN_LABEL}(?:\.${DOMAIN_LABEL})*|\[[0-9]{1,3}(?:\.[0-9]{1,3}){3}\])$`,
+  'i',
+);
+
+/**
+ * Ob das Backend die Adresse annimmt (`@Email` und `UserRequests.EMAIL_PATTERN`). Dieselben
+ * Beispiele prüft `UserRequestsEmailTest` im Backend; die Ersatz-Backends nutzen dieselbe Regel.
+ */
+export function isEmailAddress(value: string): boolean {
+  if (!EMAIL_PATTERN.test(value)) return false;
+  const at = value.lastIndexOf('@');
+  const local = value.slice(0, at);
+  const domain = value.slice(at + 1);
+  if (local.length > 64 || !LOCAL_PART.test(local)) return false;
+  if (domain.endsWith('.') || !DOMAIN.test(domain)) return false;
+  return domain.startsWith('[') || domain.split('.').every((label) => label.length <= 63);
+}
 
 export interface UserValues {
   name: string;
@@ -141,7 +170,7 @@ export function validateUser(values: UserValues, mode: UserFormMode): FormErrors
   if (!email) errors.email = 'Gib die E-Mail-Adresse ein.';
   else if (email.length > userLimits.email) {
     errors.email = `Höchstens ${userLimits.email} Zeichen, du hast ${email.length}.`;
-  } else if (!EMAIL_PATTERN.test(email)) {
+  } else if (!isEmailAddress(email)) {
     errors.email = 'Das ist keine gültige E-Mail-Adresse, zum Beispiel „name@mci.edu“.';
   }
   if (mode === 'create' || (mode === 'edit' && values.password !== '')) {
@@ -160,13 +189,15 @@ export function toCreateRequest(values: UserValues): CreateUserRequest {
   };
 }
 
-/** `active` bleibt, wie es ist; deaktivieren und aktivieren gehen über die Zeile. */
-export function toUpdateRequest(values: UserValues, active: boolean): UpdateUserRequest {
+/**
+ * Ohne `active`: Der Status bleibt, wie er gerade gespeichert ist (deaktivieren und aktivieren
+ * gehen über die Zeile). So aktiviert das Formular kein Konto, das inzwischen deaktiviert wurde.
+ */
+export function toUpdateRequest(values: UserValues): UpdateUserRequest {
   return {
     name: values.name.trim(),
     email: values.email.trim(),
     role: values.role,
-    active,
     password: values.password === '' ? null : values.password,
   };
 }

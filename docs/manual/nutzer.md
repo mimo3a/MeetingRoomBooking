@@ -40,9 +40,9 @@ Gut zu wissen:
 
 ## Konto und Passwort
 
-Oben rechts stehen dein Name und deine Rolle. Am Handy und Tablet ist dort das Symbol mit der
-Person. Tippe darauf, dann siehst du die Seite **Konto** mit Name, E-Mail und Rolle. Diese Angaben
-ändert die Verwaltung.
+Oben rechts stehen dein Name und deine Rolle mit dem Symbol der Person davor. Am Handy und Tablet
+ist dort nur das Symbol. Tippe darauf, dann siehst du die Seite **Konto** mit Name, E-Mail und
+Rolle. Diese Angaben ändert die Verwaltung.
 
 So änderst du dein Passwort:
 

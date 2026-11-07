@@ -179,7 +179,8 @@ Raum, WCAG-konform.
 - **Tag** (name, predefined) n:m zu Room; Kernset vordefiniert (Beamer, Whiteboard,
   Videokonferenz), Admin erweitert frei
 - **User:** id, external_id (nullable), name, email, password_hash, role, active (deaktiviert statt
-  gelöscht; INT-14)
+  gelöscht; INT-14), session_version (zählt bei jeder Änderung hoch, die Sitzungen beendet; INT-14,
+  ADR-018)
 - **Booking:** room_id, user_id, start_ts, end_ts, status
   (`RESERVED`, `CHECKED_IN`, `COMPLETED`, `CANCELLED`, `RELEASED`), door_pin (verschlüsselt,
   nur DIGITAL), door_pin_valid (false ab CANCELLED/RELEASED/COMPLETED, INT-35), checkin_deadline, checked_in_at, checkin_source
@@ -476,14 +477,26 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   vom Admin gepflegt, Tür-PIN pro Buchung (INT-35, Josef, 28.10.2026, siehe „Getroffene Entscheidungen“,
   ADR-016 angenommen).
 - Im Team (INT-14, Vorschläge von Julian mit KI, umgesetzt, Details in TASKS.md und ADR-018):
-  (1) Ein Login-Token gilt nur, solange das Konto aktiv ist und Rolle und Passwort dieselben sind wie
-  beim Anmelden; sonst 401 (Prüfung im `JwtDecoder`, Stand je Konto 30 s gemerkt). Eine neue Rolle
-  gilt damit sofort, über eine neue Anmeldung. (2) Deaktivieren storniert die laufenden und künftigen
+  (1) Ein Login-Token gilt nur, solange das Konto aktiv ist, Rolle und Passwort dieselben sind wie
+  beim Anmelden und seither keine Änderung die Sitzungen beendet hat (Sitzungsstand, Spalte
+  `session_version`, Migration V8); sonst 401 (Prüfung im `JwtDecoder`, Stand je Konto 30 s
+  gemerkt). Eine neue Rolle gilt damit sofort, über eine neue Anmeldung; ein beendetes Token gilt
+  auch nach dem Wiederaktivieren nicht wieder. (2) Deaktivieren storniert die laufenden und künftigen
   Buchungen der Person (PINs ungültig, Räume frei), statt es wie bei Räumen mit 409 zu verweigern.
   (3) Passwortregel: mindestens 10 Zeichen, höchstens 72 Byte, nicht die E-Mail oder ihr Teil vor dem
   @, keine Pflicht zu Ziffern oder Sonderzeichen; gilt nur für neue Passwörter (das Demo-Passwort ist
   kürzer). (4) Passwort vergessen: Der Admin setzt ein neues, einen Ablauf per E-Mail gibt es nicht.
   (5) Ein Admin darf die E-Mail eines Kontos ändern (sie ist die Anmeldung).
+- Im Team (INT-14, aus der Prüfung): (1) Das Formular „Konto bearbeiten“ speichert wie alle Sheets
+  der Verwaltung nach „wer zuletzt speichert, gewinnt“: Ändern zwei Admins dasselbe Konto
+  gleichzeitig, überschreibt der zweite Name, E-Mail und Rolle des ersten (den Status nicht mehr,
+  der geht nur über `POST …/deactivate` und `…/activate`). Optimistische Sperre (`@Version`, 409
+  „inzwischen geändert“) für alle Formulare der Verwaltung einführen? (2) Die Unternavigation der
+  Verwaltung bricht mit „Nutzer“ am Handy auf jeder Breite in zwei Zeilen um, mit INT-36 kommt ein
+  fünfter Eintrag: am Handy waagrecht scrollbar machen (ein Tab-Stopp je Link, aktuelle Seite ins
+  Bild) oder kürzere Namen? (3) Header am Handy: Von 320 bis 359 px fehlt jetzt die Uhrzeit, damit
+  der Titel neben „Konto“ und „Abmelden“ nicht im Wort umbricht; mit Standort (INT-29) und Glocke
+  (INT-34) reicht der Platz auch darüber nicht mehr (etwa Konto und Abmelden in einem Menü).
 
 ## Funktionsumfang nach Priorität
 
