@@ -6,6 +6,8 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { dateFormat, timeFormat } from '@/lib/time';
 import { splitRoomName, timeRange } from '@/timeline/labels';
 import { AddToCalendarButton } from '@/booking/AddToCalendarButton';
+import { addToCalendarLabel } from '@/booking/calendarExport';
+import { useMinuteClock } from '@/lib/useMinuteClock';
 
 /** Ziffern eines Codes einzeln, groß in der Schildstimme (Zeichenfläche „Meine Buchungen“). */
 function CodeDigits({ code }: { code: string }) {
@@ -96,6 +98,8 @@ export function BookingDone({
 }) {
   const accessId = useId();
   const checkinId = useId();
+  // Für den Namen von „Zum Kalender hinzufügen“ („… heute von 11:00 bis 12:00“)
+  const now = useMinuteClock();
   const start = new Date(booking.start);
   const end = new Date(booking.end);
   const deadline = new Date(booking.checkinDeadline);
@@ -134,8 +138,14 @@ export function BookingDone({
             )}
           </span>
         </p>
-        {/* Gleich in den eigenen Kalender übernehmen (INT-41); ohne Code, den gibt es nur hier */}
-        <AddToCalendarButton booking={booking} className="mt-2" />
+        {/* Gleich in den eigenen Kalender übernehmen (INT-41); ohne Code, den gibt es nur hier.
+            Der Name nennt die Buchung wie in „Meine Buchungen“: Wer mit dem Screenreader von
+            Schaltfläche zu Schaltfläche springt, hört, welche Buchung in den Kalender kommt */}
+        <AddToCalendarButton
+          booking={booking}
+          label={addToCalendarLabel(booking, now)}
+          className="mt-2"
+        />
       </div>
 
       <section aria-labelledby={accessId} className="flex flex-col gap-2">

@@ -379,7 +379,8 @@ function createCalendar(ctx) {
       ['POST', /^\/api\/v1\/me\/calendar-feed$/, 'user', create],
       ['DELETE', /^\/api\/v1\/me\/calendar-feed$/, 'user', revoke],
     ],
-    // Kein Handler liest einen Body
+    // Kein Handler liest bisher einen Body; server.cjs nimmt die Liste trotzdem auf
+    // (`...calendar.withBody` wie `...door.withBody` in INT-36), ein späterer bekommt ihn dann
     withBody: [],
   };
 }

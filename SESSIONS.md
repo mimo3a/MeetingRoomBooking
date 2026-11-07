@@ -2563,7 +2563,7 @@ und Installation als PWA in einem echten Browser.
 
 ## 2026-11-07 · Julian · INT-41 (ICS-Kalenderexport für Buchungen)
 
-**Dauer:** ca. 5 h, dazu ca. 2,5 h Nacharbeit aus der Prüfung · **Branch:** aj8725/int-41-ics-kalenderexport-fur-buchungen · **Commits/PR:** drei Commits „Part of INT-41“, kein Push, PR folgt
+**Dauer:** ca. 5 h, dazu ca. 2,5 h Nacharbeit aus der Prüfung und ca. 1 h Nacharbeit aus der Schlussprüfung · **Branch:** aj8725/int-41-ics-kalenderexport-fur-buchungen · **Commits/PR:** vier Commits „Part of INT-41“, kein Push, PR folgt
 **KI:** Claude Code (Opus 5.5)
 
 **Ziel:** Akzeptanzkriterien von INT-41: `GET /api/v1/bookings/{id}.ics` und `GET /api/v1/bookings/me.ics` (Token-Link) liefern gültige iCalendar-Dateien (Titel, Raum, Ort, Zeit mit TZID Europe/Vienna, Zugangshinweis ohne PIN); „Zum Kalender hinzufügen“ an der Buchung; Prüfung in Outlook, Google und Apple (von Hand).
@@ -2597,7 +2597,15 @@ und Installation als PWA in einem echten Browser.
 - Getestet: Backend `./mvnw -o -q test-compile` grün; 67 Tests ohne Docker grün; `./mvnw -o test` 312 Tests, 0 Fehlschläge, 196 Fehler, alle wegen fehlendem Docker; `CalendarIntegrationTest` (6) gegen lokale PostgreSQL 17 grün. Frontend `npm run lint`, `npx tsc -b`, `npm test` (1704 in 128 Dateien, 36 neu), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Code-Dateien und ADR-018; `npm run e2e:fake` 55 von 55 grün. Gegenproben: Backend 8, Vitest 14, E2E 5, je rot und zurückgesetzt. Sichtprüfung in Chrome bei 1280 und 320 px (150 %, 200 % Schrift), Live-Regionen über MutationObserver und den Barrierefreiheitsbaum. Nicht getestet: Screenreader selbst (NVDA, VoiceOver), Kriterium 3.
 - Erkenntnis: Ein `@Transactional`-Abruf, der eine Entity nur „anfasst“, schreibt beim Commit alle Spalten; für Zähler und Zeitstempel neben sicherheitsrelevanten Spalten ein gezieltes `UPDATE` nehmen. Radix-Dialoge blenden mit `aria-hidden` den Rest der Seite aus, bis sie weg sind; Ansagen dazu erst nach dem Schließen.
 
+**Nacharbeit 07.11. abends (Schlussprüfung):**
+- Ziel: Die vier Punkte aus der Schlussprüfung: `...calendar.withBody` im Ersatz-Backend, ein Test für „Zum Kalender hinzufügen“ in der Bestätigung, Merge-Hinweise genau aufschreiben, Checkliste für Kriterium 3 zum Abhaken.
+- Ergebnis: `server.cjs` gibt die Handler mit Body des Kalenders weiter wie `door.cjs` in INT-36, an einer Stelle ohne Merge-Konflikt; ein neuer Vitest-Test liest `server.cjs` und hält das für jedes Modul fest. In der Bestätigung nennt der Name der Schaltfläche jetzt die Buchung (vorher nur „Zum Kalender hinzufügen“); Vitest prüft Name, Download genau dieser Buchung über den API-Client und die Live-Region, E2E die Schaltfläche im Dialog „Buchung bestätigt“. „Achtung (Merge)“ in TASKS.md: INT-41 vor INT-14 (V7/V8, `out-of-order` aus), ADR-018 bleibt hier, und was `CalendarControllerTest` nach INT-25 und nach INT-14 braucht (in einer Kopie nachgestellt: je 14 Fehler, danach 14 grün). Checkliste für Kriterium 3 als zehn Punkte mit „Ergebnis:“.
+- KI-Nutzung: Claude Code (Opus 5.5) hat umgesetzt, getestet, Gegenproben gemacht, die Merges probehalber in einer Kopie gemacht und die Schritte der Checkliste gegen das Ersatz-Backend nachgestellt; Julian liest vor dem Push gegen und prüft Kriterium 3 selbst.
+- Getestet: Backend unverändert, `./mvnw -o -q test-compile` grün, `./mvnw -o test` 312 Tests, 0 Fehlschläge, 196 Fehler, alle wegen fehlendem Docker. Frontend `npm run lint`, `npx tsc -b`, `npm test` (1706 in 130 Dateien), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Code-Dateien; `npm run e2e:fake` 54 von 55 grün, rot nur das bekannte „Einchecken mit Countdown, danach Auschecken“ (INT-32; im Block mit der Änderung 5 von 7 Läufen rot, ohne sie 3 von 6, allein grün). Gegenproben: Vitest 10, E2E 2, je rot und zurückgesetzt. Nicht getestet: Screenreader selbst, die echten Merges, Kriterium 3.
+- Erkenntnis: Vite lehnt Anfragen mit fremdem Hostnamen ab (403 „Blocked request“, `server.allowedHosts`); ein Tunnel für Google und Outlook im Web muss deshalb auf das Ersatz-Backend zeigen (bzw. mit Docker auf das nginx des Frontends), nicht auf Vite.
+
 **Nächste Schritte:**
-- Julian: Kriterium 3 nach der Checkliste in TASKS.md prüfen (für das iPhone `APP_PUBLIC_URL` bzw. `FAKE_API_APP_URL` auf die Adresse im WLAN), Ergebnis eintragen, den Satz zu stornierten Terminen anpassen, dann `Fixes INT-41`, pushen, PR.
-- Im Review: Annahmen (1) bis (17) aus TASKS.md bestätigen, ADR-018 annehmen oder ändern, die drei neuen Offenen Fragen in CLAUDE.md klären; `CalendarIntegrationTest` mit Docker laufen lassen.
+- Julian: Kriterium 3 nach der Checkliste in TASKS.md prüfen (zehn Punkte, Ergebnis je Punkt eintragen), den Satz zu stornierten Terminen anpassen, dann `Fixes INT-41`, pushen, PR.
+- Beim Mergen: INT-41 vor INT-14; nach INT-25 und INT-14 `CalendarControllerTest` wie in TASKS.md „Achtung (Merge)“ ergänzen.
+- Im Review: Annahmen (1) bis (18) aus TASKS.md bestätigen, ADR-018 annehmen oder ändern, die drei neuen Offenen Fragen in CLAUDE.md klären; `CalendarIntegrationTest` mit Docker laufen lassen.
 - Nach dem Merge von INT-40: `saveCalendarFile` und `stats/saveFile.ts` zusammenlegen.

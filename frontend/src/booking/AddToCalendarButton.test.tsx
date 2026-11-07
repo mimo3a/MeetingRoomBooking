@@ -9,13 +9,16 @@ import { viennaTime } from '@/lib/zone';
 import { MyBookingsPage } from '@/pages/MyBookingsPage';
 import {
   createFakeBookingApi,
+  fakeBooking,
   installFakeApi,
   json,
   networkError,
   rooms,
+  seedFakeBookings,
   users,
   type FakeApiOverrides,
 } from '@/test/fakeApi';
+import { createFakeCalendarApi } from '@/test/fakeCalendarApi';
 
 /** Mittwoch, 14. Oktober 2026, 10:42 in Wien (wie `MyBookingsPage.test.tsx`). */
 const NOW = viennaTime(2026, 10, 14, 10, 42);
@@ -219,30 +222,93 @@ describe('Zum Kalender hinzufügen', () => {
     await waitFor(() => expect(status).toHaveTextContent(/^Kalenderdatei geladen\./));
   });
 
-  it('steht auch in der Bestätigung nach dem Buchen', async () => {
-    const store = createFakeBookingApi();
-    installFakeApi({ bookings: store.handle });
+  /**
+   * Die Bestätigung nach dem Buchen (`BookingDone`) zeigt die gerade angelegte Buchung: Die
+   * Schaltfläche nennt sie wie in der Liste, lädt über den API-Client genau ihre Datei (nicht eine
+   * andere Buchung derselben Person) und sagt in ihrer eigenen Live-Region, was passiert; Toasts
+   * blendet der offene Buchungsdialog für Screenreader aus.
+   */
+  it('steht in der Bestätigung nach dem Buchen, nennt die neue Buchung und lädt genau ihre Datei', async () => {
+    // Gerade gebucht: I-1.04 heute 11:00 bis 12:00, mit der nächsten ID wie aus `POST /bookings`
+    const store = createFakeBookingApi({ bookings: seedFakeBookings(NOW) });
+    const created = fakeBooking({
+      id: 601,
+      roomId: 11,
+      userId: LENA,
+      start: viennaTime(2026, 10, 14, 11, 0),
+      end: viennaTime(2026, 10, 14, 12, 0),
+      createdAt: NOW,
+    });
+    store.bookings.push(created);
+    // Die Datei kommt aus diesem Stand, nicht aus den Standard-Buchungen von `installFakeApi`
+    const calendar = createFakeCalendarApi({
+      bookings: () => store.bookings,
+      rooms: () => rooms,
+      users: () => Object.values(users),
+    });
+    let release: () => void = () => {};
+    const fetchMock = installFakeApi({
+      bookings: store.handle,
+      calendar: async (request) => {
+        if (request.url.pathname.endsWith('.ics')) {
+          await new Promise<void>((resolve) => {
+            release = resolve;
+          });
+        }
+        return calendar.handle(request);
+      },
+    });
     tokenStore.set(`token-${LENA}`);
     const booking: Booking = {
-      id: 502,
-      roomId: 41,
-      roomName: 'IV-0.01 Altbau Salon',
-      start: viennaTime(2026, 10, 15, 8, 0).toISOString(),
-      end: viennaTime(2026, 10, 15, 9, 30).toISOString(),
+      id: created.id,
+      roomId: created.roomId,
+      roomName: 'I-1.04 Meeting',
+      start: created.start.toISOString(),
+      end: created.end.toISOString(),
       status: 'RESERVED',
-      checkinDeadline: viennaTime(2026, 10, 15, 8, 5).toISOString(),
+      checkinDeadline: created.checkinDeadline.toISOString(),
     };
     render(
-      <QueryClientProvider client={new QueryClient()}>
-        <BookingDone booking={booking} room={rooms.find((room) => room.id === 41)} />
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <BookingDone booking={booking} room={rooms.find((room) => room.id === 11)} />
       </QueryClientProvider>,
     );
 
-    await user().click(screen.getByRole('button', { name: 'Zum Kalender hinzufügen' }));
+    const name = 'Zum Kalender hinzufügen: I-1.04 Meeting heute von 11:00 bis 12:00';
+    const button = screen.getByRole('button', { name });
+    expect(button).toHaveTextContent('Zum Kalender hinzufügen');
 
-    expect(await screen.findByText(/^Kalenderdatei geladen\./)).toBeVisible();
+    await user().click(button);
+
+    // Beim Laden: die Region unter der Schaltfläche, nicht der Spinner darin; der Name bleibt
+    await waitFor(() => expect(button).toHaveAttribute('aria-busy', 'true'));
+    expect(button).toHaveAccessibleName(name);
+    const status = screen.getByText('Kalenderdatei wird geladen …');
+    expect(status).toHaveAttribute('role', 'status');
+    expect(button).not.toContainElement(status);
+    expect(button.parentElement).toContainElement(status);
+    release();
+    await waitFor(() =>
+      expect(status).toHaveTextContent(
+        'Kalenderdatei geladen. Öffne sie aus deinen Downloads, um den Termin in deinen Kalender zu übernehmen.',
+      ),
+    );
+
+    // Genau eine Anfrage, an die Datei der neuen Buchung, mit Token wie jede Anfrage der App
+    const requests = fetchMock.mock.calls.filter(([url]) => String(url).includes('.ics'));
+    expect(requests).toHaveLength(1);
+    const [url, init] = requests[0]!;
+    expect(new URL(String(url), 'http://localhost').pathname).toBe('/api/v1/bookings/601.ics');
+    const headers = new Headers(init?.headers);
+    expect(headers.get('Authorization')).toBe(`Bearer token-${LENA}`);
+    expect(headers.get('Accept')).toBe('text/calendar, application/problem+json');
     expect(downloads.files.map((file) => file.name)).toEqual([
-      'raumbuchung-2026-10-15-IV-0.01-Altbau-Salon.ics',
+      'raumbuchung-2026-10-14-I-1.04-Meeting.ics',
     ]);
+    const text = await downloads.files[0]!.blob.text();
+    expect(text).toContain('UID:buchung-601@raumbuchung.mci.edu');
+    expect(text).toContain('DTSTART;TZID=Europe/Vienna:20261014T110000');
   });
 });

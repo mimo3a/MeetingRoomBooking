@@ -186,6 +186,13 @@ test.describe.serial('Buchen, Einchecken, Auschecken', () => {
     await expect(done).toContainText(
       'Check-in von 10:00 bis 10:05 unter „Meine Buchungen“. Ohne Check-in wird der Raum um 10:05 wieder frei.',
     );
+    // Gleich in den eigenen Kalender (INT-41): die Schaltfläche nennt genau diese Buchung
+    await expect(
+      done.getByRole('button', {
+        name: `Zum Kalender hinzufügen: ${flowRoom.name} heute von 10:00 bis 11:00`,
+        exact: true,
+      }),
+    ).toHaveText('Zum Kalender hinzufügen');
     await expect(done.getByRole('button', { name: 'Fertig' })).toBeFocused();
     await waitUntilStill(done);
     await expectNoAxeViolations(page, 'Raumseite, Buchung bestätigt');

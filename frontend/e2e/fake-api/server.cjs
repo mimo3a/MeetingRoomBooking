@@ -1550,6 +1550,7 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
   const withBody = new Set([
     login,
     createBooking,
+    ...calendar.withBody,
     createTag,
     updateTag,
     createBuilding,
