@@ -121,4 +121,13 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
     List<TimeSlot> findActiveSlotsOfUser(@Param("userId") Long userId, @Param("rangeStart") Instant rangeStart,
             @Param("rangeEnd") Instant rangeEnd, @Param("now") Instant now,
             @Param("reserved") BookingStatus reserved, @Param("checkedIn") BookingStatus checkedIn);
+
+    /**
+     * Buchungen einer Person mit einem der Status, die noch nicht zu Ende sind, nach Beginn sortiert. Nur IDs; wer
+     * sie ändert, sperrt und prüft jede danach einzeln (Konto deaktiviert, INT-14).
+     */
+    @Query("select b.id from Booking b where b.user.id = :userId and b.status in :statuses and b.end > :now"
+            + " order by b.start")
+    List<Long> findUnfinishedIdsOfUser(@Param("userId") Long userId,
+            @Param("statuses") Collection<BookingStatus> statuses, @Param("now") Instant now);
 }

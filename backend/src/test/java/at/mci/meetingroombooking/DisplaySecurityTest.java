@@ -13,6 +13,8 @@ import at.mci.meetingroombooking.booking.DisplayRoomResponse;
 import at.mci.meetingroombooking.booking.DisplayService;
 import at.mci.meetingroombooking.config.JwtConfig;
 import at.mci.meetingroombooking.config.SecurityConfig;
+import at.mci.meetingroombooking.identity.AccountLookup;
+import at.mci.meetingroombooking.identity.AccountTokenValidator;
 import at.mci.meetingroombooking.identity.JwtProperties;
 import at.mci.meetingroombooking.roomstate.RoomState;
 import java.time.Instant;
@@ -34,12 +36,14 @@ import org.springframework.web.server.ResponseStatusException;
  * Web-Schicht ohne Datenbank (der Dienst ist ersetzt), läuft deshalb auch ohne Docker.
  */
 @WebMvcTest(controllers = DisplayController.class)
-@Import({SecurityConfig.class, JwtConfig.class})
+@Import({SecurityConfig.class, JwtConfig.class, AccountTokenValidator.class})
 @EnableConfigurationProperties(JwtProperties.class)
 class DisplaySecurityTest {
 
     @Autowired MockMvc mvc;
     @MockitoBean DisplayService displayService;
+    /** Kontostand für die Token-Prüfung (INT-14); die Türanzeige braucht kein Token. */
+    @MockitoBean AccountLookup accountLookup;
 
     private static DisplayRoomResponse freeRoom() {
         Instant now = Instant.parse("2026-10-19T08:42:00Z");
