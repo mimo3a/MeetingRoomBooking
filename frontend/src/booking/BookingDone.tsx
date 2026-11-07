@@ -5,6 +5,7 @@ import type { RoomDetails } from '@/api/rooms';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { dateFormat, timeFormat } from '@/lib/time';
 import { splitRoomName, timeRange } from '@/timeline/labels';
+import { AddToCalendarButton } from '@/booking/AddToCalendarButton';
 
 /** Ziffern eines Codes einzeln, groß in der Schildstimme (Zeichenfläche „Meine Buchungen“). */
 function CodeDigits({ code }: { code: string }) {
@@ -133,6 +134,8 @@ export function BookingDone({
             )}
           </span>
         </p>
+        {/* Gleich in den eigenen Kalender übernehmen (INT-41); ohne Code, den gibt es nur hier */}
+        <AddToCalendarButton booking={booking} className="mt-2" />
       </div>
 
       <section aria-labelledby={accessId} className="flex flex-col gap-2">

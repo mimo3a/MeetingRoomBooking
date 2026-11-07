@@ -41,6 +41,8 @@ const time = require('./time.cjs');
 const { DEMO_PASSWORD, createSeed, newDoorPin } = require('./seed.cjs');
 
 const { MS_PER_MINUTE, MS_PER_DAY, WEEKDAYS, instantJson: iso } = time;
+// Kalenderexport (INT-41) in calendar.cjs
+const { createCalendar } = require('./calendar.cjs');
 
 /** Buchungsregeln wie `application.yml` (`booking.*`) mit den Standardwerten. */
 const RULES = {
@@ -1005,6 +1007,23 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     );
   }
 
+  // ----- Kalenderexport (INT-41): Datei je Buchung, Abo mit Schlüssel, eigenes Modul -----
+
+  const calendar = createCalendar({
+    db: () => db,
+    now,
+    Problem,
+    missingParam,
+    ok,
+    created,
+    noContent,
+    roomById,
+    floorById,
+    buildingById,
+    userById,
+    longParam,
+  });
+
   function adminBookings({ params }) {
     // Erst alle Parameter in der Reihenfolge des Controllers, dann die Prüfungen des Service
     const room = optionalLongParam(params, 'room');
@@ -1463,6 +1482,7 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     ['GET', /^\/api\/v1\/rooms\/([^/]+)\/timeline$/, 'user', roomTimelineRoute],
     ['GET', /^\/api\/v1\/buildings\/([^/]+)\/timeline$/, 'user', buildingTimelineRoute],
     ['POST', /^\/api\/v1\/bookings$/, 'user', createBooking],
+    ...calendar.routes,
     ['GET', /^\/api\/v1\/bookings\/me$/, 'user', myBookings],
     ['GET', /^\/api\/v1\/bookings\/([^/]+)$/, 'user', myBooking],
     ['DELETE', /^\/api\/v1\/bookings\/([^/]+)$/, 'user', cancelBooking],
@@ -1547,6 +1567,7 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     if (path === '/actuator/health') return 'public';
     if (method === 'POST' && path === '/api/v1/auth/login') return 'public';
     if (method === 'GET' && /^\/api\/v1\/display\/rooms\/[^/]+$/.test(path)) return 'public';
+    if (method === 'GET' && path === '/api/v1/bookings/me.ics') return 'public';
     if (path.startsWith('/api/v1/admin/')) return 'admin';
     return 'user';
   }
@@ -1574,7 +1595,13 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     if (!route) throw new Problem(405, `Method '${method}' is not supported.`);
     const [, pattern, , handler] = route;
     const body = withBody.has(handler) ? await readJsonBody(req) : null;
-    return handler({ match: pattern.exec(path), params: url.searchParams, user, body });
+    return handler({
+      match: pattern.exec(path),
+      params: url.searchParams,
+      user,
+      body,
+      headers: req.headers,
+    });
   }
 
   const server = http.createServer((req, res) => {
@@ -1601,8 +1628,9 @@ const ok = (body) => ({ status: 200, body });
 const created = (body) => ({ status: 201, body });
 const noContent = () => ({ status: 204 });
 
-function send(res, { status, body, headers = {} }) {
-  const payload = body === undefined ? '' : JSON.stringify(body);
+/** Antwort senden; `raw` (Buffer, etwa die CSV der Statistik) geht unverändert statt als JSON. */
+function send(res, { status, body, raw, headers = {} }) {
+  const payload = raw ?? (body === undefined ? '' : JSON.stringify(body));
   res.writeHead(status, {
     ...(body === undefined
       ? {}

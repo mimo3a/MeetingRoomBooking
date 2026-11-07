@@ -144,6 +144,8 @@ Raum, WCAG-konform.
 | `devices.knx.room-id` | – | ID des KNX-Demoraums; mit `enabled` Pflicht, muss ein DIGITAL-Raum sein (sonst bricht der Start ab) |
 | `devices.knx.connect-timeout` | 2s | Verbindungsaufbau zum Pi |
 | `devices.knx.read-timeout` | 15s | Antwort des Pi (`POST /api/send` blockiert bis zu 10 s) |
+| `calendar.app-url` | `http://localhost:5173` | Öffentliche Adresse der App (`APP_PUBLIC_URL`, mit `/api` dahinter): Abo-Link und Link in jedem Termin des Kalenderexports; für Google und Outlook im Web aus dem Internet erreichbar (INT-41) |
+| `calendar.feed-past-days` | 30 | So viele Tage zurück enthält das Kalender-Abo noch beendete, stornierte und freigegebene Buchungen; künftige immer alle (INT-41) |
 
 ## Rollenmodell
 
@@ -191,6 +193,8 @@ Raum, WCAG-konform.
 - **RoomDeviceState:** room_id + device (Schlüssel), desired, desired_by (`SYSTEM`/`USER`), confirmed,
   reported, reported_at, off_at (Lüftungsnachlauf), updated_at; nur für DIGITAL-Räume (INT-37, ADR-017)
 - **PushSubscription:** user_id, endpoint, keys, created_at
+- **CalendarFeed:** user_id (eindeutig), token_hash (SHA-256 des Schlüssels im Abo-Link, nie der Schlüssel
+  selbst), created_at, last_used_at (Kalender-Abo, INT-41, ADR-018)
 - Grundrisse sind optional hinterlegbar, nicht Kernbestandteil.
 
 ### Zugangsarten pro Raum (`access_type`)
@@ -467,6 +471,10 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
 
 - Beim Auftraggeber (Termin Mitte Oktober): Netzwerk-Regel in der simulierten Form
   akzeptabel? 5-Minuten-Fenster fix oder 10 Minuten erlaubt?
+- Im Team (INT-41, Vorschlag der KI, umgesetzt, siehe TASKS.md und ADR-018): Kalender-Abo über einen geheimen
+  Link ohne Anmeldung (`GET /api/v1/bookings/me.ics?token=…`, nur Hash gespeichert, ein Link pro Person) als zweiter
+  Endpunkt ohne JWT; Admins dürfen fremde Buchungen als `.ics` laden, andere bekommen 403 wie bei den übrigen
+  Buchungs-Endpunkten (nicht 404); stornierte und freigegebene Buchungen stehen 30 Tage im Abo als abgesagt.
 - ~~Im Team: Länge des Boxcodes (KEYBOX).~~ Entschieden: genau 4 Ziffern (INT-35, Josef, 28.10.2026).
 - ~~Im Team: Zutritt im echten Betrieb, PIN pro Raum oder pro Buchung.~~ Entschieden: Boxcode pro Raum
   vom Admin gepflegt, Tür-PIN pro Buchung (INT-35, Josef, 28.10.2026, siehe „Getroffene Entscheidungen“,

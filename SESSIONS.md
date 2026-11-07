@@ -2558,3 +2558,39 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Branch mergen; danach offene Frontend-Storys (INT-34, INT-40, INT-36, INT-38, INT-29).
+
+---
+
+## 2026-11-07 · Julian · INT-41 (ICS-Kalenderexport für Buchungen)
+
+**Dauer:** ca. 5 h · **Branch:** aj8725/int-41-ics-kalenderexport-fur-buchungen · **Commits/PR:** zwei Commits „Part of INT-41“, kein Push, PR folgt
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Akzeptanzkriterien von INT-41: `GET /api/v1/bookings/{id}.ics` und `GET /api/v1/bookings/me.ics` (Token-Link) liefern gültige iCalendar-Dateien (Titel, Raum, Ort, Zeit mit TZID Europe/Vienna, Zugangshinweis ohne PIN); „Zum Kalender hinzufügen“ an der Buchung; Prüfung in Outlook, Google und Apple (von Hand).
+
+**Gemacht:**
+- Backend (`booking`): `IcsWriter` nach RFC 5545 ohne Bibliothek (CRLF, Falten nach 75 Oktetten UTF-8-sicher, TEXT geschützt, `VTIMEZONE` Wien, Ortszeit mit `TZID`, `DTSTAMP` in UTC, zweite doppelte Stunde im Oktober in UTC), `BookingCalendar` (Termin je Buchung: Titel, Ort mit Adresse, Beschreibung mit Zutritt je Zugangsart ohne Code, Check-in-Fenster, Link in die App; `STATUS:CANCELLED` für stornierte und freigegebene; `SEQUENCE`), `CalendarController`, `CalendarFeedService` (Schlüssel 32 Byte, nur SHA-256 gespeichert, Vergleich in konstanter Zeit), `CalendarFeed` mit Migration V7, `CalendarProperties` (`APP_PUBLIC_URL`, `CALENDAR_FEED_PAST_DAYS`), `SecurityConfig` (nur `GET /api/v1/bookings/me.ics` ohne JWT).
+- Frontend: „Zum Kalender hinzufügen“ bei jeder kommenden Buchung und in der Bestätigung nach dem Buchen (`AddToCalendarButton`), Abschnitt „Kalender-Abo“ unter „Meine Buchungen“ (`CalendarSubscription`: Link erstellen, kopieren, in Kalender-App öffnen, ersetzen, beenden, mit Rückfrage und Fokusführung), `api/calendar.ts`, `booking/calendarExport.ts`.
+- Ersatz-Backends: `e2e/fake-api/calendar.cjs` (in `server.cjs` nur eingehängt), `src/test/fakeCalendarApi.ts` (in `installFakeApi`).
+- Tests: Backend `IcsWriterTest`, `BookingCalendarTest`, `CalendarFeedServiceTest`, `CalendarPropertiesTest`, `CalendarControllerTest`, dazu `CalendarIntegrationTest` (Docker); Vitest `calendarExport.test.ts`, `CalendarSubscription.test.tsx`, `AddToCalendarButton.test.tsx`; E2E `calendar.spec.ts` mit axe.
+- Doku: TASKS.md (INT-41 mit Checkliste für Kriterium 3), CLAUDE.md (Parameter, Datenmodell, Offene Fragen), README („Kalenderexport (ICS)“), `.env.example`, `docker-compose.yml`, `frontend/nginx.conf` (Abo-Adresse nicht im Zugriffslog), Manual „Buchungen im Kalender“, `docs/design/README.md`, ADR-018, Screenreader-Checkliste.
+
+**Entscheidungen:**
+- Keine im Team. Vorschläge der KI, bitte im Review bestätigen (Liste in TASKS.md, Kurzfassung in CLAUDE.md „Offene Fragen“, ADR-018 Vorgeschlagen): Abo über geheimen Link mit nur gespeichertem Hash; 403 statt 404 für fremde Buchungen wie bei den übrigen Buchungs-Endpunkten; Admins dürfen fremde Buchungen exportieren; Abo-Fenster 30 Tage zurück; stornierte und freigegebene als abgesagt im Abo; „Zeit in UTC mit TZID“ als Ortszeit mit `TZID` plus `DTSTAMP` in UTC. In CLAUDE.md eingetragen: ja (Offene Fragen).
+
+**Probleme / Erkenntnisse:**
+- `{id}.ics` und `/bookings/{id}` passen beide auf `42.ics`; Spring nimmt das längere Muster, `me.ics` als feste Adresse gewinnt immer (im Web-Test geprüft). Im Ersatz-Backend müssen die Routen vor `GET /bookings/{id}` stehen.
+- Unter Last kam `requestAnimationFrame` vor dem Rendern des neuen Feldes, der Fokus ging verloren (E2E einmal rot); jetzt ein Effekt auf den neuen Link.
+- axe `target-size` meldet einen Link, der halb unter dem festen Header liegt; das hängt an der Scrollposition. Die E2E-Prüfungen des Abos laufen deshalb von oben.
+- Erster Versuch einer Gegenprobe für `application.yml` (Schlüssel `appurl` statt `app-url`) blieb grün: Spring bindet beide Schreibweisen gleich. Ersetzt durch einen falschen Standardwert.
+
+**KI-Einsatz:**
+- Wofür: Code und Doku lesen, Entwurf, Umsetzung Backend und Frontend, Tests mit Gegenproben, Sichtprüfung per Playwright (Bildschirmfotos bei 1280, 390, 320 px und im Kontrastmodus), Doku.
+- Selbst geprüft/angepasst: Julian liest vor dem Push gegen; Kriterium 3 prüft er selbst (Checkliste in TASKS.md).
+
+**Getestet:** Backend: `./mvnw -o -q test-compile` grün; 63 neue Tests grün (`IcsWriterTest` 19, `BookingCalendarTest` 17, `CalendarFeedServiceTest` 11, `CalendarPropertiesTest` 3, `CalendarControllerTest` 13); `./mvnw -o test` 306 Tests, 0 Fehlschläge, 194 Fehler nur wegen fehlendem Docker. Frontend: `npm run lint`, `npx tsc -b`, `npm test` (1668 grün, 48 neu), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Dateien grün; `npm run e2e:fake` 55 Tests (3 neu): 54 grün, 1 rot, das bekannte „Einchecken mit Countdown, danach Auschecken“ (INT-32, auf der Basis schon rot); `calendar.spec.ts` mit `a11y.spec.ts` und `my-bookings.spec.ts` zweimal hintereinander grün. Gegenproben: Backend 15, Vitest 8, E2E 2, jede rot und danach zurückgesetzt. Nicht getestet: Kriterium 3 in Outlook, Google und Apple (von Hand, Checkliste), echtes Backend mit Docker (`CalendarIntegrationTest`, Flyway V7), `nginx.conf`, unabhängiger iCalendar-Validator, Screenreader, Safari/iOS, Android, Firefox, `webcal:` auf echten Geräten.
+
+**Nächste Schritte:**
+- Julian: Kriterium 3 nach der Checkliste in TASKS.md prüfen, Ergebnis eintragen, dann `Fixes INT-41`, pushen, PR.
+- Im Review: Annahmen (1) bis (11) aus TASKS.md bestätigen, ADR-018 annehmen oder ändern; `CalendarIntegrationTest` mit Docker laufen lassen.
+- Nach dem Merge von INT-40: `saveCalendarFile` und `stats/saveFile.ts` zusammenlegen.

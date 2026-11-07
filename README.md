@@ -269,6 +269,23 @@ Räume bleiben Simulation.
   Ist der Pi nicht erreichbar, klappen Buchen und Einchecken trotzdem; der Befehl wird alle 30 s wiederholt.
 - Mit dem echten Pi noch nicht getestet (INT-92).
 
+### Kalenderexport (ICS)
+
+Unter „Meine Buchungen“ gibt es je kommende Buchung „Zum Kalender hinzufügen“ (`GET /api/v1/bookings/{id}.ics`)
+und unten das Kalender-Abo: einen persönlichen Link (`GET /api/v1/bookings/me.ics?token=…`), den Outlook, Google
+und Apple Kalender ohne Anmeldung abholen (INT-41). Der Link entsteht aus der öffentlichen Adresse der App:
+
+```bash
+APP_PUBLIC_URL=https://raumbuchung.example.org   # Standard http://localhost:5173
+```
+
+- Google Kalender und Outlook im Web holen das Abo von ihren Servern ab; mit `localhost` geht das nicht, nur mit
+  einer aus dem Internet erreichbaren Adresse (HTTPS). Apple Kalender und Outlook am Computer holen es vom Gerät.
+- Gespeichert ist nur ein Hash des Schlüssels im Link (`calendar_feed`, V7). Der Schlüssel steht in der Adresse:
+  Das nginx des Frontends schreibt sie nicht ins Zugriffslog (`frontend/nginx.conf`); ein weiterer Proxy davor
+  (TLS) muss das genauso halten.
+- `CALENDAR_FEED_PAST_DAYS` (Standard 30): so viele Tage zurück enthält das Abo noch vergangene Buchungen.
+
 ### Web Push (Erinnerungen und Hinweise)
 
 Ohne Einstellung stehen Erinnerungen und Hinweise nur in der App (`GET /api/v1/notifications`). Für Web Push
