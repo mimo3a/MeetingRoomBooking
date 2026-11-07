@@ -51,7 +51,8 @@ export const FONT_ATTRIBUTE = 'data-kleinste-schrift';
 
 /**
  * Name des Attributs am SVG mit der Zahl der Fehler im Bild, die das Skript misst: Linie durch eine
- * Beschriftung, Beschriftungen übereinander, Text ragt aus einer Form mit runden Enden.
+ * Beschriftung oder unter ihrem weißen Kasten, Beschriftungen übereinander, Text ragt aus einer Form
+ * mit runden Enden.
  */
 export const PROBLEMS_ATTRIBUTE = 'data-probleme';
 
@@ -124,6 +125,30 @@ export function frameFor(box, scale) {
     height: FRAME.height / scale,
     scale,
   };
+}
+
+/**
+ * Läuft eine Linie durch oder unter einer Beschriftung? `points` sind Punkte auf der Linie, `label.text`
+ * der Kasten des Texts und `label.background` der weiße Kasten dahinter (nur Beschriftungen an
+ * Pfeilen haben einen, sonst null); alle in Pixeln mit left, right, top, bottom. Den Text darf die
+ * Linie nicht schneiden (2 px Spielraum, die Zeilenhöhe lässt Luft um die Buchstaben). Den weißen
+ * Kasten darf ihr Strich (halbe Breite `halfStroke`) nicht einmal berühren: Er liegt über den Linien,
+ * die Linie sähe dort unterbrochen aus. Ergebnis 'durch', 'unter' oder null.
+ *
+ * Läuft auch im Browser (`render-diagrams.mjs` gibt den Quelltext der Seite mit), deshalb ohne
+ * Bezug auf etwas außerhalb der Funktion.
+ */
+export function lineUnderLabel(points, label, halfStroke) {
+  const inside = (p, r, margin) =>
+    p.x > r.left + margin &&
+    p.x < r.right - margin &&
+    p.y > r.top + margin &&
+    p.y < r.bottom - margin;
+  if (points.some((p) => inside(p, label.text, 2))) return 'durch';
+  if (label.background && points.some((p) => inside(p, label.background, -halfStroke))) {
+    return 'unter';
+  }
+  return null;
 }
 
 /** Alle Farben `#rrggbb` eines Textes, klein geschrieben. */

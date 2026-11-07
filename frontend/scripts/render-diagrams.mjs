@@ -19,9 +19,9 @@
  * Fingerabdruck in einem Textblock; `diagrams.test.mjs` (läuft mit `npm test`) meldet ein Bild, das
  * nicht mehr zur Quelle passt, zu kleine Schrift oder Fehler hat. Das Skript endet mit Fehler, wenn
  * eine Beschriftung kleiner als MIN_FONT_PX wäre (am Beamer nicht mehr lesbar), eine Linie durch
- * eine Beschriftung läuft, zwei Beschriftungen übereinander liegen oder Text aus einer Form mit
- * runden Enden ragt. Die Bilder schreibt es trotzdem, damit man sie ansehen kann. Dann das
- * Diagramm kürzen, umstellen oder teilen.
+ * eine Beschriftung oder unter ihrem weißen Kasten läuft (`lineUnderLabel`), zwei Beschriftungen
+ * übereinander liegen oder Text aus einer Form mit runden Enden ragt. Die Bilder schreibt es
+ * trotzdem, damit man sie ansehen kann. Dann das Diagramm kürzen, umstellen oder teilen.
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
@@ -34,6 +34,7 @@ import {
   FRAME,
   frameFor,
   HASH_ATTRIBUTE,
+  lineUnderLabel,
   MIN_FONT_PX,
   normalizeSource,
   PNG_HASH_KEYWORD,
@@ -174,6 +175,8 @@ const config = {
     `.edgeLabel rect{opacity:1!important;fill:${white}!important}`,
     `.cluster-label tspan{font-weight:700}`,
     `.messageLine0,.messageLine1{stroke-width:3px!important}`,
+    // Gestrichelte Nachrichten (-->>) im selben Muster wie gestrichelte Pfeile: „(in Arbeit)“
+    `.messageLine1{stroke-dasharray:10 8!important}`,
     `.actor-line{stroke:${lineStrong}!important;stroke-width:2px!important}`,
   ].join(''),
   flowchart: {
@@ -228,6 +231,8 @@ try {
     SVGTextContentElement.prototype.getComputedTextLength = () => 0;
   });
   await page.addScriptTag({ path: resolve(mermaidPath) });
+  // Dieselbe Messung wie im Test (diagrams.mjs), als Quelltext in die Seite
+  await page.addScriptTag({ content: `window.lineUnderLabel = ${lineUnderLabel};` });
   // Mermaid misst die Beschriftungen beim Zeichnen: die Schrift muss vorher da sein
   await page.evaluate(
     (size) =>
@@ -243,7 +248,7 @@ try {
     const source = normalizeSource(readFileSync(join(diagramDir, `${name}.mmd`), 'utf8'));
     const result = await page.evaluate(
       async ({ source, config, name, stadiums }) => {
-        /* global mermaid */
+        /* global mermaid, lineUnderLabel */
         mermaid.initialize(config);
         const { svg } = await mermaid.render(name, source);
         const out = document.getElementById('out');
@@ -253,22 +258,23 @@ try {
         const visibleTexts = [...root.querySelectorAll('text')].filter((t) => t.textContent.trim());
         const fontSizes = visibleTexts.map((t) => parseFloat(getComputedStyle(t).fontSize));
         const problems = [];
-        const inside = (x, y, r, margin) =>
-          x > r.left + margin &&
-          x < r.right - margin &&
-          y > r.top + margin &&
-          y < r.bottom - margin;
         const short = (text) => (text.length > 40 ? `${text.slice(0, 39)}…` : text);
 
-        // a) Linie durch eine Beschriftung: Pfeile, Übergänge, Nachrichten und Lebenslinien, außer
-        //    der eigenen Beschriftung eines Pfeils (die liegt deckend auf ihm) und Notizen im
-        //    Sequenzdiagramm (die decken die Lebenslinien ab)
-        const labels = visibleTexts.map((t) => ({
-          text: t.textContent.replace(/\s+/g, ' ').trim(),
-          rect: t.getBoundingClientRect(),
-          owner: t.closest('g.label[data-id]')?.getAttribute('data-id') ?? null,
-          note: t.classList.contains('noteText'),
-        }));
+        // a) Linie durch eine Beschriftung oder unter ihrem weißen Kasten (lineUnderLabel in
+        //    diagrams.mjs): Pfeile, Übergänge, Nachrichten und Lebenslinien, außer der eigenen
+        //    Beschriftung eines Pfeils (die liegt deckend auf ihm) und Notizen im Sequenzdiagramm
+        //    (die decken die Lebenslinien ab)
+        const labels = visibleTexts.map((t) => {
+          const background = t.parentElement.querySelector(':scope > rect.background');
+          const box = background?.getBoundingClientRect();
+          return {
+            text: t.textContent.replace(/\s+/g, ' ').trim(),
+            rect: t.getBoundingClientRect(),
+            background: box && box.width > 0 && box.height > 0 ? box : null,
+            owner: t.closest('g.label[data-id]')?.getAttribute('data-id') ?? null,
+            note: t.classList.contains('noteText'),
+          };
+        });
         const lines = [];
         for (const element of root.querySelectorAll(
           'path.flowchart-link, path.transition, path[class*="messageLine"], line[class*="messageLine"], line.actor-line',
@@ -282,16 +288,18 @@ try {
             const [x1, y1, x2, y2] = ['x1', 'y1', 'x2', 'y2'].map((a) =>
               Number(element.getAttribute(a)),
             );
-            const steps = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 3));
+            const steps = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 2));
             for (let i = 0; i <= steps; i++) {
               points.push({ x: x1 + ((x2 - x1) * i) / steps, y: y1 + ((y2 - y1) * i) / steps });
             }
           } else {
+            // alle 2 px ein Punkt: Auch eine Linie, die nur die Ecke eines Kastens streift, fällt auf
             const length = element.getTotalLength();
-            for (let l = 0; l <= length; l += 3) points.push(element.getPointAtLength(l));
+            for (let l = 0; l <= length; l += 2) points.push(element.getPointAtLength(l));
           }
           lines.push({
             id: element.getAttribute('data-id'),
+            halfStroke: (parseFloat(style.strokeWidth) * matrix.a) / 2,
             lifeline: element.classList.contains('actor-line'),
             points: points.map((p) => ({
               x: matrix.a * p.x + matrix.c * p.y + matrix.e,
@@ -303,8 +311,13 @@ try {
           for (const label of labels) {
             if (label.owner && label.owner === line.id) continue;
             if (line.lifeline && label.note) continue;
-            if (line.points.some((p) => inside(p.x, p.y, label.rect, 2))) {
-              problems.push(`Linie ${line.id ?? '(Lebenslinie)'} durch „${short(label.text)}“`);
+            const where = lineUnderLabel(
+              line.points,
+              { text: label.rect, background: label.background },
+              line.halfStroke,
+            );
+            if (where) {
+              problems.push(`Linie ${line.id ?? '(Lebenslinie)'} ${where} „${short(label.text)}“`);
             }
           }
         }
@@ -435,6 +448,12 @@ try {
         root.setAttribute('width', String(values.width));
         root.setAttribute('height', String(values.height));
         root.removeAttribute('style');
+        // Für Screenreader ein Bild mit Titel (aria-labelledby) und Beschreibung (aria-describedby).
+        // Mermaid setzt role="graphics-document document" und aria-roledescription mit dem Namen
+        // seines Diagrammtyps („flowchart-v2“, „sequence“); den läse ein Screenreader im
+        // eingebetteten SVG statt „Bild“ vor
+        root.setAttribute('role', 'img');
+        root.removeAttribute('aria-roledescription');
         root.setAttribute(attributes.hash, `sha256:${hash}`);
         root.setAttribute(attributes.font, values.smallest.toFixed(1));
         root.setAttribute(attributes.problems, String(values.problems));
@@ -484,6 +503,8 @@ try {
           if (style.stroke !== 'none') line.setAttribute('stroke', style.stroke);
           if (style.strokeDasharray !== 'none') {
             line.setAttribute('stroke-dasharray', style.strokeDasharray.replace(/px/g, ''));
+            // Mermaid schreibt bei gestrichelten Nachrichten 3, 3 in `style`; das ginge in Office vor
+            line.style.removeProperty('stroke-dasharray');
           }
         }
         // PowerPoint kennt dominant-baseline nicht und setzt solche Texte zu hoch (Namen oben im

@@ -20,7 +20,7 @@ Seite: [Entscheidungen kurz erklärt](entscheidungen.md).
 
 ## So liest man die Bilder
 
-![Legende: Weißes Kästchen mit runden Enden, eine Person tut etwas. Blaues Kästchen, das System tut etwas. Gelb Reserviert, rot Belegt, grün Frei, der Status des Raums, das Wort steht immer im Kästchen. Blau gestrichelt in Arbeit, grau gestrichelt geplant oder offene Frage. Graues Kästchen, ein Hinweis. Blaues Oval ein Anwendungsfall, Figur eine Rolle, weißer Kasten ein anderes System. Ein Punkt, an dem sich Linien treffen.](legende.svg)
+![Legende: Weißes Kästchen mit runden Enden, eine Person tut etwas. Blaues Kästchen, das System tut etwas. Gelb Reserviert, rot Belegt, grün Frei, der Status des Raums, das Wort steht immer im Kästchen. Blau gestrichelt in Arbeit, ebenso ein gestrichelter Pfeil; grau gestrichelt geplant oder offene Frage. Graues Kästchen, ein Hinweis. Blaues Oval ein Anwendungsfall, Figur eine Rolle, weißer Kasten ein anderes System. Ein Punkt, an dem sich Linien treffen.](legende.svg)
 
 | Form                                                 | Bedeutung                                                                                               |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
@@ -161,7 +161,7 @@ oder ein Code. Quelle: [datenfluss.mmd](datenfluss.mmd), Folie: [PNG](datenfluss
 
 ### Der Weg des PINs
 
-![Der Weg des Tür-PINs zwischen dir in der App, dem MCI-Server, dem Türsystem und dir an der Tür: Der PIN hat 6 zufällige Ziffern, ist auf dem Server verschlüsselt gespeichert und gilt nach dem Ende nicht mehr; Admins sehen ihn nicht, Push-Nachrichten und Protokolle enthalten ihn nie. Buchung, PIN mit Raum und Zeitraum ans Türsystem, PIN nur für dich, PIN ab Beginn an der Tür (in Arbeit), Check-in (in Arbeit), am Ende PIN löschen.](pin-weg.svg)
+![Der Weg des Tür-PINs zwischen dir in der App, dem MCI-Server, dem Türsystem und dir an der Tür: Der PIN hat 6 zufällige Ziffern, ist auf dem Server verschlüsselt gespeichert und gilt nach dem Ende nicht mehr; Admins sehen ihn nicht, Push-Nachrichten und Protokolle enthalten ihn nie. Buchung, PIN mit Raum und Zeitraum ans Türsystem, PIN nur für dich, gestrichelt PIN ab Beginn an der Tür (in Arbeit) und Check-in (in Arbeit), am Ende PIN löschen.](pin-weg.svg)
 
 Von den Menschen sehen den Tür-PIN nur die buchende Person: in der Bestätigung gleich nach dem
 Buchen und unter „Meine Buchungen“. Dazu kennt ihn das Türsystem. Gespeichert ist er verschlüsselt
@@ -265,7 +265,8 @@ eine Folie. Ein Logo passt in die Ecke oben rechts, dort ist das Bild leer.
 
 **Bericht:** die SVG nehmen (scharf in jeder Größe). In PowerPoint eingefügt sehen sie aus wie im
 Browser (geprüft am 07.11. mit `status-buchung`, `pin-weg`, `datenfluss`, `ablauf-digital`,
-`sonderfall-zugangsart` und `use-cases-mitarbeitende`); Word ist nicht geprüft. Kann ein Werkzeug kein SVG, das PNG nehmen. Der Titel steht im Bild; die
+`sonderfall-zugangsart` und `use-cases-mitarbeitende`, nach der letzten Änderung `status-buchung`,
+`pin-weg`, `datenfluss` und `legende` noch einmal); Word ist nicht geprüft. Kann ein Werkzeug kein SVG, das PNG nehmen. Der Titel steht im Bild; die
 Bildunterschrift im Bericht kann ihn daher kurz halten.
 
 | Kapitel (technischer Bericht, INT-52)          | Bild                                                                                                                                |
@@ -286,7 +287,8 @@ mehr Bilder kosten Platz für die Bilder nach dem Feature-Freeze (`docs/manual/R
 
 Stand 07.11.2026. Ist ein Pull Request gemergt, die Markierung „(in Arbeit)“ in der Quelle
 entfernen, die Klasse `arbeit` durch die normale ersetzen bzw. den gestrichelten Pfeil durchziehen
-und die Bilder neu erzeugen.
+(`-.->` wird `-->`, im Sequenzdiagramm `-->>` wird `->>`) und die Bilder neu erzeugen. Was nach dem
+Merge von INT-36 genau zu ändern ist, steht in `TASKS.md` bei INT-91 („Achtung (Merge)“).
 
 | Im Bild „(in Arbeit)“ oder „(geplant)“                                                                                                                                                                                   | Story und Branch                                                                                    | Was heute auf `main` gilt                                                                                                                                                                                                                                                                                                                                                          |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -317,9 +319,11 @@ npm test                                                                        
 - **Die Quelle ändern, nie das Bild.** SVG (`data-quelle`) und PNG (Textblock `quelle`) tragen den
   Fingerabdruck ihrer Quelle; `frontend/scripts/diagrams.test.mjs` (läuft mit `npm test`) meldet
   jedes Bild, das nicht mehr zur Quelle passt, jede Farbe außerhalb der hellen Palette, fehlende
-  Titel und Beschreibungen, ein Diagramm ohne Platz in „Für Folien und Bericht“ und kaputte Links.
+  Titel und Beschreibungen, ein Diagramm ohne Platz in „Für Folien und Bericht“, einen Pfeil mit
+  „(in Arbeit)“ oder „(geplant)“, der nicht gestrichelt ist, und kaputte Links.
 - Das Skript misst jedes Bild und bricht mit Fehler ab, wenn eine Beschriftung kleiner als 36 px
-  würde, eine Linie durch eine Beschriftung läuft, zwei Beschriftungen übereinander liegen, ein Pfeil
+  würde, eine Linie durch eine Beschriftung oder unter ihrem weißen Kasten läuft (sie sähe dort
+  unterbrochen aus), zwei Beschriftungen übereinander liegen, ein Pfeil
   im Sequenzdiagramm an eine Notiz stößt oder Text aus einer Form mit runden Enden ragt. Die Zahl
   dieser Fehler steht im SVG (`data-probleme`), der Test verlangt 0. Dann Text kürzen, umstellen
   oder das Diagramm teilen. Gleiche Quelle gibt byteweise gleiche Bilder; SVG sind in Git mit LF
@@ -327,11 +331,14 @@ npm test                                                                        
 - Mit einem Dateinamen rechnet das Skript die ganze Familie neu (`ablauf-*`, `sonderfall-*`,
   `use-cases-*`), weil sie dieselbe Schriftgröße bekommen.
 - Jede Quelle beginnt mit `accTitle` (Titel, steht auch sichtbar oben im Bild) und `accDescr` (der
-  Inhalt in Sätzen); daraus werden Titel und Beschreibung im SVG für Screenreader.
+  Inhalt in Sätzen); daraus werden Titel und Beschreibung im SVG für Screenreader. Das SVG ist für
+  sie ein Bild (`role="img"`); das Wort, mit dem Mermaid seinen Diagrammtyp benennt
+  (`aria-roledescription`, etwa „flowchart-v2“), nimmt das Skript heraus.
 - Farben nur über die `classDef` am Ende jeder Quelle, Werte aus `docs/design/tokens.md`. Zeilen
   bricht die Quelle selbst um (`<br/>`); das Skript schaltet den automatischen Umbruch von Mermaid
   ab (der bricht Beschriftungen an Pfeilen sonst nach rund 200 px um, mitten im Wort).
-- Für PowerPoint und Word schreibt das Skript die weißen Hintergründe der Beschriftungen und die
-  Linienstärken als Attribute ins SVG; Office liest das CSS dafür nicht.
+- Für PowerPoint und Word schreibt das Skript die weißen Hintergründe der Beschriftungen, die
+  Linienstärken und das Muster gestrichelter Pfeile als Attribute ins SVG; Office liest das CSS
+  dafür nicht.
 - Gitea zeigt `.mmd`-Dateien als Text. Zum Ausprobieren eine Quelle in einen Mermaid-Editor
   kopieren; die Formen `person`, `text` und `f-circ` brauchen Mermaid 11.

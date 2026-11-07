@@ -2,9 +2,10 @@
 // (`render-diagrams.mjs`). Ändert jemand eine Quelle und vergisst das Neuerzeugen, zeigen Folien,
 // Bericht und Manual etwas anderes als die Quelle; dieser Test fällt dann um. Er prüft außerdem
 // Format, Lesbarkeit am Beamer (kleinste Schrift, gleiche Schrift je Familie, keine Linie durch
-// eine Beschriftung), Barrierefreiheit (Titel und Beschreibung), Farben aus der hellen Palette, die
-// Darstellung in PowerPoint und Word (Hintergründe als Attribut) und die Links der Dokumente auf
-// die Bilder. Als .mjs, weil er mit Node von der Platte liest (wie `src/index.css.test.mjs`).
+// eine Beschriftung), Barrierefreiheit (ein Bild mit Titel und Beschreibung), gestrichelte Pfeile
+// wie in der Legende, Farben aus der hellen Palette, die Darstellung in PowerPoint und Word
+// (Hintergründe und Muster als Attribut) und die Links der Dokumente auf die Bilder. Als .mjs, weil
+// er mit Node von der Platte liest (wie `src/index.css.test.mjs`).
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
@@ -15,6 +16,7 @@ import {
   frameFor,
   FRAME,
   hexColors,
+  lineUnderLabel,
   MANUAL_MIN_FONT_PX,
   MAX_SCALE,
   MIN_FONT_PX,
@@ -89,6 +91,29 @@ function section(markdown, heading) {
   return text.slice(start, end < 0 ? undefined : end);
 }
 
+/**
+ * Beschriftete Pfeile einer Mermaid-Quelle und ob sie gestrichelt sind: im Sequenzdiagramm
+ * `a-->>b: Text` (gestrichelt) bzw. `a->>b: Text`, im Flussdiagramm `a -. "Text" .-> b`
+ * (gestrichelt) bzw. `a -- "Text" --> b`, ebenso `-.->|Text|` und `-->|Text|`.
+ */
+function labelledArrows(source) {
+  const text = normalizeSource(source);
+  if (/^\s*sequenceDiagram\b/m.test(text)) {
+    return [
+      ...text.matchAll(/^\s*[\w-]+?\s*(-{1,2})(?:>>|>|x|\))\s*[+-]?[\w-]+\s*:\s*(.+)$/gm),
+    ].map((match) => ({ text: match[2].trim(), dashed: match[1] === '--' }));
+  }
+  return [
+    ...[...text.matchAll(/(--|-\.|==)\s*"([^"]*)"\s*(?:-->|\.->|==>|---|\.-|===)/g)].map(
+      (match) => ({ text: match[2], dashed: match[1] === '-.' }),
+    ),
+    ...[...text.matchAll(/(-->|-\.+->|==>|---|-\.+-|===)\s*\|([^|]*)\|/g)].map((match) => ({
+      text: match[2],
+      dashed: match[1].includes('.'),
+    })),
+  ];
+}
+
 describe('Diagramme in docs/diagrams', () => {
   it('sind genau die erwarteten: je Rolle Anwendungsfälle, je Zugangsart ein Ablauf, Sonderfälle', () => {
     expect(sources).toEqual(EXPECTED);
@@ -131,6 +156,15 @@ describe('Diagramme in docs/diagrams', () => {
     expect(svg).toMatch(/<desc[^>]*>[^<]+<\/desc>/);
     const visible = /<text class="folientitel"[^>]*>([^<]+)<\/text>/.exec(svg)?.[1];
     expect(visible).toBe(sourceTitle(source));
+    // Eingebettet liest ein Screenreader „Bild“, den Titel und die Beschreibung, nicht den Namen
+    // des Diagrammtyps von Mermaid („flowchart-v2“, „sequence“)
+    const root = /<svg\b[^>]*>/.exec(svg)?.[0] ?? '';
+    expect(root).toMatch(/ role="img"/);
+    expect(svg).not.toMatch(/aria-roledescription/);
+    const title = / aria-labelledby="([\w-]+)"/.exec(root)?.[1];
+    const desc = / aria-describedby="([\w-]+)"/.exec(root)?.[1];
+    expect(svg).toMatch(new RegExp(`<title id="${title}">[^<]+</title>`));
+    expect(svg).toMatch(new RegExp(`<desc id="${desc}">[^<]+</desc>`));
   });
 
   it.each(sources)('%s: nur Farben aus der hellen Palette der App', (name) => {
@@ -150,12 +184,44 @@ describe('Diagramme in docs/diagrams', () => {
     expect(notOpaque).toEqual([]);
   });
 
+  it('zeichnet gestrichelte Pfeile auch ohne CSS im selben Muster (PowerPoint und Word)', () => {
+    // Pfeile -.-> im Flussdiagramm und Nachrichten -->> im Sequenzdiagramm; Mermaid schreibt bei
+    // Nachrichten ein feineres Muster in `style`, das in Office vor dem Attribut ginge
+    const dashed = sources.flatMap((name) =>
+      [
+        ...read(`${name}.svg`).matchAll(
+          /<(?:path|line)\b[^>]*class="[^"]*(?:edge-pattern-dotted|messageLine1)[^"]*"[^>]*>/g,
+        ),
+      ].map((match) => ({ name, tag: match[0] })),
+    );
+    expect(dashed.length).toBeGreaterThan(0);
+    const wrong = dashed.filter(
+      ({ tag }) => !/ stroke-dasharray="10, 8"/.test(tag) || /style="[^"]*dasharray/.test(tag),
+    );
+    expect(wrong.map(({ name }) => name)).toEqual([]);
+  });
+
   it.each(sources)(
     '%s: SVG mit Zeilenende LF (git status bleibt nach dem Erzeugen leer)',
     (name) => {
       expect(read(`${name}.svg`).includes('\r')).toBe(false);
     },
   );
+
+  it('zeichnet Pfeile mit „(in Arbeit)“ oder „(geplant)“ gestrichelt, wie es die Legende sagt', () => {
+    // Die Legende sagt es im Bild und in der Beschreibung für Screenreader
+    const legend = normalizeSource(read('legende.mmd'));
+    expect(legend).toMatch(/label: "[^"]*gestrichelter Pfeil[^"]*"/);
+    expect(legend).toMatch(/^\s*accDescr: .*gestrichelter Pfeil/m);
+    const arrows = sources.flatMap((name) =>
+      labelledArrows(read(`${name}.mmd`)).map((arrow) => ({ name, ...arrow })),
+    );
+    expect(arrows.length).toBeGreaterThan(0);
+    const solid = arrows.filter(
+      (arrow) => /\((in Arbeit|geplant)\)/.test(arrow.text) && !arrow.dashed,
+    );
+    expect(solid.map((arrow) => `${arrow.name}: ${arrow.text}`)).toEqual([]);
+  });
 
   it('gibt Diagrammen einer Familie dieselbe Schriftgröße (Folien nebeneinander)', () => {
     const byFamily = new Map();
@@ -292,5 +358,63 @@ describe('Fingerabdruck der Quelle (sourceHash, PNG-Textblock)', () => {
     const at = broken.indexOf('sha256:1234', 0, 'latin1');
     broken[at] = 'X'.charCodeAt(0);
     expect(pngTexts(broken).probe).toBeUndefined();
+  });
+});
+
+describe('Pfeile in der Quelle (labelledArrows)', () => {
+  it('erkennt im Sequenzdiagramm gestrichelte Nachrichten an -->>', () => {
+    const source = [
+      'sequenceDiagram',
+      '  app->>server: Buchung',
+      '  tastatur-->>tuer: PIN (in Arbeit)',
+    ];
+    expect(labelledArrows(source.join('\n'))).toEqual([
+      { text: 'Buchung', dashed: false },
+      { text: 'PIN (in Arbeit)', dashed: true },
+    ]);
+  });
+
+  it('erkennt im Flussdiagramm gestrichelte Pfeile an -. und -.->', () => {
+    const source = [
+      'flowchart LR',
+      '  a -- "fest" --> b',
+      '  a -. "PIN (in Arbeit)" .-> c',
+      '  a -->|Status| d',
+      '  a -.->|Push| e',
+    ];
+    expect(labelledArrows(source.join('\r\n'))).toEqual([
+      { text: 'fest', dashed: false },
+      { text: 'PIN (in Arbeit)', dashed: true },
+      { text: 'Status', dashed: false },
+      { text: 'Push', dashed: true },
+    ]);
+  });
+});
+
+describe('Linie unter einer Beschriftung (lineUnderLabel)', () => {
+  // Text 200 × 40 px; der weiße Kasten dahinter ragt 4 px darüber hinaus, unten 9 px
+  const text = { left: 100, right: 300, top: 100, bottom: 140 };
+  const background = { left: 96, right: 304, top: 96, bottom: 149 };
+  const line = (x1, y1, x2, y2) =>
+    Array.from({ length: 201 }, (_, i) => ({
+      x: x1 + ((x2 - x1) * i) / 200,
+      y: y1 + ((y2 - y1) * i) / 200,
+    }));
+
+  it('meldet eine Linie durch den Text', () => {
+    expect(lineUnderLabel(line(200, 0, 200, 300), { text, background }, 1.5)).toBe('durch');
+  });
+
+  it('meldet eine Linie, die nur die Ecke des weißen Kastens streift (sähe unterbrochen aus)', () => {
+    expect(lineUnderLabel(line(290, 86, 320, 116), { text, background }, 1.5)).toBe('unter');
+  });
+
+  it('rechnet die Breite des Strichs mit: 1 px neben dem Kasten berührt ihn ein 3 px breiter', () => {
+    expect(lineUnderLabel(line(305, 0, 305, 300), { text, background }, 1.5)).toBe('unter');
+    expect(lineUnderLabel(line(306, 0, 306, 300), { text, background }, 1.5)).toBeNull();
+  });
+
+  it('lässt ohne weißen Kasten eine Linie knapp neben dem Text zu', () => {
+    expect(lineUnderLabel(line(301, 0, 301, 300), { text, background: null }, 1.5)).toBeNull();
   });
 });

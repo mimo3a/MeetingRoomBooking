@@ -380,7 +380,10 @@ hat die Statusflächen (`reserved-soft`, `occupied-soft`, `free-soft` mit Rand i
 `occupied`, `free`) und steht immer als Wort im Kästchen, nie nur als Farbe. Was noch in Arbeit ist,
 hat einen gestrichelten Rand in `accent` und „(in Arbeit)“ im Text, Geplantes einen gestrichelten
 Rand in `line-strong` und „(geplant)“ bzw. „(offene Frage)“. Hinweise stehen auf `surface-2`.
-Linien sind 3 px in `ink-2`, gestrichelte Pfeile (`-.->`) heißen „in Arbeit“. Jedes Bild ist eine
+Linien sind 3 px in `ink-2`, gestrichelte Pfeile (`-.->`, im Sequenzdiagramm `-->>`) heißen
+„in Arbeit“ wie in der Legende; keine Linie läuft durch eine Beschriftung oder unter ihren weißen
+Kasten (das Render-Skript misst beides). Für Screenreader ist jedes SVG ein Bild (`role="img"`) mit
+Titel und Beschreibung, ohne den Namen des Diagrammtyps von Mermaid. Jedes Bild ist eine
 ganze Folie (1920 × 1080) mit dem Titel oben links (52 px, fett); die kleinste Schrift ist 36 px,
 also 18 pt, wenn das Bild die Folie füllt. Diagramme einer Familie (Anwendungsfälle, Abläufe,
 Sonderfälle) haben dieselbe Schriftgröße. Eine Legende für die erste Diagrammfolie ist

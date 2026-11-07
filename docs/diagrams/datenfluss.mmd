@@ -11,7 +11,7 @@ flowchart TB
   du["Du: App im Browser"]:::geraet
   admin["Admin: App im Browser"]:::geraet
   db[("Datenbank")]:::system
-  server["MCI-Server: prüft, speichert, vergibt PINs"]:::system
+  server["MCI-Server<br/>prüft, speichert, vergibt PINs"]:::system
   tuer["Türsystem (Simulation),<br/>Check-in melden: in Arbeit"]:::geraet
   geraete["Tür, Licht, Lüftung<br/>(Simulation; Licht im<br/>Demoraum über KNX)"]:::geraet
   tablet["Türanzeige<br/>am Tablet"]:::geraet
@@ -24,7 +24,7 @@ flowchart TB
   server -- "PIN, Raum,<br/>Zeit" --> tuer
   server -- "an, aus" --> geraete
   server -- "Status,<br/>ohne Namen" --> tablet
-  server -. "Erinnerung<br/>ohne PIN,<br/>verschlüsselt<br/>(in Arbeit)" .-> push
+  server -. "Erinnerung ohne PIN,<br/>verschlüsselt<br/>(in Arbeit)" .-> push
   push -.-> handy
 
   classDef system fill:#e4f0fb,stroke:#004983,stroke-width:2px,color:#10202f

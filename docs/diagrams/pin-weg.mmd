@@ -11,6 +11,6 @@ sequenceDiagram
   app->>server: Buchung
   server->>tuer: PIN, Raum, Zeitraum
   server->>app: PIN, nur für dich
-  tastatur->>tuer: PIN ab Beginn (in Arbeit)
-  tuer->>server: Check-in (in Arbeit)
+  tastatur-->>tuer: PIN ab Beginn (in Arbeit)
+  tuer-->>server: Check-in (in Arbeit)
   server->>tuer: Am Ende: PIN löschen

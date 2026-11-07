@@ -6,7 +6,7 @@ config:
 ---
 flowchart LR
   accTitle: So liest man die Bilder
-  accDescr: Legende für alle Diagramme. Ein weißes Kästchen mit runden Enden heißt, eine Person tut etwas. Ein blaues, eckiges Kästchen heißt, das System tut etwas. Gelb Reserviert, rot Belegt (eingecheckt, in Benutzung) und grün Frei sind der Status des Raums wie in der App; das Wort steht immer im Kästchen. Blau gestrichelt mit dem Zusatz in Arbeit heißt gebaut, aber noch nicht im Prototyp. Grau gestrichelt mit dem Zusatz geplant heißt entschieden, aber noch nicht gebaut; mit dem Zusatz offene Frage entscheidet das Team noch. Ein graues Kästchen ist ein Hinweis oder eine Grenze des Systems. In den Anwendungsfällen ist ein blaues Oval etwas, das jemand mit dem System tun kann, die Figur ist die Rolle, die es nutzt, und ein weißer Kasten außerhalb des Rahmens ist ein anderes System, das mitwirkt. Ein Punkt, an dem sich zwei Linien treffen, heißt, dass der Pfeil danach für beide gilt.
+  accDescr: Legende für alle Diagramme. Ein weißes Kästchen mit runden Enden heißt, eine Person tut etwas. Ein blaues, eckiges Kästchen heißt, das System tut etwas. Gelb Reserviert, rot Belegt (eingecheckt, in Benutzung) und grün Frei sind der Status des Raums wie in der App; das Wort steht immer im Kästchen. Blau gestrichelt mit dem Zusatz in Arbeit heißt gebaut, aber noch nicht im Prototyp; ein gestrichelter Pfeil heißt dasselbe. Grau gestrichelt mit dem Zusatz geplant heißt entschieden, aber noch nicht gebaut; mit dem Zusatz offene Frage entscheidet das Team noch. Ein graues Kästchen ist ein Hinweis oder eine Grenze des Systems. In den Anwendungsfällen ist ein blaues Oval etwas, das jemand mit dem System tun kann, die Figur ist die Rolle, die es nutzt, und ein weißer Kasten außerhalb des Rahmens ist ein anderes System, das mitwirkt. Ein Punkt, an dem sich zwei Linien treffen, heißt, dass der Pfeil danach für beide gilt.
 
   person(["Du buchst"]):::person
   personText@{ shape: text, label: "Eine Person tut etwas" }
@@ -22,7 +22,7 @@ flowchart LR
   hinweisText@{ shape: text, label: "Hinweis oder Grenze<br/>des Systems" }
 
   arbeit["… (in Arbeit)"]:::arbeit
-  arbeitText@{ shape: text, label: "gebaut, aber noch<br/>nicht im Prototyp" }
+  arbeitText@{ shape: text, label: "gebaut, aber noch nicht<br/>im Prototyp; ebenso ein<br/>gestrichelter Pfeil" }
   geplant["… (geplant)"]:::geplant
   geplantText@{ shape: text, label: "entschieden, noch nicht<br/>gebaut; „(offene Frage)“:<br/>entscheidet das Team" }
   fall(["Raum buchen"]):::fall
