@@ -140,13 +140,38 @@ Im Zeitplan **Woche** blätterst du mit **Vorige Woche**, **Heute** und **Nächs
 
 > **Platzhalter – Schritt 5 kommt mit INT-24 und INT-27.** Geplant ist: Du tippst auf **Buchen**
 > und siehst eine Bestätigung mit der Zutrittsinfo für deinen Raum und der Frist zum Einchecken.
-> Ist der Raum inzwischen weg, schlägt die App Alternativen vor. Das sind derselbe Raum zu einer
-> anderen Zeit, ähnliche Räume zur selben Zeit oder größere Räume im selben Gebäude. Tippst du
-> eine an, landet sie im Fenster.
+> Ist der Raum inzwischen weg, schlägt die App andere Möglichkeiten vor (nächster Abschnitt).
 >
 > Diese Regeln gelten dann: Eine Buchung dauert höchstens 4 Stunden. Du buchst höchstens 30 Tage
 > im Voraus. Du hast höchstens 2 aktive Buchungen. Nach Beginn hast du 5 Minuten Zeit zum
 > Einchecken.
+
+## Wenn die Zeit schon gebucht ist
+
+Ist deine Zeit im Fenster **Raum buchen** schon belegt, zeigt die App darunter **Andere
+Möglichkeiten**. Das passiert, wenn du eine belegte Zeit wählst, und wenn jemand anderes gerade
+schneller war und **Buchen** deshalb nicht klappt.
+
+1. Schau unter **Andere Möglichkeiten**.\
+   Dort stehen je Gruppe bis zu drei Vorschläge:
+   - **Andere Zeit, gleicher Raum**: derselbe Raum am selben Tag, gleich lang, so nah wie möglich
+     an deiner Zeit.
+   - **Anderer Raum, gleiche Zeit**: Räume im selben Gebäude mit derselben Ausstattung und ähnlich
+     vielen Plätzen (höchstens zwei mehr oder weniger). Der mit der kürzesten Gehzeit steht oben.
+   - **Größerer Raum**: Räume im selben Gebäude mit mehr Plätzen. Der kleinste steht oben.
+2. Tippe auf einen Vorschlag.\
+   Eine Zeit landet in **Beginn** und **Ende**. Ein Raum ersetzt den Raum oben im Fenster, die
+   Zeit bleibt.
+3. Tippe auf **Buchen**.
+
+Gut zu wissen:
+
+- Die App schlägt nur vor, was du jetzt auch buchen kannst: in der Öffnungszeit, mit deinem
+  Vorlauf (siehe Standort), höchstens 30 Tage im Voraus und nicht mehr als 2 Buchungen
+  gleichzeitig. Studierende sehen nur Räume, die für Studierende freigegeben sind.
+- Gibt es in einer Gruppe nichts, führt dort ein Link in die Raumsuche mit derselben Zeit.
+- Hast du zu dieser Zeit schon 2 Buchungen, hilft ein anderer Raum nicht. Die App zeigt dann
+  einen Link zu **Meine Buchungen**.
 
 ## Wo du gerade bist (Standort)
 

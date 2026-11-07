@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { roomIdFor } from './support/api';
 import { apiToken, authHeaders, signIn, signInWithForm } from './support/auth';
 import { expectNoAxeViolations, waitUntilStill } from './support/axe';
@@ -281,8 +281,13 @@ const conflictRoom = seedRoom('III-0.05 Gruppenraum');
 
 test.describe('Buchen bei einem Konflikt', () => {
   let adminBooking: { request: APIRequestContext; id: number } | null = null;
+  let switchedRoom: { request: APIRequestContext; name: string } | null = null;
 
   test.afterEach(async () => {
+    if (switchedRoom) {
+      await cancelOwnBookings(switchedRoom.request, seedUsers.user, switchedRoom.name);
+      switchedRoom = null;
+    }
     if (!adminBooking) return;
     const { request, id } = adminBooking;
     const token = await apiToken(request, seedUsers.admin);
@@ -290,9 +295,11 @@ test.describe('Buchen bei einem Konflikt', () => {
     adminBooking = null;
   });
 
-  test('Konflikt: 409 mit Alternativen in drei Gruppen, ein Tipp übernimmt die Zeit', async ({
-    page,
-  }) => {
+  /**
+   * Raumseite des Konfliktraums, „Jetzt buchen“ (vor Ort: ab 10:00), auf Wunsch eine andere Zeit;
+   * dann bucht der Admin dieselbe Zeit über die API, und „Buchen“ bekommt 409 mit Alternativen.
+   */
+  async function conflictAt(page: Page, from?: string): Promise<Locator> {
     const { now } = await pinClockToNextWeekday(page);
     await signIn(page, seedUsers.user);
     // Vor Ort im Gebäude des Raums (Simulation): „Jetzt buchen“ schlägt ab 10:00 vor
@@ -308,10 +315,15 @@ test.describe('Buchen bei einem Konflikt', () => {
     await page.getByRole('button', { name: 'Jetzt buchen' }).click();
     const sheet = page.getByRole('dialog', { name: 'Raum buchen' });
     await expect(sheet.getByLabel('Beginn', { exact: true })).toHaveValue('10:00');
+    let start = new Date(now.getTime() + 10 * 60_000);
+    if (from) {
+      await sheet.getByLabel('Beginn', { exact: true }).fill(from);
+      const [hours = 0, minutes = 0] = from.split(':').map(Number);
+      start = new Date(start.getTime() + ((hours - 10) * 60 + minutes) * 60_000);
+    }
     await expect(sheet.getByText('Deine Auswahl')).toBeVisible();
 
     // Der Admin bucht dieselbe Zeit über die API
-    const start = new Date(now.getTime() + 10 * 60_000);
     const end = new Date(start.getTime() + 60 * 60_000);
     adminBooking = {
       request: page.request,
@@ -323,6 +335,14 @@ test.describe('Buchen bei einem Konflikt', () => {
     await expect(alternatives.getByRole('heading', { name: 'Andere Möglichkeiten' })).toBeFocused();
     await expect(sheet).toContainText('Zu dieser Zeit ist der Raum inzwischen gebucht.');
     await expect(page.getByRole('dialog', { name: 'Buchung bestätigt' })).toHaveCount(0);
+    return alternatives;
+  }
+
+  test('Konflikt: 409 mit Alternativen des Servers in drei Gruppen, ein Tipp übernimmt die Zeit', async ({
+    page,
+  }) => {
+    const alternatives = await conflictAt(page);
+    const sheet = page.getByRole('dialog', { name: 'Raum buchen' });
     for (const group of [
       'Andere Zeit, gleicher Raum',
       'Anderer Raum, gleiche Zeit',
@@ -330,12 +350,23 @@ test.describe('Buchen bei einem Konflikt', () => {
     ]) {
       await expect(alternatives.getByRole('group', { name: group })).toBeVisible();
     }
+    // Der Server rechnet mit seiner echten Uhr (für ihn ist der Werktag noch nicht da) und schlägt
+    // 08:00, 09:00 und 11:00 vor; die Seite steht auf 09:50 und lässt weg, was dann schon vorbei
+    // ist. Im Betrieb zeigen beide Uhren dieselbe Zeit
     const times = alternatives
       .getByRole('group', { name: 'Andere Zeit, gleicher Raum' })
       .getByRole('button');
-    await expect(times).toHaveText([/^11:00 bis 12:00/, /^12:00 bis 13:00/, /^13:00 bis 14:00/]);
+    await expect(times).toHaveText([/^11:00 bis 12:00/]);
+    // III-0.05 hat 4 Plätze und ein Whiteboard: im MCI III gibt es keinen ähnlichen Raum, aber
+    // zwei größere, der kleinste zuerst (Seed)
+    await expect(
+      alternatives.getByRole('group', { name: 'Anderer Raum, gleiche Zeit' }),
+    ).toContainText('Zu dieser Zeit ist kein ähnlicher Raum frei.');
+    await expect(
+      alternatives.getByRole('group', { name: 'Größerer Raum' }).getByRole('button'),
+    ).toHaveText([/^III-0\.02\s*Besprechung/, /^III-1\.11\s*Workshop/]);
     await waitUntilStill(sheet);
-    await expectNoAxeViolations(page, 'Buchungsdialog mit Alternativen');
+    await expectNoAxeViolations(page, 'Buchungsdialog mit Alternativen des Servers');
 
     // Ein Tipp übernimmt die Zeit; der Fokus steht auf „Buchen“
     await times.first().click();
@@ -343,6 +374,44 @@ test.describe('Buchen bei einem Konflikt', () => {
     await expect(sheet.getByLabel('Ende', { exact: true })).toHaveValue('12:00');
     await expect(sheet.getByRole('button', { name: 'Buchen', exact: true })).toBeFocused();
     await expect(alternatives).toHaveCount(0);
+  });
+
+  test('Konflikt: ein größerer Raum aus den Alternativen, der Dialog wechselt dorthin und bucht', async ({
+    page,
+  }) => {
+    // Eine andere Zeit als der Test davor: beide laufen gleichzeitig, der Admin bucht je eine
+    const alternatives = await conflictAt(page, '14:00');
+    const sheet = page.getByRole('dialog', { name: 'Raum buchen' });
+    const larger = alternatives.getByRole('group', { name: 'Größerer Raum' });
+    switchedRoom = { request: page.request, name: 'III-0.02 Besprechung' };
+    // Name „III-0.02 Besprechung, 8 Plätze, 2 Min Gehzeit, Übernehmen“ (Leerraum je nach Browser)
+    await larger
+      .getByRole('button', { name: /^III-0\.02 Besprechung\s*,\s*8 Plätze\s*,\s*2 Min Gehzeit/ })
+      .click();
+
+    // Derselbe Dialog, jetzt für III-0.02 zur selben Zeit, mit dessen Gehzeit
+    await expect(sheet.getByRole('button', { name: 'Buchen', exact: true })).toBeFocused();
+    await expect(sheet).toContainText('III-0.02 Besprechung');
+    await expect(sheet).not.toContainText(conflictRoom.name);
+    await expect(sheet.getByLabel('Beginn', { exact: true })).toHaveValue('14:00');
+    await expect(sheet.getByLabel('Ende', { exact: true })).toHaveValue('15:00');
+    await expect(sheet.getByText('Deine Auswahl')).toBeVisible();
+    await expect(sheet.getByText(/reicht die Gehzeit als Vorlauf \(2 Min\)/)).toBeVisible();
+    await expect(sheet.getByRole('region', { name: 'Andere Möglichkeiten' })).toHaveCount(0);
+    await waitUntilStill(sheet);
+    await expectNoAxeViolations(page, 'Buchungsdialog nach dem Wechsel des Raums');
+
+    const posted = page.waitForRequest(
+      (request) => request.method() === 'POST' && request.url().endsWith('/api/v1/bookings'),
+    );
+    await sheet.getByRole('button', { name: 'Buchen', exact: true }).click();
+    const body = (await posted).postDataJSON() as { roomId: number };
+    expect(body.roomId).toBe(await roomIdFor(page.request, seedUsers.user, 'III-0.02 Besprechung'));
+    const done = page.getByRole('dialog', { name: 'Buchung bestätigt' });
+    await expect(done).toContainText('14:00 bis 15:00');
+    await expect(done).toContainText('III-0.02');
+    // III-0.02 hat eine Tür mit PIN (DIGITAL): die Bestätigung zeigt ihn (INT-35)
+    await expect(done).toContainText('PIN für die Tür');
   });
 });
 

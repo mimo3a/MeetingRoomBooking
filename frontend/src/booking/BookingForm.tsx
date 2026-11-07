@@ -6,21 +6,31 @@ import {
   BookingOutcomeUnknown,
   bookingConflictCode,
   bookingKeys,
+  conflictAlternatives,
+  fetchAlternatives,
   fetchMyBookings,
   refreshAfterBookingChange,
+  type BookingAlternatives as ServerAlternatives,
   type NewBooking,
 } from '@/api/bookings';
 import { ApiError, isTimeoutError } from '@/api/client';
 import { buildingsQuery, fetchRoom, type RoomDetails } from '@/api/rooms';
 import { fetchRoomTimeline } from '@/api/timeline';
-import { otherTimes, type TimeOption } from '@/booking/alternatives';
-import { BookingAlternatives } from '@/booking/BookingAlternatives';
+import {
+  fromServer,
+  otherTimes,
+  type RoomOption,
+  type ServerOptions,
+  type TimeOption,
+} from '@/booking/alternatives';
+import { BookingAlternatives, type AlternativesSource } from '@/booking/BookingAlternatives';
 import { LocationSheet } from '@/booking/LocationSheet';
 import {
   effectiveNetworkBuildingId,
   effectiveNetworkChoice,
   locationText,
   networkBuildingIdFor,
+  simulatedLocationValue,
   useNetworkChoice,
   type NetworkChoice,
 } from '@/booking/network';
@@ -51,6 +61,7 @@ import { StatusGlyph } from '@/components/ui/StatusBadge';
 import { TextField } from '@/components/ui/TextField';
 import { ToggleButton } from '@/components/ui/ToggleButton';
 import { loadErrorText } from '@/lib/loadError';
+import { useDebouncedValue } from '@/lib/useDebouncedValue';
 import { dateFormat, timeFormat } from '@/lib/time';
 import { useMinuteClock } from '@/lib/useMinuteClock';
 import { addDays, atClockTime, isoDate, isSameDay, wallClock } from '@/lib/zone';
@@ -63,6 +74,11 @@ import type { BookingDraft } from '@/booking/BookingSheet';
 const DURATIONS = [30, 60, 90, 120] as const;
 /** Belegung so oft wie Raumseite und Raumliste neu laden (CLAUDE.md: Polling 10–30 s). */
 const POLL_INTERVAL_MS = 15_000;
+/**
+ * So lange muss eine belegte Wunschzeit stehen, bevor der Dialog den Server nach Alternativen fragt
+ * (INT-25): beim Tippen in Beginn und Ende geht nicht jede Zwischenzeit hinaus.
+ */
+export const ALTERNATIVES_DEBOUNCE_MS = 300;
 const MS_PER_MINUTE = 60_000;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -164,6 +180,20 @@ function leadHint(
   return `${rule}${when} Im Betrieb erkennt das MCI-Intranet den Standort selbst.`;
 }
 
+/** Wohin der Satz nach einem 409 zeigt: was unter „Andere Möglichkeiten“ steht (INT-25). */
+function offerText(offered: ServerAlternatives | undefined): string {
+  if (!offered) return 'Unter „Andere Möglichkeiten“ stehen freie Zeiten.';
+  const rooms = offered.otherRooms.length + offered.largerRooms.length > 0;
+  if (offered.sameRoom.length > 0) {
+    return rooms
+      ? 'Unter „Andere Möglichkeiten“ stehen freie Zeiten und andere Räume.'
+      : 'Unter „Andere Möglichkeiten“ stehen freie Zeiten.';
+  }
+  return rooms
+    ? 'Unter „Andere Möglichkeiten“ stehen andere Räume.'
+    : 'Unter „Andere Möglichkeiten“ führt ein Link zur Raumsuche.';
+}
+
 /** Was nach dem Buchen gilt, je Zugangsart, und die Frist für den Check-in (Schritt „Bestätigen“). */
 function confirmText(room: RoomDetails | undefined): string {
   const checkin = `Checke innerhalb von ${BOOKING_RULES.checkinWindowMinutes} Minuten nach Beginn ein, sonst wird der Raum wieder frei.`;
@@ -212,6 +242,7 @@ export function BookingForm({
   submitRef,
   onSubmit,
   onEdit,
+  onSwitchRoom,
   onLeave,
 }: {
   draft: BookingDraft;
@@ -227,6 +258,11 @@ export function BookingForm({
    * Wechsel des Standorts zählt nicht dazu: ein Vorschlag rückt dann mit.
    */
   onEdit?: () => void;
+  /**
+   * Ein anderer Raum aus „Andere Möglichkeiten“ (INT-25): der Dialog wechselt dorthin, gleiche Zeit,
+   * mit Vorlauf und Gehzeit des neuen Raums.
+   */
+  onSwitchRoom: (draft: BookingDraft) => void;
   /** Ein Link führt aus dem Dialog (Raumsuche, Meine Buchungen): vorher schließen. */
   onLeave: () => void;
 }) {
@@ -301,6 +337,27 @@ export function BookingForm({
 
   const evaluate = (at: Date) => preview({ date, from, to, now: at, lead, day, serverTaken, own });
   const result = evaluate(now);
+
+  // Vorschläge des Servers (INT-25) für eine belegte Wunschzeit: nach einem 409 aus dessen Antwort
+  // (im Cache unter demselben Schlüssel, `failed`), sonst über GET /bookings/alternatives, erst wenn
+  // die Zeit `ALTERNATIVES_DEBOUNCE_MS` lang steht. Der Schlüssel enthält den Standort (Header):
+  // ein anderer Vorlauf gibt andere Vorschläge
+  const location = simulatedLocationValue(choice);
+  const wish =
+    result.kind === 'taken' || result.kind === 'free' || result.kind === 'limit'
+      ? { roomId: draft.roomId, start: result.start, end: result.end }
+      : null;
+  const wishKey = wish ? `${wish.start.getTime()}/${wish.end.getTime()}/${location}` : null;
+  const settledKey = useDebouncedValue(wishKey, ALTERNATIVES_DEBOUNCE_MS);
+  const alternativesQuery = useQuery({
+    queryKey: wish
+      ? bookingKeys.alternatives(wish, location)
+      : (['bookings', 'alternatives', 'keine'] as const),
+    queryFn: ({ signal }) => fetchAlternatives(wish!, { signal }),
+    enabled: result.kind === 'taken' && wishKey !== null && settledKey === wishKey,
+    staleTime: POLL_INTERVAL_MS,
+    refetchInterval: POLL_INTERVAL_MS,
+  });
   const freeSpan = freeWindow(day, times.start, serverTaken);
   const duration =
     times.start && times.end && times.end > times.start
@@ -393,6 +450,17 @@ export function BookingForm({
     locationNotice.current = `Standort übernommen: ${locationText(next, buildings.data)}.${moved}${summary ? ` ${summary}` : ''}`;
   }
 
+  /** Ein anderer Raum zur selben Zeit: der Dialog wechselt dorthin (BookingSheet). */
+  function switchRoom(option: RoomOption) {
+    onSwitchRoom({
+      roomId: option.roomId,
+      roomName: option.roomName,
+      buildingName: option.buildingName,
+      start: option.start,
+      end: option.end,
+    });
+  }
+
   function adopt(option: TimeOption) {
     setDate(isoDate(option.start));
     setFrom(fieldValue(option.start));
@@ -410,8 +478,17 @@ export function BookingForm({
       setServerTaken({ start, end });
       // Etwas hat sich auf dem Server geändert: Belegung, Liste und Status neu laden
       refreshAfterBookingChange(queryClient);
+      // Danach die Vorschläge aus der Antwort ablegen, wo die Vorschau sie sucht (INT-25): sie
+      // stehen sofort da, ohne zweite Anfrage; fehlen sie, fragt die Vorschau selbst
+      const offered = conflictAlternatives(error);
+      if (offered) {
+        queryClient.setQueryData(
+          bookingKeys.alternatives({ roomId: draft.roomId, start, end }, location),
+          offered,
+        );
+      }
       say(
-        'Buchen hat nicht geklappt: Zu dieser Zeit ist der Raum inzwischen gebucht. Unter „Andere Möglichkeiten“ stehen freie Zeiten.',
+        `Buchen hat nicht geklappt: Zu dieser Zeit ist der Raum inzwischen gebucht. ${offerText(offered)}`,
       );
       focus('alternatives');
       return;
@@ -504,25 +581,50 @@ export function BookingForm({
       !times.start ||
       times.start.getTime() + minutes * MS_PER_MINUTE <= freeSpan.until.getTime());
 
-  const alternatives =
-    result.kind === 'taken' && lead
-      ? otherTimes({
+  // Belegte Zeiten, die die Timeline kennt, und das Limit gleichzeitiger Buchungen: was danach
+  // nicht geht, schlägt der Dialog nicht vor, auch wenn der Server es (mit älterem Stand) tat
+  const holding = day.busy.filter(
+    (booking) => booking.status === 'RESERVED' || booking.status === 'CHECKED_IN',
+  );
+  const underLimit = (option: TimeOption) =>
+    !own || parallelCount(own, option.start, option.end, now) < BOOKING_RULES.maxParallelPerUser;
+  const serverAlternatives = result.kind === 'taken' ? alternativesQuery.data : undefined;
+  const source: AlternativesSource = serverAlternatives
+    ? 'server'
+    : alternativesQuery.isError
+      ? 'fallback'
+      : 'loading';
+  let offered: ServerOptions = { times: [], otherRooms: [], largerRooms: [] };
+  if (result.kind === 'taken' && lead && room.data) {
+    const { buildingId } = room.data;
+    const networkId = networkBuildingIdFor(choice);
+    if (serverAlternatives) {
+      offered = fromServer(serverAlternatives, {
+        busy: holding,
+        // Gleiche Luft wie alle Vorschläge; ein anderer Raum mit seiner Gehzeit (gleiches Gebäude)
+        allowedFrom: (walkMinutes) =>
+          proposedStart(
+            now,
+            walkMinutes === null ? lead : leadTime({ buildingId, walkMinutes }, networkId),
+          ),
+        allowed: underLimit,
+      });
+    } else if (source === 'fallback') {
+      // Ohne Antwort des Servers: andere Zeiten aus der eigenen Belegung (wie vor INT-25)
+      offered = {
+        times: otherTimes({
           wish: { start: result.start, end: result.end },
           opening: day.opening,
-          busy: [
-            ...day.busy.filter(
-              (booking) => booking.status === 'RESERVED' || booking.status === 'CHECKED_IN',
-            ),
-            ...(serverTaken ? [serverTaken] : []),
-          ],
+          busy: [...holding, ...(serverTaken ? [serverTaken] : [])],
           earliest: proposedStart(now, lead),
           latest: latestStart(now),
-          // Keine Zeit vorschlagen, an der das Limit gleichzeitiger Buchungen greift
-          allowed: (option) =>
-            !own ||
-            parallelCount(own, option.start, option.end, now) < BOOKING_RULES.maxParallelPerUser,
-        })
-      : [];
+          allowed: underLimit,
+        }),
+        otherRooms: [],
+        largerRooms: [],
+      };
+    }
+  }
   const searchPath = (minSeats: number | null) =>
     `/?${toSearchParams({
       ...emptyFilters,
@@ -709,12 +811,16 @@ export function BookingForm({
         {result.kind === 'taken' && (
           <BookingAlternatives
             ref={alternativesRef}
-            options={alternatives}
+            source={source}
+            times={offered.times}
+            otherRooms={offered.otherRooms}
+            largerRooms={offered.largerRooms}
             durationMinutes={duration ?? 0}
             otherRoomsPath={searchPath(null)}
             largerRoomsPath={searchPath((room.data?.seats ?? 0) + 1)}
             buildingName={room.data?.buildingName}
             onAdopt={adopt}
+            onSwitchRoom={switchRoom}
             onLeave={onLeave}
           />
         )}

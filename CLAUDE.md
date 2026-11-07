@@ -473,6 +473,19 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   das Feld `networkBuildingId` im Body zählt nur noch ohne Header (Rückfall, damit die Integrationstests von
   INT-24 unverändert laufen) und wird später entfernt; der Header geht an jede Anfrage, nicht nur an
   `POST /bookings`. So ist es umgesetzt; wer es anders will, ändert es hier und in `booking/SimulatedLocation`.
+- **Alternativvorschläge bei Konflikt (INT-25, 07.11.2026; so in Linear INT-25 vorgegeben).** Eine 409
+  `ROOM_TAKEN` von `POST /bookings` trägt die Property `alternatives` mit drei Gruppen zu je höchstens 3 Vorschlägen:
+  `sameRoom` (gleicher Raum, gleiche Dauer, selber Tag), `otherRooms` (selbes Gebäude, gleiche Tags, Plätze ±2, nach
+  Gehzeit), `largerRooms` (größere Räume im selben Gebäude); `GET /api/v1/bookings/alternatives?roomId=&start=&end=`
+  liefert dieselbe Form für die Vorschau im Buchungsdialog. Jeder Vorschlag besteht die Regeln von `POST /bookings`
+  (Öffnungszeit, Student-Flag, aktive Räume, Limit, 30 Tage, Mindestvorlauf vom Standort im Header); die Regeln stehen
+  dafür einmal in `booking/BookingRules`. Kandidaten als native SQL (`AlternativesRepository`), Auswahl in Java
+  (`AlternativeSelection`). Die 409 bekommt ihre Vorschläge im Controller nach dem Rollback der abgelehnten Buchung.
+  **Vorschlag der KI, noch offen (Team bestätigen, TASKS.md INT-25, Annahmen):** (b) „gleiche Tags“ heißt mindestens
+  die Tags des Wunschraums; (c) „größer“ heißt mehr als 2 Plätze mehr, Tags egal, der kleinste zuerst (so steht kein
+  Raum in (b) und (c)); (a) die Fenster, die der Wunschzeit am nächsten liegen, davor oder danach; eine 409
+  `LIMIT_REACHED` trägt keine Vorschläge; `GET` antwortet 400 nur für eine Wunschzeit, die keine Buchung sein kann
+  (Ende, Raster, Dauer), nicht bei Vorlauf, Öffnungszeit oder 30 Tagen.
 
 ## Offene Fragen
 
@@ -485,6 +498,9 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
 - Im Team (Julian, Josef): Standort-Header `X-Simulated-Location` bei ungültigem oder leerem Wert 400 statt
   stiller Rückfall, Feld `networkBuildingId` als Rückfall bis zum Entfernen, Header an jeder Anfrage (Vorschlag
   der KI, umgesetzt in INT-29, siehe „Getroffene Entscheidungen“).
+- Im Team (Julian, Josef): Alternativvorschläge (INT-25): (b) mindestens die Tags statt genau dieselben, (c) erst ab
+  3 Plätzen mehr, keine Vorschläge bei `LIMIT_REACHED`, 400 der Vorschau nur bei unmöglicher Wunschzeit (Vorschlag
+  der KI, umgesetzt in INT-25, siehe „Getroffene Entscheidungen“).
 
 ## Funktionsumfang nach Priorität
 

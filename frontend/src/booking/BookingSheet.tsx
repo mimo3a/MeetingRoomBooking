@@ -32,6 +32,10 @@ export interface BookingDraft {
  * Nach dem Buchen zeigt derselbe Dialog die Bestätigung mit Zutritt und Check-in-Frist; kein
  * Toast, denn die Bestätigung steht schon vor einem. Solange gesendet wird, schließt er nicht,
  * sonst wäre unklar, ob die Buchung gilt.
+ *
+ * Wählt jemand unter „Andere Möglichkeiten“ einen anderen Raum (INT-25), wechselt der Dialog
+ * dorthin: gleiche Zeit, neues Formular mit Belegung, Vorlauf und Gehzeit des neuen Raums, der
+ * Fokus auf „Buchen“ und eine Ansage, welcher Raum es jetzt ist.
  */
 export function BookingSheet({
   draft,
@@ -48,6 +52,11 @@ export function BookingSheet({
   // verschwindet (abgeleiteter Zustand aus den Props, ohne Effekt)
   const [shown, setShown] = useState<BookingDraft | null>(draft);
   if (draft && draft !== shown) setShown(draft);
+  // Ein anderer Raum aus „Andere Möglichkeiten“ (INT-25) gilt für den Entwurf, aus dem er gewählt
+  // wurde; ein neuer Entwurf von außen beginnt wieder bei seinem Raum
+  const [switched, setSwitched] = useState<{ from: BookingDraft; to: BookingDraft } | null>(null);
+  const current = switched && switched.from === shown ? switched.to : shown;
+  const [switchNotice, setSwitchNotice] = useState<{ text: string; n: number } | null>(null);
   const [booked, setBooked] = useState<{ draft: BookingDraft; booking: Booking } | null>(null);
   const [announcement, setAnnouncement] = useState('');
   // Entwurf, dessen Zeit oder MCI-Netz jemand geändert hat: „so früh wie möglich“ stimmt dann nicht
@@ -57,7 +66,7 @@ export function BookingSheet({
   // nächsten Zeichnen an, ein zweiter Klick davor schickte eine zweite Buchung (Prüfung INT-27)
   const sending = useRef(false);
 
-  const roomId = shown?.roomId;
+  const roomId = current?.roomId;
   const room = useQuery({
     queryKey: ['room', roomId],
     queryFn: () => fetchRoom(roomId!),
@@ -79,12 +88,26 @@ export function BookingSheet({
   });
   const pending = mutation.isPending;
   // Neuer Entwurf, neues Formular: die Bestätigung gehört zu dem Entwurf, für den gebucht wurde
-  const done = booked && shown && booked.draft === shown ? booked.booking : null;
+  const done = booked && current && booked.draft === current ? booked.booking : null;
 
   // Nach dem Buchen verschwindet „Buchen“: der Fokus geht auf „Fertig“ an derselben Stelle
   useEffect(() => {
     if (done) doneRef.current?.focus();
   }, [done]);
+
+  // Nach dem Wechsel des Raums steht das Formular neu da; der Fokus geht auf „Buchen“ (Fußzeile)
+  useEffect(() => {
+    if (switchNotice) submitRef.current?.focus();
+  }, [switchNotice]);
+
+  function switchRoom(next: BookingDraft) {
+    if (!shown) return;
+    setSwitched({ from: shown, to: next });
+    setSwitchNotice((previous) => ({
+      text: `Raum gewechselt: ${next.roomName}, ${timeRange(next.start, next.end)}. Mit „Buchen“ bestätigst du.`,
+      n: (previous?.n ?? 0) + 1,
+    }));
+  }
 
   function close() {
     if (!pending) onClose();
@@ -98,7 +121,7 @@ export function BookingSheet({
       }}
       title={done ? 'Buchung bestätigt' : 'Raum buchen'}
       description={
-        !done && shown?.spontaneous && edited !== shown
+        !done && current?.spontaneous && edited !== current
           ? 'Spontan, so früh wie möglich. Prüf die Zeit und bestätige mit „Buchen“.'
           : undefined
       }
@@ -135,25 +158,32 @@ export function BookingSheet({
     >
       {done && <BookingDone booking={done} room={room.data} />}
       {/* Neue Auswahl, neues Formular: die Felder beginnen wieder bei der Vorauswahl */}
-      {!done && shown && (
+      {!done && current && (
         <BookingForm
-          key={`${shown.roomId}-${shown.start.getTime()}-${shown.end.getTime()}`}
-          draft={shown}
+          key={`${current.roomId}-${current.start.getTime()}-${current.end.getTime()}`}
+          draft={current}
           formId={formId}
           pending={pending}
           submitRef={submitRef}
           onSubmit={(request, onError) => {
             if (sending.current) return;
             sending.current = true;
-            mutation.mutate({ request, draft: shown }, { onError });
+            mutation.mutate({ request, draft: current }, { onError });
           }}
-          onEdit={() => setEdited(shown)}
+          onEdit={() => setEdited(current)}
+          onSwitchRoom={switchRoom}
           onLeave={onClose}
         />
       )}
-      {/* Nach dem Buchen steht der Fokus auf „Fertig“; was gebucht ist, sagt diese Region */}
+      {/* Nach dem Buchen steht der Fokus auf „Fertig“; was gebucht ist, sagt diese Region. Nach
+        dem Wechsel des Raums sagt sie, welcher es ist: das Formular darüber ist dann neu, seine
+        eigene Region hätte die Ansage noch nicht gehört */}
       <p role="status" className="sr-only">
-        {done ? announcement : ''}
+        {done
+          ? announcement
+          : switchNotice && switched?.from === shown
+            ? switchNotice.text + (switchNotice.n % 2 === 0 ? ' ' : '')
+            : ''}
       </p>
     </Sheet>
   );

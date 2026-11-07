@@ -20,9 +20,10 @@
  *
  * Quelle der Wahrheit bleibt das Backend (`backend/src/main/java/at/mci/meetingroombooking`). Wer
  * dort eine Regel, ein DTO oder eine Meldung ändert, zieht sie hier nach (TASKS.md, INT-45). Was
- * es im Backend noch nicht gibt, gibt es hier auch nicht: Alternativen bei 409 (INT-25). Tür-PIN
- * (DIGITAL) und Boxcode (KEYBOX) gibt es seit INT-35, ohne Türsystem-Simulator (INT-36). Vom
- * Freigabe-Job (INT-30) gibt es nur die Freigabe beim Buchen, keinen Lauf im Takt.
+ * es im Backend noch nicht gibt, gibt es hier auch nicht. Tür-PIN (DIGITAL) und Boxcode (KEYBOX)
+ * gibt es seit INT-35, ohne Türsystem-Simulator (INT-36); Alternativvorschläge bei 409 und
+ * `GET /bookings/alternatives` seit INT-25 (`alternatives.cjs`). Vom Freigabe-Job (INT-30) gibt es
+ * nur die Freigabe beim Buchen, keinen Lauf im Takt.
  *
  * Nur für Tests gibt es außerhalb von `/api` (Vite leitet es nicht weiter, die App erreicht es
  * nie) eine Steuerung: `POST /__fake/reset` (frische Demo-Daten), `GET /__fake/clock` (Uhr des
@@ -40,6 +41,7 @@
 const http = require('node:http');
 const time = require('./time.cjs');
 const { DEMO_PASSWORD, createSeed, newDoorPin } = require('./seed.cjs');
+const { createAlternatives } = require('./alternatives.cjs');
 
 const { MS_PER_MINUTE, MS_PER_DAY, WEEKDAYS, instantJson: iso } = time;
 
@@ -129,9 +131,12 @@ const BOOKING_TITLES = {
   INVALID_STATUS: 'Im aktuellen Status nicht möglich',
   CHECKIN_NOT_OPEN: 'Check-in noch nicht möglich',
 };
-/** `BookingConflictException` über `BookingExceptionHandler`: 409 mit `code`. */
-const bookingConflict = (code, detail) =>
-  new Problem(409, detail, { title: BOOKING_TITLES[code], code });
+/**
+ * `BookingConflictException` über `BookingExceptionHandler`: 409 mit `code`; bei `ROOM_TAKEN` von
+ * `POST /bookings` dazu `alternatives` (INT-25).
+ */
+const bookingConflict = (code, detail, extra = {}) =>
+  new Problem(409, detail, { title: BOOKING_TITLES[code], code, ...extra });
 
 // ---------- Werte aus Body und Adresse lesen, wie Jackson und Spring sie umwandeln ----------
 
@@ -913,7 +918,10 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     );
     const expired = (b) => b.status === 'RESERVED' && b.checkinDeadline <= at;
     if (sameRoom.some((b) => !expired(b))) {
-      throw bookingConflict('ROOM_TAKEN', 'Der Raum ist in diesem Zeitraum bereits gebucht.');
+      // Mit Vorschlägen wie `GET /bookings/alternatives` (`BookingController.withAlternatives`)
+      throw bookingConflict('ROOM_TAKEN', 'Der Raum ist in diesem Zeitraum bereits gebucht.', {
+        alternatives: alternatives.forConflict(user, room, start.date, end.date, networkBuildingId),
+      });
     }
     for (const b of sameRoom) b.status = 'RELEASED';
 
@@ -1480,10 +1488,31 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     db = createSeed(now(), RULES.checkinWindowMinutes);
   }
 
+  // ----- Alternativvorschläge (INT-25, eigenes Modul) -----
+
+  const alternatives = createAlternatives({
+    db: () => db,
+    now,
+    iso,
+    Problem,
+    invalidField,
+    ok,
+    RULES,
+    roomById,
+    buildingOf,
+    floorById,
+    hoursFor,
+    isActiveRoom,
+    isStudent,
+    simulatedLocation,
+    locationHeader: LOCATION_HEADER,
+  });
+
   // ----- Routen -----
 
   // Zugriff wie `SecurityConfig`: public, user (angemeldet), admin, fake (Steuerung, ohne Anmeldung)
   const routes = [
+    ...alternatives.routes,
     ['GET', /^\/actuator\/health$/, 'public', () => ok({ status: 'UP' })],
     ['POST', /^\/api\/v1\/auth\/login$/, 'public', login],
     ['GET', /^\/api\/v1\/display\/rooms\/([^/]+)$/, 'public', displayRoute],
@@ -1593,6 +1622,7 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     createRoom,
     updateRoom,
     insertBooking,
+    ...alternatives.withBody,
   ]);
 
   /** Wer darf auf den Pfad, unabhängig von der Methode (`SecurityConfig`). */

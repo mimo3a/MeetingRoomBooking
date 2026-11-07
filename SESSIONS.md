@@ -2615,3 +2615,42 @@ und Installation als PWA in einem echten Browser.
 - Team: PR prüfen (nach PR #41), Annahmen bestätigen.
 - Josef: veraltetes Feld `networkBuildingId` mit den Integrationstests entfernen, Integrationstest mit Header (Notiz bei INT-24/INT-29).
 - INT-34: beim Merge die Glocke neben den Standort setzen und den Header am Handy prüfen.
+
+---
+
+## 2026-11-07 · Julian · INT-25 (Alternativvorschläge bei Konflikt: Backend, Endpoint, Buchungsdialog)
+
+**Dauer:** ca. 4 h · **Branch:** aj8725/int-25-backend-alternativvorschlage-bei-konflikt-zeit (auf INT-29, b4f4fe1) · **Commits/PR:** „Part of INT-25“, lokal, noch nicht gepusht, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** INT-25 umsetzen: Bei 409 `ROOM_TAKEN` bis zu drei Vorschläge je Gruppe (gleicher Raum zu anderer Zeit, ähnlicher Raum, größerer Raum), derselbe Inhalt über `GET /api/v1/bookings/alternatives`, native SQL, jeder Vorschlag besteht die Regeln von `POST /bookings`; dazu die Anbindung im Buchungsdialog, auf die INT-27 gewartet hat.
+
+**Gemacht:**
+- Backend: `booking/BookingRules` (Regeln ohne Datenbank, von `BookingService.create` und der Auswahl geteilt), `AlternativesRepository` (native SQL: Räume des Gebäudes mit Tags, Plätzen, Gehzeit, Flags, Öffnungszeit des Wochentags; Buchungen, die sie am Tag halten), `AlternativeSelection` (Auswahl in Java), `BookingAlternativesService`, `BookingAlternatives` (DTO), `AlternativesQuery` (Parameter mit deutschen 400ern), `GET /bookings/alternatives` im `BookingController`; die 409 `ROOM_TAKEN` bekommt `alternatives` im Controller nach dem Rollback (`BookingConflictException.withAlternatives`, `BookingExceptionHandler`). Swagger beschrieben.
+- Tests Backend: `AlternativeSelectionTest` über die gemeinsamen Fälle `src/test/resources/booking/alternatives-cases.json` (13 Fälle: jede Kategorie, jede Regel, Zeitumstellung, Mitternacht), `BookingRulesTest`, `BookingAlternativesServiceTest`, `BookingControllerAlternativesTest` (`@WebMvcTest`); `BookingAlternativesIntegrationTest` gegen die Demo-Daten mit Zeitmessung (kompiliert, läuft hier nicht).
+- Frontend: `api/bookings.ts` (`BookingAlternatives`, `fetchAlternatives`, `conflictAlternatives`, `isBookingAlternatives`, Schlüssel `bookingKeys.alternatives`), `BookingAlternatives` mit Räumen als Zeilen-Schaltflächen und Beschreibung je Gruppe, `BookingForm` (Vorschläge aus der 409 im Cache, sonst entprellt über den Endpoint; `fromServer` lässt weg, was der Dialog anders sieht; Rückfall `otherTimes`), `BookingSheet` (Wechsel in einen anderen Raum, Fokus auf „Buchen“, Ansage), `lib/useDebouncedValue`.
+- Ersatz-Backends: neues Modul `e2e/fake-api/alternatives.cjs` (wie `door.cjs` aus INT-36, in `server.cjs` per Spread eingehängt), Vitest-Ersatz `src/test/fakeApi.ts` (`selectAlternatives`, Route, 409); Drift-Test `src/booking/alternatives.backend.test.mjs` lässt beide auf die Fälle aus dem Backend los.
+- Tests Frontend: `api/bookings.test.ts` (+2), `BookingSheet.test.tsx` (+4, 1 angepasst), E2E `room-booking.spec.ts` (Konflikt mit den Vorschlägen des Servers, neu: größerer Raum, Wechsel, Buchung mit Tür-PIN, je axe).
+- Doku: TASKS.md (INT-25, Hinweise bei INT-24 und INT-27), CLAUDE.md („Getroffene Entscheidungen“ mit dem Vorschlag der KI, „Offene Fragen“), `docs/manual/nutzer.md` (neuer Abschnitt „Wenn die Zeit schon gebucht ist“), `docs/manual/README.md` (geplantes Bild), `docs/design/README.md` (Stand, BookingSheet, Wo liegt was), README (Ersatz-Backend, E2E-Tabelle).
+
+**Entscheidungen:**
+- Vorgaben aus Linear INT-25 umgesetzt (drei Gruppen, je 3, Endpoint, native SQL, Regeln). In CLAUDE.md eingetragen: ja, als Vorgabe plus „Vorschlag der KI, noch offen“.
+- Vorschläge der KI, bitte im Review bestätigen (Liste in TASKS.md bei INT-25): (b) mindestens die Tags statt genau dieselben; (c) erst ab 3 Plätzen mehr, damit (b) und (c) sich nicht überschneiden; keine Vorschläge bei `LIMIT_REACHED`; 400 der Vorschau nur bei unmöglicher Wunschzeit; Vorschläge im Controller nach dem Rollback; letzter Commit „Part of INT-25“, weil die 300 ms ohne Datenbank nicht belegt sind.
+
+**Probleme / Erkenntnisse:**
+- Nach der Verletzung von `ex_booking_no_overlap` ist die Transaktion in PostgreSQL abgebrochen; die Vorschläge für die 409 lassen sich dort nicht mehr abfragen. Deshalb hängt der Controller sie nach dem Rollback an (eigene, lesende Transaktion), und eine scheiternde Suche macht aus der 409 keinen 500.
+- Ein `@ControllerAdvice` mit Abhängigkeiten hätte jeden `@WebMvcTest` im Projekt (auch die aus dem PR von INT-36) gebrochen; der Controller ist der bessere Ort.
+- Gegenproben zeigten zwei schwache Fälle in den gemeinsamen Fällen: Sortierung nach Gehzeit und Sortierung nach Name ergaben dieselbe Reihenfolge, und kein Fall lag so nah an Mitternacht, dass der Tag in UTC ein anderer ist. Namen umgestellt und einen Fall „kurz nach Mitternacht“ ergänzt; danach rot.
+- Gegen das Ersatz-Backend rechnet der Server mit der echten Uhr, die Seite im E2E mit 09:50 am nächsten Werktag: Der Server schlägt 08:00 und 09:00 vor, die Seite lässt beides weg. Im E2E so festgehalten; im Betrieb zeigen beide Uhren dieselbe Zeit.
+- Der Name einer Zeilen-Schaltfläche verlor in jsdom das Leerzeichen am Anfang eines `span` („Konferenz,20 Plätze“); das Leerzeichen steht jetzt zwischen den Elementen.
+
+**KI-Einsatz:**
+- Wofür: Code lesen, Umsetzung Backend und Frontend, gemeinsame Fälle für Backend und Ersatz-Backends, Tests mit Gegenproben (Skript, außerhalb des Repos), Prüfskript für das Ersatz-Backend, Sichtprüfung per Playwright mit Auswertung der Bilder, Doku.
+- Selbst geprüft/angepasst: Erwartungen der gemeinsamen Fälle von Hand nachgerechnet, Bilder bei 1280, 375 und 320 px und im Kontrastmodus angesehen; daraus die Beschreibung von (b) („kürzeste Gehzeit zuerst“ statt „die nächsten zuerst“).
+
+**Getestet:** Backend: `test-compile` grün; `./mvnw -o test` 322 Tests, alle 124 ohne Docker grün (39 neu), 198 nur ohne Docker rot (8 neu); einmal `KnxLightAdapterTest` unter Last rot, einzeln 3/3 grün. 24 Gegenproben rot (zwei erst nach schärferen Fällen). Frontend: lint, `tsc -b`, Prettier (geänderte Code-Dateien), `npm test` 1806 grün (vorher 1734), build, `check:contrast`; 15 Gegenproben in Vitest und 2 im E2E rot. `npm run e2e:fake`: 62 Tests, 61 grün, 1 rot (wieder „Einchecken mit Countdown …“). Prüfskript Ersatz-Backend 17/17. Sichtprüfung per Playwright (1280/375/320 px, Kontrastmodus). Nicht getestet: native SQL, Antwortzeit unter 300 ms, Integrationstests (Docker fehlt), Docker-Stack, Swagger-UI, Screenreader, echte Handys, Safari/iOS, Firefox.
+
+**Nächste Schritte:**
+- Team: Annahmen zu INT-25 bestätigen (TASKS.md, CLAUDE.md „Offene Fragen“), PR nach INT-29.
+- Mit Docker: `./mvnw verify` mit `BookingAlternativesIntegrationTest` (Antwortzeit unter 300 ms) und den Integrationstests von INT-24 nach dem Umbau auf `BookingRules`; hält alles, „Fixes INT-25“.
+- INT-27 mit dem Merge schließen, wenn das Team E2E „Meine Buchungen“ nach dem Buchen und den Lauf gegen Compose als Folgearbeit akzeptiert (Notiz bei INT-27).

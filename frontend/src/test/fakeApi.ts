@@ -1,7 +1,9 @@
 import { vi } from 'vitest';
 import type {
   AdminBooking,
+  AlternativeRoom,
   Booking,
+  BookingAlternatives,
   BookingConflictCode,
   CheckinSource,
   MyBooking,
@@ -523,8 +525,8 @@ const CONFLICT_TITLES: Record<BookingConflictCode, string> = {
   CHECKIN_NOT_OPEN: 'Check-in noch nicht möglich',
 };
 
-function conflict(code: BookingConflictCode, detail: string) {
-  return problem(409, detail, { title: CONFLICT_TITLES[code], code });
+function conflict(code: BookingConflictCode, detail: string, extra: Record<string, unknown> = {}) {
+  return problem(409, detail, { title: CONFLICT_TITLES[code], code, ...extra });
 }
 
 /** Zeitpunkt aus dem Body: nur Text mit Zone wie `Instant.parse`, sonst `null`. */
@@ -550,6 +552,173 @@ function maxConcurrent(slots: { start: Date; end: Date }[], span: { start: Date;
     max = Math.max(max, running);
   }
   return max;
+}
+
+// ---------- Alternativvorschläge (INT-25) ----------
+
+/** Höchstens so viele Vorschläge je Gruppe (`AlternativeSelection.MAX_PER_GROUP`). */
+export const MAX_ALTERNATIVES_PER_GROUP = 3;
+/** „Sitzplätze ±2“ (`AlternativeSelection.SIMILAR_SEATS`). */
+export const SIMILAR_SEATS = 2;
+
+interface Span {
+  start: Date;
+  end: Date;
+}
+
+/** Ein Raum im Gebäude des Wunschraums, wie `CandidateRoom` im Backend. */
+export interface AlternativeCandidate {
+  id: number;
+  name: string;
+  buildingId: number;
+  buildingName: string;
+  seats: number;
+  walkMinutes: number;
+  /** Raum und Gebäude aktiv. */
+  active: boolean;
+  studentBookable: boolean;
+  tagIds: number[];
+  /** Öffnungszeit am Tag der Wunschzeit (`HH:MM[:SS]`, Wiener Zeit); `null` = geschlossen. */
+  open: string | null;
+  close: string | null;
+  /** Buchungen, die den Raum an diesem Tag halten. */
+  busy: Span[];
+}
+
+/** Eingabe der Auswahl wie `AlternativeSelection.Request`. */
+export interface AlternativesInput {
+  now: Date;
+  role: Role;
+  /** Gebäude, in dessen Netz das Gerät ist; `null` = nicht im MCI-Netz. */
+  location: number | null;
+  wish: Span & { roomId: number };
+  rooms: AlternativeCandidate[];
+  /** Aktive Buchungen der Person am Tag der Wunschzeit (Limit). */
+  own: Span[];
+}
+
+/** Ergebnis mit `Date` statt Text (für Tests; die Route schreibt es als `BookingAlternatives`). */
+export interface SelectedAlternatives {
+  sameRoom: Span[];
+  otherRooms: (Omit<AlternativeRoom, 'start' | 'end'> & Span)[];
+  largerRooms: (Omit<AlternativeRoom, 'start' | 'end'> & Span)[];
+}
+
+const overlapsSpan = (a: Span, b: Span) => a.start < b.end && b.start < a.end;
+
+/** `HH:MM[:SS]` am Kalendertag `day` (Mitternacht in Wien) als Zeitpunkt. */
+function clockOn(day: Date, text: string): Date {
+  const [hours = 0, minutes = 0, seconds = 0] = text.split(':').map(Number);
+  return new Date(atMinutes(day, hours * 60 + minutes).getTime() + seconds * 1000);
+}
+
+/**
+ * Die drei Gruppen wie `AlternativeSelection.select` im Backend (Fälle in
+ * `backend/src/test/resources/booking/alternatives-cases.json`): (a) gleicher Raum, gleiche Dauer,
+ * selber Tag, die nächsten freien Fenster ohne gegenseitige Überschneidung; (b) andere Räume im
+ * Gebäude mit mindestens den Tags und Plätzen ±2, nach Gehzeit; (c) mehr als 2 Plätze mehr, nach
+ * Plätzen. Jeder Vorschlag besteht die Regeln von `POST /bookings`.
+ */
+export function selectAlternatives(
+  { now, role, location, wish, rooms: candidates, own }: AlternativesInput,
+  rules: typeof BOOKING_RULES = BOOKING_RULES,
+): SelectedAlternatives {
+  const wished = candidates.find((room) => room.id === wish.roomId);
+  if (!wished) return { sameRoom: [], otherRooms: [], largerRooms: [] };
+
+  function bookable(room: AlternativeCandidate, slot: Span): boolean {
+    const { start, end } = slot;
+    const day = startOfDay(start);
+    const lead =
+      location !== null && location === room.buildingId
+        ? room.walkMinutes
+        : rules.minLeadMinutesRemote;
+    return (
+      room.active &&
+      (role !== 'STUDENT' || room.studentBookable) &&
+      end > start &&
+      start.getTime() % (15 * MS_PER_MINUTE) === 0 &&
+      end.getTime() - start.getTime() <= rules.maxDurationMinutes * MS_PER_MINUTE &&
+      start.getTime() <= now.getTime() + rules.maxAdvanceDays * 86_400_000 &&
+      start.getTime() >= now.getTime() + lead * MS_PER_MINUTE &&
+      room.open !== null &&
+      room.close !== null &&
+      startOfDay(end).getTime() === day.getTime() &&
+      start >= clockOn(day, room.open) &&
+      end <= clockOn(day, room.close) &&
+      room.busy.every((busy) => !overlapsSpan(busy, slot)) &&
+      maxConcurrent(own, slot) < rules.maxParallelPerUser
+    );
+  }
+
+  // (a): jede Viertelstunde des Tages; Mitternacht in Wien liegt auf dem Raster
+  const duration = wish.end.getTime() - wish.start.getTime();
+  const dayStart = startOfDay(wish.start).getTime();
+  const dayEnd = addDays(startOfDay(wish.start), 1).getTime();
+  const candidatesOfDay: Span[] = [];
+  for (let at = dayStart; at < dayEnd; at += 15 * MS_PER_MINUTE) {
+    const slot = { start: new Date(at), end: new Date(at + duration) };
+    if (at !== wish.start.getTime() && bookable(wished, slot)) candidatesOfDay.push(slot);
+  }
+  const distance = (slot: Span) => Math.abs(slot.start.getTime() - wish.start.getTime());
+  const picked: Span[] = [];
+  for (const slot of [...candidatesOfDay].sort((a, b) => distance(a) - distance(b))) {
+    if (picked.length >= MAX_ALTERNATIVES_PER_GROUP) break;
+    if (picked.every((other) => !overlapsSpan(other, slot))) picked.push(slot);
+  }
+  picked.sort((a, b) => a.start.getTime() - b.start.getTime());
+
+  const byWalk = (a: AlternativeCandidate, b: AlternativeCandidate) =>
+    a.walkMinutes - b.walkMinutes ||
+    (a.name < b.name ? -1 : a.name > b.name ? 1 : 0) ||
+    a.id - b.id;
+  const others = (
+    kind: (room: AlternativeCandidate) => boolean,
+    order: (a: AlternativeCandidate, b: AlternativeCandidate) => number,
+  ) =>
+    candidates
+      .filter((room) => room.id !== wished.id && room.buildingId === wished.buildingId)
+      .filter(kind)
+      .filter((room) => bookable(room, wish))
+      .sort(order)
+      .slice(0, MAX_ALTERNATIVES_PER_GROUP)
+      .map((room) => ({
+        roomId: room.id,
+        roomName: room.name,
+        buildingName: room.buildingName,
+        seats: room.seats,
+        walkMinutes: room.walkMinutes,
+        start: wish.start,
+        end: wish.end,
+      }));
+
+  return {
+    sameRoom: picked,
+    otherRooms: others(
+      (room) =>
+        wished.tagIds.every((tag) => room.tagIds.includes(tag)) &&
+        Math.abs(room.seats - wished.seats) <= SIMILAR_SEATS,
+      byWalk,
+    ),
+    largerRooms: others(
+      (room) => room.seats > wished.seats + SIMILAR_SEATS,
+      (a, b) => a.seats - b.seats || byWalk(a, b),
+    ),
+  };
+}
+
+/** Ergebnis als JSON wie Jackson `BookingAlternatives` schreibt. */
+function alternativesJson({ sameRoom, otherRooms, largerRooms }: SelectedAlternatives) {
+  const times = <T extends Span>(option: T) => ({
+    ...option,
+    start: option.start.toISOString(),
+    end: option.end.toISOString(),
+  });
+  return {
+    sameRoom: sameRoom.map(times),
+    otherRooms: otherRooms.map(times),
+    largerRooms: largerRooms.map(times),
+  } satisfies BookingAlternatives;
 }
 
 /**
@@ -651,6 +820,111 @@ export function createFakeBookingApi({
       .map((block) => ({ start: new Date(block.start), end: new Date(block.end) }));
   }
 
+  /** Eingabe der Auswahl aus dem Stand (wie `BookingAlternativesService`). */
+  function alternativesInput(
+    user: User,
+    room: RoomDetails,
+    wish: Span,
+    location: number | null,
+    now: Date,
+  ): AlternativesInput {
+    const day = startOfDay(wish.start);
+    const ofDay = { start: day, end: addDays(day, 1) };
+    const holding = (booking: FakeBooking) =>
+      booking.status === 'CHECKED_IN' ||
+      (booking.status === 'RESERVED' && booking.checkinDeadline > now);
+    const candidates = rooms
+      .filter((candidate) => candidate.buildingId === room.buildingId)
+      .filter((candidate) => candidate.id === room.id || candidate.active)
+      .map((candidate): AlternativeCandidate => {
+        const hours = hoursOn(candidate, day);
+        return {
+          id: candidate.id,
+          name: candidate.name,
+          buildingId: candidate.buildingId,
+          buildingName: candidate.buildingName,
+          seats: candidate.seats,
+          walkMinutes: candidate.walkMinutes,
+          active: candidate.active,
+          studentBookable: candidate.studentBookable,
+          tagIds: candidate.tags.map((tag) => tag.id),
+          open: hours?.open ?? null,
+          close: hours?.close ?? null,
+          // Wie beim Anlegen: eigene Buchungen des Ersatzes und die belegten Blöcke der Timeline
+          busy: [
+            ...state.bookings.filter(
+              (booking) =>
+                booking.roomId === candidate.id && holding(booking) && overlapsSpan(booking, ofDay),
+            ),
+            ...timelineBlocks(candidate, wish.start),
+          ].map(({ start, end }) => ({ start, end })),
+        };
+      });
+    const own = state.bookings
+      .filter(
+        (booking) => booking.userId === user.id && holding(booking) && overlapsSpan(booking, ofDay),
+      )
+      .map(({ start, end }) => ({ start, end }));
+    return {
+      now,
+      role: user.role,
+      location,
+      wish: { roomId: room.id, ...wish },
+      rooms: candidates,
+      own,
+    };
+  }
+
+  /** `GET /bookings/alternatives` wie `BookingController.alternatives` (Reihenfolge der Prüfungen). */
+  function alternatives(query: URLSearchParams, headers: Headers, user: User, now: Date): Response {
+    const blank = (value: string | null) => value === null || value.trim() === '';
+    const rawRoom = query.get('roomId');
+    if (blank(rawRoom)) return invalidField('roomId', 'Raum fehlt.');
+    const roomId = /^[+-]?\d{1,19}$/.test(rawRoom!.trim()) ? Number(rawRoom!.trim()) : NaN;
+    if (!(roomId > 0)) {
+      return invalidField('roomId', 'Raum muss eine ganze Zahl größer als 0 sein.');
+    }
+    const times: Partial<Record<'start' | 'end', Date>> = {};
+    for (const [name, label] of [
+      ['start', 'Beginn'],
+      ['end', 'Ende'],
+    ] as const) {
+      const raw = query.get(name);
+      if (blank(raw)) return invalidField(name, `${label} fehlt.`);
+      const parsed = instant(raw!.trim());
+      if (!parsed) {
+        return invalidField(
+          name,
+          `${label} muss ein Zeitpunkt mit Zone sein, z. B. 2026-11-09T09:00:00Z.`,
+        );
+      }
+      times[name] = parsed;
+    }
+    const { start, end } = times as Record<'start' | 'end', Date>;
+    const network = simulatedLocation(headers.get('X-Simulated-Location'), undefined);
+    if (network instanceof Response) return network;
+    if (end <= start) return invalidField('end', 'Ende muss nach dem Beginn liegen.');
+    if (start.getTime() % (15 * MS_PER_MINUTE) !== 0) {
+      return invalidField('start', 'Beginn muss auf einer vollen Viertelstunde liegen.');
+    }
+    if (end.getTime() - start.getTime() > BOOKING_RULES.maxDurationMinutes * MS_PER_MINUTE) {
+      return invalidField(
+        'end',
+        `Eine Buchung dauert höchstens ${BOOKING_RULES.maxDurationMinutes} Minuten.`,
+      );
+    }
+    const room = roomOf(roomId);
+    if (!room || !room.active || (user.role === 'STUDENT' && !room.studentBookable)) {
+      return problem(404, `Raum ${roomId} existiert nicht.`);
+    }
+    return json(
+      200,
+      alternativesJson(
+        selectAlternatives(alternativesInput(user, room, { start, end }, network, now)),
+      ),
+    );
+  }
+
   function create(
     body: Record<string, unknown>,
     headers: Headers,
@@ -741,7 +1015,14 @@ export function createFakeBookingApi({
       ),
       ...timelineBlocks(room, start),
     ].some((block) => block.start < end && start < block.end);
-    if (taken) return conflict('ROOM_TAKEN', 'Der Raum ist in diesem Zeitraum bereits gebucht.');
+    if (taken) {
+      // Mit Vorschlägen wie `GET /bookings/alternatives` (`BookingController.withAlternatives`)
+      return conflict('ROOM_TAKEN', 'Der Raum ist in diesem Zeitraum bereits gebucht.', {
+        alternatives: alternativesJson(
+          selectAlternatives(alternativesInput(user, room, span, network, now)),
+        ),
+      });
+    }
     for (const booking of state.bookings.filter(expired)) booking.status = 'RELEASED';
 
     const booking = fakeBooking({
@@ -786,6 +1067,9 @@ export function createFakeBookingApi({
     if (path === '/bookings' && method === 'POST') {
       const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
       return create(body, headers, user, now);
+    }
+    if (path === '/bookings/alternatives' && method === 'GET') {
+      return alternatives(url.searchParams, headers, user, now);
     }
     if (path === '/bookings/me' && method === 'GET') {
       const inRange = range(url.searchParams);

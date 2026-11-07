@@ -1,11 +1,17 @@
+import type { BookingAlternatives } from '@/api/bookings';
 import { BOOKING_RULES, ceilToGrid, type BusyTime } from '@/booking/rules';
 
 /*
- * Alternativen, solange es den Endpunkt dafür nicht gibt (INT-25). Der Dialog rechnet nur die
- * Gruppe „andere Zeit“ selbst, aus der Belegung, die er ohnehin geladen hat: dasselbe Fenster wie
- * die Wunschzeit (gleiche Dauer, gleicher Raum, gleicher Tag), wie Alternative (a) in CLAUDE.md
- * („Hauptszenario“, Schritt 5). Andere und größere Räume sucht erst der Server; der Dialog täuscht
- * sie nicht vor, sondern verweist auf die Raumsuche.
+ * Alternativen im Buchungsdialog (INT-25). Die Vorschläge macht der Server, mit allen Regeln von
+ * `POST /bookings` (`AlternativeSelection`): nach einem 409 in der Antwort, in der Vorschau über
+ * `GET /bookings/alternatives`. `fromServer` macht daraus die Optionen des Dialogs und lässt weg,
+ * was nach dem Wissen des Dialogs gerade nicht mehr geht (Uhr, neuere Belegung).
+ *
+ * Nur wenn der Server nicht antwortet, rechnet der Dialog die Gruppe „andere Zeit“ selbst
+ * (`otherTimes`), aus der Belegung, die er ohnehin geladen hat: dasselbe Fenster wie die Wunschzeit
+ * (gleiche Dauer, gleicher Raum, gleicher Tag), wie Alternative (a) in CLAUDE.md („Hauptszenario“,
+ * Schritt 5). Andere und größere Räume täuscht er dann nicht vor, sondern verweist auf die
+ * Raumsuche.
  */
 
 const GRID_MS = BOOKING_RULES.gridMinutes * 60_000;
@@ -13,6 +19,60 @@ const GRID_MS = BOOKING_RULES.gridMinutes * 60_000;
 export interface TimeOption {
   start: Date;
   end: Date;
+}
+
+/** Ein anderer Raum zur Wunschzeit (Gruppen „anderer Raum“ und „größerer Raum“). */
+export interface RoomOption extends TimeOption {
+  roomId: number;
+  roomName: string;
+  buildingName: string;
+  seats: number;
+  walkMinutes: number;
+}
+
+export interface ServerOptions {
+  times: TimeOption[];
+  otherRooms: RoomOption[];
+  largerRooms: RoomOption[];
+}
+
+/**
+ * Die Vorschläge des Servers als Optionen des Dialogs. Er hat mit seiner Uhr und seiner Belegung
+ * gerechnet; der Dialog lässt weg, was er selbst schon anders sieht: eine Zeit, die nach seiner Uhr
+ * zu früh ist (`allowedFrom` je Raum, mit der Minute Luft wie alle Vorschläge), die seine Belegung
+ * schon als gebucht kennt (`busy`) oder an der das Limit greift (`allowed`). Sonst böte er etwas
+ * an, das seine eigene Vorschau gleich darauf ablehnt.
+ */
+export function fromServer(
+  alternatives: BookingAlternatives,
+  {
+    busy,
+    allowedFrom,
+    allowed = () => true,
+  }: {
+    busy: readonly Pick<BusyTime, 'start' | 'end'>[];
+    /** Frühester Beginn im Wunschraum bzw. in einem Raum mit dieser Gehzeit. */
+    allowedFrom: (walkMinutes: number | null) => Date;
+    allowed?: (option: TimeOption) => boolean;
+  },
+): ServerOptions {
+  const time = ({ start, end }: { start: string; end: string }): TimeOption => ({
+    start: new Date(start),
+    end: new Date(end),
+  });
+  const free = (option: TimeOption) =>
+    busy.every((block) => block.end <= option.start || option.end <= block.start);
+  const rooms = (options: BookingAlternatives['otherRooms']): RoomOption[] =>
+    options
+      .map((option) => ({ ...option, ...time(option) }))
+      .filter((option) => option.start >= allowedFrom(option.walkMinutes));
+  return {
+    times: alternatives.sameRoom
+      .map(time)
+      .filter((option) => option.start >= allowedFrom(null) && free(option) && allowed(option)),
+    otherRooms: rooms(alternatives.otherRooms),
+    largerRooms: rooms(alternatives.largerRooms),
+  };
 }
 
 export interface OtherTimesInput {

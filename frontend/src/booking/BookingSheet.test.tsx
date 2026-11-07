@@ -95,6 +95,11 @@ function announced(): string {
     .trim();
 }
 
+/** Anfragen an `GET /bookings/alternatives` (INT-25). */
+function alternativeCalls() {
+  return fetchMock.mock.calls.filter(([input]) => String(input).includes('/bookings/alternatives'));
+}
+
 function bookingPosts() {
   return fetchMock.mock.calls.filter(
     ([input, init]) =>
@@ -300,16 +305,27 @@ describe('BookingSheet', () => {
       'Zu dieser Zeit hast du den Raum schon gebucht: 13:00 bis 14:00. Darunter stehen andere Möglichkeiten.',
     );
 
-    const alternatives = within(dialog.getByRole('region', { name: 'Andere Möglichkeiten' }));
+    // Die Vorschläge kommen vom Server (INT-25); bis die Zeit steht und er antwortet, „gesucht“
+    const region = dialog.getByRole('region', { name: 'Andere Möglichkeiten' });
+    const alternatives = within(region);
+    expect(alternatives.getByText('Freie Zeiten und Räume werden gesucht.')).toBeInTheDocument();
+    expect(region).toHaveAttribute('aria-busy', 'true');
     const sameRoom = within(
-      alternatives.getByRole('group', { name: 'Andere Zeit, gleicher Raum' }),
+      await alternatives.findByRole('group', { name: 'Andere Zeit, gleicher Raum' }),
     );
+    expect(region).not.toHaveAttribute('aria-busy');
     expect(sameRoom.getAllByRole('button').map((button) => button.textContent)).toEqual([
       '11:00 bis 12:00, Übernehmen',
       '12:00 bis 13:00, Übernehmen',
       '14:00 bis 15:00, Übernehmen',
     ]);
-    // Andere und größere Räume sucht erst der Server; bis dahin die Raumsuche zur selben Zeit
+    // Kein ähnlicher und kein größerer Raum frei (I-2.01 ist ab 13:00 reserviert): ein Satz und
+    // die Raumsuche zur selben Zeit
+    expect(
+      within(alternatives.getByRole('group', { name: 'Anderer Raum, gleiche Zeit' })).getByText(
+        /Zu dieser Zeit ist kein ähnlicher Raum frei\./,
+      ),
+    ).toBeInTheDocument();
     expect(alternatives.getByRole('link', { name: 'Freie Räume zu dieser Zeit' })).toHaveAttribute(
       'href',
       '/?datum=2026-10-14&von=13%3A00&bis=14%3A00',
@@ -322,6 +338,12 @@ describe('BookingSheet', () => {
     fireEvent.change(dialog.getByLabelText('Beginn'), { target: { value: '15:00' } });
     expect(dialog.getByText('Reserviert')).toBeInTheDocument();
     fireEvent.change(dialog.getByLabelText('Beginn'), { target: { value: '13:00' } });
+    // Zurück auf 13:00: die Vorschläge von eben stehen sofort wieder da (gleicher Schlüssel)
+    expect(
+      within(dialog.getByRole('group', { name: 'Andere Zeit, gleicher Raum' })).getAllByRole(
+        'button',
+      ),
+    ).toHaveLength(3);
 
     await actor.click(
       within(dialog.getByRole('group', { name: 'Andere Zeit, gleicher Raum' })).getByRole(
@@ -424,7 +446,189 @@ describe('BookingSheet', () => {
       '14:00 bis 15:00, Übernehmen',
       '17:00 bis 18:00, Übernehmen',
     ]);
+    // Die Vorschläge standen in der 409 (INT-25): keine zweite Anfrage dafür
+    expect(alternativeCalls()).toHaveLength(0);
     expect(screen.queryByRole('dialog', { name: 'Buchung bestätigt' })).not.toBeInTheDocument();
+  });
+
+  it('nach 409 mit einem größeren Raum: ein Tipp wechselt den Dialog dorthin, gebucht wird dort', async () => {
+    const actor = user();
+    // Jemand bucht I-1.04 von 17:00 bis 18:00, die Belegung der Seite weiß es noch nicht; I-2.01
+    // (20 Plätze, 6 Min Gehzeit) ist dann frei
+    store.bookings.push(
+      fakeBooking({ id: 900, roomId: 11, userId: users.ADMIN.id, start: at(17), end: at(18) }),
+    );
+    renderSheet();
+    const dialog = await openDialog();
+    fireEvent.change(dialog.getByLabelText('Beginn'), { target: { value: '17:00' } });
+    expect(announced()).toBe('17:00 bis 18:00 frei.');
+
+    await actor.click(dialog.getByRole('button', { name: 'Buchen' }));
+    const heading = await dialog.findByRole('heading', { name: 'Andere Möglichkeiten' });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(announced()).toBe(
+      'Buchen hat nicht geklappt: Zu dieser Zeit ist der Raum inzwischen gebucht. Unter „Andere Möglichkeiten“ stehen freie Zeiten und andere Räume.',
+    );
+    expect(alternativeCalls()).toHaveLength(0);
+    const larger = within(dialog.getByRole('group', { name: 'Größerer Raum' }));
+    expect(larger.getByText('Mehr Plätze im MCI I, der kleinste zuerst.')).toBeInTheDocument();
+    const option = larger.getByRole('button', {
+      name: 'I-2.01 Konferenz, 20 Plätze, 6 Min Gehzeit, Übernehmen',
+    });
+
+    await actor.click(option);
+    // Derselbe Dialog, jetzt für I-2.01 zur selben Zeit, mit dessen Gehzeit als Vorlauf
+    await waitFor(() => expect(dialog.getByRole('button', { name: 'Buchen' })).toHaveFocus());
+    expect(dialog.getByText('I-2.01 Konferenz')).toBeInTheDocument();
+    expect(dialog.queryByText('I-1.04 Meeting')).not.toBeInTheDocument();
+    expect(dialog.getByLabelText('Beginn')).toHaveValue('17:00');
+    expect(dialog.getByLabelText('Ende')).toHaveValue('18:00');
+    expect(await dialog.findByText('Deine Auswahl')).toBeInTheDocument();
+    expect(
+      await dialog.findByText(/Im Netz von MCI I reicht die Gehzeit als Vorlauf \(6 Min\)/),
+    ).toBeInTheDocument();
+    expect(dialog.queryByRole('region', { name: 'Andere Möglichkeiten' })).not.toBeInTheDocument();
+    expect(announced()).toContain(
+      'Raum gewechselt: I-2.01 Konferenz, 17:00 bis 18:00. Mit „Buchen“ bestätigst du.',
+    );
+
+    await actor.click(dialog.getByRole('button', { name: 'Buchen' }));
+    await screen.findByRole('dialog', { name: 'Buchung bestätigt' });
+    const posts = bookingPosts();
+    expect(JSON.parse(String(posts.at(-1)?.[1]?.body))).toEqual({
+      roomId: 12,
+      start: at(17).toISOString(),
+      end: at(18).toISOString(),
+    });
+    expect(store.bookings.at(-1)).toMatchObject({ roomId: 12, userId: users.USER.id });
+  });
+
+  it('fragt den Server erst, wenn die belegte Zeit steht, mit dem Standort im Header', async () => {
+    renderSheet();
+    const dialog = await openDialog();
+
+    // Zwei belegte Zeiten kurz hintereinander: nur die zweite geht hinaus
+    fireEvent.change(dialog.getByLabelText('Beginn'), { target: { value: '13:00' } });
+    fireEvent.change(dialog.getByLabelText('Beginn'), { target: { value: '15:00' } });
+    const larger = within(await dialog.findByRole('group', { name: 'Größerer Raum' }));
+    // Ab 15:00 ist I-2.01 frei (bis 15:00 reserviert)
+    expect(
+      larger.getByRole('button', { name: /^I-2\.01 Konferenz, 20 Plätze/ }),
+    ).toBeInTheDocument();
+
+    const calls = alternativeCalls();
+    expect(calls).toHaveLength(1);
+    const url = new URL(String(calls[0]?.[0]), 'http://localhost');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      roomId: '11',
+      start: at(15).toISOString(),
+      end: at(16).toISOString(),
+    });
+    expect(locationOf(calls[0])).toBe('building:1');
+  });
+
+  it('zeigt ähnliche Räume des Servers und lässt weg, was der Dialog schon anders weiß', async () => {
+    const answer = {
+      sameRoom: [
+        // Vor jetzt plus Gehzeit und Luft (10:42 + 4 + 1 Min, also ab 11:00): fällt weg
+        { start: at(10, 30).toISOString(), end: at(11, 30).toISOString() },
+        { start: at(11).toISOString(), end: at(12).toISOString() },
+        // Laut Timeline von 15:00 bis 17:00 reserviert: fällt weg
+        { start: at(15).toISOString(), end: at(16).toISOString() },
+      ],
+      otherRooms: [
+        {
+          roomId: 13,
+          roomName: 'I-0.15 Projektraum',
+          buildingName: 'MCI I',
+          seats: 10,
+          walkMinutes: 3,
+          start: at(13).toISOString(),
+          end: at(14).toISOString(),
+        },
+        {
+          roomId: 14,
+          roomName: 'Kabine',
+          buildingName: 'MCI I',
+          seats: 1,
+          walkMinutes: 0,
+          start: at(13).toISOString(),
+          end: at(14).toISOString(),
+        },
+        {
+          // Mit 30 Min Gehzeit nach der Uhr des Dialogs erst ab 11:15 erreichbar: fällt weg
+          roomId: 15,
+          roomName: 'I-3.01 Weit weg',
+          buildingName: 'MCI I',
+          seats: 9,
+          walkMinutes: 30,
+          start: at(11).toISOString(),
+          end: at(12).toISOString(),
+        },
+      ],
+      largerRooms: [],
+    };
+    fetchMock = installFakeApi({
+      bookings: (request) =>
+        request.url.pathname.endsWith('/bookings/alternatives')
+          ? json(200, answer)
+          : store.handle(request),
+    });
+    renderSheet();
+    const dialog = await openDialog();
+    fireEvent.change(dialog.getByLabelText('Beginn'), { target: { value: '13:00' } });
+
+    const similar = within(
+      await dialog.findByRole('group', { name: 'Anderer Raum, gleiche Zeit' }),
+    );
+    expect(
+      similar.getByText('Gleiche Ausstattung, ähnlich viele Plätze, kürzeste Gehzeit zuerst.'),
+    );
+    // In der Reihenfolge des Servers (nach Gehzeit); ohne Code steht nur der Name, „1 Platz“
+    expect(similar.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'I-0.15 Projektraum, 10 Plätze · , 3 Min Gehzeit, Übernehmen',
+      'Kabine, 1 Platz · , Direkt am Haupteingang, Übernehmen',
+    ]);
+    expect(
+      within(dialog.getByRole('group', { name: 'Andere Zeit, gleicher Raum' }))
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['11:00 bis 12:00, Übernehmen']);
+    expect(
+      within(dialog.getByRole('group', { name: 'Größerer Raum' })).getByText(
+        /Zu dieser Zeit ist kein größerer Raum frei\./,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('rechnet andere Zeiten selbst, wenn der Server keine Vorschläge liefert', async () => {
+    fetchMock = installFakeApi({
+      bookings: (request) =>
+        request.url.pathname.endsWith('/bookings/alternatives')
+          ? json(500, {})
+          : store.handle(request),
+    });
+    renderSheet();
+    const dialog = await openDialog();
+    fireEvent.change(dialog.getByLabelText('Beginn'), { target: { value: '13:00' } });
+
+    const alternatives = within(dialog.getByRole('region', { name: 'Andere Möglichkeiten' }));
+    expect(
+      await alternatives.findByText(/Vorschläge für andere Räume lassen sich gerade nicht laden\./),
+    ).toBeInTheDocument();
+    expect(
+      within(alternatives.getByRole('group', { name: 'Andere Zeit, gleicher Raum' }))
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual([
+      '11:00 bis 12:00, Übernehmen',
+      '12:00 bis 13:00, Übernehmen',
+      '14:00 bis 15:00, Übernehmen',
+    ]);
+    expect(
+      alternatives.getByRole('link', { name: 'Freie Räume zu dieser Zeit' }),
+    ).toBeInTheDocument();
+    expect(alternatives.getByRole('link', { name: 'Größere Räume im MCI I' })).toBeInTheDocument();
   });
 
   it('kennt das Limit gleichzeitiger Buchungen schon vor dem Absenden', async () => {
