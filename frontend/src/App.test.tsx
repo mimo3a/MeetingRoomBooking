@@ -336,9 +336,12 @@ describe('App', () => {
       renderAt('/', tokenFor('ADMIN'));
       const header = await screen.findByRole('banner');
 
-      // getByRole scheitert, sobald es im Header mehr als eine Schaltfläche gibt
-      const button = within(header).getByRole('button');
-      expect(button).toHaveAccessibleName('Abmelden');
+      // Im Header stehen genau zwei Schaltflächen: die Glocke (INT-34) und „Abmelden“, einmal
+      const names = within(header)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label') ?? button.textContent);
+      expect(names).toEqual(['Benachrichtigungen', 'Abmelden']);
+      const button = within(header).getByRole('button', { name: 'Abmelden' });
       expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
 
       await user.click(button);

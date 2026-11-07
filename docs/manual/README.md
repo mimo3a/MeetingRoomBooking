@@ -61,8 +61,7 @@ Das PDF ist nicht im Repository; es wird für die Abgabe erzeugt.
 | Für alle: PIN und Code bei der Buchung | INT-35, INT-27, INT-36 | – |
 | Für alle: Einchecken | INT-31, INT-32 | `nutzer-meine-buchungen.png` |
 | Für alle: Meine Buchungen und Stornieren | INT-26, INT-28 | `nutzer-stornieren.png` |
-| Für alle: Erinnerungen aktivieren | INT-33, INT-34 | `nutzer-push.png` |
-| Für alle: Hinweis zur Installation auf dem iPhone | INT-34 | – |
+| Für alle: Erinnerungen aktivieren (Text steht seit INT-34, Bild fehlt; Compose braucht VAPID-Schlüssel) | INT-33, INT-34 | `nutzer-push.png` |
 | Admins: Statistik lesen | INT-39, INT-40 | `admin-statistik.png` |
 | Admins: Türsystem-Simulator | INT-35, INT-36 | `admin-simulator.png` |
 | Admins: Alle Buchungen | INT-26, INT-28 | – |

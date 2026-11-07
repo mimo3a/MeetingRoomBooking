@@ -184,13 +184,21 @@ test.describe('Manual: für alle', () => {
     },
   );
 
+  // Oberfläche steht seit INT-34 (Glocke im Header, Abschnitt „Erinnerungen“). Bleibt fixme, bis
+  // die Bilder nach dem Feature-Freeze neu entstehen; Compose braucht dafür VAPID-Schlüssel
+  // (README, „Web Push“), sonst bietet die App keine Erinnerungen an
   test.fixme(
     'Erinnerungen erlauben (Push)',
-    { annotation: { type: 'fehlt', description: 'Web Push (INT-33, INT-34)' } },
+    { annotation: { type: 'fehlt', description: 'Bild nach dem Feature-Freeze (INT-33, INT-34)' } },
     async ({ page }) => {
       await start(page);
       await page.goto('/');
-      await expect(page.getByText('Wir erinnern dich an den Check-in')).toBeVisible();
+      await page
+        .getByRole('banner')
+        .getByRole('button', { name: /^Benachrichtigungen/ })
+        .click();
+      const dialog = page.getByRole('dialog', { name: 'Benachrichtigungen' });
+      await expect(dialog.getByText('Wir erinnern dich an den Check-in')).toBeVisible();
       await shoot(page, 'nutzer-push');
     },
   );

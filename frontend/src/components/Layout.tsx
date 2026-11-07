@@ -9,6 +9,8 @@ import { TabBar } from '@/components/TabBar';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
 import { areaFor, headerTitleFor, navItemsFor } from '@/navigation';
+import { IosInstallHint } from '@/notifications/IosInstallHint';
+import { NotificationBell } from '@/notifications/NotificationBell';
 
 /**
  * Grundlayout: Skip-Link, orange Markenlinie, weißer Header, Inhalt, am Handy die Tab-Leiste.
@@ -130,6 +132,8 @@ export function Layout() {
                     </span>
                   </span>
                 </NavLink>
+                {/* Benachrichtigungen mit Zahl der ungelesenen, auf jeder Breite (INT-34) */}
+                <NotificationBell />
                 {/*
                  * Eine Schaltfläche für alle Breiten: ab 768 px umrandet mit Text, darunter nur
                  * das Icon auf 44 × 44 px ohne Rahmen. Der Text bleibt dort für Screenreader.
@@ -154,6 +158,8 @@ export function Layout() {
         tabIndex={-1}
         className="page-frame flex-1 pt-4 pb-[calc(var(--tabbar-height)+var(--safe-bottom)+1.5rem)] outline-none md:pt-0 md:pb-16"
       >
+        {/* Nur auf iPhone und iPad in Safari ohne installierte App (INT-34) */}
+        <IosInstallHint />
         {/* Scheitert eine Seite (Update, Renderfehler), bleiben Header und Navigation bedienbar;
             auf einer anderen Adresse versucht die Grenze es neu */}
         <ErrorBoundary resetKey={pathname}>

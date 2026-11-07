@@ -3,6 +3,7 @@ import { useId } from 'react';
 import { bookingKeys, fetchMyBookings, type Booking, type BookingAccess } from '@/api/bookings';
 import type { RoomDetails } from '@/api/rooms';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { PushOffer } from '@/notifications/PushSettings';
 import { dateFormat, timeFormat } from '@/lib/time';
 import { splitRoomName, timeRange } from '@/timeline/labels';
 
@@ -152,6 +153,9 @@ export function BookingDone({
           {timeFormat.format(deadline)} wieder frei.
         </p>
       </section>
+
+      {/* Der Moment, in dem eine Erinnerung zählt: Angebot, sie einzuschalten (INT-34) */}
+      <PushOffer />
     </div>
   );
 }

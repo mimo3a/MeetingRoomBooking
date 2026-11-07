@@ -1,4 +1,4 @@
-import { ServerOff } from 'lucide-react';
+import { ServerOff, WifiOff } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { Brand, BrandLine } from '@/components/Brand';
@@ -68,15 +68,22 @@ export function RequireAuth({ roles, children }: { roles?: Role[]; children: Rea
   }
 
   if (status === 'error') {
+    // Ohne Netz startet die installierte App aus dem Cache (Service Worker, INT-34) und landet
+    // hier: Dann sagt die Seite das, statt dem Server die Schuld zu geben
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
     return (
       <StartFrame>
         <main id="main" tabIndex={-1} className="page-frame outline-none">
           <h1 className="sr-only">Server nicht erreichbar</h1>
           <div role="alert">
             <EmptyState
-              icon={<ServerOff className="size-6" />}
-              title="Der Server antwortet gerade nicht"
-              description="Du bleibst angemeldet. Versuche es in einem Moment erneut."
+              icon={offline ? <WifiOff className="size-6" /> : <ServerOff className="size-6" />}
+              title={offline ? 'Keine Verbindung' : 'Der Server antwortet gerade nicht'}
+              description={
+                offline
+                  ? 'Du bleibst angemeldet. Die Raumbuchung braucht eine Internetverbindung, damit Räume und Buchungen aktuell sind. Versuche es erneut, sobald du wieder online bist.'
+                  : 'Du bleibst angemeldet. Versuche es in einem Moment erneut.'
+              }
               action={
                 <Button
                   ref={retryButton}
