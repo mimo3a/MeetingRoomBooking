@@ -599,6 +599,7 @@ describe('RoomDetailPage', () => {
       login: async () => user,
       logout: () => {},
       retry: () => {},
+      updateSession: () => {},
       hasRole: (...roles: Role[]) => roles.includes(role),
     } satisfies AuthContextValue;
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

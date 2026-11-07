@@ -16,6 +16,8 @@
  *   Regeln aus `BookingService`, eigene Buchungen mit Zutrittsinformation, stornieren, vorzeitig
  *   auschecken, Admin-Liste mit Filtern und Seiten. Neue Buchungen erscheinen sofort in Status,
  *   Timelines und Türanzeige.
+ * - Nutzerverwaltung und eigenes Passwort (INT-14, `users.cjs`). Ein Token gilt wie im Backend nur,
+ *   solange das Konto aktiv ist und Rolle und Passwort dieselben sind wie beim Anmelden.
  *
  * Quelle der Wahrheit bleibt das Backend (`backend/src/main/java/at/mci/meetingroombooking`). Wer
  * dort eine Regel, ein DTO oder eine Meldung ändert, zieht sie hier nach (TASKS.md, INT-45). Was
@@ -39,6 +41,7 @@
 const http = require('node:http');
 const time = require('./time.cjs');
 const { DEMO_PASSWORD, createSeed, newDoorPin } = require('./seed.cjs');
+const { createUserAdmin } = require('./users.cjs');
 
 const { MS_PER_MINUTE, MS_PER_DAY, WEEKDAYS, instantJson: iso } = time;
 
@@ -311,26 +314,50 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
 
   // ----- Anmeldung -----
 
-  /** Token dieses Ersatzes (kein JWT): Nutzer-ID und Ablauf, Base64url. */
+  /**
+   * Token dieses Ersatzes (kein JWT): Nutzer-ID, Ablauf, Rolle und Stand des Passworts
+   * (`passwordVersion`, wie der Claim `pwv` im Backend), Base64url.
+   */
   function issueToken(user) {
     const expiresAt = new Date(now().getTime() + TOKEN_MINUTES * MS_PER_MINUTE);
-    const payload = Buffer.from(JSON.stringify({ sub: user.id, exp: expiresAt.getTime() }));
+    const payload = Buffer.from(
+      JSON.stringify({
+        sub: user.id,
+        exp: expiresAt.getTime(),
+        role: user.role,
+        pwv: user.passwordVersion ?? 0,
+      }),
+    );
     return { token: `fake.${payload.toString('base64url')}`, expiresAt };
   }
 
+  /** Wie `AccountTokenValidator`: nur aktive Konten mit derselben Rolle und demselben Passwort. */
   function userFromToken(token) {
     const match = /^fake\.([A-Za-z0-9_-]+)$/.exec(token);
     if (!match) return null;
     try {
-      const { sub, exp } = JSON.parse(Buffer.from(match[1], 'base64url').toString());
+      const { sub, exp, role, pwv } = JSON.parse(Buffer.from(match[1], 'base64url').toString());
       if (typeof exp !== 'number' || exp <= now().getTime()) return null;
-      return db.users.find((user) => user.id === sub) ?? null;
+      const user = db.users.find((candidate) => candidate.id === sub);
+      if (!user || !user.active || user.role !== role) return null;
+      return pwv === (user.passwordVersion ?? 0) ? user : null;
     } catch {
       return null;
     }
   }
 
   const userResponse = ({ id, name, email, role }) => ({ id, name, email, role });
+
+  /** Antwort einer Anmeldung (`LoginResponse`), auch nach dem Ändern des Passworts. */
+  function issueLogin(user) {
+    const { token, expiresAt } = issueToken(user);
+    return {
+      accessToken: token,
+      tokenType: 'Bearer',
+      expiresAt: iso(expiresAt),
+      user: userResponse(user),
+    };
+  }
 
   function login({ body }) {
     const errors = {};
@@ -341,18 +368,13 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     if (isBlank(pass)) errors.password = 'darf nicht leer sein';
     throwIfInvalid(errors);
     const user = db.users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
-    if (!user || pass !== password || !user.active) {
+    // Eigenes Passwort, sobald es eins gibt (neues Konto, geändert); sonst das der Testnutzer
+    if (!user || pass !== userAdmin.passwordOf(user) || !user.active) {
       throw new Problem(401, 'E-Mail oder Passwort ist falsch.', {
         title: 'Anmeldung fehlgeschlagen',
       });
     }
-    const { token, expiresAt } = issueToken(user);
-    return ok({
-      accessToken: token,
-      tokenType: 'Bearer',
-      expiresAt: iso(expiresAt),
-      user: userResponse(user),
-    });
+    return ok(issueLogin(user));
   }
 
   // ----- Lesen -----
@@ -1426,10 +1448,31 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     db = createSeed(now(), RULES.checkinWindowMinutes);
   }
 
+  // ----- Nutzerverwaltung und eigenes Passwort (INT-14, eigenes Modul) -----
+
+  const userAdmin = createUserAdmin({
+    db: () => db,
+    now,
+    Problem,
+    invalid,
+    invalidField,
+    ok,
+    created,
+    longParam,
+    intParam,
+    readString,
+    readEnum,
+    readBoolean,
+    issueLogin,
+    isActiveAt,
+    defaultPassword: password,
+  });
+
   // ----- Routen -----
 
   // Zugriff wie `SecurityConfig`: public, user (angemeldet), admin, fake (Steuerung, ohne Anmeldung)
   const routes = [
+    ...userAdmin.routes,
     ['GET', /^\/actuator\/health$/, 'public', () => ok({ status: 'UP' })],
     ['POST', /^\/api\/v1\/auth\/login$/, 'public', login],
     ['GET', /^\/api\/v1\/display\/rooms\/([^/]+)$/, 'public', displayRoute],
@@ -1539,6 +1582,7 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     createRoom,
     updateRoom,
     insertBooking,
+    ...userAdmin.withBody,
   ]);
 
   /** Wer darf auf den Pfad, unabhängig von der Methode (`SecurityConfig`). */

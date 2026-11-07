@@ -38,6 +38,31 @@ Gut zu wissen:
   erneut an.“
 - Abmelden: Tippe oben rechts auf **Abmelden**. Am Handy ist das das Symbol mit dem Pfeil.
 
+## Konto und Passwort
+
+Oben rechts stehen dein Name und deine Rolle. Am Handy und Tablet ist dort das Symbol mit der
+Person. Tippe darauf, dann siehst du die Seite **Konto** mit Name, E-Mail und Rolle. Diese Angaben
+ändert die Verwaltung.
+
+So änderst du dein Passwort:
+
+1. Gib bei **Aktuelles Passwort** dein bisheriges Passwort ein.
+2. Gib bei **Neues Passwort** ein neues ein: mindestens 10 Zeichen, nicht deine E-Mail-Adresse.
+   Am leichtesten zu merken sind ein paar Wörter, die nur du zusammen kennst.
+3. Gib es bei **Neues Passwort wiederholen** noch einmal ein. Mit **Passwörter anzeigen** siehst
+   du, was du getippt hast.
+4. Tippe auf **Passwort ändern**.\
+   Oben steht „Passwort geändert“. Hier bleibst du angemeldet, auf allen anderen Geräten bist du
+   abgemeldet und meldest dich dort mit dem neuen Passwort an.
+
+![Abschnitt Passwort ändern: die Felder Aktuelles Passwort, Neues Passwort mit dem Hinweis auf mindestens 10 Zeichen und Neues Passwort wiederholen, darunter Passwörter anzeigen und die Schaltfläche Passwort ändern.](bilder/nutzer-konto.png)
+
+Gut zu wissen:
+
+- Passwort vergessen? Dann setzt dir die Verwaltung ein neues.
+- Ändert die Verwaltung deine Rolle oder dein Passwort oder deaktiviert sie dein Konto, bist du
+  sofort abgemeldet. Bei einer neuen Rolle meldest du dich einfach neu an.
+
 ## Einen freien Raum finden
 
 Die Seite **Räume** zeigt alle Räume, die du buchen darfst. Sie sind nach Gebäude und Stockwerk

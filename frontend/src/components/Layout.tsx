@@ -1,4 +1,4 @@
-import { LogOut } from 'lucide-react';
+import { LogOut, UserRound } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
 import { roleLabel } from '@/auth/types';
@@ -50,11 +50,12 @@ export function Layout() {
           {/*
            * Handy: der Seitentitel steht im Header. Nur fürs Auge, die Hauptüberschrift der Seite
            * (PageTitle) trägt denselben Titel für Screenreader. Er wird nie abgeschnitten: Reicht
-           * der Platz nicht (320 px, vergrößerte Schrift), bricht er um.
+           * der Platz nicht (320 px, vergrößerte Schrift), bricht er um. Seit dort auch das Zeichen
+           * für das Konto steht (INT-14), trennt er nach Silben, wo der Browser Deutsch trennen kann.
            */}
           <p
             aria-hidden="true"
-            className="schild min-w-0 flex-1 text-[1.625rem] wrap-anywhere md:hidden"
+            className="schild min-w-0 flex-1 text-[1.625rem] wrap-anywhere hyphens-auto md:hidden"
           >
             {headerTitleFor(pathname, user?.role)}
           </p>
@@ -95,13 +96,34 @@ export function Layout() {
             <Clock className="hidden text-xl min-[20rem]:block md:hidden" />
             {user && (
               <>
-                {/* Ein langer Name wird gekürzt, statt über die Navigation zu laufen; `title` zeigt ihn ganz */}
-                <p className="hidden min-w-0 text-right leading-tight lg:block" title={user.name}>
-                  <span className="block truncate text-sm font-semibold text-ink">{user.name}</span>
-                  <span className="block truncate text-meta text-ink-2">
-                    {roleLabel[user.role]}
+                {/*
+                 * Name und Rolle führen zum eigenen Konto (INT-14). Ab 1024 px als Text; ein langer
+                 * Name wird gekürzt, statt über die Navigation zu laufen, `title` zeigt ihn ganz.
+                 * Darunter nur das Zeichen der Person auf 44 × 44 px, mit „Konto“ für Screenreader.
+                 */}
+                <NavLink
+                  to="/konto"
+                  title={user.name}
+                  className={({ isActive }) =>
+                    cn(
+                      'pressable flex min-w-0 items-center justify-center rounded-control text-ink no-underline max-lg:size-11 max-lg:shrink-0 lg:justify-end lg:text-right lg:leading-tight',
+                      'hover:bg-surface-2 active:bg-surface-2 lg:px-2 lg:py-1',
+                      isActive && 'lg:bg-surface-2',
+                    )
+                  }
+                >
+                  <UserRound className="size-5 lg:hidden" aria-hidden />
+                  <span className="sr-only lg:hidden">Konto</span>
+                  <span className="hidden min-w-0 lg:block">
+                    <span className="sr-only">Konto: </span>
+                    <span className="block truncate text-sm font-semibold text-ink">
+                      {user.name}
+                    </span>
+                    <span className="block truncate text-meta text-ink-2">
+                      {roleLabel[user.role]}
+                    </span>
                   </span>
-                </p>
+                </NavLink>
                 {/*
                  * Eine Schaltfläche für alle Breiten: ab 768 px umrandet mit Text, darunter nur
                  * das Icon auf 44 × 44 px ohne Rahmen. Der Text bleibt dort für Screenreader.

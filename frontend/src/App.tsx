@@ -4,6 +4,7 @@ import { RequireAuth } from '@/auth/RequireAuth';
 import { Layout } from '@/components/Layout';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { RouteAnnouncer } from '@/components/RouteAnnouncer';
+import { AccountPage } from '@/pages/AccountPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { MyBookingsPage } from '@/pages/MyBookingsPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
@@ -75,6 +76,7 @@ export function App() {
             }
           />
           <Route path="buchungen" element={<MyBookingsPage />} />
+          <Route path="konto" element={<AccountPage />} />
           <Route
             path="verwaltung/*"
             element={

@@ -155,6 +155,8 @@ Raum, WCAG-konform.
     - Alle Buchungen sehen, stornieren
     - Statistiken einsehen
     - Türsystem-Simulator bedienen (nur in der Simulation)
+    - Nutzerkonten anlegen, Rolle ändern, deaktivieren und wieder aktivieren, ein neues Passwort
+      setzen (INT-14); nie das eigene Konto deaktivieren oder sich selbst die Rolle nehmen
 - **User** (Dozierende, Mitarbeitende)
     - Räume suchen und filtern, Timeline sehen
     - Buchen, spontan buchen, stornieren
@@ -164,6 +166,7 @@ Raum, WCAG-konform.
 - **Student**
     - Wie User, aber nur für Räume mit Student-Flag; alle anderen sind ausgeblendet
     - Buchungsprozess, Limits und Check-in identisch
+- **Alle Rollen:** eigenes Passwort ändern (Seite „Konto“, INT-14)
 
 ## Datenmodell – Grundzüge
 
@@ -175,7 +178,8 @@ Raum, WCAG-konform.
   `key_pickup_info` (Text, nur bei KEYBOX/OFFICE), active
 - **Tag** (name, predefined) n:m zu Room; Kernset vordefiniert (Beamer, Whiteboard,
   Videokonferenz), Admin erweitert frei
-- **User:** id, external_id (nullable), name, email, password_hash, role
+- **User:** id, external_id (nullable), name, email, password_hash, role, active (deaktiviert statt
+  gelöscht; INT-14)
 - **Booking:** room_id, user_id, start_ts, end_ts, status
   (`RESERVED`, `CHECKED_IN`, `COMPLETED`, `CANCELLED`, `RELEASED`), door_pin (verschlüsselt,
   nur DIGITAL), door_pin_valid (false ab CANCELLED/RELEASED/COMPLETED, INT-35), checkin_deadline, checked_in_at, checkin_source
@@ -471,6 +475,15 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
 - ~~Im Team: Zutritt im echten Betrieb, PIN pro Raum oder pro Buchung.~~ Entschieden: Boxcode pro Raum
   vom Admin gepflegt, Tür-PIN pro Buchung (INT-35, Josef, 28.10.2026, siehe „Getroffene Entscheidungen“,
   ADR-016 angenommen).
+- Im Team (INT-14, Vorschläge von Julian mit KI, umgesetzt, Details in TASKS.md und ADR-018):
+  (1) Ein Login-Token gilt nur, solange das Konto aktiv ist und Rolle und Passwort dieselben sind wie
+  beim Anmelden; sonst 401 (Prüfung im `JwtDecoder`, Stand je Konto 30 s gemerkt). Eine neue Rolle
+  gilt damit sofort, über eine neue Anmeldung. (2) Deaktivieren storniert die laufenden und künftigen
+  Buchungen der Person (PINs ungültig, Räume frei), statt es wie bei Räumen mit 409 zu verweigern.
+  (3) Passwortregel: mindestens 10 Zeichen, höchstens 72 Byte, nicht die E-Mail oder ihr Teil vor dem
+  @, keine Pflicht zu Ziffern oder Sonderzeichen; gilt nur für neue Passwörter (das Demo-Passwort ist
+  kürzer). (4) Passwort vergessen: Der Admin setzt ein neues, einen Ablauf per E-Mail gibt es nicht.
+  (5) Ein Admin darf die E-Mail eines Kontos ändern (sie ist die Anmeldung).
 
 ## Funktionsumfang nach Priorität
 

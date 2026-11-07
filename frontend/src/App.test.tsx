@@ -310,6 +310,26 @@ describe('App', () => {
       vi.useRealTimers();
     });
 
+    // INT-14: Name und Rolle (am Handy und Tablet das Zeichen der Person) führen zum eigenen Konto
+    it.each<Role>(['STUDENT', 'ADMIN'])(
+      'führt als %s über Name und Rolle im Header zum eigenen Konto',
+      async (role) => {
+        const user = userEvent.setup();
+        renderAt('/', tokenFor(role));
+        const header = await screen.findByRole('banner');
+
+        const link = within(header).getByRole('link', { name: /^Konto/ });
+        expect(link).toHaveAttribute('href', '/konto');
+        expect(link).toHaveAttribute('title', users[role].name);
+        expect(link).toHaveTextContent(users[role].name);
+        await user.click(link);
+
+        expect(await screen.findByRole('heading', { level: 1, name: 'Konto' })).toBeInTheDocument();
+        expect(link).toHaveAttribute('aria-current', 'page');
+        await waitFor(() => expect(document.title).toBe('Konto – MCI Raumbuchung'));
+      },
+    );
+
     // Eine Schaltfläche für alle Breiten: am Handy bleibt nur das Icon sichtbar, der Name bleibt
     it('hat genau eine Schaltfläche „Abmelden“ mit Icon und Namen, und sie meldet ab', async () => {
       const user = userEvent.setup();
@@ -415,8 +435,8 @@ describe('App', () => {
 
       const shown = within(header).getByText(name);
       expect(shown).toHaveClass('truncate');
-      // Der volle Name bleibt erreichbar
-      expect(shown.parentElement).toHaveAttribute('title', name);
+      // Der volle Name bleibt erreichbar; seit INT-14 ist der Block ein Link zum Konto
+      expect(shown.closest('a')).toHaveAttribute('title', name);
       // Die Navigation gibt nicht nach (ohne CSS nur ein Rauchtest der Klassen)
       const nav = within(header).getByRole('navigation', { name: 'Hauptnavigation' });
       expect(nav).toHaveClass('shrink-0');
@@ -582,8 +602,10 @@ describe('pageTitleFor', () => {
     ['/verwaltung/', 'Verwaltung'],
     ['/verwaltung/tags', 'Tags'],
     ['/verwaltung/buchungen', 'Alle Buchungen'],
+    ['/verwaltung/nutzer', 'Nutzer'],
     ['/verwaltung/gebaeude', 'Seite nicht gefunden'],
     ['/statistik', 'Statistik'],
+    ['/konto', 'Konto'],
     ['/login', 'Anmelden'],
     ['/raeume/12', 'Raumdetails'],
     ['/buchungen/7', 'Seite nicht gefunden'],
@@ -595,6 +617,13 @@ describe('pageTitleFor', () => {
   it('nennt Bereiche, die die Rolle nicht sehen darf, „Kein Zugriff“', () => {
     expect(pageTitleFor('/statistik', 'STUDENT')).toBe('Kein Zugriff');
     expect(pageTitleFor('/verwaltung/gebaeude', 'USER')).toBe('Kein Zugriff');
+    expect(pageTitleFor('/verwaltung/nutzer', 'USER')).toBe('Kein Zugriff');
+  });
+
+  it('nennt das eigene Konto für jede Rolle „Konto“, ohne es in die Navigation zu stellen', () => {
+    expect(pageTitleFor('/konto', 'STUDENT')).toBe('Konto');
+    expect(headerTitleFor('/konto', 'USER')).toBe('Konto');
+    expect(navItemsFor('STUDENT').map((item) => item.to)).not.toContain('/konto');
   });
 
   it('erkennt Bereiche wie der Router auch in anderer Schreibweise', () => {
@@ -625,6 +654,7 @@ describe('headerTitleFor', () => {
     ['/buchungen', 'Buchungen'],
     ['/verwaltung/tags', 'Tags'],
     ['/verwaltung/buchungen', 'Alle Buchungen'],
+    ['/verwaltung/nutzer', 'Nutzer'],
     ['/verwaltung/gebaeude', 'Nicht gefunden'],
     ['/statistik', 'Statistik'],
     ['/raeume/12', 'Raum'],

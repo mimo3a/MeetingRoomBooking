@@ -1,4 +1,4 @@
-# Für Admins: Gebäude, Räume, Tags und Auswertung
+# Für Admins: Gebäude, Räume, Tags, Nutzer und Auswertung
 
 Als Admin pflegst du, welche Räume es gibt und wer sie buchen darf. Alles andere funktioniert
 für dich wie im Kapitel [Für alle](nutzer.md).
@@ -8,7 +8,8 @@ für dich unten zusätzlich der Link **Türanzeige öffnen (neuer Tab)**.
 
 ## Die Verwaltung
 
-Tippe oben auf **Verwaltung**. Du siehst zwei Bereiche: **Gebäude & Räume** und **Tags**.
+Tippe oben auf **Verwaltung**. Du siehst die Bereiche **Gebäude & Räume**, **Tags**, **Alle
+Buchungen** und **Nutzer**.
 
 Unter **Gebäude & Räume** stehen alle Gebäude. Tippe auf ein Gebäude, dann klappt es auf. Darin
 stehen die Stockwerke von unten nach oben und in jedem Stockwerk die Räume. Rechts stehen Plätze
@@ -183,7 +184,52 @@ keine Namen. Die Adresse ist `/display/` mit der Nummer des Raums, zum Beispiel 
 Wie du ein Tablet einrichtest, steht im Kapitel [Türanzeige am Tablet](tuerranzeige.md). Dort
 steht auch, wie das Tablet auf der Anzeige bleibt und nicht ausgeht.
 
-## Nutzerkonten
+## Nutzerkonten verwalten
 
-Konten anlegen oder sperren geht in der App noch nicht (geplant mit INT-14). In der Demo gibt es
-feste Testkonten, siehe [Technische Spezifikation](technik.md).
+Unter **Verwaltung** → **Nutzer** stehen alle Konten mit Name, E-Mail, Rolle und Status. Oben
+suchst du nach einem Teil von Name oder E-Mail-Adresse und filterst nach **Rolle** und **Status**.
+**Buchungen** unter einer E-Mail zeigt die Buchungen dieser Person ab heute.
+
+![Seite Nutzer: oben Konto anlegen, darunter Suche, Rolle und Status, dann die Konten mit Name, E-Mail, Rolle und Status, rechts Bearbeiten und Deaktivieren; beim eigenen Konto steht Dein Konto und nur Bearbeiten.](bilder/admin-nutzer.png)
+
+**Ein Konto anlegen**
+
+1. Tippe auf **Konto anlegen**.
+2. Gib **Name** und **E-Mail** ein. Mit dieser E-Mail meldet sich die Person an. Für jede
+   E-Mail-Adresse gibt es nur ein Konto.
+3. Wähle die **Rolle**: **Mitarbeitende**, **Studierende** oder **Admin**.
+4. Gib ein **Startpasswort** ein: mindestens 10 Zeichen, nicht die E-Mail-Adresse. Oder tippe auf
+   **Passwort vorschlagen**, dann steht ein zufälliges Passwort lesbar im Feld.
+5. Tippe auf **Speichern**.\
+   Das Konto steht in der Liste. Gib der Person das Startpasswort persönlich weiter. Sie ändert es
+   danach selbst unter **Konto** (Kapitel [Für alle](nutzer.md)).
+
+**Rolle ändern oder ein neues Passwort setzen**
+
+1. Tippe in der Zeile der Person auf **Bearbeiten**.
+2. Wähle eine andere **Rolle**. Hat die Person ihr Passwort vergessen, gib ein **Neues Passwort**
+   ein. Lässt du das Feld leer, bleibt das bisherige.
+3. Tippe auf **Speichern**.\
+   Mit einer neuen Rolle oder einem neuen Passwort ist die Person auf allen Geräten abgemeldet. Sie
+   meldet sich neu an und hat dann die neue Rolle.
+
+**Ein Konto deaktivieren**
+
+Konten werden nie gelöscht, damit vergangene Buchungen und die Statistik ihre Person behalten.
+
+1. Tippe in der Zeile der Person auf **Deaktivieren**.
+2. Lies die Rückfrage. Sie sagt, wie viele laufende oder kommende Buchungen der Person storniert
+   werden.
+3. Tippe auf **Deaktivieren**. Mit **Aktiv lassen** brichst du ab.\
+   Die Person kann sich nicht mehr anmelden. Ist sie gerade angemeldet, ist sie sofort abgemeldet.
+   Ihre laufenden und kommenden Buchungen sind storniert, die PINs dazu gelten nicht mehr.
+
+Mit **Aktivieren** in derselben Zeile kann sich die Person wieder mit ihrem bisherigen Passwort
+anmelden. Stornierte Buchungen kommen nicht zurück.
+
+Gut zu wissen:
+
+- Dein eigenes Konto kannst du nicht deaktivieren und deine Rolle nicht ändern. Das kann nur ein
+  anderer Admin. So gibt es immer mindestens einen aktiven Admin.
+- Dein eigenes Passwort änderst du wie alle unter **Konto**.
+- In der Demo gibt es feste Testkonten, siehe [Technische Spezifikation](technik.md).

@@ -2558,3 +2558,41 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Branch mergen; danach offene Frontend-Storys (INT-34, INT-40, INT-36, INT-38, INT-29).
+
+---
+
+## 2026-11-07 · Julian · INT-14 (Nutzerverwaltung durch Admin und Passwort ändern)
+
+**Dauer:** ca. 6 h · **Branch:** aj8725/int-14-nutzerverwaltung-durch-admin-und-passwort · **Commits/PR:** 6467e9e (Part of INT-14, Backend), danach „Fixes INT-14“ (Frontend, Ersatz-Backends, Doku); PR folgt
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Akzeptanzkriterien von INT-14: Admin legt Nutzer an, ändert die Rolle und deaktiviert (`/api/v1/admin/users`); Nutzer ändert das eigene Passwort; einfache Admin-Seite (Tabelle, Formular); deaktivierte Nutzer können sich nicht einloggen.
+
+**Gemacht:**
+- Backend (`identity`): `AdminUserController`/`UserAdminService` (Liste mit Suche, Rolle, Status, Seiten; anlegen; ändern inkl. neuem Passwort; kein DELETE), Schutzregeln `OWN_ACCOUNT` und `LAST_ADMIN` (409 mit `code`, Sperre auf allen aktiven Admins), `POST /api/v1/me/password` mit `PasswordPolicy`, neues Token in der Antwort.
+- Lücke gefunden und geschlossen: Ein noch gültiges Token eines deaktivierten Kontos ging bis zu 12 h weiter durch, auch im Admin-Bereich (nur Buchen und Stornieren prüften `active`). Jetzt prüft der `JwtDecoder` das Konto bei jeder Anfrage (`AccountTokenValidator`, `AccountLookup` mit 30 s Gedächtnis, Claim `pwv` als Fingerabdruck des Passworts); neue Rolle und neues Passwort beenden damit ebenfalls die laufenden Sitzungen. ADR-018.
+- Deaktivieren storniert die aktiven Buchungen der Person in derselben Transaktion (`UserDeactivated` → `BookingService.cancelAllActiveOf`), damit keine Tür-PINs eines deaktivierten Kontos gelten.
+- Frontend: Verwaltung → „Nutzer“ (Liste mit Suche und Filtern in der Adresse, Sheet zum Anlegen und Bearbeiten mit „Passwort vorschlagen“, Rückfrage zum Deaktivieren mit der Zahl der stornierten Buchungen), Seite „Konto“ mit „Passwort ändern“, Header: Name und Rolle als Link zum Konto, darunter ein Zeichen der Person.
+- Ersatz-Backends: `e2e/fake-api/users.cjs` (neues Modul, in `server.cjs` per Spread eingehängt; Token mit Rolle und Passwortstand), `src/test/fakeUsersApi.ts`.
+- Tests: Backend 63 neu (Unit und `@WebMvcTest`), `UserAdminIntegrationTest` 9 (Testcontainers); Vitest 47 neu je Zeitzone; `e2e/users.spec.ts` 7 mit axe. Gegenproben siehe „Getestet“.
+- Doku: TASKS.md (INT-14, Hinweise bei INT-12, INT-29, INT-34), CLAUDE.md (Rollenmodell, Datenmodell, Offene Fragen), ADR-018, Manual (`admin.md`, `nutzer.md`, zwei Bilder), `docs/design/README.md`.
+
+**Entscheidungen:**
+- Vorschläge der KI, umgesetzt, im Team bestätigen (CLAUDE.md „Offene Fragen“, TASKS.md „Annahmen“): Token gilt nur bei aktivem Konto mit gleicher Rolle und gleichem Passwort (neue Rolle = neu anmelden); Deaktivieren storniert laufende und künftige Buchungen; Passwortregel mindestens 10 Zeichen, höchstens 72 Byte, nicht die E-Mail; Admin setzt bei vergessenem Passwort ein neues und darf die E-Mail ändern. In CLAUDE.md eingetragen: als offene Fragen, nicht als getroffene Entscheidungen.
+
+**Probleme / Erkenntnisse:**
+- `LAST_ADMIN` ist nacheinander nicht erreichbar (wer fragt, ist selbst aktiver Admin), nur bei gleichzeitigen Anfragen; deshalb die Sperre auf allen aktiven Admins vor dem Konto selbst (sonst Deadlock statt 409).
+- Bei einer Gegenprobe blieb eine Klasse aus der Probe im Build: Maven kompiliert nach dem Zurückkopieren einer Quelle mit altem Zeitstempel nicht neu. Quellen danach anfassen (`touch`).
+- Ein Fokus-Test war zuerst grün, obwohl der Fokus nach dem Deaktivieren mit Filter „Nur aktive“ auf `body` fallen konnte: In jsdom kam die neue Liste vor dem Ende der Ausblendung. Der Test verzögert die Liste jetzt; die Seite wartet auf die neue Liste, bevor die Rückfrage schließt.
+- jsx-a11y findet Text in einem `label` nur zwei Ebenen tief; die Radiogruppe „Rolle“ hat Name und Beschreibung deshalb direkt im `label`.
+- Am Handy wird der Header eng: Bei 320 px bricht „Verwaltung“ um. INT-29 und INT-34 bringen weitere Zeichen dorthin; beim Merge im Team entscheiden.
+
+**KI-Einsatz:**
+- Wofür: Code lesen, Lücke beim Token finden, Umsetzung, Tests mit Gegenproben, Prüfung im Browser bei vier Breiten, Doku.
+- Selbst geprüft/angepasst: noch offen, Julian liest vor dem Push gegen.
+
+**Getestet:** Backend `./mvnw -o test`: 306 Tests, 107 grün, 199 Fehler nur wegen fehlendem Docker (21 Klassen mit Testcontainers, darunter der neue `UserAdminIntegrationTest`); die 63 neuen ohne Docker alle grün; 11 Gegenproben rot. Frontend: `npm run lint`, `npx tsc -b`, `npm run build`, `npm run check:contrast` grün; `npm test` 1714 grün (beide Zeitzonen); `npm run e2e:fake` 58 grün, 1 rot (bekannter INT-32-Test); `e2e/users.spec.ts` 7 grün; 14 Gegenproben Vitest und 3 E2E rot; Prettier auf allen geänderten Code-Dateien grün. Nicht getestet: Integrationstests mit Docker, echtes Backend im Browser, Docker Compose, Swagger-UI, mehrere Backend-Instanzen, Screenreader, echte Handys, Safari, Firefox, Silbentrennung im Header bei 320 px.
+
+**Nächste Schritte:**
+- Julian: gegenlesen, Annahmen im Team klären (CLAUDE.md „Offene Fragen“), mit Docker `./mvnw verify` laufen lassen, pushen, PR, Linear auf In Review.
+- Beim Merge mit INT-29, INT-34 und INT-36: Header und Unternavigation der Verwaltung zusammenführen (TASKS.md INT-14, „Achtung (Merge)“).

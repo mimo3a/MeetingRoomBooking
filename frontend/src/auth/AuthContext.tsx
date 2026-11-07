@@ -107,6 +107,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return user;
   }, []);
 
+  const updateSession = useCallback((next: { user: User; accessToken?: string }) => {
+    // Inzwischen abgemeldet (etwa 401 auf eine andere Anfrage): kein Token speichern, das
+    // niemandem mehr gehört
+    if (!tokenStore.get()) return;
+    if (next.accessToken) tokenStore.set(next.accessToken);
+    setState((current) =>
+      current.status === 'authenticated' ? { status: 'authenticated', user: next.user } : current,
+    );
+  }, []);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       status: state.status,
@@ -115,9 +125,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       logout,
       retry,
+      updateSession,
       hasRole: (...roles) => state.user !== null && roles.includes(state.user.role),
     }),
-    [state, login, logout, retry],
+    [state, login, logout, retry, updateSession],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -43,6 +43,7 @@ export const navItems: NavItem[] = [
     pages: [
       { route: '/verwaltung/tags', title: 'Tags' },
       { route: '/verwaltung/buchungen', title: 'Alle Buchungen' },
+      { route: '/verwaltung/nutzer', title: 'Nutzer' },
     ],
   },
   { to: '/statistik', label: 'Statistik', icon: BarChart3, roles: ['ADMIN'] },
@@ -100,6 +101,8 @@ function pageFor(pathname: string, role?: Role, serverDown = false): PageName {
   if (matchPath('/display/*', pathname)) return { label: 'Türanzeige' };
   if (import.meta.env.DEV && matchPath('/ui', pathname)) return { label: 'UI-Grundlage' };
   if (serverDown) return { label: 'Server nicht erreichbar' };
+  // Eigenes Konto (INT-14): keine Navigation, erreichbar über Name und Rolle im Header
+  if (matchPath('/konto', pathname)) return { label: 'Konto' };
 
   const area = areaFor(pathname);
   if (!area) return NOT_FOUND;
