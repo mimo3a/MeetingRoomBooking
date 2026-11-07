@@ -103,7 +103,9 @@ Raum, WCAG-konform.
   für WCAG-Prüfungen.
 - **Betrieb:** Docker Compose (postgres, backend, frontend, mailhog), ein Befehl zum Start.
   CI-Pipeline (Build, Tests, Lint) im Gitea-Repo bzw. per GitHub Actions auf dem Spiegel.
-- **Doku:** README mit Setup, ADRs in `docs/adr/`, dieses Dokument.
+- **Doku:** README mit Setup, ADRs in `docs/adr/`, dieses Dokument. Diagramme für Präsentation und
+  Bericht (Anwendungsfälle, Abläufe, Datenfluss, Sonderfälle) als Mermaid in `docs/diagrams/`,
+  daraus SVG und PNG mit `frontend/scripts/render-diagrams.mjs` (INT-91).
 
 ### Persistenz-Leitplanken (JPA)
 
@@ -471,6 +473,15 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
 - ~~Im Team: Zutritt im echten Betrieb, PIN pro Raum oder pro Buchung.~~ Entschieden: Boxcode pro Raum
   vom Admin gepflegt, Tür-PIN pro Buchung (INT-35, Josef, 28.10.2026, siehe „Getroffene Entscheidungen“,
   ADR-016 angenommen).
+- Im Team (für Präsentation und Bericht, INT-91): Gründe festhalten, die nirgends stehen. (1) Feste
+  Limits (2 gleichzeitig, 240 Minuten, 30 Tage); (2) eigene Benutzertabelle statt Keycloak aus der
+  Analyse (ADR-008); (3) Admins stornieren auch eingecheckte Buchungen; (4) Wechsel der Zugangsart
+  trotz Buchungen (INT-96). In `docs/diagrams/entscheidungen.md` steht dort bisher „Einschätzung“.
+- Im Team (INT-91, Sonderfall „Raum für Studierende gesperrt“): Eine Studentin mit bestehender
+  Buchung in einem Raum, dessen Freigabe der Admin entfernt hat, kann weiter einchecken und
+  stornieren, sieht aber die Raumseite nicht mehr („Diesen Raum gibt es nicht“, 404 in
+  `RoomService.getVisible`) und mit INT-38 auch das Gerätepanel nicht (404 in
+  `DeviceService.visibleRoom`). So lassen, oder den Raum für die eigene laufende Buchung zeigen?
 
 ## Funktionsumfang nach Priorität
 

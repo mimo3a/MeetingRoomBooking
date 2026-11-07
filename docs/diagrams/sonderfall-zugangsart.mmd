@@ -1,0 +1,25 @@
+flowchart TB
+  accTitle: Sonderfall – ein Admin ändert die Zugangsart eines gebuchten Raums
+  accDescr: Ein Admin ändert die Zugangsart eines Raums, der schon gebucht ist. Weg von Digital gelten die PINs der Buchungen nicht mehr und werden am Türsystem gelöscht. Hin zu Digital bekommt jede laufende oder kommende Buchung einen neuen PIN, der ans Türsystem geht. Alle mit einer laufenden oder kommenden Buchung bekommen den Hinweis Neuer Zutritt, ohne Code; den neuen Code sehen sie nur unter Meine Buchungen. Push und Glocke dafür sind in Arbeit.
+
+  admin(["Admin ändert die<br/>Zugangsart eines<br/>gebuchten Raums"]):::person
+
+  subgraph pins["Für jede laufende oder kommende Buchung"]
+    direction LR
+    weg["Weg von Digital: PIN gilt<br/>nicht mehr, Türsystem löscht ihn"]:::system
+    hin["Hin zu Digital: neuer PIN,<br/>geht ans Türsystem"]:::system
+    weg ~~~ hin
+  end
+
+  subgraph personen["Die Personen mit Buchung"]
+    direction LR
+    hinweis["Hinweis „Neuer Zutritt“<br/>ohne Code (Push und<br/>Glocke in Arbeit)"]:::arbeit
+    code["Neuer Code nur unter<br/>„Meine Buchungen“"]:::system
+    hinweis ~~~ code
+  end
+
+  admin --> pins --> personen
+
+  classDef person fill:#ffffff,stroke:#10202f,stroke-width:2px,color:#10202f
+  classDef system fill:#e4f0fb,stroke:#004983,stroke-width:2px,color:#10202f
+  classDef arbeit fill:#ffffff,stroke:#004983,stroke-width:2px,stroke-dasharray:8 6,color:#10202f

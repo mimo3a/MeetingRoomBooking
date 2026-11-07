@@ -31,6 +31,10 @@ Handy 390 × 844, Faktor 1). Die Uhr im Browser steht dabei auf dem nächsten We
 Wiener Zeit. Status und nächste Buchung rechnet das Skript zur selben Zeit aus der Belegung nach,
 weil der Server mit seiner echten Uhr rechnet; das Bild der Türanzeige ebenso.
 
+Zwei Bilder kommen nicht von diesem Skript, sondern aus `docs/diagrams/` (INT-91):
+`status-buchung.png` in „Für alle“ und `sonderfall-zugangsart.png` in „Für Admins“. Sie entstehen
+aus Mermaid-Quellen; wie man sie neu erzeugt, steht in [docs/diagrams/README.md](../diagrams/README.md).
+
 Eine Bilddatei ändert sich nur, wenn das Bild sichtbar anders ist (Vergleich mit
 `toHaveScreenshot`). Ein zweiter Lauf am selben Tag ändert also nichts in Git. Welche Bilder neu
 geschrieben wurden, steht in der Ausgabe („is re-generated“ bzw. „doesn't exist“).

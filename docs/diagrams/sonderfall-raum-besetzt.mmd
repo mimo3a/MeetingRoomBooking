@@ -1,0 +1,28 @@
+flowchart TB
+  accTitle: Sonderfall – jemand ist schon im Raum
+  accDescr: Du kommst zu deiner Buchung und jemand ist schon im Raum. Überzieht die vorige Buchung, endet sie trotzdem zur gebuchten Zeit, und ihr PIN öffnet die Tür nicht mehr. Ist jemand ohne Buchung drin, gehört der Raum für das System dir, und die Person kann ihn nicht buchen. In beiden Fällen checkst du wie immer ab Beginn ein, spätestens nach 5 Minuten, sonst wird der Raum frei. Geklärt wird vor Ort, App und Türanzeige zeigen die Buchung ohne Namen. Das System sieht nicht, wer im Raum ist, und schickt niemanden weg.
+
+  start(["Du kommst zu deiner Buchung,<br/>jemand ist schon im Raum"]):::person
+
+  subgraph wer["Wer ist drin?"]
+    direction LR
+    vorige["Die vorige Buchung überzieht:<br/>Sie endet zur gebuchten Zeit,<br/>ihr PIN öffnet nicht mehr"]:::system
+    ohne["Jemand ohne Buchung:<br/>Für das System ist der Raum deiner,<br/>buchen kann die Person ihn nicht"]:::system
+    vorige ~~~ ohne
+  end
+
+  subgraph du["Was du tust"]
+    direction LR
+    checkin(["Einchecken wie immer,<br/>spätestens 5 Min nach Beginn,<br/>sonst wird der Raum frei"]):::person
+    klaeren(["Vor Ort klären: App und<br/>Türanzeige zeigen die Buchung,<br/>ohne Namen"]):::person
+    checkin --> klaeren
+  end
+
+  grenze["Das System sieht nicht,<br/>wer im Raum ist, und<br/>schickt niemanden weg"]:::hinweis
+
+  start --> wer --> du
+  du ~~~ grenze
+
+  classDef person fill:#ffffff,stroke:#10202f,stroke-width:2px,color:#10202f
+  classDef system fill:#e4f0fb,stroke:#004983,stroke-width:2px,color:#10202f
+  classDef hinweis fill:#f6f7f8,stroke:#8693a3,stroke-width:2px,color:#10202f

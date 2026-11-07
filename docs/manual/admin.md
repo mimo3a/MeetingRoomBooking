@@ -90,6 +90,8 @@ alle drei gleich.
 | **Schlüsselbox** | Der Schlüssel hängt in einer Box mit Zahlencode. | Den Code der Box und deinen Abholhinweis. Check-in in der App. |
 | **Offen** | Die Tür ist nicht versperrt. | Nichts weiter. Check-in in der App. |
 
+Den PIN einer Buchung sieht nur die Person, die gebucht hat. Auch du als Admin siehst ihn nicht.
+
 Bei **Schlüsselbox** erscheinen zwei Felder mehr (Bild oben, rechts):
 
 - **Boxcode**: der Code, der gerade an der Box eingestellt ist, genau 4 Ziffern. Nur die buchende
@@ -112,6 +114,8 @@ bestehenden Buchungen dann sofort um:
 
 Alle mit einer laufenden oder künftigen Buchung in dem Raum bekommen eine Benachrichtigung
 „Neuer Zutritt“. Den neuen Code sehen sie unter „Meine Buchungen“.
+
+![Ablauf als Bild: Der Admin ändert die Zugangsart eines gebuchten Raums. Für jede laufende oder kommende Buchung gilt weg von Digital der PIN nicht mehr, hin zu Digital gibt es einen neuen PIN. Die Personen bekommen den Hinweis Neuer Zutritt ohne Code, den neuen Code gibt es nur unter Meine Buchungen.](../diagrams/sonderfall-zugangsart.png)
 
 ## Tags verwalten
 

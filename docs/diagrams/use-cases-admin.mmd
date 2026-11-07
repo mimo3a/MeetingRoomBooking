@@ -1,0 +1,36 @@
+---
+config:
+  flowchart:
+    nodeSpacing: 22
+    rankSpacing: 120
+---
+flowchart LR
+  accTitle: Anwendungsfälle für Admins (Rolle Admin)
+  accDescr: Admins können alles, was Mitarbeitende können. Dazu pflegen sie Gebäude, Stockwerke und Räume, legen Zugangsart und Boxcode fest, geben Räume für Studierende frei, verwalten Tags, sehen alle Buchungen und stornieren sie, richten die Türanzeige am Tablet ein. In Arbeit sind die Ansicht der Statistik mit CSV, der Türsystem-Simulator und das Ereignislog der Geräte; Nutzerkonten verwalten ist geplant.
+
+  person@{ shape: person, label: "Admin" }
+
+  wie(["Alles wie Mitarbeitende"])
+  raeume(["Gebäude, Stockwerke, Räume pflegen"])
+  zugang(["Zugangsart und Boxcode festlegen"])
+  studis(["Räume für Studierende freigeben"])
+  tags(["Tags verwalten"])
+  alle(["Alle Buchungen sehen, stornieren"])
+  anzeige(["Türanzeige am Tablet einrichten"])
+  statistik(["Statistik ansehen, CSV laden<br/>(Ansicht in Arbeit)"]):::arbeit
+  simulator(["Türsystem-Simulator bedienen<br/>(in Arbeit)"]):::arbeit
+  log(["Ereignislog der Geräte lesen<br/>(in Arbeit)"]):::arbeit
+  konten(["Nutzerkonten verwalten (geplant)"]):::geplant
+
+  tuer["Türsystem<br/>(Simulation)"]:::akteur
+  betroffene["Person mit<br/>der Buchung"]:::akteur
+
+  person --- wie & raeume & zugang & studis & tags & alle & anzeige & statistik & simulator & log & konten
+  simulator --- tuer
+  alle --- betroffene
+
+  classDef default fill:#e4f0fb,stroke:#004983,stroke-width:2px,color:#10202f
+  classDef akteur fill:#ffffff,stroke:#10202f,stroke-width:2px,color:#10202f
+  classDef arbeit fill:#ffffff,stroke:#004983,stroke-width:2px,stroke-dasharray:8 6,color:#10202f
+  classDef geplant fill:#ffffff,stroke:#8693a3,stroke-width:2px,stroke-dasharray:4 6,color:#10202f
+  class person akteur

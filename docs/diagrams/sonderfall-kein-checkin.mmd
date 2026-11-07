@@ -1,0 +1,36 @@
+flowchart LR
+  accTitle: Sonderfall – kein Check-in, am Beispiel einer Buchung ab 10:00
+  accDescr: Um 09:55 kommt eine Push-Erinnerung (in Arbeit). Um 10:00 beginnt die Buchung, der Raum ist reserviert, die App zeigt einen Countdown. Um 10:03 kommt die zweite Erinnerung, Check-in nur noch bis 10:05 (Push in Arbeit). Um 10:05 ist die Frist vorbei, der Raum gilt sofort als frei. Spätestens 30 Sekunden später gibt das System die Buchung frei, der PIN gilt nicht mehr, und du bekommst einen Hinweis. Danach geht Einchecken nicht mehr; du kannst neu buchen, wenn der Raum noch frei ist. Die Buchung zählt in der Statistik als No-Show. Bei Serienbuchungen sollen nach zwei verpassten Check-ins in Folge die restlichen Termine storniert werden; das ist geplant.
+
+  subgraph vor["Vor der Frist"]
+    direction TB
+    a["09:55 Push-Erinnerung<br/>(in Arbeit)"]:::arbeit
+    b["10:00 Beginn: Reserviert,<br/>Countdown in der App"]:::reserviert
+    c["10:03 Push: Check-in nur<br/>noch bis 10:05 (in Arbeit)"]:::arbeit
+    a --> b --> c
+  end
+
+  subgraph nach["Ab 10:05 ohne Check-in"]
+    direction TB
+    d["10:05 Frei: Der Raum gilt<br/>sofort als frei"]:::frei
+    e["Bis etwa 10:05:30 Freigabe: PIN gilt<br/>nicht mehr, Hinweis an dich"]:::system
+    f(["Einchecken geht nicht mehr;<br/>neu buchen, wenn noch frei"]):::person
+    d --> e --> f
+  end
+
+  subgraph folgen["Folgen"]
+    direction TB
+    g["Zählt in der Statistik<br/>als No-Show"]:::hinweis
+    h["Serie: nach 2 verpassten<br/>Check-ins Rest storniert<br/>(geplant)"]:::geplant
+    g ~~~ h
+  end
+
+  vor --> nach --> folgen
+
+  classDef person fill:#ffffff,stroke:#10202f,stroke-width:2px,color:#10202f
+  classDef system fill:#e4f0fb,stroke:#004983,stroke-width:2px,color:#10202f
+  classDef arbeit fill:#ffffff,stroke:#004983,stroke-width:2px,stroke-dasharray:8 6,color:#10202f
+  classDef geplant fill:#ffffff,stroke:#8693a3,stroke-width:2px,stroke-dasharray:4 6,color:#10202f
+  classDef hinweis fill:#f6f7f8,stroke:#8693a3,stroke-width:2px,color:#10202f
+  classDef reserviert fill:#fcf1cf,stroke:#9a5b00,stroke-width:3px,color:#10202f
+  classDef frei fill:#e3f3ea,stroke:#1b7f4b,stroke-width:3px,color:#10202f

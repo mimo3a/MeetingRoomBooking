@@ -1,0 +1,38 @@
+---
+config:
+  flowchart:
+    nodeSpacing: 22
+    rankSpacing: 120
+---
+flowchart LR
+  accTitle: Anwendungsfälle für Studierende (Rolle Student)
+  accDescr: Studierende nutzen die App wie Mitarbeitende, sehen und buchen aber nur Räume, die das MCI für Studierende freigegeben hat. Sie melden sich an, geben ihren Standort an (Simulation), suchen freigegebene Räume, buchen auch spontan, sehen den Zutritt, checken ein, checken aus oder stornieren. Lüftung schalten ist in Arbeit. Serienbuchung, Verwaltung und Statistik gibt es für Studierende nicht.
+
+  person@{ shape: person, label: "Studierende" }
+
+  anmelden(["Anmelden"])
+  standort(["Standort angeben (Simulation)"])
+  suchen(["Freigegebene Räume suchen"])
+  buchen(["Freigegebenen Raum buchen,<br/>auch spontan"])
+  zutritt(["Zutritt sehen: PIN oder Boxcode"])
+  checkin(["Einchecken: App oder PIN an der Tür"])
+  aus(["Auschecken oder stornieren"])
+  lueftung(["Lüftung schalten (in Arbeit)"]):::arbeit
+  erinnern(["Erinnern vor Beginn und Fristende<br/>(Push in Arbeit)"]):::arbeit
+  freigeben(["Raum ohne Check-in freigeben"])
+
+  nicht["Nicht für Studierende:<br/>Serie buchen, Verwaltung,<br/>Statistik"]:::hinweis
+
+  tuer["Türsystem<br/>(Simulation)"]:::akteur
+  uhr["Uhr des Systems<br/>(alle 30 Sekunden)"]:::akteur
+
+  person --- anmelden & standort & suchen & buchen & zutritt & checkin & aus & lueftung & erinnern
+  person ~~~ nicht
+  checkin --- tuer
+  erinnern & freigeben --- uhr
+
+  classDef default fill:#e4f0fb,stroke:#004983,stroke-width:2px,color:#10202f
+  classDef akteur fill:#ffffff,stroke:#10202f,stroke-width:2px,color:#10202f
+  classDef arbeit fill:#ffffff,stroke:#004983,stroke-width:2px,stroke-dasharray:8 6,color:#10202f
+  classDef hinweis fill:#f6f7f8,stroke:#8693a3,stroke-width:2px,color:#10202f
+  class person akteur

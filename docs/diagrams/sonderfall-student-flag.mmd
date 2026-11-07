@@ -1,0 +1,25 @@
+flowchart LR
+  accTitle: Sonderfall – ein Raum wird für Studierende gesperrt
+  accDescr: Ein Admin nimmt einen Raum aus der Freigabe für Studierende. Bestehende Buchungen von Studierenden bleiben gültig, Zutritt, Einchecken und Stornieren gehen wie vorher. Neue Buchungen durch Studierende gehen nicht mehr. Für Studierende ist der Raum in Liste und Belegung ausgeblendet, die Raumseite sagt Diesen Raum gibt es nicht, auch bei einer laufenden eigenen Buchung.
+
+  admin(["Admin nimmt einen Raum<br/>aus der Freigabe<br/>für Studierende"]):::person
+
+  subgraph bleibt["Was bleibt"]
+    direction TB
+    gueltig["Bestehende Buchungen<br/>von Studierenden gelten weiter"]:::system
+    wie["Zutritt, Einchecken,<br/>Stornieren wie vorher"]:::system
+    gueltig ~~~ wie
+  end
+
+  subgraph aendert["Was sich ändert"]
+    direction TB
+    neu["Neue Buchungen durch<br/>Studierende gehen nicht mehr"]:::system
+    weg["Raum für Studierende ausgeblendet:<br/>Liste, Belegung; die Raumseite sagt<br/>„Diesen Raum gibt es nicht“,<br/>auch bei laufender Buchung"]:::system
+    neu ~~~ weg
+  end
+
+  admin --> bleibt
+  admin --> aendert
+
+  classDef person fill:#ffffff,stroke:#10202f,stroke-width:2px,color:#10202f
+  classDef system fill:#e4f0fb,stroke:#004983,stroke-width:2px,color:#10202f

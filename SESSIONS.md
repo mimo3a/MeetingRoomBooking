@@ -2558,3 +2558,39 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Branch mergen; danach offene Frontend-Storys (INT-34, INT-40, INT-36, INT-38, INT-29).
+
+---
+
+## 2026-11-07 · Julian · INT-91 (Diagramme für Präsentation und Bericht)
+
+**Dauer:** ca. 3,5 h · **Branch:** aj8725/int-91-use-case-diagramme-sowie-kontroll-und · **Commits/PR:** Commit „Part of INT-91: Diagramme zu Rollen, Abläufen, Datenfluss und Sonderfällen“, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Wunsch des Auftraggebers vom Zwischenstand umsetzen: Anwendungsfälle je Rolle, der Ablauf von der Buchung bis zur Freigabe je Zugangsart, wohin die Daten gehen und wer den PIN hat, Sonderfälle und die Entscheidungen mit Grund, als editierbare Quelle und als Bild für Folien, Bericht und Manual.
+
+**Gemacht:**
+- Code auf `main` (a80279c) und die offenen Branches INT-29, INT-34, INT-36, INT-38 und INT-40 gelesen (`git show`/`git diff`, nichts gemergt), jede Aussage der Diagramme daran geprüft.
+- `docs/diagrams/`: 14 Mermaid-Quellen mit SVG und PNG (16:9, 1920 × 1080): drei Anwendungsfall-Diagramme, drei Abläufe (Digital, Schlüsselbox, Offen), Status einer Buchung, Datenfluss, Weg des PINs, fünf Sonderfälle. `README.md` mit Legende, Erklärung je Bild, „Für Folien und Bericht“ und „Was erst mit offenen Pull Requests kommt“; `entscheidungen.md` mit 20 Entscheidungen (Entscheidung, Grund, Folge, Stand).
+- `frontend/scripts/render-diagrams.mjs` (Mermaid 11.17.2 außerhalb des Repos, Playwright mit Chrome), `frontend/scripts/diagrams.mjs`, `frontend/scripts/diagrams.test.mjs`.
+- Eingebunden: Manual (`nutzer.md` Abschnitt „So läuft eine Buchung ab“, `admin.md`, `studierende.md`, `README.md` für das Team), `manual-pdf.mjs` (Diagramme 130 mm breit), ADR-Index, README, `docs/design/README.md`, CLAUDE.md (Zeile „Doku“, zwei offene Fragen), TASKS.md (INT-91, Notizen bei INT-51, INT-52, INT-53, INT-93).
+
+**Entscheidungen:**
+- Keine neuen. Vorschläge der KI (im Review bestätigen, Liste in TASKS.md INT-91): Diagramm je Rolle, Markierung „(in Arbeit)“ für alles aus offenen Pull Requests, Bilder 16:9 mit mindestens 28 px Schrift, Schrift im SVG eingebettet, zwei Bilder im Manual (Seitenbudget jetzt 20 von 20). In CLAUDE.md eingetragen: nur als offene Fragen (fehlende Gründe; Raumseite für Studierende nach Entzug der Freigabe).
+
+**Probleme / Erkenntnisse:**
+- Mermaid zeichnet Formen wie das Stadion mit rough.js und Zufall: Ohne `handDrawnSeed` war jedes neu erzeugte Bild anders. Kantenbeschriftungen bricht Mermaid im SVG-Modus nach rund 200 px um; deshalb im Datenfluss Textknoten statt Kantenbeschriftungen. Die Schriftgrößen im Sequenzdiagramm überschreibt `sequence.fontSize`. Pfeilspitzen sind von Haus aus 8 px; das Skript vergrößert sie, Marker ohne `viewBox` (Zustandsdiagramm) bekommen dafür erst eine.
+- Ein Ablauf in einer Reihe passt mit 28 px Schrift nicht auf eine Folie; drei Spalten (buchen, ab Beginn, danach) schon.
+- Fund beim Prüfen: Nach Entzug der Freigabe sieht eine Studentin mit laufender Buchung die Raumseite nicht mehr (404), mit INT-38 auch das Gerätepanel nicht; Einchecken geht weiter. Nicht geändert, offene Frage in CLAUDE.md.
+- Das Manual hatte auf a80279c schon 19 statt 18 Seiten; mit dem neuen Abschnitt sind es 20 (Grenze). Der Platzhalter „Einchecken“ sagte „Ab 10 Minuten vor Beginn“, seit INT-31 gilt „ab Beginn“; direkt unter dem neuen Diagramm korrigiert.
+- Playwrights eigener Chromium (1.64.1) ist auf diesem Rechner nicht installiert; Skripte nehmen wie die E2E-Tests das installierte Chrome.
+
+**KI-Einsatz:**
+- Wofür: Code und Branches lesen, Diagramme entwerfen und nach Ansicht jedes Bilds überarbeiten, Render-Skript und Test mit Gegenproben, Texte, Einbindung ins Manual, Seiten messen.
+- Selbst geprüft/angepasst: jedes PNG angesehen, ein SVG als `<img>` wie in Gitea, beide Diagramme in der Druckansicht des Manuals; Aussagen gegen Code und Oberflächentexte gelesen. Julian liest Diagramme und Entscheidungen vor dem PR gegen.
+
+**Getestet:** Bilder erzeugt (14 von 14, kleinste Schrift 28,1 bis 42 px), zweiter Lauf byteweise gleich; `npm run lint`, `npx tsc -b`, `npm test` (120 Dateien, 1790 grün, je Zone 85 neue in `diagrams.test.mjs`), `npm run build`, `npm run check:contrast`, Prettier für die geänderten Skripte und die neuen Seiten in `docs/diagrams/` (die geänderten bestehenden Dokumente waren schon auf a80279c nicht Prettier-sauber, nicht umformatiert), `npm run e2e:fake` (52 grün), `npm run manual:pdf` (20 Seiten), Backend `./mvnw -o -q test-compile` (grün, kein Backend-Code geändert; `./mvnw -o test` nicht gelaufen). Gegenproben je zurückgesetzt: zwölf Eingriffe, jeder macht 1 bis 3 Tests rot (Liste in TASKS.md); Skript mit zu kleiner Schrift endet mit Fehler. Nicht getestet: Gitea-Darstellung, Beamer, Druck auf Papier, SVG in PowerPoint/Word/LibreOffice, Screenreader mit den SVG-Titeln, andere Mermaid-Versionen.
+
+**Nächste Schritte:**
+- Julian: Diagramme und `entscheidungen.md` gegenlesen, Annahmen bestätigen, pushen, PR.
+- Team: Gründe für Limits, eigene Benutzertabelle, Admin-Storno und Zugangsart-Wechsel nachtragen; Frage zur Raumseite für Studierende entscheiden (CLAUDE.md).
+- Nach dem Merge von INT-34, INT-36, INT-38, INT-40 bzw. INT-93/94 die Markierungen in den Quellen entfernen und die Bilder neu erzeugen; INT-51 und INT-52 nutzen die Bilder, dann „Fixes INT-91“.

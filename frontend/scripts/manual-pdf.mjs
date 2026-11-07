@@ -39,6 +39,12 @@ const parts = [
 const chapters = parts.map((part) => part.file);
 /** Maßstab der Bilder in mm je Pixel: 1280 Pixel breite Bilder werden 154 mm breit. */
 const MM_PER_PX = 0.12;
+/**
+ * Diagramme aus docs/diagrams (INT-91) sind 1920 × 1080 für Folien und hätten mit MM_PER_PX volle
+ * Breite. 130 mm sparen je Bild rund 27 mm Höhe (Seitenbudget, siehe oben). Ins Manual kommen nur
+ * Diagramme mit mindestens 42 px Schrift, das sind hier rund 2,8 mm (8 pt).
+ */
+const DIAGRAM_MM = 130;
 
 const escapeHtml = (text) =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -62,7 +68,8 @@ function pngSize(path) {
 function image(alt, src) {
   const path = resolve(manualDir, src);
   const { width } = pngSize(path);
-  const mm = (width * MM_PER_PX).toFixed(1);
+  const diagram = path.startsWith(join(repo, 'docs/diagrams'));
+  const mm = diagram ? DIAGRAM_MM.toFixed(1) : (width * MM_PER_PX).toFixed(1);
   return `<img src="${pathToFileURL(path).href}" alt="${alt}" style="width:${mm}mm">`;
 }
 

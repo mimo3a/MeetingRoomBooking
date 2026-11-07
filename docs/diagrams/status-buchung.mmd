@@ -1,0 +1,27 @@
+stateDiagram-v2
+  accTitle: Status einer Buchung, wie er unter Meine Buchungen steht
+  accDescr: Eine neue Buchung ist reserviert. Ab Beginn hat die Person 5 Minuten zum Einchecken; dann ist sie eingecheckt und der Raum belegt. Ohne Check-in wird sie freigegeben. Eine eingecheckte Buchung ist abgeschlossen, wenn das Ende erreicht ist oder die Person auscheckt. Reservierte und eingecheckte Buchungen kann die Person selbst oder ein Admin stornieren. Freigegeben, abgeschlossen und storniert sind Endzustände; der Raum ist dann frei.
+  direction TB
+
+  state "Reserviert<br/>Raum ab Beginn reserviert" as reserviert
+  state "Eingecheckt<br/>Raum belegt" as eingecheckt
+  state "Freigegeben, kein Check-in<br/>Raum frei" as freigegeben
+  state "Abgeschlossen<br/>Raum frei" as abgeschlossen
+  state "Storniert<br/>von dir oder einem Admin" as storniert
+
+  [*] --> reserviert: Buchen
+  reserviert --> eingecheckt: Check-in
+  reserviert --> freigegeben: 5 Min ohne Check-in
+  reserviert --> storniert: Stornieren
+  eingecheckt --> abgeschlossen: Ende oder Auschecken
+  eingecheckt --> storniert: Stornieren
+  freigegeben --> [*]
+  abgeschlossen --> [*]
+  storniert --> [*]
+
+  classDef reserviertStil fill:#fcf1cf,stroke:#9a5b00,stroke-width:3px,color:#10202f
+  classDef belegtStil fill:#fbe3e5,stroke:#c22f3a,stroke-width:3px,color:#10202f
+  classDef endeStil fill:#f6f7f8,stroke:#4a5868,stroke-width:2px,color:#10202f
+  class reserviert reserviertStil
+  class eingecheckt belegtStil
+  class freigegeben, abgeschlossen, storniert endeStil

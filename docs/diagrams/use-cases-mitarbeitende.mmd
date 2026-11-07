@@ -1,0 +1,36 @@
+---
+config:
+  flowchart:
+    nodeSpacing: 22
+    rankSpacing: 120
+---
+flowchart LR
+  accTitle: Anwendungsfälle für Mitarbeitende und Lehrende (Rolle User)
+  accDescr: Mitarbeitende und Lehrende melden sich an, geben ihren Standort an (Simulation), suchen Räume und sehen die Belegung, buchen auch spontan, sehen den Zutritt (PIN oder Boxcode), checken in der App oder mit dem PIN an der Tür ein, checken aus oder stornieren. Lüftung schalten ist in Arbeit, Serienbuchung geplant. Das Türsystem nimmt den PIN an der Tür an. Die Uhr des Systems erinnert vor Beginn und Fristende (Push in Arbeit) und gibt Räume ohne Check-in frei.
+
+  person@{ shape: person, label: "Mitarbeitende,<br/>Lehrende" }
+
+  anmelden(["Anmelden"])
+  standort(["Standort angeben (Simulation)"])
+  suchen(["Raum suchen, Belegung ansehen"])
+  buchen(["Raum buchen, auch spontan"])
+  serie(["Serie buchen (geplant)"]):::geplant
+  zutritt(["Zutritt sehen: PIN oder Boxcode"])
+  checkin(["Einchecken: App oder PIN an der Tür"])
+  aus(["Auschecken oder stornieren"])
+  lueftung(["Lüftung schalten (in Arbeit)"]):::arbeit
+  erinnern(["Erinnern vor Beginn und Fristende<br/>(Push in Arbeit)"]):::arbeit
+  freigeben(["Raum ohne Check-in freigeben"])
+
+  tuer["Türsystem<br/>(Simulation)"]:::akteur
+  uhr["Uhr des Systems<br/>(alle 30 Sekunden)"]:::akteur
+
+  person --- anmelden & standort & suchen & buchen & serie & zutritt & checkin & aus & lueftung & erinnern
+  checkin --- tuer
+  erinnern & freigeben --- uhr
+
+  classDef default fill:#e4f0fb,stroke:#004983,stroke-width:2px,color:#10202f
+  classDef akteur fill:#ffffff,stroke:#10202f,stroke-width:2px,color:#10202f
+  classDef arbeit fill:#ffffff,stroke:#004983,stroke-width:2px,stroke-dasharray:8 6,color:#10202f
+  classDef geplant fill:#ffffff,stroke:#8693a3,stroke-width:2px,stroke-dasharray:4 6,color:#10202f
+  class person akteur

@@ -1,0 +1,29 @@
+flowchart LR
+  accTitle: Sonderfall – ein Admin storniert eine Buchung
+  accDescr: Ein Admin storniert eine Buchung unter Alle Buchungen und bestätigt die Rückfrage. Die Buchung ist storniert, auch wenn die Person schon eingecheckt ist. Der PIN gilt nicht mehr und das Türsystem löscht ihn. In Räumen mit Türsystem gehen Tür und Licht aus, die Lüftung läuft 10 Minuten nach. Der Raum ist sofort für alle frei. Die Person sieht unter Meine Buchungen den Status Storniert; der Hinweis Buchung storniert per Push und Glocke ist in Arbeit.
+
+  admin(["Admin storniert unter<br/>„Alle Buchungen“<br/>(mit Rückfrage)"]):::person
+  storno["Storniert, auch wenn<br/>schon eingecheckt"]:::system
+
+  subgraph folgen["Sofort danach"]
+    direction TB
+    pin["PIN gilt nicht mehr,<br/>Türsystem löscht ihn"]:::system
+    geraete["Tür zu, Licht aus,<br/>Lüftung 10 Min nach<br/>(nur mit Türsystem)"]:::system
+    frei["Frei<br/>für alle buchbar"]:::frei
+    pin ~~~ geraete ~~~ frei
+  end
+
+  subgraph person["Die Person mit der Buchung"]
+    direction TB
+    sieht["sieht „Storniert“<br/>unter „Meine Buchungen“"]:::system
+    hinweis["Hinweis „Buchung storniert“<br/>per Push und Glocke<br/>(in Arbeit)"]:::arbeit
+    sieht ~~~ hinweis
+  end
+
+  admin --> storno --> folgen
+  storno --> person
+
+  classDef person fill:#ffffff,stroke:#10202f,stroke-width:2px,color:#10202f
+  classDef system fill:#e4f0fb,stroke:#004983,stroke-width:2px,color:#10202f
+  classDef arbeit fill:#ffffff,stroke:#004983,stroke-width:2px,stroke-dasharray:8 6,color:#10202f
+  classDef frei fill:#e3f3ea,stroke:#1b7f4b,stroke-width:3px,color:#10202f

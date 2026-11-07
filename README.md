@@ -9,7 +9,7 @@ Scope, Entscheidungen und Technik stehen in [CLAUDE.md](CLAUDE.md).
 |---|---|
 | `backend/` | Spring Boot (Java 21, Maven), REST-API unter `/api/v1` |
 | `frontend/` | React + TypeScript + Vite, PWA |
-| `docs/` | Analyse, Architekturentscheidungen ([`docs/adr/`](docs/adr/README.md)), Bericht und [Benutzer-Manual](docs/manual/README.md) (`docs/manual/`); WCAG-Prüfprotokoll (`docs/wcag-pruefung.md`), Checkliste für Screenreader und Demo „Bedienung ohne Maus“ |
+| `docs/` | Analyse, Architekturentscheidungen ([`docs/adr/`](docs/adr/README.md)), [Diagramme für Präsentation und Bericht](docs/diagrams/README.md) (`docs/diagrams/`: Anwendungsfälle, Abläufe, Datenfluss, Sonderfälle, Entscheidungen kurz erklärt), Bericht und [Benutzer-Manual](docs/manual/README.md) (`docs/manual/`); WCAG-Prüfprotokoll (`docs/wcag-pruefung.md`), Checkliste für Screenreader und Demo „Bedienung ohne Maus“ |
 | `.github/workflows/` | Spiegel Gitea → GitHub (für die Linear-Anbindung), E2E-Tests gegen Docker Compose (von Hand, vorerst auch bei Push auf Branches von INT-45) |
 | `.env.example` | alle Umgebungsvariablen mit Erklärung |
 | `CLAUDE.md` | Projektkontext, einzige Quelle der Wahrheit |
@@ -117,6 +117,22 @@ Die Bilder entstehen mit angehaltener Uhr (nächster Werktag, 09:50 Wiener Zeit)
 Das Skript `e2e/manual/screenshots.spec.ts` hat eine eigene Konfiguration
 (`playwright.manual.config.ts`) und läuft nicht mit `npm run e2e`. Einzelheiten und die Liste der
 Platzhalter: Abschnitt „Für das Team“ in [docs/manual/README.md](docs/manual/README.md).
+
+## Diagramme für Präsentation und Bericht
+
+Anwendungsfälle je Rolle, Abläufe von der Buchung bis zur Freigabe je Zugangsart, Datenfluss,
+Sonderfälle und die Entscheidungen in einfacher Sprache stehen in
+[docs/diagrams/README.md](docs/diagrams/README.md) (INT-91). Quellen sind Mermaid-Dateien
+(`*.mmd`), daraus entstehen SVG und PNG (16:9). Mermaid ist keine Abhängigkeit des Projekts; man
+installiert es einmal außerhalb des Repos:
+
+```bash
+npm install --prefix <ordner-außerhalb> mermaid@11.17.2
+cd frontend
+node scripts/render-diagrams.mjs --mermaid <ordner-außerhalb>/node_modules/mermaid/dist/mermaid.min.js
+```
+
+`npm test` prüft mit `scripts/diagrams.test.mjs`, dass jedes Bild zu seiner Quelle passt.
 
 ## Lokale Entwicklung
 

@@ -1,0 +1,19 @@
+sequenceDiagram
+  accTitle: Der Weg des Tür-PINs (Zugangsart Digital)
+  accDescr: Du buchst. Der Server erzeugt einen PIN aus 6 zufälligen Ziffern, speichert ihn verschlüsselt in der Datenbank und gibt ihn mit Raum und Zeitraum an das Türsystem. Unter Meine Buchungen bekommst nur du den PIN. Ab Beginn gibst du ihn an der Tür ein, das Türsystem meldet den Check-in. Bei Ende, Auschecken, Storno oder Freigabe gilt der PIN nicht mehr und der Server lässt ihn am Türsystem löschen. Admins sehen den PIN nicht, Push-Nachrichten und Protokolle enthalten ihn nie.
+
+  actor du as Du (App)
+  participant server as Server
+  participant db as Datenbank
+  participant tuer as Türsystem (Simulation)
+
+  du->>server: Buchung (Raum, Zeit)
+  Note over server: PIN erzeugen: 6 Ziffern, zufällig
+  server->>db: PIN verschlüsselt speichern
+  server->>tuer: PIN mit Raum und Zeitraum
+  du->>server: Meine Buchungen öffnen
+  server-->>du: PIN, nur für dich
+  du->>tuer: PIN an der Tür (ab Beginn)
+  tuer->>server: Check-in melden
+  server->>tuer: Ende, Auschecken, Storno, Freigabe: PIN löschen
+  Note over du,tuer: Admins sehen den PIN nicht.<br/>Push-Nachrichten und Protokolle enthalten ihn nie.

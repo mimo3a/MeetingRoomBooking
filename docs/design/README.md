@@ -370,6 +370,20 @@ Regeln:
   bekommen kein Sternchen.
 - Keine Ticketnummern und keine Entwicklerwörter im sichtbaren Text.
 
+## Diagramme für Folien und Bericht
+
+Die Diagramme in `docs/diagrams/` (INT-91) sprechen dieselbe Sprache wie die App, damit Folie und
+Demo zusammenpassen: weißer Grund, Noto Sans, Farben nur aus der hellen Palette (der Test
+`frontend/scripts/diagrams.test.mjs` lehnt andere ab). Eine Person handelt in einem weißen Kästchen
+mit runden Enden und Rand in `ink`, das System in `accent-soft` mit Rand in `accent`. Der Raumstatus
+hat die Statusflächen (`reserved-soft`, `occupied-soft`, `free-soft` mit Rand in `reserved`,
+`occupied`, `free`) und steht immer als Wort im Kästchen, nie nur als Farbe. Was noch in Arbeit ist,
+hat einen gestrichelten Rand in `accent` und „(in Arbeit)“ im Text, Geplantes einen gestrichelten
+Rand in `line-strong` und „(geplant)“. Hinweise stehen auf `surface-2`. Linien sind 3 px in `ink-2`,
+die kleinste Schrift im Bild 28 px bei 1920 × 1080 (auf einer Folie rund 14 pt). Erzeugt werden die
+Bilder mit `frontend/scripts/render-diagrams.mjs`; Einzelheiten in
+[docs/diagrams/README.md](../diagrams/README.md).
+
 ## Was wir bewusst nicht tun
 
 Orange außerhalb der Marke, rot gefüllte Schaltflächen, getönte Status-Pillen, Kartenraster,
