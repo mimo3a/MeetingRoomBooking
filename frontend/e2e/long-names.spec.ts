@@ -85,6 +85,13 @@ test.describe('Lange Namen', () => {
     roomId = ((await created.json()) as { id: number }).id;
   });
 
+  // Abfragen, die zum Schluss noch laufen (Neuladen nach der 409, Polling), treffen sonst beim
+  // Schließen der Seite auf `renameMciOne`: `response.json()` scheitert dann mit „Response has
+  // been disposed“, und der Test fällt um, obwohl alles geprüft ist (1 von 2 vollen Läufen, INT-25)
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  });
+
   test.afterAll(async ({ request }) => {
     const token = await apiToken(request, seedUsers.admin);
     // Gelöscht wird ein Raum nie: deaktiviert sieht ihn nur noch die Verwaltung
@@ -369,6 +376,7 @@ const longBuilding =
 /**
  * Benennt „MCI I“ nur für diese Seite um: in `GET /buildings` (Standort, Raumliste) und in
  * `GET /rooms/{id}` (Raumseite, Buchungsdialog). Die Daten des Ersatz-Backends bleiben, wie sie sind.
+ * Nur in `Lange Namen`: dessen `afterEach` nimmt die Route vor dem Schließen der Seite wieder weg.
  */
 async function renameMciOne(page: Page) {
   await page.route(/\/api\/v1\/(buildings|rooms\/\d+)$/, async (route) => {

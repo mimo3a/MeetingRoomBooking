@@ -140,7 +140,7 @@
       }
     },
     {
-      "name": "(c) größerer Raum: mehr als 2 Plätze mehr, der kleinste zuerst, bei gleich vielen Plätzen nach Gehzeit (nicht nach Name)",
+      "name": "(c) größerer Raum: mehr Plätze als der Wunschraum und nicht schon ähnlich nach (b), der kleinste zuerst, bei gleich vielen Plätzen nach Gehzeit (nicht nach Name)",
       "now": "2026-11-09T05:00:00Z",
       "role": "USER",
       "location": "building:1",
