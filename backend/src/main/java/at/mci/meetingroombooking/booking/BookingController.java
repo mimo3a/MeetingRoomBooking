@@ -9,6 +9,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.time.Instant;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -29,15 +31,19 @@ import org.springframework.web.bind.annotation.RestController;
 @SecurityRequirement(name = "bearer")
 public class BookingController {
 
+    private static final Logger log = LoggerFactory.getLogger(BookingController.class);
+
     private final BookingService bookingService;
     private final BookingListService bookingListService;
     private final CheckInService checkInService;
+    private final BookingAlternativesService alternativesService;
 
     public BookingController(BookingService bookingService, BookingListService bookingListService,
-            CheckInService checkInService) {
+            CheckInService checkInService, BookingAlternativesService alternativesService) {
         this.bookingService = bookingService;
         this.bookingListService = bookingListService;
         this.checkInService = checkInService;
+        this.alternativesService = alternativesService;
     }
 
     @PostMapping
@@ -54,8 +60,9 @@ public class BookingController {
                             + "Beginn an start, mit frühester Uhrzeit und Grund); ungültiger Header "
                             + SimulatedLocation.HEADER + " an errors." + SimulatedLocation.HEADER),
                     @ApiResponse(responseCode = "404", description = "Raum existiert nicht, ist deaktiviert oder für Students nicht freigegeben"),
-                    @ApiResponse(responseCode = "409", description = "code ROOM_TAKEN: Raum im Zeitraum gebucht; "
-                            + "code LIMIT_REACHED: zu viele aktive Buchungen")})
+                    @ApiResponse(responseCode = "409", description = "code ROOM_TAKEN: Raum im Zeitraum gebucht, dazu "
+                            + "alternatives mit Vorschlägen wie GET /bookings/alternatives (INT-25; fehlt, wenn die "
+                            + "Suche scheitert); code LIMIT_REACHED: zu viele aktive Buchungen (ohne alternatives)")})
     public BookingResponse create(@Valid @RequestBody CreateBookingRequest request,
             @Parameter(in = ParameterIn.HEADER, example = "building:1",
                     description = "Simulierter Standort des Geräts (Standort-Dialog der App, INT-29): \"building:<id>\" "
@@ -65,8 +72,64 @@ public class BookingController {
                             + "der Anfrage ab (IP-Bereiche je Gebäude) statt aus einem Wert des Clients.")
             @RequestHeader(name = SimulatedLocation.HEADER, required = false) String location,
             @AuthenticationPrincipal Jwt jwt) {
-        return bookingService.create(userId(jwt), request,
-                SimulatedLocation.resolve(location, request.networkBuildingId()));
+        Long userId = userId(jwt);
+        SimulatedLocation where = SimulatedLocation.resolve(location, request.networkBuildingId());
+        try {
+            return bookingService.create(userId, request, where);
+        } catch (BookingConflictException ex) {
+            throw ex.getCode() == BookingConflictException.Code.ROOM_TAKEN
+                    ? withAlternatives(ex, userId, request, where)
+                    : ex;
+        }
+    }
+
+    /**
+     * Hängt an einen 409 {@code ROOM_TAKEN} die Alternativvorschläge an (INT-25). Erst hier, nach dem Rollback der
+     * abgelehnten Buchung: In ihrer Transaktion geht nach der Verletzung des Constraints keine Abfrage mehr. Scheitert
+     * die Suche, bleibt es beim 409 ohne Vorschläge; der Dialog rechnet dann selbst andere Zeiten aus.
+     */
+    private BookingConflictException withAlternatives(BookingConflictException conflict, Long userId,
+            CreateBookingRequest request, SimulatedLocation location) {
+        try {
+            return conflict.withAlternatives(alternativesService.forConflict(userId, request, location));
+        } catch (RuntimeException ex) {
+            log.warn("Alternativvorschläge für Raum {} nicht ermittelt", request.roomId(), ex);
+            return conflict;
+        }
+    }
+
+    @GetMapping("/alternatives")
+    @Operation(summary = "Alternativvorschläge zu einer Wunschzeit (Vorschau im Buchungsdialog, INT-25)",
+            description = "Dasselbe wie alternatives in der 409 ROOM_TAKEN von POST /bookings, ohne zu buchen: je "
+                    + "Gruppe höchstens 3 Vorschläge, die POST /bookings jetzt annähme (Öffnungszeit, Student-Flag, "
+                    + "aktive Räume, paralleles Limit, booking.max-advance-days, Mindestvorlauf vom Standort im "
+                    + "Header " + SimulatedLocation.HEADER + " mit der Gehzeit des jeweiligen Raums). sameRoom: "
+                    + "gleicher Raum, gleiche Dauer, selber Tag, der Wunschzeit am nächsten, davor oder danach; "
+                    + "otherRooms: selbes Gebäude, mindestens die Tags des Raums, Plätze ±2, nach Gehzeit; "
+                    + "largerRooms: selbes Gebäude, mehr als 2 Plätze mehr, nach Plätzen. Ob die Wunschzeit selbst "
+                    + "frei oder schon zu früh ist, spielt keine Rolle.",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Vorschläge, Gruppen ggf. leer"),
+                    @ApiResponse(responseCode = "400", description = "roomId, start oder end fehlt oder ist unlesbar, "
+                            + "Ende nicht nach Beginn, Beginn nicht auf der Viertelstunde, länger als "
+                            + "booking.max-duration-minutes (errors am Parameter); ungültiger Header "
+                            + SimulatedLocation.HEADER + " an errors." + SimulatedLocation.HEADER),
+                    @ApiResponse(responseCode = "404", description = "Raum existiert nicht, ist deaktiviert oder für "
+                            + "Students nicht freigegeben")})
+    public BookingAlternatives alternatives(
+            @Parameter(description = "Wunschraum", example = "1") @RequestParam(required = false) String roomId,
+            @Parameter(description = "Beginn der Wunschzeit (UTC, auf der Viertelstunde)",
+                    example = "2026-11-09T09:00:00Z")
+            @RequestParam(required = false) String start,
+            @Parameter(description = "Ende der Wunschzeit (UTC)", example = "2026-11-09T10:00:00Z")
+            @RequestParam(required = false) String end,
+            @Parameter(in = ParameterIn.HEADER, example = "building:1",
+                    description = "Simulierter Standort wie bei POST /bookings; fehlt er, gilt remote")
+            @RequestHeader(name = SimulatedLocation.HEADER, required = false) String location,
+            @AuthenticationPrincipal Jwt jwt) {
+        AlternativesQuery query = AlternativesQuery.parse(roomId, start, end);
+        return alternativesService.find(userId(jwt), query.roomId(), query.start(), query.end(),
+                SimulatedLocation.parse(location));
     }
 
     @GetMapping("/me")

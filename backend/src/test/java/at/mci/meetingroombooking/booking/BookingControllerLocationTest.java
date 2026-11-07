@@ -45,6 +45,7 @@ class BookingControllerLocationTest {
     @MockitoBean BookingService bookingService;
     @MockitoBean BookingListService bookingListService;
     @MockitoBean CheckInService checkInService;
+    @MockitoBean BookingAlternativesService alternativesService;
 
     @BeforeEach
     void answer() {

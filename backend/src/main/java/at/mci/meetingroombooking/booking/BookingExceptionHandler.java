@@ -5,7 +5,13 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-/** 409 für Buchungskonflikte, 410 für einen Check-in nach der Frist; Alternativvorschläge kommen mit INT-25 dazu. */
+/**
+ * 409 für Buchungskonflikte, 410 für einen Check-in nach der Frist. Ein 409 {@code ROOM_TAKEN} von
+ * {@code POST /bookings} trägt die Alternativvorschläge als Property {@code alternatives} (INT-25,
+ * {@link BookingAlternatives}; Form wie {@code GET /bookings/alternatives}). {@code LIMIT_REACHED} trägt keine: Das
+ * Limit gilt zur Wunschzeit in jedem Raum, andere und größere Räume gingen also ebenso wenig; der Ausweg steht unter
+ * „Meine Buchungen“.
+ */
 @RestControllerAdvice
 class BookingExceptionHandler {
 
@@ -19,6 +25,9 @@ class BookingExceptionHandler {
             case CHECKIN_NOT_OPEN -> "Check-in noch nicht möglich";
         });
         problem.setProperty("code", ex.getCode());
+        if (ex.getAlternatives() != null) {
+            problem.setProperty("alternatives", ex.getAlternatives());
+        }
         return problem;
     }
 
