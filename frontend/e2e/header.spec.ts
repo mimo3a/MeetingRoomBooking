@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { buildingIdFor } from './support/api';
-import { signIn, signOut } from './support/auth';
+import { buildingIdFor, roomIdFor } from './support/api';
+import { apiToken, authHeaders, signIn, signOut } from './support/auth';
 import { expectNoAxeViolations } from './support/axe';
-import { expectFocusVisible } from './support/focus';
-import { seedUsers, type SeedUser } from './support/seed';
+import { pinClockToNextWeekday } from './support/clock';
+import { expectFocusVisible, focusedName } from './support/focus';
+import { bookingRoom, seedUsers, type SeedUser } from './support/seed';
 
 /*
  * Gemeinsamer Header (INT-14 mit INT-29 und INT-34): rechts Standort, Glocke und Konto, am Handy
@@ -28,6 +29,10 @@ interface HeaderLayout {
   overflow: number;
   /** Zeilen des Titels im Header (nur am Handy da) und ob er mitten im Wort umbricht. */
   titleLines: string[] | null;
+  /** Lage des Titels im Header (nur am Handy da). */
+  titleBox: { top: number; bottom: number } | null;
+  /** Ob die Uhrzeit im Header zu sehen ist (am Handy ab 360 px). */
+  clock: boolean;
   /** Sichtbare Bedienelemente im Header, in der Reihenfolge des Dokuments. */
   controls: { name: string; left: number; right: number; top: number; bottom: number }[];
   /** Rechter Rand des Inhalts im Header (ohne Seitenrand). */
@@ -40,7 +45,8 @@ interface HeaderLayout {
 async function headerLayout(page: Page): Promise<HeaderLayout> {
   return page.evaluate(() => {
     const header = document.querySelector('header')!;
-    const title = header.querySelector<HTMLElement>('p[aria-hidden="true"]');
+    // Zwei `p` nur fürs Auge: zuerst der Titel, dann die Uhr
+    const [title, clock] = header.querySelectorAll<HTMLElement>('p[aria-hidden="true"]');
     let titleLines: string[] | null = null;
     if (title && title.checkVisibility()) {
       // Zeilen aus der Lage jedes Zeichens: so zeigt sich auch ein Umbruch mitten im Wort
@@ -73,6 +79,11 @@ async function headerLayout(page: Page): Promise<HeaderLayout> {
     return {
       overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       titleLines,
+      titleBox:
+        title && title.checkVisibility()
+          ? { top: title.getBoundingClientRect().top, bottom: title.getBoundingClientRect().bottom }
+          : null,
+      clock: Boolean(clock && clock.checkVisibility()),
       controls,
       frameRight:
         row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight),
@@ -92,6 +103,16 @@ async function open(page: Page, path: string) {
   await page.goto(path);
   await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
   await expect(page.getByRole('banner').getByRole('link', { name: /^Konto/ })).toBeVisible();
+}
+
+/** Am Handy bei Standardschrift steht der Titel in derselben Zeile wie Glocke und Konto. */
+function expectTitleBesideAccount(layout: HeaderLayout, where: string) {
+  const account = layout.controls.find((control) => control.name === 'Konto')!;
+  expect(layout.titleBox, `Titel im Header (${where})`).not.toBeNull();
+  expect(layout.titleBox!.top, `Titel neben dem Konto, nicht darunter (${where})`).toBeLessThan(
+    account.bottom,
+  );
+  expect(layout.titleBox!.bottom, `Titel neben dem Konto (${where})`).toBeGreaterThan(account.top);
 }
 
 for (const who of ['admin', 'user'] as const) {
@@ -133,6 +154,8 @@ for (const who of ['admin', 'user'] as const) {
         );
         if (width < 768) {
           expect(layout.titleLines, `Titel im Header auf ${where}`).toHaveLength(1);
+          expectTitleBesideAccount(layout, where);
+          expect(layout.clock, `Uhr im Header auf ${where}`).toBe(width >= 360);
         } else {
           expect(layout.titleLines, `kein Titel im Header auf ${where}`).toBeNull();
         }
@@ -170,6 +193,206 @@ test('Header bei 320 px mit 150 und 200 % Schrift: Titel in eigener Zeile, nicht
       );
     }
   }
+});
+
+// Die Schwellen am Handy sind Container Queries auf den Header (in rem): Titel in eigener Zeile erst
+// unter 19,25 rem, Uhr ab 22,5 rem. Bei Standardschrift heißt das: Titel immer neben Glocke und
+// Konto, Uhr genau ab 360 px. Geprüft an den Breiten um die Schwellen, mit den längsten Titeln
+test('Handy bei Standardschrift: Titel neben Glocke und Konto, Uhr genau ab 360 px', async ({
+  page,
+}) => {
+  test.slow();
+  await signIn(page, seedUsers.admin);
+  for (const width of [320, 340, 359, 360, 375, 390, 414, 767]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const path of ['/buchungen', '/verwaltung']) {
+      await open(page, path);
+      const where = `${path} bei ${width} px`;
+      const layout = await headerLayout(page);
+      expect(layout.overflow, `seitliches Scrollen auf ${where}`).toBe(0);
+      expect(layout.titleLines, `Titel einzeilig auf ${where}`).toHaveLength(1);
+      expectTitleBesideAccount(layout, where);
+      expect(layout.clock, `Uhr im Header auf ${where}`).toBe(width >= 360);
+    }
+  }
+});
+
+test.describe('Große Schrift am Handy: nichts liegt unter dem höheren Header', () => {
+  /*
+   * Bei 150/200 % Schrift steht der Titel in eigener Zeile, der Header ist bei 320 px 139 bzw.
+   * 184 px hoch statt 59 px. `scroll-padding-top` und die Toasts rechneten mit den Tokens (105 bzw.
+   * 139 px): Beim Rückwärtsgehen mit der Tastatur, nach „Zeit wählen“ und bei Toasts lag einiges
+   * teils oder ganz unter dem Header (WCAG 2.4.11). Jetzt misst `Layout` die Höhe (`--header-block`).
+   */
+  test.beforeEach(async ({ page }) => {
+    // Ohne Bewegung: „Zeit wählen“ scrollt dann sofort, Toasts stehen sofort
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+  });
+
+  /** Schrift der Seite vergrößern und warten, bis der Titel in eigener Zeile steht. */
+  async function enlarge(page: Page, percent: number) {
+    await page.addStyleTag({ content: `html { font-size: ${percent}% !important; }` });
+    await expect
+      .poll(() => headerBottom(page), { message: `Header bei ${percent} %` })
+      .toBeGreaterThan(100);
+  }
+
+  /**
+   * Chrome scrollt zum fokussierten Element erst im nächsten Bild: warten, bis seine Lage zwei
+   * Bilder lang gleich bleibt, sonst misst der Test mitten im Sprung.
+   */
+  async function settled(page: Page) {
+    await page.evaluate(async () => {
+      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+      let last = Number.NaN;
+      for (let tries = 0; tries < 30; tries += 1) {
+        await frame();
+        await frame();
+        const top = document.activeElement?.getBoundingClientRect().top ?? 0;
+        if (top === last) return;
+        last = top;
+      }
+    });
+  }
+
+  function headerBottom(page: Page): Promise<number> {
+    return page.evaluate(() => document.querySelector('header')!.getBoundingClientRect().bottom);
+  }
+
+  // Je Seite, woran man sieht, dass ihr Inhalt geladen ist (sonst wäre das Letzte im Inhalt ein Tab)
+  const cases = [
+    {
+      who: 'user',
+      path: '/konto',
+      ready: (page: Page) => page.getByRole('button', { name: 'Passwort ändern' }),
+    },
+    {
+      who: 'user',
+      path: '/buchungen',
+      ready: (page: Page) => page.getByRole('tabpanel').getByRole('listitem').first(),
+    },
+    {
+      who: 'admin',
+      path: '/verwaltung/buchungen',
+      ready: (page: Page) => page.getByRole('button', { name: /^Buchung von / }).first(),
+    },
+  ] as const;
+  for (const { who, path, ready } of cases) {
+    test(`Tastatur rückwärts durch ${path} (${who}) bei 150 und 200 %: kein Halt unter dem Header`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      await signIn(page, seedUsers[who]);
+      for (const percent of [150, 200]) {
+        await open(page, path);
+        await expect(ready(page)).toBeVisible();
+        await enlarge(page, percent);
+        // Vom letzten Bedienelement im Inhalt rückwärts, bis der Fokus wieder im Header ist. Ans Ende
+        // ohne die Taste Ende: Chrome scrollt damit weich, und der Test liefe dem Scrollen voraus
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        await page.evaluate(() => {
+          const all = [
+            ...document.querySelectorAll<HTMLElement>(
+              'main a[href], main button:not([disabled]), main input:not([type="hidden"]):not([disabled]), main select',
+            ),
+          ].filter((element) => element.checkVisibility());
+          all[all.length - 1]!.focus();
+        });
+        await settled(page);
+        let stops = 0;
+        for (let step = 0; step < 40; step += 1) {
+          await page.keyboard.press('Shift+Tab');
+          await settled(page);
+          const stop = await page.evaluate(() => {
+            const element = document.activeElement!;
+            const box = element.getBoundingClientRect();
+            const tabbar = document.querySelector('nav[aria-label="Bereiche"]')!;
+            // Was über der Mitte liegt (waagrecht ins Fenster geholt: die Verwaltung scrollt bei
+            // 200 % seitlich, siehe TASKS.md INT-14 „Offen“; darum hier nicht expectFocusVisible)
+            const x = Math.min(Math.max(box.left + box.width / 2, 1), window.innerWidth - 1);
+            const onTop = document.elementFromPoint(x, (box.top + box.bottom) / 2);
+            return {
+              inMain: Boolean(element.closest('main')),
+              top: box.top,
+              bottom: box.bottom,
+              headerBottom: document.querySelector('header')!.getBoundingClientRect().bottom,
+              tabbarTop: tabbar.getBoundingClientRect().top,
+              covered: !onTop || !(element.contains(onTop) || onTop.contains(element)),
+            };
+          });
+          if (!stop.inMain) break;
+          stops += 1;
+          const where = `${path} bei ${percent} %, ${await focusedName(page)}`;
+          expect(stop.covered, `Mitte verdeckt (${where})`).toBe(false);
+          // Ganz frei zwischen Header und Tab-Leiste, wenn es dort Platz hat
+          if (stop.bottom - stop.top <= stop.tabbarTop - stop.headerBottom) {
+            expect(stop.top, `oben frei (${where})`).toBeGreaterThanOrEqual(
+              stop.headerBottom - 0.5,
+            );
+            expect(stop.bottom, `unten frei (${where})`).toBeLessThanOrEqual(stop.tabbarTop + 0.5);
+          } else {
+            expect(stop.bottom, `nicht ganz verdeckt (${where})`).toBeGreaterThan(
+              stop.headerBottom,
+            );
+          }
+        }
+        expect(stops, `Halte im Inhalt (${path} bei ${percent} %)`).toBeGreaterThan(2);
+      }
+    });
+  }
+
+  test('„Zeit wählen“ bei 150 und 200 %: die Überschrift „Woche“ steht unter dem Header', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await pinClockToNextWeekday(page);
+    const user = seedUsers.user;
+    const id = await roomIdFor(page.request, user, bookingRoom.name);
+    await signIn(page, user);
+    for (const percent of [150, 200]) {
+      await open(page, `/raeume/${id}`);
+      await enlarge(page, percent);
+      await page.getByRole('button', { name: 'Zeit wählen' }).click();
+      const week = page.getByRole('heading', { level: 2, name: 'Woche' });
+      await expect(week).toBeFocused();
+      const bottom = await headerBottom(page);
+      expect((await week.boundingBox())!.y, `„Woche“ bei ${percent} %`).toBeGreaterThanOrEqual(
+        bottom - 0.5,
+      );
+    }
+  });
+
+  test.describe('Toast', () => {
+    // Eindeutig je Lauf; die API räumt danach auf
+    const name = `E2E${Date.now().toString(36)}Kopf`;
+
+    test.afterAll(async ({ request }) => {
+      const token = await apiToken(request, seedUsers.admin);
+      const response = await request.get('/api/v1/tags', { headers: authHeaders(token) });
+      const tags = (await response.json()) as { id: number; name: string }[];
+      for (const tag of tags.filter((entry) => entry.name === name)) {
+        await request.delete(`/api/v1/admin/tags/${tag.id}`, { headers: authHeaders(token) });
+      }
+    });
+
+    test('bei 375 px und 200 %: steht unter dem Header, nicht über dem Titel', async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 700 });
+      await signIn(page, seedUsers.admin);
+      await open(page, '/verwaltung/tags');
+      await enlarge(page, 200);
+      await page.getByLabel('Neuer Tag', { exact: true }).fill(name);
+      await page.keyboard.press('Enter');
+      const toast = page
+        .locator('[data-sonner-toast]')
+        .filter({ hasText: `Tag „${name}“ angelegt` });
+      await expect(toast).toBeVisible();
+      const bottom = await headerBottom(page);
+      // Bis er steht; mit dem gerechneten Abstand blieb er bei 123 px, über dem Titel
+      await expect
+        .poll(async () => (await toast.boundingBox())!.y, { message: 'Oberkante des Toasts' })
+        .toBeGreaterThanOrEqual(bottom);
+    });
+  });
 });
 
 test.describe('Tastatur und Fokus im Header', () => {

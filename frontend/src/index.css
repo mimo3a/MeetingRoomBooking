@@ -127,6 +127,12 @@
   /* Markenlinie über dem Header; Header am Handy 56 px, ab 768 px 64 px (siehe unten) */
   --brand-line: 3px;
   --header-height: 3.5rem;
+  /*
+   * Ganze Höhe des Headers (Safe-Area, Markenlinie, Zeile mit Haarlinie). `Layout` überschreibt den
+   * Wert mit der gemessenen Höhe (`components/useHeightProperty`): Bei großer Schrift steht der
+   * Titel am Handy in einer eigenen Zeile, dann ist der Header höher als hier gerechnet.
+   */
+  --header-block: calc(var(--safe-top) + var(--brand-line) + var(--header-height));
   --tabbar-height: 4rem;
 }
 
@@ -421,8 +427,9 @@
     /* rem folgt der Browser-Einstellung; kein Textzoom-Verbot auf iOS */
     font-size: 100%;
     -webkit-text-size-adjust: 100%;
-    /* Fokussierte Elemente und Sprungziele landen nicht unter Header oder Tab-Leiste (WCAG 2.4.11) */
-    scroll-padding-top: calc(var(--brand-line) + var(--header-height) + var(--safe-top) + 0.75rem);
+    /* Fokussierte Elemente und Sprungziele landen nicht unter Header oder Tab-Leiste (WCAG 2.4.11);
+       oben mit der gemessenen Höhe des Headers, auch wenn er bei großer Schrift zwei Zeilen hat */
+    scroll-padding-top: calc(var(--header-block) + 0.75rem);
     scroll-padding-bottom: calc(var(--tabbar-height) + var(--safe-bottom) + 0.75rem);
     /* Native Bedienelemente (Checkbox, Radio, Regler) in MCI-Blau */
     accent-color: var(--accent);

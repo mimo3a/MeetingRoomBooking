@@ -298,7 +298,9 @@ describe('App', () => {
       await waitFor(() => expect(screen.getByRole('main')).toHaveFocus());
     });
 
-    it('führt nach Abmelden auf einer Admin-Seite und Anmelden als Studentin zu den Räumen', async () => {
+    // Seit INT-14 steht „Abmelden“ nur auf „Konto“: Ein gemerktes Ziel wäre also „Konto“, das auch
+    // Studierende öffnen dürfen. Deshalb prüft der Test zuerst, dass sie nicht dort landen
+    it('führt nach Abmelden über „Konto“ (vorher auf einer Admin-Seite) und Anmelden als Studentin zu den Räumen, nicht auf „Konto“', async () => {
       const user = userEvent.setup();
       renderAt('/verwaltung', tokenFor('ADMIN'));
       await screen.findByRole('heading', { level: 1, name: 'Verwaltung' });
@@ -309,7 +311,10 @@ describe('App', () => {
       // Abmelden vergisst den Standort: Die nächste Person wird gefragt (INT-29)
       await screen.findByRole('dialog', { name: 'Standort' });
       await user.keyboard('{Escape}');
-      expect(await screen.findByRole('heading', { level: 1, name: 'Räume' })).toBeInTheDocument();
+      const heading = await screen.findByRole('heading', { level: 1 });
+      expect(heading).not.toHaveAccessibleName('Konto');
+      expect(heading).toHaveAccessibleName('Räume');
+      // Auch kein älteres Ziel aus der Verwaltung
       expect(screen.queryByText(FORBIDDEN)).not.toBeInTheDocument();
     });
 
@@ -395,6 +400,30 @@ describe('App', () => {
       expect(tokenStore.get()).toBeNull();
       expect(sessionStorage.getItem('mrb.network')).toBeNull();
       expect(screen.queryByRole('banner')).not.toBeInTheDocument();
+    });
+
+    // Bei großer Schrift hat der Header am Handy zwei Zeilen und ist höher als die Tokens:
+    // scroll-padding-top und die Toasts richten sich nach seiner gemessenen Höhe (index.css)
+    it('schreibt die gemessene Höhe des Headers nach --header-block und nimmt sie beim Abmelden weg', async () => {
+      const user = userEvent.setup();
+      const measure = Element.prototype.getBoundingClientRect;
+      const spy = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: Element,
+      ) {
+        return this.tagName === 'HEADER' ? ({ height: 183.6 } as DOMRect) : measure.call(this);
+      });
+      try {
+        renderAt('/', tokenFor('USER'));
+        await screen.findByRole('banner');
+        expect(document.documentElement.style.getPropertyValue('--header-block')).toBe('184px');
+
+        await signOut(user);
+        await screen.findByRole('heading', { level: 1, name: 'Anmelden' });
+        // Ohne Header (Anmeldung) gilt wieder der gerechnete Wert aus index.css
+        expect(document.documentElement.style.getPropertyValue('--header-block')).toBe('');
+      } finally {
+        spy.mockRestore();
+      }
     });
 
     // Am Handy steht der Titel im Header, in Kurzform, wo es eine gibt. Ohne CSS ist er im Test

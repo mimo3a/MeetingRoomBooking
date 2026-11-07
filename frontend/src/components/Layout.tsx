@@ -1,4 +1,5 @@
 import { UserRound } from 'lucide-react';
+import { useRef } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
 import { roleLabel } from '@/auth/types';
@@ -7,6 +8,7 @@ import { Brand, BrandLine } from '@/components/Brand';
 import { Clock } from '@/components/Clock';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { TabBar } from '@/components/TabBar';
+import { useHeightProperty } from '@/components/useHeightProperty';
 import { cn } from '@/lib/cn';
 import { areaFor, headerTitleFor, navItemsFor } from '@/navigation';
 import { IosInstallHint } from '@/notifications/IosInstallHint';
@@ -21,11 +23,15 @@ import { NotificationBell } from '@/notifications/NotificationBell';
  * auf der Seite „Konto“, nicht im Header (INT-14, Vorschlag; sonst brach der Titel am Handy mitten
  * im Wort um, und bei 768 px lief der Header aus dem Bild). Der Standort (`LocationControl`) bleibt
  * auch am Handy eingebunden, ohne Schaltfläche: Er fragt nach dem Anmelden, wo man ist; ändern lässt
- * er sich dort auf der Seite „Konto“ und im Buchungsdialog.
+ * er sich dort auf der Seite „Konto“ und im Buchungsdialog. Die tatsächliche Höhe des Headers steht
+ * in `--header-block` (bei großer Schrift ist er am Handy zwei Zeilen hoch): Daran richten sich
+ * `scroll-padding-top` und die Toasts, damit Fokus, Sprungziele und Hinweise nie darunter liegen.
  */
 export function Layout() {
   const { user } = useAuth();
   const { pathname } = useLocation();
+  const header = useRef<HTMLElement>(null);
+  useHeightProperty(header, '--header-block');
   // Auf Unterseiten (Raumdetails) bleibt der Bereich markiert, zu dem sie gehören
   const current = areaFor(pathname);
   const navItems = navItemsFor(user?.role);
@@ -41,7 +47,10 @@ export function Layout() {
         Zum Inhalt springen
       </a>
 
-      <header className="sticky top-0 z-30 border-b border-line bg-surface pt-[var(--safe-top)]">
+      <header
+        ref={header}
+        className="sticky top-0 z-30 border-b border-line bg-surface pt-[var(--safe-top)]"
+      >
         <BrandLine />
         {/*
          * Container `header` für die Schwellen am Handy: Sie messen die Breite des Headers in rem,
@@ -50,14 +59,15 @@ export function Layout() {
          */}
         <div className="@container/header">
           {/*
-           * `header-row`: 56 px, ab 768 px 64 px; --header-height hält auch Sprungziele frei
-           * (index.css). Bei Admins (vier Einträge in der Navigation) stehen Marke, Navigation und
-           * der Block rechts bis 1279 px 24 px statt 40 px auseinander, von 768 bis 1023 px 20 px,
-           * und rechts 12 px statt 16 px: Sonst wurde bei 1024 px „Admin Demo“ gekürzt (INT-29), und
-           * bei 768 px stand das Konto 10 px im Seitenrand (INT-14, gemessen). Unter 19,25 rem
-           * Breite (bei Standardschrift nie, ab 320 px sind es 20 rem) steht der Titel in einer
-           * eigenen Zeile unter Marke, Glocke und Konto: Bei 150 % Schrift blieben ihm daneben 82 px,
-           * und er brach Buchstabe für Buchstabe um.
+           * `header-row`: 56 px, ab 768 px 64 px (--header-height); Sprungziele hält die gemessene
+           * Höhe des ganzen Headers frei (--header-block, index.css). Bei Admins (vier Einträge in
+           * der Navigation) stehen Marke, Navigation und der Block rechts bis 1279 px 24 px statt
+           * 40 px auseinander, von 768 bis 1023 px 20 px, und rechts 12 px statt 16 px: Sonst wurde
+           * bei 1024 px „Admin Demo“ gekürzt (INT-29), und bei 768 px stand das Konto 10 px im
+           * Seitenrand (INT-14, gemessen). Unter 19,25 rem Breite (bei Standardschrift nie, ab
+           * 320 px sind es 20 rem; bei 320 px ab 104 % Schrift) steht der Titel in einer eigenen
+           * Zeile unter Marke, Glocke und Konto: Bei 150 % Schrift blieben ihm daneben 82 px, und er
+           * brach Buchstabe für Buchstabe um.
            */}
           <div
             className={cn(

@@ -22,7 +22,9 @@ import { loadErrorText } from '@/lib/loadError';
  * Standort-Dialog „Wo bist du gerade?“ (INT-29, Netzwerk-Regel als Simulation): „Nicht im
  * MCI-Netz“ oder „Im MCI-Netz von …“ für jedes aktive Gebäude aus `GET /buildings`, je mit der Folge
  * für den Mindestvorlauf. Als Simulation gekennzeichnet (Schild neben dem Titel, Satz in der
- * Beschreibung): Im Betrieb erkennt das MCI-Intranet den Standort.
+ * Beschreibung): Im Betrieb erkennt das MCI-Intranet den Standort. Die Beschreibung sagt auch, wo man
+ * ihn später ändert („Konto“, Buchungsdialog): Am Handy hat der Header dafür keine Schaltfläche
+ * (INT-14), nach der Frage beim Start gäbe es dort sonst kein „hier“ mehr.
  *
  * Ein `Sheet` (Aufgabe mit Formular, wie der Buchungsdialog): Fokusfalle, Escape, Fokus zurück auf
  * den Auslöser. Vorgewählt ist die gespeicherte Wahl, ohne Wahl „Nicht im MCI-Netz“ (die App nimmt
@@ -110,7 +112,7 @@ export function LocationSheet({
       title="Standort"
       badge={<SimulationBadge />}
       nested={nested}
-      description="Im Betrieb erkennt das MCI-Intranet den Standort selbst. In dieser Simulation wählst du ihn hier; er gilt in diesem Tab, bis du dich abmeldest."
+      description="Im Betrieb erkennt das MCI-Intranet den Standort selbst. In dieser Simulation wählst du ihn hier; er gilt in diesem Tab, bis du dich abmeldest. Ändern kannst du ihn später auf der Seite „Konto“ und beim Buchen."
       className="md:max-w-lg!"
       onCloseAutoFocus={(event) => {
         onCloseAutoFocus?.(event);

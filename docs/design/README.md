@@ -65,8 +65,10 @@ vier Teilen passte der Header nicht: Am Handy brach jeder Titel im Wort um („B
 768 px lief „Abmelden“ aus dem Bild, bei 1024 px war „Admin Demo“ auf 0 px gekürzt. Am Handy stehen
 neben dem Titel nur Uhr (ab 360 px), Glocke und Konto; der Standort hat dort keine Schaltfläche,
 fragt aber nach dem Anmelden weiter und lässt sich auf der Seite „Konto“ (Abschnitt „Standort“) und
-im Buchungsdialog ändern. Bei stark vergrößerter Schrift steht der Titel am Handy in einer eigenen
-Zeile unter Marke, Glocke und Konto.
+im Buchungsdialog ändern. Bei vergrößerter Schrift steht der Titel am Handy in einer eigenen Zeile
+unter Marke, Glocke und Konto (bei 320 px ab 104 % Schrift, bei 360 px ab 117 %, bei 375 px ab
+122 %, bei 390 px ab 127 %, bei 412 px ab 134 %); Sprungziele und Toasts richten sich dann nach der
+gemessenen Höhe des Headers (`--header-block`).
 
 ## Leitidee: ein Leitsystem
 
@@ -199,7 +201,7 @@ ist bei 390, 768 und 1440 px.
 | | Handy: bis 767 px (gezeichnet bei 390, funktioniert ab 320 ohne seitliches Scrollen) | Tablet: 768 bis 1023 px | Desktop: ab 1024 px |
 |---|---|---|---|
 | Seitenrand | 16 px | 24 px | 32 px, Inhalt höchstens 1240 px breit |
-| Oben | orange Linie 3 px, Header 56 px: Zeichen der Marke, Seitentitel in der Schildstimme 26 px, rechts die Uhrzeit (ab 360 px), die Glocke und das Zeichen für „Konto“, also höchstens zwei Zeichen neben dem Titel; bei stark vergrößerter Schrift steht der Titel in eigener Zeile darunter | orange Linie 3 px, Header 64 px: Marke, Navigation, Standort (Zeichen und kurzer Text; bei Admins nur das Zeichen), die Glocke, das Zeichen für „Konto“; ohne Name und Rolle | orange Linie 3 px, Header 64 px: Marke, Navigation, Standort (bei Admins der Text erst ab 1280 px), die Glocke, Name und Rolle mit dem Zeichen davor (Link zu „Konto“) |
+| Oben | orange Linie 3 px, Header 56 px: Zeichen der Marke, Seitentitel in der Schildstimme 26 px, rechts die Uhrzeit (ab 360 px), die Glocke und das Zeichen für „Konto“, also höchstens zwei Zeichen neben dem Titel; bei vergrößerter Schrift (bei 320 px ab 104 %, bei 375 px ab 122 %) steht der Titel in eigener Zeile darunter | orange Linie 3 px, Header 64 px: Marke, Navigation, Standort (Zeichen und kurzer Text; bei Admins nur das Zeichen), die Glocke, das Zeichen für „Konto“; ohne Name und Rolle | orange Linie 3 px, Header 64 px: Marke, Navigation, Standort (bei Admins der Text erst ab 1280 px), die Glocke, Name und Rolle mit dem Zeichen davor (Link zu „Konto“) |
 | Navigation | Tab-Leiste unten, 64 px (2 Tabs für Mitarbeitende und Studierende, 4 für Admins) | im Header | im Header |
 | Seitentitel | im Header (26 px); Raumcodes als großer Titel bis 56 px | Kontextzeile und `<h1>` in der Schildstimme 48 px | Kontextzeile und `<h1>` in der Schildstimme 56 px |
 | Spalten | eine | eine; eine Seitenspalte rückt über den langen Inhalt, wenn sie die Hauptaktion trägt, sonst darunter. Die Raumliste hat hier keine Filterspalte: „Filter“ öffnet wie am Handy ein Sheet, Liste und Zeitplan bekommen die volle Breite | zwei (Raumliste: Filter links in 16 rem) |
@@ -244,15 +246,23 @@ Dazu gilt auf jeder Breite:
   Randspalte des Titels (Vorschlag aus INT-14, CLAUDE.md „Offene Fragen“): Mit Standort, Glocke,
   Konto und „Abmelden“ brach am Handy jeder Titel im Wort um, bei 768 px lief „Abmelden“ aus dem
   Bild, bei 1024 px war „Admin Demo“ auf 0 px gekürzt. Die Uhrzeit steht ab 360 px (22,5 rem) da;
-  darunter überlässt sie dem Titel den Platz. Der Seitentitel im Header und die Namen in der
-  Tab-Leiste werden nie abgeschnitten: Reicht der Platz nicht (lange Titel wie „Alle Buchungen“),
-  brechen sie zwischen den Wörtern um. Ist der Header schmaler als 19,25 rem (bei Standardschrift
-  nie, ab 320 px sind es 20 rem; bei 150 % Schrift bis 461 px), steht der Titel in einer eigenen
-  Zeile unter Marke, Glocke und Konto, und der Header wird höher: Daneben blieben bei 320 px und
-  150 % Schrift 82 px, und er brach Buchstabe für Buchstabe um. Beide Schwellen messen in rem die
+  darunter überlässt sie dem Titel den Platz. Der Seitentitel im Header wird nie abgeschnitten:
+  Reicht der Platz nicht (lange Titel wie „Alle Buchungen“), bricht er zwischen den Wörtern um. Die
+  Namen in der Tab-Leiste werden ebenfalls nicht abgeschnitten, brechen aber bei Admins (vier Tabs)
+  mit vergrößerter Schrift mitten im Wort um, ohne Trennstrich, denn Chrome unter Windows trennt
+  Deutsch nicht: bei 320 px ab 125 % („Buchung|en“, „Verwaltu|ng“), bei 375 und 414 px ab 150 %,
+  bei 200 % und 320 px „Buch|unge|n“ (gemessen 08.11., offen, TASKS.md INT-14). Ist der Header schmaler als 19,25 rem (bei
+  Standardschrift nie, ab 320 px sind es 20 rem; bei 320 px ab 104 % Schrift, bei 375 px ab 122 %,
+  bei 150 % Schrift bis 461 px), steht der Titel in einer eigenen Zeile unter Marke, Glocke und
+  Konto, und der Header wird höher: Daneben blieben bei 320 px und 150 % Schrift 82 px, und er brach
+  Buchstabe für Buchstabe um. Diese beiden Schwellen am Handy (eigene Zeile, Uhr) messen in rem die
   Breite des Headers (Container Query `@container/header`), damit vergrößerte Schrift mitzählt, ob
-  sie aus dem Browser oder aus der Seite kommt; eine Media Query sähe nur die des Browsers. Geprüft
-  in `e2e/header.spec.ts` (320 bis 1280 px, 150 und 200 % Schrift) und `e2e/users.spec.ts` bei 320 px.
+  sie aus dem Browser oder aus der Seite kommt; eine Media Query sähe nur die des Browsers. Der
+  Wechsel bei 768 px (Navigation im Header statt Tab-Leiste) ist dagegen eine Media Query: Mit der
+  Schriftgröße des Browsers wandert er mit (bei 150 % erst ab 1152 px), eine nur in der Seite
+  vergrößerte Schrift (Stil der Seite, möglicherweise „Nur Text zoomen“ in Firefox, nicht geprüft)
+  lässt den Header ab 768 px dagegen seitlich überlaufen. Geprüft in `e2e/header.spec.ts` (320 bis
+  1280 px, die Breiten um 360 px, 150 und 200 % Schrift) und `e2e/users.spec.ts` bei 320 px.
 - Am Handy zählt die Haarlinie zur gezeichneten Höhe von Header (56 px) und Tab-Leiste (64 px), ab
   768 px liegt sie unter den 64 px des Headers. Seitenrand und Breite kommen von der Klasse
   `page-frame`, die Zeile des Headers von `header-row` (beide in `index.css`); der Startrahmen in
@@ -263,8 +273,15 @@ Dazu gilt auf jeder Breite:
 - Ab 1024 px behält die Navigation im Header die Breite ihrer Einträge; ein langer Name rechts wird
   gekürzt (`truncate`, voller Name im `title`).
 - Fokussierte Elemente landen nie unter Header oder Tab-Leiste: `scroll-padding` am `html` hält
-  deren Höhe frei (`--brand-line`, `--header-height`, `--tabbar-height`). `--header-height` ist am
-  Handy 56 px und ab 768 px 64 px. Wer die Höhen ändert, ändert die Variablen.
+  deren Höhe frei (`--header-block`, `--tabbar-height`). `--header-height` ist am Handy 56 px und ab
+  768 px 64 px; `--header-block` ist die ganze Höhe des Headers (Safe-Area, Markenlinie, Zeile), in
+  `index.css` daraus gerechnet und vom `Layout` mit der gemessenen Höhe überschrieben
+  (`components/useHeightProperty`, `ResizeObserver`): Steht der Titel bei großer Schrift in eigener
+  Zeile, ist der Header bei 320 px 139 px (150 %) bzw. 184 px (200 %) hoch statt 59 px; mit den
+  Tokens lagen Fokus, das Ziel von „Zeit wählen“ und Toasts dann darunter (Prüfung INT-14). Wer die
+  Höhen ändert, ändert die Variablen. Die Tab-Leiste wächst bei Admins und 200 % Schrift ebenfalls
+  (145 statt 128 px bei 320 px); die 0,75 rem Luft von `scroll-padding-bottom` decken das ab,
+  gemessen wurde dort nichts verdeckt.
 - Listen sind Zeilen, keine Karten: getrennt durch eine Haarlinie (`border-t border-line`), mit 12
   bis 16 px Innenabstand oben und unten. Eine umrandete Fläche (`Surface`) bekommt nur das eine
   Objekt, um das es auf dem Bildschirm geht, etwa die nächste Buchung oder das Buchungsformular. Die
@@ -332,7 +349,7 @@ Behälter, die den Fokus per Skript bekommen (Dialog, Sheet, `main`).
 | `BookingActionDialog`, `useBookingActions` (in `frontend/src/booking/`) | Stornieren und Auschecken mit Rückfrage („Meine Buchungen“, „Alle Buchungen“) | `Dialog` mit der Buchung, wie sie im Satz steht („I-0.15 Projektraum am Do., 15. Okt. von 09:00 bis 10:30“, „… heute von …“), in der Admin-Liste mit der Person (bei der eigenen Buchung des Admins ohne) und, wenn sie gerade eingecheckt ist, mit diesem Hinweis; Stornieren sagt, dass es nicht rückgängig geht. Stornieren: „Behalten“ (Fokus) und „Stornieren“ (`danger`); Auschecken: „Weiter nutzen“ (Fokus) und „Auschecken“ (`primary`). Nach Erfolg ein Toast mit Raum und Zeit (die Buchung wechselt den Reiter), Neuladen aller Buchungsansichten (`refreshAfterBookingChange`), Fokus auf den offenen Reiter bzw. die Überschrift der Liste; nach Abbruch zurück auf die Schaltfläche. „Auschecken“ hat wie „Stornieren“ einen Namen mit dem Raum („Aus I-0.15 Projektraum auschecken“), weil bis zu zwei Buchungen gleichzeitig laufen. In „Alle Buchungen“ gehen auch die Personenwahl und „Alle Personen zeigen“ mit dem Fokus auf die Überschrift der Liste (beide Schaltflächen verschwinden dabei). Ein 409 (Status passt nicht mehr) schließt mit einem Toast, der den Grund in Worten sagt (nicht die Meldung des Servers mit Statuscode); fehlt die Verbindung, bleibt der Dialog mit einem Hinweis offen. |
 | `UsersPage`, `UserRow`, `UserSheet`, `UserStatusDialog` (in `frontend/src/admin/`) | Verwaltung → „Nutzer“ (INT-14): Konten suchen, anlegen, bearbeiten, deaktivieren | Oben ein Suchformular (`role="search"`, „Konten filtern“): „Suche“ (Teil von Name oder E-Mail, fragt nach 300 ms Pause beim Tippen), „Rolle“ und „Status“ als `SelectField`; alles in der Adresse (`suche`, `rolle`, `status`, `seite`). Darunter „Konten“ (`h2`) mit der Zahl als `role="status"` und die Zeilen: am Handy gestapelt (Name, E-Mail, Link „Buchungen“, Rolle und Status, dann „Bearbeiten“ und „Deaktivieren“ je halbe Breite), am Tablet Aktionen rechts, ab 1024 px vier Spalten mit Köpfen darüber („Name und E-Mail“, „Rolle“, „Status“), die nur fürs Auge da sind (`aria-hidden`): Rolle und Status tragen davor „Rolle:“ und „Status:“ für Screenreader. Kein `<table>`, weil die Zeile am Handy ein Block wird. Deaktiviert: Name in `ink-2`, Status mit durchgestrichenem Kreis (`Ban`) und Wort. Das eigene Konto trägt „Dein Konto“ und hat kein „Deaktivieren“. Die Schaltflächen nennen die Person („Lena Lehrende deaktivieren“). „Buchungen“ ist ein Link nach „Alle Buchungen“ mit der Person als Filter. Anlegen und Bearbeiten im `Sheet` über `FormSheet`: Name, E-Mail, „Rolle“ als Radiogruppe mit Satz je Rolle (Name und Satz direkt im `label`, sonst findet ESLint die Beschriftung nicht), „Startpasswort“ bzw. „Neues Passwort (optional)“ mit Auge und „Passwort vorschlagen“ (zufällig, vier Gruppen zu vier Zeichen, danach sichtbar und einmal höflich angesagt); am eigenen Konto steht die Rolle als Text (Begriff und Wert, darunter wer sie ändern kann) statt gesperrter Optionen, und statt des Passworts ein Hinweis auf die Seite „Konto“ ohne Link (ein Link verwürfe die Eingaben ohne „Änderungen verwerfen?“). Der Hinweis zur neuen Rolle („… überall abgemeldet …“) hängt an jeder Option, nicht nur an der Gruppe. Das Speichern schickt keinen Status mit: Wer ein Konto bearbeitet, das inzwischen jemand deaktiviert hat, aktiviert es nicht wieder. „Deaktivieren“ und „Aktivieren“ fragen mit `Dialog` nach und sagen die Folgen: abgemeldet, wie viele laufende oder kommende Buchungen storniert werden (aus „Alle Buchungen“ der Person gezählt, höflich nachgereicht), dass vergangene bleiben und Aktivieren sie nicht zurückholt. Fokus zuerst auf „Aktiv lassen“ bzw. „Deaktiviert lassen“. Bestätigt ändert nur den Status (`POST …/deactivate`, `…/activate`), damit eine veraltete Zeile keine Rolle oder E-Mail zurücksetzt. Nach dem Speichern bzw. Bestätigen wartet die Seite auf die neue Liste und setzt den Fokus dann auf dieselbe Schaltfläche der Zeile oder, wenn die Zeile wegen eines Filters weg ist, auf „Konten“. Schutzregeln des Servers (letzter Admin, eigenes Konto) stehen mit seinem Satz als `Notice` im Sheet bzw. Dialog. |
 | `AccountPage`, `LocationSection`, `PasswordForm` (in `frontend/src/pages/` und `frontend/src/account/`) | Eigenes Konto (`/konto`, INT-14) | `PageTitle` „Konto“ mit „Abmelden“ in der Randspalte (`secondary` mit `LogOut`; am Handy unter dem Titel): Seit Standort und Glocke im Header stehen, ist dort kein Platz mehr dafür (Vorschlag, CLAUDE.md „Offene Fragen“). Darunter „Angaben“ als Liste aus Begriff und Wert (`dl`, Zeilen mit Haarlinien) und wer sie ändert, dann „Standort“ mit dem Schild „Simulation“ (Name der Überschrift „Standort (Simulation)“, das Schild nur fürs Auge; „(Simulation)“ in der Schildstimme lief bei 200 % Schrift über den Rand): die Wahl in Worten (`locationText`), ein Satz, warum sie zählt (Gehzeit im MCI-Netz, sonst 60 Minuten; Simulation, im Betrieb das MCI-Intranet), und „Standort ändern“ (`secondary`), das denselben Standort-Dialog öffnet wie der Header (`LocationDialog`: Fokus zurück auf die Schaltfläche, danach die Ansage „Standort übernommen: …“). „Standort ändern“ und „Passwort ändern“ brechen bei 200 % Schrift am Handy in der Schaltfläche um, statt die Seite seitlich scrollen zu lassen. Dann „Passwort ändern“: „Aktuelles Passwort“, „Neues Passwort“ (Regel als Hinweis), „Neues Passwort wiederholen“, ein Ankreuzfeld „Passwörter anzeigen“ für alle drei statt drei Augen, „Passwort ändern“ als Hauptaktion (am Handy volle Breite). Ein verborgenes Feld mit der E-Mail (`autocomplete="username"`) hilft Passwort-Managern. Fehler wie in allen Formularen am Feld, Fokus aufs erste; ein falsches aktuelles Passwort meldet der Server am Feld. Nach dem Ändern übernimmt die App das neue Token (`updateSession` im `AuthContext`), leert die Felder und setzt den Fokus auf einen Hinweis (`role="status"`), der sagt, dass alle anderen Geräte abgemeldet sind. Kein Toast: der Hinweis steht vor einem. |
-| `Toaster` / `toast()` | Rückmeldung nach Handlungen | Oben zentriert unter dem Header (`--brand-line` + `--header-height` + 8 px), damit Navigation und Uhr sichtbar bleiben. Erfolg kurz und konkret („Buchung bestätigt“ plus Raum und Zeit). Fehler mit Grund. Keine Toasts für Dinge, die der Nutzer gerade vor sich sieht. Toasts stehen nicht in der Tab-Reihenfolge (sonst lief Tab am Ende der Seite zwischen letzter Schaltfläche und Toast im Kreis, Bug INT-70); vorgelesen werden sie über `aria-live`, Alt+T fokussiert die Liste, dann tragen die Toasts den Fokusrahmen (Regel in `index.css` außerhalb von `@layer`). Darum keine Schaltflächen in Toasts: was man tun kann, steht auf der Seite. |
+| `Toaster` / `toast()` | Rückmeldung nach Handlungen | Oben zentriert unter dem Header (`--header-block` + 8 px, die gemessene Höhe, auch wenn der Header bei großer Schrift zwei Zeilen hat), damit Navigation, Uhr und Titel sichtbar bleiben. Erfolg kurz und konkret („Buchung bestätigt“ plus Raum und Zeit). Fehler mit Grund. Keine Toasts für Dinge, die der Nutzer gerade vor sich sieht. Toasts stehen nicht in der Tab-Reihenfolge (sonst lief Tab am Ende der Seite zwischen letzter Schaltfläche und Toast im Kreis, Bug INT-70); vorgelesen werden sie über `aria-live`, Alt+T fokussiert die Liste, dann tragen die Toasts den Fokusrahmen (Regel in `index.css` außerhalb von `@layer`). Darum keine Schaltflächen in Toasts: was man tun kann, steht auf der Seite. |
 | `Skeleton` | Laden von Listen | Form des späteren Inhalts andeuten, nicht Spinner. Statisch bei reduzierter Bewegung. |
 | `EmptyState` | Leere Listen | Linksbündig: ein schlichtes Strich-Icon ohne Kachel, Titel, Text, eine Handlung. Titel sagt, was fehlt; Text sagt, was man tun kann. Keine Entschuldigungen. Der Titel darf fehlen, wenn die Überschrift der Seite schon dasselbe sagt (404). Bei Ladefehlern kommt der Text aus `lib/loadError.ts` (`loadErrorText`: Fehler des Servers, Berechtigung, Zeitlimit, keine Verbindung), nie fest „Der Server antwortet nicht“. Der Titel ist eine Überschrift eine Ebene unter dem Abschnitt (`headingLevel`, Standard 2; unter einem h2 wie „Alle Tags“ oder dem Gebäude der Belegung 3). |
 | `Spinner` | Laden in Schaltflächen | Dreht schnell (0,7 s), wirkt dadurch kürzer. |
@@ -373,7 +390,9 @@ erkennt im Betrieb das MCI-Intranet; die App nimmt nie an, dass jemand vor Ort i
 „nicht im MCI-Netz“.
 
 - **Dialog „Standort“** (`booking/LocationSheet`): ein `Sheet` mit dem Schild „Simulation“ neben dem
-  Titel und dem Satz „Im Betrieb erkennt das MCI-Intranet den Standort selbst. …“ als Beschreibung.
+  Titel und dem Satz „Im Betrieb erkennt das MCI-Intranet den Standort selbst. …“ als Beschreibung;
+  sie sagt auch, wo man ihn später ändert („auf der Seite „Konto“ und beim Buchen“), denn am Handy
+  hat der Header dafür keine Schaltfläche.
   Darunter die Frage „Wo bist du gerade?“ als `legend` in der Lesestimme (Titel von Sheets sind Namen
   in der Schildstimme, Fragen nicht) und `Radio`-Zeilen: „Nicht im MCI-Netz“ zuerst, dann je aktives
   Gebäude „Im MCI-Netz von MCI I“, jede mit ihrer Folge („Buchungen frühestens 60 Minuten im

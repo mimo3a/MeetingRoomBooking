@@ -44,7 +44,8 @@ Gut zu wissen:
 Oben rechts stehen dein Name und deine Rolle mit dem Symbol der Person davor. Am Handy und Tablet
 ist dort nur das Symbol. Tippe darauf, dann siehst du die Seite **Konto** mit Name, E-Mail und
 Rolle. Diese Angaben ändert die Verwaltung. Auf derselben Seite stehen ganz oben **Abmelden** und
-weiter unten dein **Standort** (Abschnitt „Wo du gerade bist“).
+weiter unten dein **Standort** mit **Standort ändern** (mehr dazu unter
+[Wo du gerade bist](#wo-du-gerade-bist-standort)).
 
 So änderst du dein Passwort:
 

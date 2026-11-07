@@ -521,7 +521,15 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   und Abmelden (neue Menü-Komponente mit eigenem Tastatur- und Screenreader-Muster, ein Tipp mehr
   auch zum Konto), Konto als Tab in der Tab-Leiste (nur am Handy, bei Admins fünf Tabs; der Header
   ab 768 px wäre damit nicht gelöst), Titel am Handy in einer eigenen Zeile unter dem Header (rund
-  40 px weniger Inhalt auf jeder Seite; umgesetzt nur, wenn die Schrift stark vergrößert ist).
+  40 px weniger Inhalt auf jeder Seite; umgesetzt nur bei vergrößerter Schrift: bei 320 px ab 104 %,
+  bei 375 px ab 122 %, bei 412 px ab 134 %).
+- Im Team (INT-14, aus der Prüfung des Headers, 07.11.): (1) Bei 200 % Schrift nehmen am Handy der
+  Header (184 px bei 320 px, Titel in eigener Zeile) und die Tab-Leiste (128 bis 145 px) zusammen
+  fast die Hälfte der Höhe ein. Den Header bei großer Schrift mitscrollen lassen statt fest oben,
+  damit mehr Inhalt sichtbar bleibt? Umgesetzt ist nur, dass nichts mehr darunter verschwindet
+  (gemessene Höhe `--header-block` für `scroll-padding-top` und Toasts). (2) Am Handy zeigt außer
+  „Konto“ und dem Buchungsdialog nichts den Standort; der Standort-Dialog sagt jetzt, wo man ihn
+  später ändert. Reicht das, oder soll am Handy ein sichtbares Zeichen den Standort zeigen?
 - Im Team (Julian, Josef): Standort-Header `X-Simulated-Location` bei ungültigem oder leerem Wert 400 statt
   stiller Rückfall, Feld `networkBuildingId` als Rückfall bis zum Entfernen, Header an jeder Anfrage (Vorschlag
   der KI, umgesetzt in INT-29, siehe „Getroffene Entscheidungen“).

@@ -123,8 +123,9 @@ export function pageTitleFor(pathname: string, role?: Role, serverDown = false):
 }
 
 /**
- * Titel im Header am Handy. Dort stehen daneben noch Zeichen, Uhrzeit und Abmelden, deshalb die
- * Kurzform, wo es eine gibt: „Buchungen“ wie in der Tab-Leiste statt „Meine Buchungen“.
+ * Titel im Header am Handy. Dort stehen daneben noch Zeichen, Uhrzeit (ab 360 px), Glocke und
+ * Konto, deshalb die Kurzform, wo es eine gibt: „Buchungen“ wie in der Tab-Leiste statt „Meine
+ * Buchungen“.
  */
 export function headerTitleFor(pathname: string, role?: Role): string {
   const page = pageFor(pathname, role);
