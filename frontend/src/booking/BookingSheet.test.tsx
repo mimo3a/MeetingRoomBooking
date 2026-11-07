@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { tokenStore } from '@/auth/tokenStore';
 import { clearNetworkChoice, saveNetworkChoice } from '@/booking/network';
@@ -56,12 +56,34 @@ function user() {
   return userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 }
 
-/** Der Dialog, sobald der Raum geladen ist (die Auswahl des MCI-Netzes steht dann da). */
+/** Der Dialog, sobald der Raum geladen ist (die Zeile zum Standort steht dann da). */
 async function openDialog(name = 'Raum buchen') {
   const dialog = within(await screen.findByRole('dialog', { name }));
-  await dialog.findByLabelText('MCI-Netz (Simulation)');
+  await dialog.findByRole('button', { name: 'Standort ändern' });
   await dialog.findAllByText(/Frei bis|Belegt|Zu dieser Zeit|frühestens/);
   return dialog;
+}
+
+type Dialog = Awaited<ReturnType<typeof openDialog>>;
+
+/** „Ändern“ neben dem Standort; die Beschreibung nennt Standort, Vorlauf und frühesten Beginn. */
+function changeLocation(dialog: Dialog) {
+  return dialog.getByRole('button', { name: 'Standort ändern' });
+}
+
+/** Standort über „Ändern“ im Standort-Dialog wählen und übernehmen (INT-29). */
+async function chooseLocation(actor: UserEvent, dialog: Dialog, label: string) {
+  await actor.click(changeLocation(dialog));
+  const location = within(await screen.findByRole('dialog', { name: 'Standort' }));
+  await actor.click(await location.findByRole('radio', { name: label }));
+  await actor.click(location.getByRole('button', { name: 'Übernehmen' }));
+  // Der Fokus kommt auf „Ändern“ zurück, sobald der Standort-Dialog zu ist
+  await waitFor(() => expect(changeLocation(dialog)).toHaveFocus());
+}
+
+/** Header mit dem simulierten Standort einer gesendeten Anfrage. */
+function locationOf(call: (typeof fetchMock.mock.calls)[number] | undefined) {
+  return new Headers(call?.[1]?.headers).get('X-Simulated-Location');
 }
 
 /** Was die Live-Regionen des Dialogs gerade sagen. */
@@ -122,11 +144,14 @@ describe('BookingSheet', () => {
       'true',
     );
     expect(durations.getByRole('button', { name: '120 Min' })).not.toHaveAttribute('aria-disabled');
-    // Simuliertes MCI-Netz (oben gewählt): Gehzeit als Vorlauf, mit dem frühesten Beginn
-    const network = dialog.getByLabelText('MCI-Netz (Simulation)');
-    expect(network).toHaveValue('1');
-    expect(network).toHaveAccessibleDescription(
-      'Im Netz von MCI I reicht die Gehzeit als Vorlauf (4 Min), außerhalb des MCI-Netzes gelten 60 Minuten. Frühester Beginn: 11:00. Im Betrieb erkennt das MCI-Intranet den Standort selbst.',
+    // Simulierter Standort (oben gewählt): eine Zeile mit „Ändern“, Gehzeit als Vorlauf, frühester
+    // Beginn; eine Auswahl gibt es im Dialog nicht mehr (INT-29: der Standort-Dialog ersetzt sie)
+    expect(dialog.getByText('Standort (Simulation)')).toBeInTheDocument();
+    expect(dialog.getByText('Im MCI-Netz von MCI I')).toBeInTheDocument();
+    expect(dialog.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(changeLocation(dialog)).toHaveTextContent('Ändern');
+    expect(changeLocation(dialog)).toHaveAccessibleDescription(
+      'Im MCI-Netz von MCI I Im Netz von MCI I reicht die Gehzeit als Vorlauf (4 Min), außerhalb des MCI-Netzes gelten 60 Minuten. Frühester Beginn: 11:00. Im Betrieb erkennt das MCI-Intranet den Standort selbst.',
     );
     expect(dialog.getByText('Deine Auswahl').parentElement).toHaveTextContent(
       'Deine Auswahl 11:00 bis 12:00 Frei',
@@ -207,30 +232,56 @@ describe('BookingSheet', () => {
     expect(bookingPosts()).toHaveLength(0);
   });
 
-  it('rechnet nach Wahl „Nicht im MCI-Netz“ mit 60 Minuten Vorlauf und merkt sich die Wahl', async () => {
+  it('rechnet nach „Ändern“ und „Nicht im MCI-Netz“ mit 60 Minuten Vorlauf und merkt sich die Wahl', async () => {
     const actor = user();
     renderSheet();
     const dialog = await openDialog();
-    const network = dialog.getByLabelText('MCI-Netz (Simulation)');
 
-    await actor.selectOptions(network, 'Nicht im MCI-Netz');
+    await chooseLocation(actor, dialog, 'Nicht im MCI-Netz');
     expect(sessionStorage.getItem('mrb.network')).toBe('none');
+    expect(dialog.getByText('Nicht im MCI-Netz')).toBeInTheDocument();
     expect(dialog.getByLabelText('Beginn')).toHaveAccessibleDescription(
       'Frei bis 13:00, danach deine Buchung. Außerhalb des MCI-Netzes sind Buchungen frühestens ab 11:45 möglich (60 Minuten Vorlauf).',
     );
-    expect(network).toHaveAccessibleDescription(
-      'Außerhalb des MCI-Netzes gilt ein Vorlauf von 60 Minuten. Frühester Beginn: 11:45. Im Betrieb erkennt das MCI-Intranet den Standort selbst.',
+    expect(changeLocation(dialog)).toHaveAccessibleDescription(
+      'Nicht im MCI-Netz Außerhalb des MCI-Netzes gilt ein Vorlauf von 60 Minuten. Frühester Beginn: 11:45. Im Betrieb erkennt das MCI-Intranet den Standort selbst.',
+    );
+    // Selbst gewählte Zeit (kein „Jetzt buchen“): sie bleibt, die Ansage sagt, was jetzt gilt
+    expect(dialog.getByLabelText('Beginn')).toHaveValue('11:00');
+    expect(announced()).toBe(
+      'Standort übernommen: Nicht im MCI-Netz. Beginn: Außerhalb des MCI-Netzes sind Buchungen frühestens ab 11:45 möglich (60 Minuten Vorlauf).',
     );
 
     // Das Netz eines anderen Gebäudes zählt wie außerhalb
-    await actor.selectOptions(network, 'Im Netz von MCI IV');
+    await chooseLocation(actor, dialog, 'Im MCI-Netz von MCI IV');
     expect(sessionStorage.getItem('mrb.network')).toBe('4');
     expect(dialog.getByLabelText('Beginn')).toHaveAccessibleDescription(
       /Aus einem anderen Gebäude sind Buchungen frühestens ab 11:45 möglich/,
     );
-    expect(network).toHaveAccessibleDescription(
-      'Aus dem Netz eines anderen Gebäudes gilt ein Vorlauf von 60 Minuten. Frühester Beginn: 11:45. Im Betrieb erkennt das MCI-Intranet den Standort selbst.',
+    expect(changeLocation(dialog)).toHaveAccessibleDescription(
+      'Im MCI-Netz von MCI IV Aus dem Netz eines anderen Gebäudes gilt ein Vorlauf von 60 Minuten. Frühester Beginn: 11:45. Im Betrieb erkennt das MCI-Intranet den Standort selbst.',
     );
+  });
+
+  it('legt den Standort-Dialog über den Buchungsdialog; Abbrechen lässt alles, wie es war', async () => {
+    const actor = user();
+    const { onClose } = renderSheet();
+    const dialog = await openDialog();
+
+    await actor.click(changeLocation(dialog));
+    const location = within(await screen.findByRole('dialog', { name: 'Standort' }));
+    // Gespeichert ist MCI I; die Wahl ändert erst „Übernehmen“
+    expect(location.getByRole('radio', { name: 'Im MCI-Netz von MCI I' })).toBeChecked();
+    await actor.click(location.getByRole('radio', { name: 'Nicht im MCI-Netz' }));
+    await actor.keyboard('{Escape}');
+    await waitFor(() => expect(changeLocation(dialog)).toHaveFocus());
+    // Escape schloss nur den Standort-Dialog, nicht den Buchungsdialog
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog', { name: 'Standort' })).not.toBeInTheDocument();
+    expect(sessionStorage.getItem('mrb.network')).toBe('1');
+    expect(dialog.getByText('Im MCI-Netz von MCI I')).toBeInTheDocument();
+    // „Übernehmen“ hat nicht gebucht (das Formular des Buchungsdialogs bleibt unberührt)
+    expect(bookingPosts()).toHaveLength(0);
   });
 
   it('zeigt belegte Zeit mit Alternativen; ein Tipp übernimmt sie in den Dialog', async () => {
@@ -294,19 +345,18 @@ describe('BookingSheet', () => {
     await actor.click(dialog.getByRole('button', { name: 'Buchen' }));
     const done = within(await screen.findByRole('dialog', { name: 'Buchung bestätigt' }));
 
+    // Den Standort trägt der Header (INT-29), nicht mehr der Body
     const posts = bookingPosts();
     expect(posts).toHaveLength(1);
     expect(JSON.parse(String(posts[0]?.[1]?.body))).toEqual({
       roomId: 11,
       start: at(11).toISOString(),
       end: at(12).toISOString(),
-      networkBuildingId: 1,
     });
+    expect(locationOf(posts[0])).toBe('building:1');
     expect(done.getByText('11:00 bis 12:00')).toBeInTheDocument();
     expect(done.getByText('Mittwoch, 14. Oktober')).toBeInTheDocument();
-    expect(
-      await done.findByText(/Den PIN siehst du unter „Meine Buchungen“/),
-    ).toBeInTheDocument();
+    expect(await done.findByText(/Den PIN siehst du unter „Meine Buchungen“/)).toBeInTheDocument();
     expect(
       done.getByText(
         'Check-in von 11:00 bis 11:05 unter „Meine Buchungen“. Ohne Check-in wird der Raum um 11:05 wieder frei.',
@@ -403,7 +453,9 @@ describe('BookingSheet', () => {
           ? json(400, {
               title: 'Ungültige Eingabe',
               detail: 'Die Eingaben sind ungültig.',
-              errors: { start: 'Beginn frühestens in 4 Minuten (Gehzeit zum Raum).' },
+              errors: {
+                start: 'Im Netz von MCI I frühestens ab 11:15 buchbar (4 Minuten Gehzeit).',
+              },
             })
           : store.handle(request),
     });
@@ -414,10 +466,10 @@ describe('BookingSheet', () => {
     const start = dialog.getByLabelText('Beginn');
     await waitFor(() => expect(start).toHaveFocus());
     expect(start).toHaveAccessibleDescription(
-      'Frei bis 13:00, danach deine Buchung. Beginn frühestens in 4 Minuten (Gehzeit zum Raum).',
+      'Frei bis 13:00, danach deine Buchung. Im Netz von MCI I frühestens ab 11:15 buchbar (4 Minuten Gehzeit).',
     );
     expect(announced()).toBe(
-      'Buchen hat nicht geklappt. Beginn: Beginn frühestens in 4 Minuten (Gehzeit zum Raum).',
+      'Buchen hat nicht geklappt. Beginn: Im Netz von MCI I frühestens ab 11:15 buchbar (4 Minuten Gehzeit).',
     );
   });
 
@@ -535,14 +587,13 @@ describe('BookingSheet', () => {
   it('nennt den frühesten Beginn nur am Tag, an dem er gilt', async () => {
     renderSheet();
     const dialog = await openDialog();
-    const network = dialog.getByLabelText('MCI-Netz (Simulation)');
-    expect(network).toHaveAccessibleDescription(
-      'Im Netz von MCI I reicht die Gehzeit als Vorlauf (4 Min), außerhalb des MCI-Netzes gelten 60 Minuten. Frühester Beginn: 11:00. Im Betrieb erkennt das MCI-Intranet den Standort selbst.',
+    expect(changeLocation(dialog)).toHaveAccessibleDescription(
+      'Im MCI-Netz von MCI I Im Netz von MCI I reicht die Gehzeit als Vorlauf (4 Min), außerhalb des MCI-Netzes gelten 60 Minuten. Frühester Beginn: 11:00. Im Betrieb erkennt das MCI-Intranet den Standort selbst.',
     );
 
     fireEvent.change(dialog.getByLabelText('Datum'), { target: { value: '2026-10-15' } });
-    expect(network).toHaveAccessibleDescription(
-      'Im Netz von MCI I reicht die Gehzeit als Vorlauf (4 Min), außerhalb des MCI-Netzes gelten 60 Minuten. Im Betrieb erkennt das MCI-Intranet den Standort selbst.',
+    expect(changeLocation(dialog)).toHaveAccessibleDescription(
+      'Im MCI-Netz von MCI I Im Netz von MCI I reicht die Gehzeit als Vorlauf (4 Min), außerhalb des MCI-Netzes gelten 60 Minuten. Im Betrieb erkennt das MCI-Intranet den Standort selbst.',
     );
   });
 
@@ -588,13 +639,53 @@ describe('BookingSheet', () => {
     expect(dialog.queryByText(/so früh wie möglich/)).not.toBeInTheDocument();
   });
 
-  it('sagt „so früh wie möglich“ nicht mehr, nachdem jemand das MCI-Netz geändert hat', async () => {
+  // Lücke aus INT-27, geschlossen mit INT-29: Ein Vorschlag aus „Jetzt buchen“ rückt beim Wechsel
+  // des Standorts auf den neuen frühesten Beginn nach, solange niemand den Beginn geändert hat
+  it('rückt einen Vorschlag aus „Jetzt buchen“ beim Wechsel des Standorts nach', async () => {
+    const actor = user();
+    // „Jetzt buchen“ im Netz von MCI I um 10:42: ab 10:42 plus 4 Min Gehzeit und 1 Min Luft
+    renderSheet({ ...meeting, spontaneous: true });
+    const dialog = await openDialog();
+    expect(dialog.getByLabelText('Beginn')).toHaveValue('11:00');
+
+    // Nicht im MCI-Netz: 10:42 plus 61 Minuten, aufgerundet 11:45; eine Stunde, frei bis 13:00
+    await chooseLocation(actor, dialog, 'Nicht im MCI-Netz');
+    expect(dialog.getByLabelText('Beginn')).toHaveValue('11:45');
+    expect(dialog.getByLabelText('Ende')).toHaveValue('12:45');
+    expect(dialog.getByText('Deine Auswahl').parentElement).toHaveTextContent(
+      'Deine Auswahl 11:45 bis 12:45 Frei',
+    );
+    expect(announced()).toBe(
+      'Standort übernommen: Nicht im MCI-Netz. Der Vorschlag rückt auf 11:45 bis 12:45. 11:45 bis 12:45 frei.',
+    );
+    // Der Vorschlag ist weiter der früheste Beginn: die Beschreibung bleibt
+    expect(screen.getByRole('dialog', { name: 'Raum buchen' })).toHaveAccessibleDescription(
+      'Spontan, so früh wie möglich. Prüf die Zeit und bestätige mit „Buchen“.',
+    );
+
+    // Zurück ins Netz von MCI I: wieder ab 11:00
+    await chooseLocation(actor, dialog, 'Im MCI-Netz von MCI I');
+    expect(dialog.getByLabelText('Beginn')).toHaveValue('11:00');
+    expect(dialog.getByLabelText('Ende')).toHaveValue('12:00');
+  });
+
+  it('rückt nicht nach, wenn jemand den Beginn selbst geändert hat; eine gewählte Dauer bleibt', async () => {
     const actor = user();
     renderSheet({ ...meeting, spontaneous: true });
     const dialog = await openDialog();
 
-    // Mit dem längeren Vorlauf ist der Vorschlag nicht mehr der früheste mögliche Beginn
-    await actor.selectOptions(dialog.getByLabelText('MCI-Netz (Simulation)'), 'Nicht im MCI-Netz');
+    // Nur die Dauer gewählt: der Beginn rückt, die 30 Minuten bleiben
+    await actor.click(
+      within(dialog.getByRole('group', { name: 'Dauer' })).getByRole('button', { name: '30 Min' }),
+    );
+    await chooseLocation(actor, dialog, 'Nicht im MCI-Netz');
+    expect(dialog.getByLabelText('Beginn')).toHaveValue('11:45');
+    expect(dialog.getByLabelText('Ende')).toHaveValue('12:15');
+
+    // Den Beginn selbst gesetzt: er bleibt beim nächsten Wechsel stehen
+    fireEvent.change(dialog.getByLabelText('Beginn'), { target: { value: '12:00' } });
+    await chooseLocation(actor, dialog, 'Im MCI-Netz von MCI I');
+    expect(dialog.getByLabelText('Beginn')).toHaveValue('12:00');
     expect(screen.getByRole('dialog', { name: 'Raum buchen' })).not.toHaveAccessibleDescription();
   });
 
@@ -614,19 +705,13 @@ describe('BookingSheet', () => {
       const actor = user();
       renderSheet();
       const dialog = await openDialog();
-      const network = dialog.getByLabelText('MCI-Netz (Simulation)');
 
-      // „Nicht im MCI-Netz“ steht zuerst und ist gewählt, ohne dass etwas gespeichert ist
-      expect(network).toHaveValue('none');
-      expect(
-        within(network)
-          .getAllByRole('option')
-          .map((option) => option.textContent),
-      ).toEqual(['Nicht im MCI-Netz', 'Im Netz von MCI I', 'Im Netz von MCI IV']);
+      // „Nicht im MCI-Netz“, ohne dass etwas gespeichert ist
+      expect(dialog.getByText('Nicht im MCI-Netz')).toBeInTheDocument();
       expect(sessionStorage.getItem('mrb.network')).toBeNull();
       // 10:42 plus 60 Minuten ist 11:42, aufgerundet 11:45
-      expect(network).toHaveAccessibleDescription(
-        'Außerhalb des MCI-Netzes gilt ein Vorlauf von 60 Minuten. Frühester Beginn: 11:45. Im Betrieb erkennt das MCI-Intranet den Standort selbst.',
+      expect(changeLocation(dialog)).toHaveAccessibleDescription(
+        'Nicht im MCI-Netz Außerhalb des MCI-Netzes gilt ein Vorlauf von 60 Minuten. Frühester Beginn: 11:45. Im Betrieb erkennt das MCI-Intranet den Standort selbst.',
       );
       const start = dialog.getByLabelText('Beginn');
       expect(start).toHaveAccessibleDescription(
@@ -638,15 +723,30 @@ describe('BookingSheet', () => {
       await waitFor(() => expect(start).toHaveFocus());
       expect(bookingPosts()).toHaveLength(0);
 
-      // Erst die ausdrückliche Simulation „Im Netz von MCI I“ lässt die Gehzeit gelten
-      await actor.selectOptions(network, 'Im Netz von MCI I');
+      // Im Standort-Dialog steht „Nicht im MCI-Netz“ zuerst und ist vorgewählt
+      await actor.click(changeLocation(dialog));
+      const location = within(await screen.findByRole('dialog', { name: 'Standort' }));
+      await location.findByRole('radio', { name: 'Im MCI-Netz von MCI IV' });
+      expect(location.getAllByRole('radio').map((radio) => radio.getAttribute('value'))).toEqual([
+        'none',
+        '1',
+        '4',
+      ]);
+      expect(location.getByRole('radio', { name: 'Nicht im MCI-Netz' })).toBeChecked();
+      await actor.click(location.getByRole('button', { name: 'Abbrechen' }));
+      await waitFor(() => expect(changeLocation(dialog)).toHaveFocus());
+
+      // Erst die ausdrückliche Simulation „Im MCI-Netz von MCI I“ lässt die Gehzeit gelten
+      await chooseLocation(actor, dialog, 'Im MCI-Netz von MCI I');
       expect(sessionStorage.getItem('mrb.network')).toBe('1');
-      expect(network).toHaveAccessibleDescription(/^Im Netz von MCI I reicht die Gehzeit/);
+      expect(changeLocation(dialog)).toHaveAccessibleDescription(
+        /^Im MCI-Netz von MCI I Im Netz von MCI I reicht die Gehzeit/,
+      );
       expect(start).not.toHaveAttribute('aria-invalid');
-      expect(announced()).toBe('11:00 bis 12:00 frei.');
+      expect(announced()).toBe('Standort übernommen: Im MCI-Netz von MCI I. 11:00 bis 12:00 frei.');
     });
 
-    it('bucht ohne Gebäude: `networkBuildingId` bleibt leer', async () => {
+    it('bucht ohne Gebäude: der Header sagt „remote“, im Body steht kein Standort', async () => {
       const actor = user();
       renderSheet({ ...meeting, start: at(12), end: at(13) });
       const dialog = await openDialog();
@@ -660,29 +760,57 @@ describe('BookingSheet', () => {
         roomId: 11,
         start: at(12).toISOString(),
         end: at(13).toISOString(),
-        networkBuildingId: null,
       });
+      expect(locationOf(posts[0])).toBe('remote');
     });
 
     it('sagt am Abend, dass der früheste Beginn erst nach dem Schluss läge', async () => {
-      // 21:00 plus 60 Minuten ist 22:00, genau der Schluss: heute geht ohne Simulation nichts mehr
+      // 21:00 plus 60 Minuten und eine Minute Luft (wie im Zeitplan) ist 22:15, nach dem Schluss
+      // um 22:00: heute geht ohne Simulation nichts mehr
       vi.setSystemTime(at(21, 0));
       const actor = user();
       renderSheet({ ...meeting, start: at(21, 15), end: at(21, 45) });
       const dialog = await openDialog();
-      const network = dialog.getByLabelText('MCI-Netz (Simulation)');
 
-      expect(network).toHaveAccessibleDescription(
-        'Außerhalb des MCI-Netzes gilt ein Vorlauf von 60 Minuten. Frühester Beginn wäre 22:00, der Raum ist heute aber nur bis 22:00 offen. Im Betrieb erkennt das MCI-Intranet den Standort selbst.',
+      expect(changeLocation(dialog)).toHaveAccessibleDescription(
+        'Nicht im MCI-Netz Außerhalb des MCI-Netzes gilt ein Vorlauf von 60 Minuten. Frühester Beginn wäre 22:15, der Raum ist heute aber nur bis 22:00 offen. Im Betrieb erkennt das MCI-Intranet den Standort selbst.',
       );
       expect(dialog.getByLabelText('Beginn')).toHaveAttribute('aria-invalid', 'true');
 
       // Im simulierten Netz des Gebäudes reicht die Gehzeit: 21:15 geht
-      await actor.selectOptions(network, 'Im Netz von MCI I');
-      expect(network).toHaveAccessibleDescription(
-        'Im Netz von MCI I reicht die Gehzeit als Vorlauf (4 Min), außerhalb des MCI-Netzes gelten 60 Minuten. Frühester Beginn: 21:15. Im Betrieb erkennt das MCI-Intranet den Standort selbst.',
+      await chooseLocation(actor, dialog, 'Im MCI-Netz von MCI I');
+      expect(changeLocation(dialog)).toHaveAccessibleDescription(
+        'Im MCI-Netz von MCI I Im Netz von MCI I reicht die Gehzeit als Vorlauf (4 Min), außerhalb des MCI-Netzes gelten 60 Minuten. Frühester Beginn: 21:15. Im Betrieb erkennt das MCI-Intranet den Standort selbst.',
       );
       expect(dialog.getByLabelText('Beginn')).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('nennt in der Minute vor einer Viertelstunde denselben frühesten Beginn wie der Zeitplan', async () => {
+      // 10:59:30: jetzt plus 60 Minuten wäre 12:00 (aufgerundet), Zeitplan und „Jetzt buchen“
+      // bieten mit einer Minute Luft erst 12:15 an; der Dialog sagt dasselbe
+      vi.setSystemTime(new Date(at(10, 59).getTime() + 30_000));
+      renderSheet({ ...meeting, start: at(11, 45), end: at(12, 45) });
+      const dialog = await openDialog();
+
+      expect(changeLocation(dialog)).toHaveAccessibleDescription(
+        'Nicht im MCI-Netz Außerhalb des MCI-Netzes gilt ein Vorlauf von 60 Minuten. Frühester Beginn: 12:15. Im Betrieb erkennt das MCI-Intranet den Standort selbst.',
+      );
+      expect(dialog.getByLabelText('Beginn')).toHaveAccessibleDescription(
+        /Außerhalb des MCI-Netzes sind Buchungen frühestens ab 12:15 möglich/,
+      );
+    });
+
+    it('nennt vor der Öffnung keinen frühesten Beginn, der vor der Öffnung läge', async () => {
+      // 05:30 plus 60 Minuten ist 06:45; der Raum öffnet erst um 07:00, da begrenzt nicht der Vorlauf
+      vi.setSystemTime(at(5, 30));
+      renderSheet();
+      const dialog = await openDialog();
+
+      await waitFor(() =>
+        expect(changeLocation(dialog)).toHaveAccessibleDescription(
+          'Nicht im MCI-Netz Außerhalb des MCI-Netzes gilt ein Vorlauf von 60 Minuten. Im Betrieb erkennt das MCI-Intranet den Standort selbst.',
+        ),
+      );
     });
 
     it('zählt ein gespeichertes Gebäude, das es nicht mehr gibt, als „nicht im MCI-Netz“', async () => {
@@ -690,10 +818,18 @@ describe('BookingSheet', () => {
       saveNetworkChoice(9);
       renderSheet();
       const dialog = await openDialog();
-      const network = dialog.getByLabelText('MCI-Netz (Simulation)');
 
-      await waitFor(() => expect(network).toHaveValue('none'));
-      expect(network).toHaveAccessibleDescription(/^Außerhalb des MCI-Netzes gilt ein Vorlauf/);
+      await waitFor(() => expect(dialog.getByText('Nicht im MCI-Netz')).toBeInTheDocument());
+      expect(changeLocation(dialog)).toHaveAccessibleDescription(
+        /^Nicht im MCI-Netz Außerhalb des MCI-Netzes gilt ein Vorlauf/,
+      );
+      // Auch der Header der Anfragen sagt dann „remote“, sobald die Gebäude geladen sind
+      const calls = fetchMock.mock.calls;
+      const lastBuildings = calls.map(([input]) => String(input)).lastIndexOf('/api/v1/buildings');
+      expect(lastBuildings).toBeGreaterThanOrEqual(0);
+      const later = calls.slice(lastBuildings + 1);
+      expect(later.length).toBeGreaterThan(0);
+      expect(later.every((call) => locationOf(call) === 'remote')).toBe(true);
     });
   });
 });

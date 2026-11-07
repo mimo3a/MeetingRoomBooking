@@ -1,4 +1,9 @@
 import { tokenStore } from '@/auth/tokenStore';
+import {
+  currentNetworkChoice,
+  SIMULATED_LOCATION_HEADER,
+  simulatedLocationValue,
+} from '@/booking/network';
 
 const baseUrl = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
 
@@ -50,6 +55,11 @@ export interface ApiFetchOptions {
 /**
  * Dünner Wrapper um fetch: Basis-URL, JSON, Bearer-Token, Fehler als ApiError.
  * Ein 401 auf eine Anfrage mit Token meldet den Nutzer ab, solange dieses Token noch das aktuelle ist.
+ *
+ * Jede Anfrage trägt den simulierten Standort aus dem Standort-Dialog als Header
+ * `X-Simulated-Location` (`building:<id>` oder `remote`, INT-29); ohne Wahl und für ein Gebäude, das
+ * es nicht mehr gibt, `remote` (`booking/network.ts`). Ausgewertet wird er beim Buchen
+ * (Mindestvorlauf); an einer Stelle gesetzt, damit keine Anfrage ihn vergisst.
  */
 export async function apiFetch<T>(
   path: string,
@@ -64,6 +74,7 @@ export async function apiFetch<T>(
     headers: {
       Accept: 'application/json',
       ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+      [SIMULATED_LOCATION_HEADER]: simulatedLocationValue(currentNetworkChoice()),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...init.headers,
     },

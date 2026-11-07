@@ -1,4 +1,6 @@
+import { queryOptions } from '@tanstack/react-query';
 import { apiFetch } from '@/api/client';
+import { rememberActiveBuildings } from '@/booking/network';
 import type { RoomStatus } from '@/components/ui/StatusBadge';
 
 export interface Tag {
@@ -123,9 +125,29 @@ export function fetchRoom(id: number): Promise<RoomDetails> {
   return apiFetch<RoomDetails>(`/rooms/${id}`);
 }
 
-export function fetchBuildings(): Promise<Building[]> {
-  return apiFetch<Building[]>('/buildings');
+/**
+ * Aktive Gebäude. Die Antwort geht auch an den Standort (`booking/network.ts`): Ein gewähltes
+ * Gebäude, das hier fehlt (deaktiviert), zählt dann auch im Header der Anfragen wie keine Wahl.
+ */
+export async function fetchBuildings(): Promise<Building[]> {
+  const buildings = await apiFetch<Building[]>('/buildings');
+  if (Array.isArray(buildings)) rememberActiveBuildings(buildings);
+  return buildings;
 }
+
+/** Gebäude (mit Öffnungszeiten) und Tags ändern sich selten. */
+export const MASTER_DATA_STALE_MS = 5 * 60_000;
+
+/**
+ * Die eine Abfrage der aktiven Gebäude (`['buildings']`) für Raumliste, Raumseite, Belegung,
+ * Buchungsdialog und Standort: derselbe Schlüssel und dieselbe Frische an jeder Stelle. Wer sie
+ * nur bei Bedarf lädt, ergänzt `enabled` (`useQuery({ ...buildingsQuery, enabled })`).
+ */
+export const buildingsQuery = queryOptions({
+  queryKey: ['buildings'],
+  queryFn: fetchBuildings,
+  staleTime: MASTER_DATA_STALE_MS,
+});
 
 export function fetchTags(): Promise<Tag[]> {
   return apiFetch<Tag[]>('/tags');

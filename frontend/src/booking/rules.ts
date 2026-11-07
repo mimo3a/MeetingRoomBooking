@@ -102,6 +102,62 @@ export function proposedStart(now: Date, lead: LeadTime): Date {
 }
 
 /**
+ * Satz an einem Zeitplan, der freie Zeiten zum Buchen anbietet (INT-29): ab wann heute gebucht
+ * werden kann und warum, etwa „Nicht im MCI-Netz: buchbar ab 11:00, 60 Minuten Vorlauf.“ oder „Im
+ * Netz von MCI I (Simulation): buchbar ab 10:00, Gehzeit 4 Min.“. `from` ist der früheste Beginn,
+ * den der Zeitplan anbietet (`proposedStart`, auf der Viertelstunde). Im Netz des Gebäudes steht
+ * „(Simulation)“ dabei, damit der kurze Vorlauf nie so aussieht, als wüsste die App, dass man vor
+ * Ort ist. `open` ist die Öffnung heute: Liegt `from` dort oder davor, begrenzt nicht der Vorlauf,
+ * sondern die Öffnung, und es gibt keinen Satz (`null`; vorher hieß es um 05:30 „buchbar ab 06:45“
+ * für einen Raum, der um 07:00 öffnet). `close` ist der Schluss heute: Liegt `from` dort oder
+ * danach, sagt ein zweiter Satz, dass heute nichts mehr geht. In der Gebäudeansicht (`building`)
+ * hat jeder Raum seine Gehzeit: `walkRange` nennt dann die kleinste und die größte statt einer
+ * Zahl; `open` ist dort die früheste Öffnung der Räume.
+ */
+export function leadNote({
+  lead,
+  from,
+  now,
+  open,
+  close,
+  buildingName,
+  building = false,
+  walkRange,
+}: {
+  lead: LeadTime;
+  from: Date;
+  now: Date;
+  open?: Date | null;
+  close?: Date | null;
+  /** Gebäude des Raums bzw. der Gebäudeansicht. */
+  buildingName: string;
+  /** Gebäudeansicht (Zeilen sind Räume) statt Raumansicht. */
+  building?: boolean;
+  walkRange?: { min: number; max: number };
+}): string | null {
+  if (open && from.getTime() <= open.getTime() && isSameDay(open, now)) return null;
+  const reason =
+    lead.basis !== 'walk'
+      ? `${lead.minutes} Minuten Vorlauf`
+      : walkRange && walkRange.min !== walkRange.max
+        ? `Gehzeit ${walkRange.min} bis ${walkRange.max} Min je nach Raum`
+        : lead.minutes > 0
+          ? `Gehzeit ${lead.minutes} Min`
+          : null;
+  const where =
+    lead.basis === 'walk'
+      ? `Im Netz von ${buildingName} (Simulation)`
+      : lead.basis === 'otherBuilding'
+        ? 'Im Netz eines anderen Gebäudes'
+        : 'Nicht im MCI-Netz';
+  const late =
+    close && from.getTime() >= close.getTime() && isSameDay(close, now)
+      ? ` Heute ist ${building ? buildingName : 'der Raum'} aber nur bis ${timeFormat.format(close)} offen.`
+      : '';
+  return `${where}: buchbar ab ${formatWhen(from, now)}${reason ? `, ${reason}` : ''}.${late}`;
+}
+
+/**
  * Spätester Beginn: jetzt plus `max-advance-days` volle Tage zu 24 Stunden, wie
  * `now.plus(Duration.ofDays(30))` im Backend (auch über die Zeitumstellung).
  */
@@ -124,7 +180,11 @@ function durationText(minutes: number): string {
   return `${minutes} Minuten (${hours === 1 ? '1 Stunde' : `${hours} Stunden`})`;
 }
 
-/** Warum es nicht früher geht, mit der konkreten Uhrzeit (am Tag von `start` ohne Datum). */
+/**
+ * Warum es nicht früher geht, mit der konkreten Uhrzeit (am Tag von `start` ohne Datum). Genannt
+ * wird der früheste Beginn, den auch Zeitplan, Liste und „Jetzt buchen“ anbieten (`proposedStart`,
+ * eine Minute Luft): eine Zahl an allen Stellen. Geprüft wird weiter genau wie im Backend.
+ */
 function leadText(earliest: Date, start: Date, lead: LeadTime): string {
   const when = formatWhen(earliest, start);
   switch (lead.basis) {
@@ -176,9 +236,8 @@ export function checkRules({ start, end, now, lead, opening }: RuleInput): RuleP
       message: `Buchen geht höchstens ${BOOKING_RULES.maxAdvanceDays} Tage im Voraus, also bis ${dateFormat.format(latest)}, ${timeFormat.format(latest)}.`,
     };
   }
-  const earliest = earliestStart(now, lead);
   if (start.getTime() < now.getTime() + lead.minutes * MS_PER_MINUTE) {
-    return { field: 'start', message: leadText(earliest, start, lead) };
+    return { field: 'start', message: leadText(proposedStart(now, lead), start, lead) };
   }
   if (opening === null) {
     return { field: 'date', message: 'Der Raum ist an diesem Tag geschlossen.' };

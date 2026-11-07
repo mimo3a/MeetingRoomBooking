@@ -88,8 +88,9 @@ export async function myBookings(
 
 /**
  * Bucht einen Raum über die API (`POST /api/v1/bookings`) wie der Buchungsdialog ohne Simulation
- * des MCI-Netzes (kein `networkBuildingId`, Mindestvorlauf 60 Minuten). Vorher storniert sie eigene aktive Buchungen dieses Raums, die sich
- * mit dem Zeitraum überschneiden: Reste eines abgebrochenen Laufs gegen eine bleibende Datenbank.
+ * des MCI-Netzes (ohne Header `X-Simulated-Location`, Mindestvorlauf 60 Minuten). Vorher storniert
+ * sie eigene aktive Buchungen dieses Raums, die sich mit dem Zeitraum überschneiden: Reste eines
+ * abgebrochenen Laufs gegen eine bleibende Datenbank.
  */
 export async function bookRoom(
   request: APIRequestContext,

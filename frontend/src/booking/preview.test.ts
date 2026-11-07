@@ -1,5 +1,12 @@
 import type { RoomTimeline } from '@/api/timeline';
-import { dayContext, fieldTimes, freeWindow, preview, type PreviewInput } from '@/booking/preview';
+import {
+  dayContext,
+  fieldTimes,
+  followProposal,
+  freeWindow,
+  preview,
+  type PreviewInput,
+} from '@/booking/preview';
 import type { LeadTime } from '@/booking/rules';
 import { viennaTime } from '@/lib/zone';
 
@@ -141,6 +148,51 @@ describe('Vorschau des Buchungsdialogs (booking/preview)', () => {
       kind: 'problem',
       field: 'date',
       message: 'Der Raum ist an diesem Tag geschlossen.',
+    });
+  });
+
+  // INT-29: ein Vorschlag aus „Jetzt buchen“ rückt mit dem Standort nach
+  describe('followProposal', () => {
+    const day = dayContext(timeline, '2026-10-14');
+    const remote: LeadTime = { minutes: 60, basis: 'remote' };
+
+    it('rechnet wie „Jetzt buchen“: ab dem neuen frühesten Beginn eine Stunde, bis zur nächsten Buchung', () => {
+      // 09:20 im Netz von MCI I: 09:20 plus 5 Minuten, aufgerundet 09:30; frei bis 11:00
+      expect(
+        followProposal({ now: at(9, 20), lead: walk4, day, serverTaken: null, duration: null }),
+      ).toEqual({ start: at(9, 30), end: at(10, 30) });
+      // 09:20 nicht im MCI-Netz: ab 10:30, frei nur bis 11:00 (eingecheckt 11–12): 30 Minuten
+      expect(
+        followProposal({ now: at(9, 20), lead: remote, day, serverTaken: null, duration: null }),
+      ).toEqual({ start: at(10, 30), end: at(11) });
+    });
+
+    it('bleibt bei einer Stunde, wenn keine 30 Minuten frei sind, und behält eine gewählte Dauer', () => {
+      // 09:35 nicht im MCI-Netz: ab 10:45, bis 11:00 nur 15 Minuten; die Vorschau sagt dann „belegt“
+      expect(
+        followProposal({ now: at(9, 35), lead: remote, day, serverTaken: null, duration: null }),
+      ).toEqual({ start: at(10, 45), end: at(11, 45) });
+      // Selbst gewählte 90 Minuten bleiben (10:42 nicht im MCI-Netz: ab 11:45)
+      expect(
+        followProposal({ now: NOW, lead: remote, day, serverTaken: null, duration: 90 }),
+      ).toEqual({ start: at(11, 45), end: at(13, 15) });
+    });
+
+    it('rückt nicht hinter Schluss: Geht heute nichts mehr, bleibt die Zeit (null)', () => {
+      // 21:33 nicht im MCI-Netz: frühestens 22:45, der Raum schließt um 22:00
+      expect(
+        followProposal({ now: at(21, 33), lead: remote, day, serverTaken: null, duration: null }),
+      ).toBeNull();
+      expect(
+        followProposal({ now: at(20, 59), lead: remote, day, serverTaken: null, duration: 30 }),
+      ).toBeNull();
+    });
+
+    it('endet kurz vor Schluss mit dem Schluss statt einer Stunde darüber hinaus', () => {
+      // 21:33 im Netz von MCI I: 21:33 plus 5 Minuten, aufgerundet 21:45; bis 22:00
+      expect(
+        followProposal({ now: at(21, 33), lead: walk4, day, serverTaken: null, duration: null }),
+      ).toEqual({ start: at(21, 45), end: at(22) });
     });
   });
 });

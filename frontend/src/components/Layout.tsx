@@ -2,6 +2,7 @@ import { LogOut, UserRound } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
 import { roleLabel } from '@/auth/types';
+import { LocationControl } from '@/booking/LocationControl';
 import { Brand, BrandLine } from '@/components/Brand';
 import { Clock } from '@/components/Clock';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
@@ -14,8 +15,10 @@ import { NotificationBell } from '@/notifications/NotificationBell';
 
 /**
  * Grundlayout: Skip-Link, orange Markenlinie, weißer Header, Inhalt, am Handy die Tab-Leiste.
- * Ab 768 px trägt der Header Marke, Navigation und Abmelden, ab 1024 px auch Name und Rolle.
- * Darunter zeigt er Zeichen, Seitentitel und Uhrzeit; die Navigation übernimmt die Tab-Leiste.
+ * Ab 768 px trägt der Header Marke, Navigation, Standort und Abmelden, ab 1024 px auch Name und
+ * Rolle. Darunter zeigt er Zeichen, Seitentitel, Uhrzeit, Standort (nur das Zeichen) und Abmelden;
+ * die Navigation übernimmt die Tab-Leiste. Der Standort (`LocationControl`, INT-29) fragt nach dem
+ * Anmelden, wo man ist.
  */
 export function Layout() {
   const { user, logout } = useAuth();
@@ -23,6 +26,8 @@ export function Layout() {
   // Auf Unterseiten (Raumdetails) bleibt der Bereich markiert, zu dem sie gehören
   const current = areaFor(pathname);
   const navItems = navItemsFor(user?.role);
+  // Admins: vier Einträge in der Navigation; dafür wird es zwischen 1024 und 1279 px eng
+  const wideNavigation = navItems.length > 2;
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -35,8 +40,15 @@ export function Layout() {
 
       <header className="sticky top-0 z-30 border-b border-line bg-surface pt-[var(--safe-top)]">
         <BrandLine />
-        {/* `header-row`: 56 px, ab 768 px 64 px; --header-height hält auch Sprungziele frei (index.css) */}
-        <div className="header-row page-frame flex items-center gap-3 md:gap-6 lg:gap-10">
+        {/* `header-row`: 56 px, ab 768 px 64 px; --header-height hält auch Sprungziele frei (index.css).
+            Bei Admins bleiben die Abstände bis 1279 px wie am Tablet (24 px) und rechts 12 px statt
+            16 px: Sonst wurde bei 1024 px schon „Admin Demo“ gekürzt, seit der Standort dazukam */}
+        <div
+          className={cn(
+            'header-row page-frame flex items-center gap-3 md:gap-6',
+            wideNavigation ? 'xl:gap-10' : 'lg:gap-10',
+          )}
+        >
           {/*
            * Link statt NavLink: sonst trügen auf der Startseite zwei Links aria-current. Der Name
            * steht am Link, weil der Schriftzug je nach Breite ganz oder teilweise ausgeblendet ist.
@@ -90,7 +102,12 @@ export function Layout() {
             </ul>
           </nav>
 
-          <div className="flex shrink-0 items-center gap-1 md:gap-4 lg:min-w-0 lg:shrink">
+          <div
+            className={cn(
+              'flex shrink-0 items-center gap-1 md:gap-4 lg:min-w-0 lg:shrink',
+              wideNavigation && 'lg:gap-3 xl:gap-4',
+            )}
+          >
             {/*
              * Am Handy ab 360 px (22,5 rem): Darunter braucht der Titel den Platz, seit dort auch
              * das Zeichen für das Konto steht (INT-14); sonst bräche „Buchungen“ mitten im Wort um,
@@ -99,6 +116,8 @@ export function Layout() {
             <Clock className="hidden text-xl min-[22.5rem]:block md:hidden" />
             {user && (
               <>
+                {/* Standort (Simulation, INT-29): fragt nach dem Anmelden, danach jederzeit änderbar */}
+                <LocationControl wideNavigation={wideNavigation} />
                 {/*
                  * Name und Rolle führen zum eigenen Konto (INT-14). Ab 1024 px als Text mit dem
                  * Zeichen der Person davor, damit der Block als Link erkennbar ist; ein langer Name

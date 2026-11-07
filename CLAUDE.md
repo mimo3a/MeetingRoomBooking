@@ -467,6 +467,17 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   Stunde in Ortszeit, auch außerhalb der Öffnungszeit, plus Ø gleichzeitig belegte Räume. (5) **Top/Flop** je 5 Räume
   nach Auslastung. (6) **CSV** eine Datei für deutsches Excel: Abschnitte untereinander, `;`, Dezimalkomma, UTF-8 mit
   BOM, Formelschutz für Text. Deaktivierte Räume zählen mit, wenn sie im Zeitraum Buchungen hatten.
+- **Standort als Header `X-Simulated-Location` statt Feld `networkBuildingId` (INT-29, 05.11.2026; so in
+  Linear INT-29 vorgegeben).** Das Frontend schickt den simulierten Standort aus dem Standort-Dialog als
+  `building:<id>` oder `remote`; fehlt der Header, gilt `remote` (Entscheidung „Standort nur über das MCI-Netz“
+  oben). `POST /bookings` rechnet damit den Mindestvorlauf (Gehzeit nur im Gebäude des Raums); der Buchungsdialog
+  und die Zeitpläne nennen den frühesten Beginn und den Grund. Im Betrieb ersetzt die Erkennung über IP-Bereiche
+  den Header (Ausblick, ADR-006).
+  **Vorschlag der KI, noch offen (Julian/Josef bestätigen, TASKS.md INT-29, Annahme 4):** ein ungültiger, leerer
+  oder groß geschriebener Header ist 400 an `errors.X-Simulated-Location`, auch wenn das Body-Feld gültig wäre;
+  das Feld `networkBuildingId` im Body zählt nur noch ohne Header (Rückfall, damit die Integrationstests von
+  INT-24 unverändert laufen) und wird später entfernt; der Header geht an jede Anfrage, nicht nur an
+  `POST /bookings`. So ist es umgesetzt; wer es anders will, ändert es hier und in `booking/SimulatedLocation`.
 
 ## Offene Fragen
 
@@ -497,6 +508,9 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   Bild) oder kürzere Namen? (3) Header am Handy: Von 320 bis 359 px fehlt jetzt die Uhrzeit, damit
   der Titel neben „Konto“ und „Abmelden“ nicht im Wort umbricht; mit Standort (INT-29) und Glocke
   (INT-34) reicht der Platz auch darüber nicht mehr (etwa Konto und Abmelden in einem Menü).
+- Im Team (Julian, Josef): Standort-Header `X-Simulated-Location` bei ungültigem oder leerem Wert 400 statt
+  stiller Rückfall, Feld `networkBuildingId` als Rückfall bis zum Entfernen, Header an jeder Anfrage (Vorschlag
+  der KI, umgesetzt in INT-29, siehe „Getroffene Entscheidungen“).
 
 ## Funktionsumfang nach Priorität
 

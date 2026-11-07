@@ -16,6 +16,16 @@ export interface SheetProps {
    * versteckte Beschreibung zu wiederholen, ließ Screenreader ihn zweimal sagen (Bug INT-73).
    */
   description?: string;
+  /**
+   * Kleines Schild neben dem Titel (etwa `SimulationBadge`); gehört nicht zum Namen des Sheets, den
+   * Zusammenhang sagt die Beschreibung.
+   */
+  badge?: ReactNode;
+  /**
+   * Liegt über einem anderen offenen Sheet (Standort-Dialog über dem Buchungsdialog, INT-29): eine
+   * Ebene höher, damit die Abdunkelung das untere mit abdeckt und klar ist, welches gilt.
+   */
+  nested?: boolean;
   children: ReactNode;
   footer?: ReactNode;
   className?: string;
@@ -32,12 +42,19 @@ export interface SheetProps {
  * (räumliche Konsistenz). Am Handy lässt es sich am Griff nach unten ziehen; ein kurzer Wisch
  * reicht, weil die Geschwindigkeit zählt, nicht nur die Strecke. Oben federt es weich (Rubber-Band).
  * Bei reduzierter Bewegung blendet es nur ein und aus.
+ *
+ * Kopf und Fußzeile stehen fest, nur der Inhalt dazwischen scrollt. Bei sehr wenig Höhe (`low:`,
+ * höchstens 30 rem, etwa 400 % Zoom in einem 1280 × 1024 px großen Fenster) scrollt das ganze
+ * Sheet: Sonst brauchten Kopf und Fußzeile allein mehr als die Höhe, für den Inhalt blieben 16 px,
+ * und die Schaltflächen lagen unter dem Rand des Bildschirms (WCAG 1.4.10).
  */
 export function Sheet({
   open,
   onOpenChange,
   title,
   description,
+  badge,
+  nested = false,
   children,
   footer,
   className,
@@ -72,8 +89,13 @@ export function Sheet({
       <AnimatePresence>
         {open && (
           <DialogPrimitive.Portal forceMount>
-            <Scrim />
-            <div className="pointer-events-none fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6">
+            <Scrim nested={nested} />
+            <div
+              className={cn(
+                'pointer-events-none fixed inset-0 flex items-end justify-center md:items-center md:p-6',
+                nested ? 'z-[70]' : 'z-50',
+              )}
+            >
               <DialogPrimitive.Content
                 ref={contentRef}
                 asChild
@@ -89,6 +111,7 @@ export function Sheet({
                 <motion.div
                   className={cn(
                     'pointer-events-auto flex max-h-[min(90dvh,48rem)] w-full flex-col bg-surface text-ink shadow-float outline-none',
+                    'low:overflow-y-auto low:overscroll-contain',
                     // Im Kontrastmodus (forced-colors) fällt der Schatten weg und die Fläche hat die
                     // Farbe der Seite: ohne Rahmen war das Sheet nicht von ihr zu trennen (Bug INT-71)
                     'forced-colors:border',
@@ -122,9 +145,18 @@ export function Sheet({
                   <div className="flex shrink-0 items-start justify-between gap-4 px-5 pt-3 pb-2 md:pt-5">
                     {/* Die Beschreibung trägt oft einen Namen (Raum, Gebäude): lange brechen um */}
                     <div className="min-w-0 wrap-anywhere">
-                      <DialogPrimitive.Title className="schild text-2xl text-ink">
-                        {title}
-                      </DialogPrimitive.Title>
+                      {badge ? (
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                          <DialogPrimitive.Title className="schild text-2xl text-ink">
+                            {title}
+                          </DialogPrimitive.Title>
+                          {badge}
+                        </div>
+                      ) : (
+                        <DialogPrimitive.Title className="schild text-2xl text-ink">
+                          {title}
+                        </DialogPrimitive.Title>
+                      )}
                       {description && (
                         <DialogPrimitive.Description className="mt-1 text-sm text-ink-2">
                           {description}
@@ -138,7 +170,7 @@ export function Sheet({
                       <X className="size-5" aria-hidden />
                     </DialogPrimitive.Close>
                   </div>
-                  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-2">
+                  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-2 low:flex-none low:overflow-visible">
                     {children}
                   </div>
                   {footer && (

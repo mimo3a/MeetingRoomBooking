@@ -2,6 +2,7 @@ package at.mci.meetingroombooking.booking;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -43,15 +45,28 @@ public class BookingController {
     @Operation(summary = "Raum buchen (Status RESERVED)",
             description = "Prüft Öffnungszeiten, Dauer (booking.max-duration-minutes), Vorlauf "
                     + "(booking.max-advance-days), Mindestvorlauf laut Netzwerk-Regel, 15-Minuten-Raster und das "
-                    + "parallele Limit (booking.max-parallel-per-user).",
+                    + "parallele Limit (booking.max-parallel-per-user). Den Standort für die Netzwerk-Regel nennt der "
+                    + "Header " + SimulatedLocation.HEADER + " (Simulation, INT-29): im Netz des Gebäudes, in dem der "
+                    + "Raum liegt, gilt die Gehzeit des Raums, sonst booking.min-lead-minutes-remote.",
             responses = {
                     @ApiResponse(responseCode = "201", description = "Buchung angelegt"),
-                    @ApiResponse(responseCode = "400", description = "Regel verletzt, Details in errors"),
+                    @ApiResponse(responseCode = "400", description = "Regel verletzt, Details in errors (zu früher "
+                            + "Beginn an start, mit frühester Uhrzeit und Grund); ungültiger Header "
+                            + SimulatedLocation.HEADER + " an errors." + SimulatedLocation.HEADER),
                     @ApiResponse(responseCode = "404", description = "Raum existiert nicht, ist deaktiviert oder für Students nicht freigegeben"),
                     @ApiResponse(responseCode = "409", description = "code ROOM_TAKEN: Raum im Zeitraum gebucht; "
                             + "code LIMIT_REACHED: zu viele aktive Buchungen")})
-    public BookingResponse create(@Valid @RequestBody CreateBookingRequest request, @AuthenticationPrincipal Jwt jwt) {
-        return bookingService.create(userId(jwt), request);
+    public BookingResponse create(@Valid @RequestBody CreateBookingRequest request,
+            @Parameter(in = ParameterIn.HEADER, example = "building:1",
+                    description = "Simulierter Standort des Geräts (Standort-Dialog der App, INT-29): \"building:<id>\" "
+                            + "= im MCI-Netz dieses Gebäudes, \"remote\" = nicht im MCI-Netz. Fehlt der Header, gilt "
+                            + "remote (die App nimmt nie an, dass jemand vor Ort ist); nur als Rückfall zählt dann das "
+                            + "veraltete Feld networkBuildingId. Im echten Betrieb leitet das Backend den Standort aus "
+                            + "der Anfrage ab (IP-Bereiche je Gebäude) statt aus einem Wert des Clients.")
+            @RequestHeader(name = SimulatedLocation.HEADER, required = false) String location,
+            @AuthenticationPrincipal Jwt jwt) {
+        return bookingService.create(userId(jwt), request,
+                SimulatedLocation.resolve(location, request.networkBuildingId()));
     }
 
     @GetMapping("/me")

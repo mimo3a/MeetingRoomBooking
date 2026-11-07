@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { fetchRoomTimeline } from '@/api/timeline';
 import { BookingSheet, type BookingDraft } from '@/booking/BookingSheet';
+import { leadNote, proposedStart, type LeadTime } from '@/booking/rules';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -50,16 +51,26 @@ function rangeText(span: ScheduleSpan, first: Date): string {
  * vier von sieben Zeilen „Vorbei“. Vor heute blättert sie nicht, gebucht wird ab jetzt. Lädt
  * `GET /rooms/{id}/timeline` und öffnet beim Wählen einer freien Zeit den Buchungsdialog. Für die
  * Raumdetails (INT-22).
+ *
+ * Mit `lead` (Netzwerk-Regel nach dem gewählten Standort, INT-29) bietet sie heute erst ab jetzt
+ * plus Vorlauf an, mit einer Minute Luft wie „Jetzt buchen“ (`proposedStart`); die freie Zeit davor
+ * ist als „erst ab … buchbar“ gekennzeichnet, und ein Satz nennt Beginn und Grund.
  */
 export function RoomSchedule({
   roomId,
   initialSpan = 'week',
   headingRef,
+  lead = null,
+  buildingName,
 }: {
   roomId: number;
   initialSpan?: ScheduleSpan;
   /** Überschrift „Woche“ bzw. „Tag“: die Raumseite setzt mit „Zeit wählen“ den Fokus darauf. */
   headingRef?: Ref<HTMLHeadingElement>;
+  /** Mindestvorlauf nach dem simulierten Standort; ohne (Raum lädt noch) ab jetzt. */
+  lead?: LeadTime | null;
+  /** Gebäude des Raums, für den Satz zum Vorlauf. */
+  buildingName?: string;
 }) {
   const headingId = useId();
   const now = useMinuteClock();
@@ -107,6 +118,28 @@ export function RoomSchedule({
   const atOrBeforeToday = startOfDay(now).getTime() >= first.getTime();
   const startsToday = isSameDay(first, now);
   const step = span === 'week' ? 7 : 1;
+
+  // Frühester Beginn nach dem Mindestvorlauf; über die Zahl gemerkt, damit das Raster nur neu
+  // rechnet, wenn er sich ändert (Minutentakt, anderer Standort)
+  const fromTime = lead ? proposedStart(now, lead).getTime() : null;
+  const bookableFrom = useMemo(
+    () => (fromTime === null ? undefined : () => new Date(fromTime)),
+    [fromTime],
+  );
+  // Der Satz dazu, solange heute im Plan steht und der Raum heute noch offen hat (und nur, wenn der
+  // Vorlauf etwas sperrt: vor der Öffnung begrenzt die Öffnung, `leadNote` gibt dann `null`)
+  const today = rows.find((row) => isSameDay(row.day, now));
+  const note =
+    lead && fromTime !== null && today?.opening && now < today.opening.close
+      ? leadNote({
+          lead,
+          from: new Date(fromTime),
+          now,
+          open: today.opening.open,
+          close: today.opening.close,
+          buildingName: buildingName ?? '',
+        })
+      : null;
 
   function select(selection: SlotSelection) {
     if (!data) return;
@@ -242,6 +275,8 @@ export function RoomSchedule({
             }
             view={view}
             onViewChange={setView}
+            bookableFrom={bookableFrom}
+            leadNote={note}
           />
         </div>
       )}

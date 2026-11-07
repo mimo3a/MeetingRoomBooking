@@ -1,5 +1,5 @@
 import type { BookingStatus } from '@/api/timeline';
-import { isClosedNow, roomNow } from '@/timeline/roomNow';
+import { isClosedNow, roomNow, spontaneousEnd } from '@/timeline/roomNow';
 import type { TimelineBookingInput, TimelineRowInput } from '@/timeline/slots';
 import { viennaTime } from '@/lib/zone';
 
@@ -200,5 +200,14 @@ describe('roomNow', () => {
     expect(isClosedNow('FREE', open)).toBe(false);
     expect(isClosedNow('FREE', null)).toBe(false);
     expect(isClosedNow('OCCUPIED', roomNow(today(), at(23, 0)))).toBe(false);
+  });
+});
+
+describe('spontaneousEnd (Ende einer Spontanbuchung, für „Jetzt buchen“ und den Buchungsdialog)', () => {
+  it('schlägt eine Stunde vor, höchstens bis zur nächsten Buchung, und nichts unter 30 Minuten', () => {
+    expect(spontaneousEnd(at(10), at(13))).toEqual(at(11));
+    expect(spontaneousEnd(at(10), at(10, 45))).toEqual(at(10, 45));
+    expect(spontaneousEnd(at(10), at(10, 30))).toEqual(at(10, 30));
+    expect(spontaneousEnd(at(10), at(10, 15))).toBeNull();
   });
 });

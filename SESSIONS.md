@@ -2667,3 +2667,57 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Julian: Annahmen und devDependencies im Team bestätigen; Entscheidung zum Lighthouse-Kriterium; Test mit Docker Compose, VAPID-Schlüsseln und echtem Handy; dann `Fixes INT-34`, PR, Merge.
 - Offene Punkte aus dem Review (TASKS.md, INT-34): zwei Tabs nach dem Abmelden, `badge`-Icon für Android, iOS vor 16.4, Abmelden ohne Netz.
+## 2026-11-05 · Julian · INT-29 (Netzwerk-Regel: Standort-Pop-up, Header, Vorlauf im Zeitplan)
+
+**Dauer:** ca. 5 h · **Branch:** aj8725/int-29-netzwerk-regel-als-pop-up-simulation-standortwahl-und (auf INT-97, a80279c) · **Commits/PR:** „Fixes INT-29“, lokal, noch nicht gepusht, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** INT-29 vollständig umsetzen: Standort-Dialog „Wo bist du gerade?“ als Simulation nach dem Anmelden und über den Header, Wahl als Header `X-Simulated-Location` an das Backend, das den frühesten Beginn rechnet, Anzeige und Grund in Buchungsdialog und Zeitplan, Hinweis für den Bericht.
+
+**Gemacht:**
+- Backend: `booking/SimulatedLocation` (Header lesen, `remote` ohne Header, 400 bei ungültigem Wert, Vorrang vor dem veralteten Body-Feld `networkBuildingId`), `booking/LeadTime` (Regel und Meldung mit frühester Uhrzeit in Wiener Zeit und Grund), `BookingController`/`BookingService.create` mit Standort, Swagger (Header beschrieben, Feld veraltet). CORS geprüft: nicht konfiguriert, gleiche Herkunft über Proxy, nichts zu ändern. Unit-Tests: `SimulatedLocationTest`, `LeadTimeTest`, `BookingControllerLocationTest` (`@WebMvcTest`).
+- Frontend: `booking/LocationSheet` (Dialog mit Schild „Simulation“, `ui/Radio` je Wahl mit Folge), `booking/LocationControl` im Header (fragt beim Start, solange nichts gewählt ist; Stecknadel mit Text, bei Admins Text erst ab 1280 px), Header an jeder Anfrage (`api/client.ts`), Buchungsdialog mit Zeile „Standort (Simulation)“ und „Ändern“ (Standort-Dialog über dem Buchungsdialog, `Sheet nested`), Vorschlag aus „Jetzt buchen“ rückt mit dem Standort nach (`followProposal`), Zeitpläne (Raumseite, Belegung) mit „erst ab … buchbar“ (`slots.ts` Zustand `tooSoon`, Punkte `lead-dots`, Satz mit Beginn und Grund, Liste ohne „Buchen“). Neue Bausteine `ui/Radio`, `ui/SimulationBadge`, in `/ui` zu sehen.
+- Ersatz-Backend und Vitest-Ersatz werten den Header wie das Backend aus; E2E-Helfer `signIn`/`signInWithForm` legen „nicht im MCI-Netz“ vorab ab (`{ location: 'ask' }` für den Dialog); neu `e2e/location.spec.ts`; `room-booking.spec.ts`, `keyboard.spec.ts`, App-Tests angepasst.
+- Doku: Manual (Abschnitt „Wo du gerade bist (Standort)“ statt Platzhalter), ADR-006 (Umgesetzt, Ausblick IP-Bereiche für den Bericht), CLAUDE.md (Entscheidung Header statt Body-Feld), `docs/design/README.md`, `tokens.md`, README, Screenreader-Checkliste, Demo „ohne Maus“, TASKS.md (INT-29 und Hinweise bei INT-24, INT-27, INT-32, INT-34, INT-51, INT-52, INT-53).
+
+**Entscheidungen:**
+- Vorgaben aus Linear INT-29 und der Entscheidung vom 21.10. umgesetzt (Header `X-Simulated-Location`, ohne Wahl „nicht im MCI-Netz“, Wahl im Tab). In CLAUDE.md eingetragen: ja (API-Vertrag: Header statt Body-Feld, Feld veraltet).
+- Vorschläge der KI, bitte im Review bestätigen (Liste in TASKS.md bei INT-29): Titel „Standort“ mit der Frage als `legend`; `Sheet` mit „Abbrechen“/„Übernehmen“; Header an jeder Anfrage, auch an die Türanzeige; ungültiger oder leerer Header immer 400, ohne Rückfall auf das Feld; Zeitpläne ab `proposedStart` (eine Minute Luft); Gehzeiten der Belegung aus der Raumsuche; Text des Standorts bei Admins erst ab 1280 px; im Header nur „MCI I“.
+
+**Probleme / Erkenntnisse:**
+- Ein Modal beim Start verdeckt in Tests jede Seite: Radix setzt `aria-hidden` auf den Rest, `getByRole` findet dann nichts. Lösung über die Test-Helfer (vorab „none“), nicht über einen Schalter in der App.
+- React reicht Ereignisse durch Portale weiter: Der Standort-Dialog im Buchungsdialog hätte mit „Übernehmen“ auch das Formular des Buchungsdialogs abgeschickt. Er liegt deshalb außerhalb des `<form>` und stoppt sein `submit`; ein Test hält das fest.
+- Ein zweites Sheet über einem ersten blieb ohne Abdunkelung (beide Ebenen z 40/50); `nested` hebt das obere an.
+- Der Text des Standorts im Header ließ ihn bei Admins (vier Navigationseinträge) bei 768 und 1024 px seitlich scrollen (`long-names.spec.ts`).
+- Playwrights `page.clock.install` hält Animationen von `motion` an (Sheets bleiben unsichtbar, Ausblenden endet nie); für Bilder mit fester Uhr `setFixedTime` wie die E2E-Tests und in der App navigieren.
+- E2E „Einchecken mit Countdown …“ ist schon auf a80279c instabil (volle Läufe rot), nicht von INT-29; Notiz bei INT-32.
+
+**KI-Einsatz:**
+- Wofür: Code lesen, Umsetzung Backend und Frontend, Tests mit Gegenproben, Prüfskript für das Ersatz-Backend, Sichtprüfung per Playwright (Bilder bei 1280 und 375 px, Kontrastmodus) mit Korrekturen, Doku.
+- Selbst geprüft/angepasst: Vorgaben aus der Story; Bilder angesehen und daraus vier Korrekturen; Annahmen oben offen gelassen.
+
+**Getestet:** Backend: `./mvnw -o test-compile` grün, alle 80 Tests ohne Docker grün (31 neu), Gegenprobe Vorrang Body vor Header rot. Frontend: Prettier (geänderte Dateien), lint, `tsc -b`, `npm test` 1696 grün (vorher 1620), build, `check:contrast`; Gegenproben (ohne `tooSoon`, ohne Header, ohne Nachrücken, ohne Pop-up) rot. `npm run e2e:fake`: 55 Tests, 54 grün, 1 rot (Einchecken, siehe oben; auf a80279c ebenso). Ersatz-Backend: Prüfskript 10/10. Nicht getestet: echtes Backend und Docker-Stack (Integrationstests kompilieren nur), Swagger-UI, Screenreader, echte Handys, Safari/iOS, Firefox, Demo „ohne Maus“ nicht nachgespielt.
+
+**Nacharbeit aus der Prüfung (05.11., danach):** Drei Prüfungen (Gestaltung, Logik, Code) meldeten 19 Befunde; jeder nachgestellt, 18 behoben (CR-4 zum Teil), CR-8 nur notiert (Einzelheiten in TASKS.md bei INT-29):
+- Header: langer Gebäudename gekürzt auf 9 rem statt seitlich zu scrollen (G1); bei Admins zwischen 1024 und 1279 px engere Abstände, „Admin Demo“ wieder ganz (G2).
+- Eine Zahl für den frühesten Beginn: Hinweis und Meldung im Buchungsdialog und „frühestens ab“ auf der Raumseite nennen `proposedStart` wie der Zeitplan (G3); vor der Öffnung kein Satz zum Vorlauf, der eine Zeit davor nennt (L2); kurz vor Schluss „an diesem Tag nicht mehr buchbar“ statt „erst ab 22:30“ (L3).
+- Standort: nach einer abgelaufenen Sitzung fragt der Dialog neu, statt die Wahl der vorigen Person zu übernehmen (L1); Wahl bleibt, wenn nur das Schreiben in den sessionStorage scheitert (L4); Fokus nach „Erneut laden“ auf der gewählten Wahl (G6).
+- Bausteine: `Radio` wie `Checkbox` mit dem Feld über der ganzen Zeile, damit die Zeile samt Hinweis über der Fußzeile bleibt (CR-2), Hinweise brechen lange Namen um (G4); jedes `Sheet` scrollt bei sehr wenig Höhe als Ganzes (G5, Variante `low:`).
+- Backend: `BookingServiceLocationTest` bringt den Standort durch den echten Dienst bis zur Regel (CR-1); „1 Minute“ statt „1 Minuten“ (CR-3). Drift-Test für Header und Meldungen zwischen Java, `network.ts` und beiden Ersatz-Backends (L5).
+- Aufgeräumt: eine Abfrage `buildingsQuery`, `effectiveNetworkBuildingId`, `spontaneousEnd` für „Jetzt buchen“ und das Nachrücken (CR-4, CR-5); Testfall „noch keine Gebäude bekannt“ (CR-7). CLAUDE.md trennt die Vorgabe aus Linear vom Vorschlag der KI (400, Rückfall, jede Anfrage) und führt diesen unter „Offene Fragen“ (CR-6).
+- Nur notiert: Header aus dem Cache von React Query statt aus `rememberActiveBuildings` (CR-4, Rest: `api/client.ts` kennt den `QueryClient` nicht, beide Quellen füllt dieselbe Antwort); Commit-Nachrichten „Fixes“ statt „Part of“ in den ersten beiden Commits (CR-8; vor dem Push umbenannt, siehe unten).
+- Getestet: Backend 275 Tests, alle 85 ohne Docker grün (5 neu), 190 nur ohne Docker rot, 0 Failures; Gegenproben rot. Frontend lint, `tsc -b`, `npm test` 1726 grün (vorher 1696), build, `check:contrast`, Prettier (Code); Vitest-Gegenproben je Befund rot. `npm run e2e:fake`: 61 Tests, 60 grün, 1 rot (wieder „Einchecken mit Countdown …“, INT-32); die 6 neuen E2E-Tests mit dem alten Stand rot. Sichtprüfung per Playwright (Header bei fünf Breiten, Standort-Dialog normal, Kontrastmodus, 400 % Zoom). Nicht getestet: echtes Backend mit Docker, Integrationstest mit Header, Screenreader, echte Handys, Safari/iOS, Firefox.
+- KI: Claude Code (Opus 5.5): Befunde nachgestellt (Messung im Browser, Mutationen), behoben, Tests mit Gegenproben, Doku. Selbst geprüft: Bilder des Headers und des Standort-Dialogs angesehen.
+
+**Eigene Prüfung im Browser (05.11. abends, Julian mit KI):** `dev:fake` mit echter Uhr um 21:30, Lena, 1280 und 375 px.
+- Gefunden und behoben: Standortwechsel im Buchungsdialog am Abend rückte den Vorschlag hinter Schluss (22:45 bis 23:45 mit Fehler zur Öffnungszeit); jetzt bleibt die Zeit, und das Feld nennt den frühesten Beginn (`followProposal` gibt `null`; kurz vor Schluss endet der Vorschlag mit dem Schluss).
+- Gefunden und behoben (seit INT-27): „Buchen“ in der Raumliste schlug abends außerhalb des MCI-Netzes 22:45 bis 23:45 vor; jetzt der nächste Tag ab 08:00 (`firstFreeHour`).
+- Rest aus der Endprüfung: `network.ts` nimmt nur IDs nach dem Muster des Backends an.
+- In Ordnung: Dialog nach dem Anmelden, Header mit Stecknadel, verschachtelter Dialog mit Abdunkelung, Raumseite kurz vor Schluss („buchbar ab 22:45 … nur bis 22:00 offen“, „Jetzt buchen“ aus), Handy.
+- Getestet: lint, `tsc -b`, Prettier, `npm test` 1734 grün (+8), `npm run e2e:fake` 60 von 61 (nur „Einchecken mit Countdown …“, wie auf a80279c). Commits vor dem Push in „Part of INT-29“ umbenannt, der letzte heißt „Fixes INT-29“ (CR-8).
+- KI: Claude Code (Opus 5.5): Prüfung im Browser, Korrekturen mit Tests. Selbst geprüft: Ablauf im Browser angesehen.
+
+**Nächste Schritte:**
+- Team: PR prüfen (nach PR #41), Annahmen bestätigen.
+- Josef: veraltetes Feld `networkBuildingId` mit den Integrationstests entfernen, Integrationstest mit Header (Notiz bei INT-24/INT-29).
+- INT-34: beim Merge die Glocke neben den Standort setzen und den Header am Handy prüfen.

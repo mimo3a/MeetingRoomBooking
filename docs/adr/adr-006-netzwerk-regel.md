@@ -18,7 +18,9 @@ rechtzeitig erreicht.
   des Gebäudes gilt Buchungsbeginn ab jetzt + Gehzeit des Raums, sonst (anderes Gebäude oder
   außerhalb) ab jetzt + `booking.min-lead-minutes-remote` (Standard 60).
 - Laut INT-29 hält das Frontend die Auswahl im `sessionStorage` und schickt sie als Header
-  `X-Simulated-Location`; das Backend rechnet den frühesten Start.
+  `X-Simulated-Location` (`building:<id>` oder `remote`); das Backend rechnet den frühesten Start.
+  So umgesetzt am 05.11.2026 (INT-29); das Feld `networkBuildingId` im Body aus INT-24 bleibt nur
+  als veralteter Rückfall, wenn der Header fehlt.
 - **Reale Umsetzung** (Ausblick im Bericht): Das Backend vergleicht die Anfrage-IP mit IP-Bereichen,
   die der Admin pro Gebäude hinterlegt.
 - **Klarstellung 21.10.2026** (Julian): Standort „über das MCI-Intranet“, „sonst greift eine längere
@@ -40,15 +42,36 @@ rechtzeitig erreicht.
 - **Positiv:** Ohne Netzinfrastruktur vorführbar; der Vorlauf ist ein Parameter.
 - **Negativ:** Die Simulation vertraut der Angabe; wer „im Netz“ wählt, umgeht die Regel. Real
   zählen mobile Daten als außerhalb, VPN als innerhalb; der Admin pflegt IP-Bereiche (CLAUDE.md).
-- **Umgesetzt:** Parameter (`booking/BookingProperties.java`, `.env.example`);
-  `BookingService.checkLeadTime` mit Feld `networkBuildingId` statt Header (Branch INT-24, nicht in
-  `main`). **Noch nicht:** Pop-up (INT-29).
+- **Umgesetzt:** Parameter (`booking/BookingProperties.java`, `.env.example`); Prüfung beim Buchen
+  (`BookingService.checkLeadTime`, INT-24) mit dem Standort aus dem Header `X-Simulated-Location`
+  (`booking/SimulatedLocation`, fehlt er: `remote`; ungültig: 400) und einer Meldung mit frühester
+  Uhrzeit und Grund (`booking/LeadTime`, INT-29). Im Frontend der Dialog „Standort“ mit dem Schild
+  „Simulation“ nach dem Anmelden und über den Header, der Header an jeder Anfrage, die Zeile im
+  Buchungsdialog und die Kennzeichnung „erst ab … buchbar“ in den Zeitplänen (INT-29, Branch von
+  Julian, Stand 05.11.2026, noch nicht in `main`). **Noch nicht:** die reale Erkennung (Ausblick
+  unten); das veraltete Feld `networkBuildingId` entfernen (TASKS.md, INT-29).
 - **Offen:** Akzeptiert der Auftraggeber die Simulation? Seine Antwort ist nicht festgehalten
   (INT-49).
+
+## Ausblick: reale Erkennung über IP-Bereiche
+
+Für den Bericht (INT-52): Im Betrieb entfällt der Dialog. Das Backend vergleicht die Anfrage-IP mit
+IP-Bereichen, die der Admin je Gebäude hinterlegt (etwa eine Tabelle `building_network` mit CIDR), und
+setzt daraus denselben `SimulatedLocation`-Wert; Regel und Meldungen bleiben. Kein Wert vom Client
+zählt, auch nicht der Header. Grenzen: eduroam heißt in allen Gebäuden (und an anderen Hochschulen)
+gleich, und dahinter liegen meist dieselben Adressbereiche, die Erkennung kann also höchstens „im
+MCI-Netz“ sagen, nicht das Gebäude, wenn das MCI die Bereiche nicht je Gebäude trennt; mobile Daten
+zählen als außerhalb, auch wenn jemand vor der Tür steht; VPN zählt als innerhalb, auch von zu Hause.
+Hinter einem Reverse Proxy kommt die echte Adresse aus `X-Forwarded-For`; das Backend darf diesen
+Header nur von einem vertrauenswürdigen Proxy übernehmen (Spring `server.forward-headers-strategy`,
+bekannte Proxy-Adressen), sonst kann jeder Client sein Netz vortäuschen. Einschätzung: Für den
+Auftraggeber zählt, dass Kurzfristbuchungen von außen schwerer werden, nicht dass die Erkennung
+vollkommen ist; der längere Vorlauf als Standard ist dabei die sichere Seite.
 
 ## Quellen
 
 - [CLAUDE.md](../../CLAUDE.md) „Hauptszenario“ (Schritte 2 und 4), „Konfigurationsparameter“,
   „Getroffene Entscheidungen“, „Offene Fragen“, „Funktionsumfang“ (Ausblick); Analyse-PDF S. 9, 13
-- [SESSIONS.md](../../SESSIONS.md) 2026-10-03 · Maksym, 2026-10-21 · Julian; Linear
-  [INT-29](https://linear.app/integratives-gesamtprojekt/issue/INT-29), INT-24, INT-27, INT-49
+- [SESSIONS.md](../../SESSIONS.md) 2026-10-03 · Maksym, 2026-10-21 · Julian, 2026-11-05 · Julian;
+  Linear [INT-29](https://linear.app/integratives-gesamtprojekt/issue/INT-29), INT-24, INT-27,
+  INT-49

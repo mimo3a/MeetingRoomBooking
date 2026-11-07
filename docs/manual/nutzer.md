@@ -173,10 +173,37 @@ Im Zeitplan **Woche** blätterst du mit **Vorige Woche**, **Heute** und **Nächs
 > im Voraus. Du hast höchstens 2 aktive Buchungen. Nach Beginn hast du 5 Minuten Zeit zum
 > Einchecken.
 
-> **Platzhalter – Standort, kommt mit INT-29.** Beim Start fragt die App „Wo bist du gerade?“: im
-> Netz eines MCI-Gebäudes oder nicht im MCI-Netz. Bist du im Gebäude, kannst du ab jetzt plus
-> Gehzeit buchen. Bist du nicht im MCI-Netz, frühestens in 60 Minuten. Das ist eine Simulation
-> und als solche gekennzeichnet.
+## Wo du gerade bist (Standort)
+
+Wie kurzfristig du buchen kannst, hängt davon ab, wo du bist. Bist du im MCI-Netz des Gebäudes, in
+dem der Raum liegt, kannst du ab jetzt plus der Gehzeit zum Raum buchen. Bist du nicht im MCI-Netz
+oder im Netz eines anderen Gebäudes, geht es erst 60 Minuten später. So bucht niemand einen Raum für
+sofort, den er nicht rechtzeitig erreicht.
+
+Im Betrieb erkennt das MCI-Intranet selbst, wo du bist. In dieser Version ist das eine
+**Simulation**: Du wählst den Standort selbst. Das Fenster dafür trägt das Schild **Simulation**.
+
+1. Melde dich an.\
+   Das Fenster **Standort** fragt „Wo bist du gerade?“. Vorgewählt ist **Nicht im MCI-Netz**.
+   Unter jeder Wahl steht, was sie bewirkt.
+2. Wähle, wo du bist, zum Beispiel **Im MCI-Netz von MCI I**.
+3. Tippe auf **Übernehmen**.\
+   Oben rechts steht jetzt dein Standort, etwa „MCI I“. Am Handy ist das das Symbol mit der
+   Stecknadel.
+
+Gut zu wissen:
+
+- Schließt du das Fenster ohne Wahl (**Abbrechen**, **X** oder Escape), gilt **Nicht im MCI-Netz**.
+- Die App fragt in diesem Tab nur einmal. Ändern kannst du den Standort jederzeit: oben rechts auf
+  den Standort tippen, oder im Fenster **Raum buchen** bei **Standort (Simulation)** auf **Ändern**.
+  Hast du **Jetzt buchen** gewählt und die Zeit nicht selbst geändert, rückt der Vorschlag dann auf
+  den neuen frühesten Beginn.
+- Nach dem Abmelden, und wenn deine Sitzung abgelaufen ist, fragt die App beim nächsten Anmelden
+  wieder.
+- Im Wochenplan steht über dem Plan, ab wann du heute buchen kannst und warum, etwa „Nicht im
+  MCI-Netz: buchbar ab 11:00, 60 Minuten Vorlauf.“ Freie Zeit davor ist gepunktet und hat eine Uhr.
+  In der Liste steht dort „Erst ab 11:00 buchbar“ ohne **Buchen**. Geht heute mit dem Vorlauf
+  nichts mehr (kurz vor Schluss), steht dort „An diesem Tag nicht mehr buchbar“.
 
 ## Zutritt: PIN, Schlüsselbox oder offen
 

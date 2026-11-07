@@ -1,7 +1,9 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { roomIdFor } from './support/api';
 import { apiToken, authHeaders, signIn } from './support/auth';
 import { pinClockToNextWeekday } from './support/clock';
-import { seedUsers } from './support/seed';
+import { simulateMciNetwork } from './support/network';
+import { seedRooms, seedUsers } from './support/seed';
 
 /**
  * Lange Namen ohne Leerzeichen (deutsche Komposita, Raumcodes) dürfen weder einen Dialog noch eine
@@ -225,6 +227,78 @@ test.describe('Lange Namen', () => {
     await expectNoSideScroll(page);
   });
 
+  // Gebäudename mit 99 Zeichen ohne Leerzeichen (erlaubt sind 100). Nur in der Seite des Tests
+  // umbenannt (`renameMciOne`): Die anderen Tests laufen parallel gegen dieselben Daten
+  for (const who of ['user', 'admin'] as const) {
+    test(`Gebäudename mit 99 Zeichen: Standort im Header (${who}) bei 768, 1024 und 1280 px ohne seitliches Scrollen`, async ({
+      page,
+    }) => {
+      await renameMciOne(page);
+      await simulateMciNetwork(page, seedUsers[who], 'MCI I');
+      await signIn(page, seedUsers[who]);
+      for (const width of [768, 1024, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto('/');
+        const location = page
+          .getByRole('banner')
+          .getByRole('button', { name: /^Standort \(Simulation\)/ });
+        // Der Name sagt den ganzen Gebäudenamen, auch wenn der Text gekürzt ist
+        await expect(location).toHaveAccessibleName(
+          `Standort (Simulation): Im MCI-Netz von ${longBuilding}, ändern`,
+        );
+        await expectNoSideScroll(page);
+        await expect(
+          page.getByRole('banner').getByRole('button', { name: 'Abmelden' }),
+        ).toBeInViewport({ ratio: 1 });
+      }
+    });
+  }
+
+  test('Gebäudename mit 99 Zeichen: Standort-Dialog und Buchungsdialog bei 320 px brechen um', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await renameMciOne(page);
+    await simulateMciNetwork(page, seedUsers.user, 'MCI I');
+    await signIn(page, seedUsers.user);
+    const room = seedRooms.find((candidate) => candidate.building === 'MCI I')!;
+    const roomId = await roomIdFor(page.request, seedUsers.user, room.name);
+    await page.goto(`/raeume/${roomId}`);
+    await expect(page.getByRole('heading', { level: 1, name: room.name })).toBeVisible();
+
+    // Standort-Dialog über den Header: Beschriftung und Hinweis der Wahl brechen um
+    await page
+      .getByRole('banner')
+      .getByRole('button', { name: /^Standort \(Simulation\)/ })
+      .click();
+    const location = page.getByRole('dialog', { name: 'Standort' });
+    const hint = location.getByText(`Gehzeit als Vorlauf für Räume in ${longBuilding}`, {
+      exact: false,
+    });
+    await expect(hint).toBeVisible();
+    await expectFits(hint);
+    await expectInside(hint, location);
+    await expectNoSideScroll(page);
+    await location.getByRole('button', { name: 'Abbrechen' }).click();
+    await expect(location).toBeHidden();
+
+    // Buchungsdialog aus der Liste: Zeile „Standort (Simulation)“ und der Hinweis zum Vorlauf
+    await page.getByRole('button', { name: 'Liste', exact: true }).click();
+    await page
+      .getByRole('button', { name: /^Buchen ab / })
+      .last()
+      .click();
+    const sheet = page.getByRole('dialog', { name: 'Raum buchen' });
+    const leadHint = sheet.getByText(`Im Netz von ${longBuilding} reicht die Gehzeit`, {
+      exact: false,
+    });
+    await expect(leadHint).toBeVisible();
+    await expectFits(leadHint);
+    await expectInside(leadHint, sheet);
+    await expectFits(sheet.getByText(`Im MCI-Netz von ${longBuilding}`, { exact: true }));
+    await expectNoSideScroll(page);
+  });
+
   test('Tag mit 50 Zeichen: „Speichern“ steht ab 768 px neben dem Feld, nicht darunter', async ({
     page,
   }) => {
@@ -242,6 +316,32 @@ test.describe('Lange Namen', () => {
     await expectNoSideScroll(page);
   });
 });
+
+/** Gebäudename mit 99 Zeichen ohne Leerzeichen (ein deutsches Kompositum, wie in Bug INT-77). */
+const longBuilding =
+  'Donaudampfschifffahrtsgesellschaftskapitänswitwenrentenauszahlungsstellengebäudeverwaltungszentrale'.slice(
+    0,
+    99,
+  );
+
+/**
+ * Benennt „MCI I“ nur für diese Seite um: in `GET /buildings` (Standort, Raumliste) und in
+ * `GET /rooms/{id}` (Raumseite, Buchungsdialog). Die Daten des Ersatz-Backends bleiben, wie sie sind.
+ */
+async function renameMciOne(page: Page) {
+  await page.route(/\/api\/v1\/(buildings|rooms\/\d+)$/, async (route) => {
+    const response = await route.fetch();
+    const body: unknown = await response.json();
+    const renamed = Array.isArray(body)
+      ? body.map((building: { name?: string }) =>
+          building.name === 'MCI I' ? { ...building, name: longBuilding } : building,
+        )
+      : (body as { buildingName?: string }).buildingName === 'MCI I'
+        ? { ...(body as object), buildingName: longBuilding }
+        : body;
+    await route.fulfill({ response, json: renamed });
+  });
+}
 
 async function expectNoSideScroll(page: Page) {
   const widths = await page.evaluate(() => ({

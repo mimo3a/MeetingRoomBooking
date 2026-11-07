@@ -23,6 +23,13 @@ export interface TimelineProps {
   /** Darstellung von außen steuern; ohne Angabe merkt sich die Komponente die Wahl selbst. */
   view?: TimelineView;
   onViewChange?: (view: TimelineView) => void;
+  /**
+   * Frühester Beginn je Zeile nach dem Mindestvorlauf (Netzwerk-Regel, INT-29): Freie Zeit davor
+   * ist „erst ab … buchbar“ statt zum Buchen angeboten. Ohne Angabe ab jetzt.
+   */
+  bookableFrom?: (row: TimelineRowInput) => Date;
+  /** Satz dazu, ab wann und warum („Nicht im MCI-Netz: buchbar ab 11:00, 60 Minuten Vorlauf.“). */
+  leadNote?: string | null;
 }
 
 /**
@@ -39,8 +46,10 @@ export function Timeline({
   closedText,
   view: controlledView,
   onViewChange,
+  bookableFrom,
+  leadNote,
 }: TimelineProps) {
-  const model = useMemo(() => buildTimeline(rows, now), [rows, now]);
+  const model = useMemo(() => buildTimeline(rows, now, bookableFrom), [rows, now, bookableFrom]);
   const [ownView, setOwnView] = useState<TimelineView>('grid');
   const view = controlledView ?? ownView;
 
@@ -56,6 +65,7 @@ export function Timeline({
   const hasFree = Boolean(
     model?.rows.some((rowModel) => rowModel.slots.some((slot) => slot.state === 'free')),
   );
+  const hasSoon = Boolean(model?.rows.some((rowModel) => rowModel.soon.length > 0));
   const kinds = useMemo(
     () => new Set(model?.rows.flatMap((rowModel) => rowModel.blocks.map((block) => block.kind))),
     [model],
@@ -83,11 +93,15 @@ export function Timeline({
           <TimelineLegend
             kinds={kinds}
             showFree={hasFree}
+            showSoon={hasSoon}
             showNow={hasNow}
             showClosed={hasClosed}
           />
         )}
       </div>
+
+      {/* Ab wann heute gebucht werden kann und warum (Raster und Liste), nur wenn es hier gilt */}
+      {model && leadNote && <p className="tnum text-meta text-ink-2">{leadNote}</p>}
 
       {!model ? (
         <Notice icon={<CalendarOff className="size-4.5" />}>{closedText}</Notice>

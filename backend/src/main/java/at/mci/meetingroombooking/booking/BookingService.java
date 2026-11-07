@@ -3,6 +3,7 @@ package at.mci.meetingroombooking.booking;
 import at.mci.meetingroombooking.booking.BookingConflictException.Code;
 import at.mci.meetingroombooking.config.InvalidFieldException;
 import at.mci.meetingroombooking.facility.AccessType;
+import at.mci.meetingroombooking.facility.Building;
 import at.mci.meetingroombooking.facility.OpeningHours;
 import at.mci.meetingroombooking.facility.OpeningHoursRepository;
 import at.mci.meetingroombooking.facility.Room;
@@ -17,7 +18,6 @@ import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.Objects;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -69,8 +69,21 @@ public class BookingService {
         this.clock = clock;
     }
 
+    /**
+     * Wie {@link #create(Long, CreateBookingRequest, SimulatedLocation)} ohne Header: Der Standort kommt aus dem
+     * veralteten Feld {@code networkBuildingId}, fehlt es, gilt „nicht im MCI-Netz“ (Rückfall, INT-29).
+     */
     @Transactional
     public BookingResponse create(Long userId, CreateBookingRequest request) {
+        return create(userId, request, SimulatedLocation.resolve(null, request.networkBuildingId()));
+    }
+
+    /**
+     * Legt eine Buchung an. {@code location} ist der (simulierte) Standort des Geräts für die Netzwerk-Regel, im
+     * Controller aus dem Header {@value SimulatedLocation#HEADER} gelesen (INT-29).
+     */
+    @Transactional
+    public BookingResponse create(Long userId, CreateBookingRequest request, SimulatedLocation location) {
         Instant now = clock.instant();
         Instant start = request.start();
         Instant end = request.end();
@@ -84,7 +97,7 @@ public class BookingService {
                 .filter(r -> user.getRole() != Role.STUDENT || r.isStudentBookable())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Raum " + request.roomId() + " existiert nicht."));
-        checkLeadTime(room, request.networkBuildingId(), start, now);
+        checkLeadTime(room, location, start, now);
         checkOpeningHours(room, start, end);
 
         // Limit gilt pro Zeitpunkt: außerhalb des Zeitraums bestehender Buchungen darf weiter gebucht werden
@@ -245,16 +258,16 @@ public class BookingService {
     }
 
     /**
-     * Netzwerk-Regel (simuliert): Ist das Gerät im Netz des Gebäudes, in dem der Raum liegt, reicht die Gehzeit
-     * als Vorlauf; sonst gilt {@code booking.min-lead-minutes-remote}.
+     * Netzwerk-Regel (simuliert, {@link LeadTime}): Ist das Gerät im Netz des Gebäudes, in dem der Raum liegt,
+     * reicht die Gehzeit als Vorlauf; sonst gilt {@code booking.min-lead-minutes-remote}. Die Meldung nennt den
+     * frühesten Beginn als Uhrzeit und den Grund.
      */
-    private void checkLeadTime(Room room, Long networkBuildingId, Instant start, Instant now) {
-        boolean inBuilding = Objects.equals(networkBuildingId, room.getFloor().getBuilding().getId());
-        int leadMinutes = inBuilding ? room.getWalkMinutes() : properties.minLeadMinutesRemote();
-        if (start.isBefore(now.plus(Duration.ofMinutes(leadMinutes)))) {
-            throw new InvalidFieldException(START, inBuilding
-                    ? "Beginn frühestens in " + leadMinutes + " Minuten (Gehzeit zum Raum)."
-                    : "Außerhalb des Gebäudenetzes frühestens " + leadMinutes + " Minuten im Voraus buchbar.");
+    private void checkLeadTime(Room room, SimulatedLocation location, Instant start, Instant now) {
+        Building building = room.getFloor().getBuilding();
+        LeadTime lead = LeadTime.of(building.getId(), building.getName(), room.getWalkMinutes(), location,
+                properties.minLeadMinutesRemote());
+        if (!lead.allows(start, now)) {
+            throw new InvalidFieldException(START, lead.message(now, start));
         }
     }
 
