@@ -39,7 +39,7 @@ public class User {
     private boolean active = true;
 
     /**
-     * Sitzungsstand (INT-14, ADR-018): zählt bei jeder Änderung hoch, die laufende Sitzungen beendet. Jedes Token
+     * Sitzungsstand (INT-14, ADR-019): zählt bei jeder Änderung hoch, die laufende Sitzungen beendet. Jedes Token
      * trägt den Stand seiner Ausstellung; ein älteres gilt nicht mehr, auch wenn Status und Rolle wieder gleich sind.
      */
     @Column(name = "session_version", nullable = false)

@@ -180,7 +180,7 @@ Raum, WCAG-konform.
   Videokonferenz), Admin erweitert frei
 - **User:** id, external_id (nullable), name, email, password_hash, role, active (deaktiviert statt
   gelöscht; INT-14), session_version (zählt bei jeder Änderung hoch, die Sitzungen beendet; INT-14,
-  ADR-018)
+  ADR-019)
 - **Booking:** room_id, user_id, start_ts, end_ts, status
   (`RESERVED`, `CHECKED_IN`, `COMPLETED`, `CANCELLED`, `RELEASED`), door_pin (verschlüsselt,
   nur DIGITAL), door_pin_valid (false ab CANCELLED/RELEASED/COMPLETED, INT-35), checkin_deadline, checked_in_at, checkin_source
@@ -476,7 +476,7 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
 - ~~Im Team: Zutritt im echten Betrieb, PIN pro Raum oder pro Buchung.~~ Entschieden: Boxcode pro Raum
   vom Admin gepflegt, Tür-PIN pro Buchung (INT-35, Josef, 28.10.2026, siehe „Getroffene Entscheidungen“,
   ADR-016 angenommen).
-- Im Team (INT-14, Vorschläge von Julian mit KI, umgesetzt, Details in TASKS.md und ADR-018):
+- Im Team (INT-14, Vorschläge von Julian mit KI, umgesetzt, Details in TASKS.md und ADR-019):
   (1) Ein Login-Token gilt nur, solange das Konto aktiv ist, Rolle und Passwort dieselben sind wie
   beim Anmelden und seither keine Änderung die Sitzungen beendet hat (Sitzungsstand, Spalte
   `session_version`, Migration V8); sonst 401 (Prüfung im `JwtDecoder`, Stand je Konto 30 s

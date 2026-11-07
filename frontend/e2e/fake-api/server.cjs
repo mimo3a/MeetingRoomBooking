@@ -17,7 +17,8 @@
  *   auschecken, Admin-Liste mit Filtern und Seiten. Neue Buchungen erscheinen sofort in Status,
  *   Timelines und Türanzeige.
  * - Nutzerverwaltung und eigenes Passwort (INT-14, `users.cjs`). Ein Token gilt wie im Backend nur,
- *   solange das Konto aktiv ist und Rolle und Passwort dieselben sind wie beim Anmelden.
+ *   solange das Konto aktiv ist, Rolle und Passwort dieselben sind wie beim Anmelden und der
+ *   Sitzungsstand (`sv`) noch derselbe ist (`userFromToken`, wie `AccountTokenValidator`).
  *
  * Quelle der Wahrheit bleibt das Backend (`backend/src/main/java/at/mci/meetingroombooking`). Wer
  * dort eine Regel, ein DTO oder eine Meldung ändert, zieht sie hier nach (TASKS.md, INT-45). Was

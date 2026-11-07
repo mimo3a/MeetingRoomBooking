@@ -52,7 +52,8 @@ public class JwtConfig {
 
     /**
      * Prüft Signatur und Ablauf (Standard) und danach, ob das Konto noch zum Token passt (aktiv, gleiche Rolle,
-     * gleiches Passwort; {@link AccountTokenValidator}, INT-14). Sonst 401.
+     * gleiches Passwort, gleicher Sitzungsstand {@code sv}; {@link AccountTokenValidator}, INT-14, ADR-019). Sonst
+     * 401.
      */
     @Bean
     JwtDecoder jwtDecoder(SecretKey jwtSigningKey, AccountTokenValidator accountTokenValidator) {

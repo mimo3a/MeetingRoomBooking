@@ -1,4 +1,4 @@
-# ADR-018: Jedes Login-Token gegen den Stand des Kontos prüfen
+# ADR-019: Jedes Login-Token gegen den Stand des Kontos prüfen
 
 - **Status:** Vorgeschlagen
 - **Datum:** 07.11.2026

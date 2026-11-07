@@ -27,7 +27,7 @@ Eintrag dort nicht.
 | [ADR-015](adr-015-e2e-gegen-docker-compose.md)         | E2E-Tests gegen Docker Compose, CI-Vorlage in docs/ci/e2e.yml      | Vorgeschlagen | 15.10.2026 |
 | [ADR-016](adr-016-schluesselsafe-mit-pin.md)           | Zutritt über Schlüsselsafe mit PIN                                 | Angenommen    | 28.10.2026 |
 | [ADR-017](adr-017-geraete-hinter-port-adapter.md)      | Geräte hinter Port/Adapter mit Soll- und Ist-Zustand               | Vorgeschlagen | 26.10.2026 |
-| [ADR-018](adr-018-token-gegen-konto-pruefen.md)        | Jedes Login-Token gegen den Stand des Kontos prüfen                | Vorgeschlagen | 07.11.2026 |
+| [ADR-019](adr-019-token-gegen-konto-pruefen.md)        | Jedes Login-Token gegen den Stand des Kontos prüfen                | Vorgeschlagen | 07.11.2026 |
 
 ADR-001 bis ADR-010 halten fest, was am 03.10.2026 im Team abgesprochen (SESSIONS.md) und in der
 Nacht darauf von Maksym in CLAUDE.md eingetragen wurde (PR #1, 04.10.). Sie wurden am 16.10.2026
