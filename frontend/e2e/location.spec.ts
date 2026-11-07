@@ -191,8 +191,9 @@ test.describe('Standort beim Start', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: 'Räume' })).toBeVisible();
     await expect(locationButton(page)).toBeVisible();
-    // Name der angemeldeten Person (mit `title`), seit dem Standort im Header bei 1024 px gekürzt
-    const name = page.getByRole('banner').locator('p[title] > span').first();
+    // Name der angemeldeten Person (mit `title`), seit dem Standort im Header bei 1024 px gekürzt;
+    // seit INT-14 steht er im Link zum Konto
+    const name = page.getByRole('banner').locator('a[href="/konto"][title] span.truncate').first();
     await expect(name).toBeVisible();
     const widths = await name.evaluate((element) => [element.scrollWidth, element.clientWidth]);
     expect(widths[0], 'Name passt ungekürzt').toBeLessThanOrEqual(widths[1]!);

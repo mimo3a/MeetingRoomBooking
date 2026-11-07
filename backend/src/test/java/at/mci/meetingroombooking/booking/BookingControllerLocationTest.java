@@ -13,6 +13,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import at.mci.meetingroombooking.config.JwtConfig;
 import at.mci.meetingroombooking.config.SecurityConfig;
+import at.mci.meetingroombooking.identity.AccountLookup;
+import at.mci.meetingroombooking.identity.AccountTokenValidator;
 import at.mci.meetingroombooking.identity.JwtProperties;
 import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,7 +34,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * Problem Details. Web-Schicht mit der echten Sicherheitskonfiguration, ohne Datenbank (läuft ohne Docker).
  */
 @WebMvcTest(controllers = BookingController.class)
-@Import({SecurityConfig.class, JwtConfig.class})
+@Import({SecurityConfig.class, JwtConfig.class, AccountTokenValidator.class})
 @EnableConfigurationProperties(JwtProperties.class)
 class BookingControllerLocationTest {
 
@@ -45,6 +47,8 @@ class BookingControllerLocationTest {
     @MockitoBean BookingService bookingService;
     @MockitoBean BookingListService bookingListService;
     @MockitoBean CheckInService checkInService;
+    /** Kontostand für die Token-Prüfung (INT-14); `jwt()` umgeht den Decoder, gebraucht wird nur die Bean. */
+    @MockitoBean AccountLookup accountLookup;
 
     @BeforeEach
     void answer() {

@@ -30,6 +30,7 @@ const auth: AuthContextValue = {
   login: async () => LENA,
   logout: () => {},
   retry: () => {},
+  updateSession: () => {},
   hasRole: (...roles) => roles.includes(LENA.role),
 };
 

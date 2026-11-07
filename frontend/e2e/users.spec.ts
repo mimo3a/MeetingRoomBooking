@@ -306,8 +306,12 @@ test.describe('Nutzerverwaltung', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: 'Räume' })).toBeAttached();
 
-    // Vom Inhalt rückwärts in den Header: der letzte Link vor „Abmelden“ ist das Konto
+    // Vom Inhalt rückwärts in den Header: vor „Abmelden“ steht die Glocke (INT-34), davor das Konto
     await page.getByRole('banner').getByRole('button', { name: 'Abmelden' }).focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(
+      page.getByRole('banner').getByRole('button', { name: /^Benachrichtigungen/ }),
+    ).toBeFocused();
     await page.keyboard.press('Shift+Tab');
     await expectFocusVisible(page);
     await expect(page.getByRole('banner').getByRole('link', { name: /^Konto/ })).toBeFocused();
