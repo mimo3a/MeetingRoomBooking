@@ -55,6 +55,12 @@ booking:
   min-lead-minutes-remote: ${BOOKING_MIN_LEAD_MINUTES_REMOTE:60}
   release-job-interval-seconds: ${BOOKING_RELEASE_JOB_INTERVAL_SECONDS:30}
 
+# Kalenderexport (INT-41), siehe CLAUDE.md „Konfigurationsparameter“. app-url: öffentliche Adresse der App (mit /api
+# dahinter, nginx bzw. Vite-Proxy); daraus entstehen der Abo-Link und der Link zurück zur App in jedem Termin
+calendar:
+  app-url: ${APP_PUBLIC_URL:http://localhost:5173}
+  feed-past-days: ${CALENDAR_FEED_PAST_DAYS:30}
+
 # Geräte, siehe CLAUDE.md „Konfigurationsparameter“
 devices:
   ventilation-follow-up-minutes: ${DEVICES_VENTILATION_FOLLOW_UP_MINUTES:10}
