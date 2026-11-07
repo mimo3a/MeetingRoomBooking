@@ -2563,7 +2563,7 @@ und Installation als PWA in einem echten Browser.
 
 ## 2026-11-07 · Julian · INT-91 (Diagramme für Präsentation und Bericht)
 
-**Dauer:** ca. 3,5 h · **Branch:** aj8725/int-91-use-case-diagramme-sowie-kontroll-und · **Commits/PR:** Commit „Part of INT-91: Diagramme zu Rollen, Abläufen, Datenfluss und Sonderfällen“, kein PR
+**Dauer:** ca. 3,5 h, dazu ca. 3 h Nacharbeit · **Branch:** aj8725/int-91-use-case-diagramme-sowie-kontroll-und · **Commits/PR:** Commits „Part of INT-91: Diagramme zu Rollen, Abläufen, Datenfluss und Sonderfällen“ und „Part of INT-91: Nacharbeit aus der Prüfung …“, kein PR
 **KI:** Claude Code (Opus 5.5)
 
 **Ziel:** Wunsch des Auftraggebers vom Zwischenstand umsetzen: Anwendungsfälle je Rolle, der Ablauf von der Buchung bis zur Freigabe je Zugangsart, wohin die Daten gehen und wer den PIN hat, Sonderfälle und die Entscheidungen mit Grund, als editierbare Quelle und als Bild für Folien, Bericht und Manual.
@@ -2594,3 +2594,11 @@ und Installation als PWA in einem echten Browser.
 - Julian: Diagramme und `entscheidungen.md` gegenlesen, Annahmen bestätigen, pushen, PR.
 - Team: Gründe für Limits, eigene Benutzertabelle, Admin-Storno und Zugangsart-Wechsel nachtragen; Frage zur Raumseite für Studierende entscheiden (CLAUDE.md).
 - Nach dem Merge von INT-34, INT-36, INT-38, INT-40 bzw. INT-93/94 die Markierungen in den Quellen entfernen und die Bilder neu erzeugen; INT-51 und INT-52 nutzen die Bilder, dann „Fixes INT-91“.
+
+**Nacharbeit aus der Prüfung (07.11. abends, ca. 3 h):**
+
+- **Ziel:** Die Befunde aus drei Prüfungen (Fakten F1–F9, Publikum P1–P15, Vollständigkeit V1–V10) nachstellen, die echten beheben, jeden mit einem Test oder einer Messung absichern, die mit einer Gegenprobe vorher rot wird.
+- **Ergebnis:** Alle Befunde waren nachstellbar und sind behoben; keiner abgelehnt. Fakten: PIN an der Tür, Hinweise aufs Handy und in der Glocke, Neubuchen nach verpasstem Check-in, Geräte ohne Check-in, „etwa 30 Sekunden“, wo der PIN zu sehen ist und dass er verschlüsselt gespeichert bleibt; der alte Grund gegen Serienbuchungen und weitere Entscheidungen auf `entscheidungen.md`. Folien: Jedes Bild ist jetzt eine ganze Folie mit Titel und mindestens 36 px Schrift (18 pt), gleiche Schrift je Familie, alle Diagramme neu gesetzt; neu `ablauf-buchen`, `zugangsarten` und `legende` (17 Diagramme). Datenfluss mit Pfeilen in Datenrichtung, Status ohne gekreuzte Beschriftungen, PIN-Weg ohne Linie durch Text, Anwendungsfälle mit Systemrahmen. Werkzeug: Das Render-Skript misst Linien durch Beschriftungen, Überlappungen, Pfeile an Notizen und Text aus runden Formen; Fingerabdruck auch im PNG; Attribute für PowerPoint; LF für SVG in `.gitattributes`. Manual: nur noch `status-buchung.png` (Schrift), kein Repository-Pfad mehr im PDF. Zwei neue offene Fragen in CLAUDE.md (Löschen des verschlüsselten PINs; Gründe 5 bis 7).
+- **KI-Nutzung:** Claude Code (Opus 5.5): Befunde gegen Code und offene Branches nachgeprüft, Diagramme neu gesetzt und jedes Bild angesehen, Messungen im Render-Skript, Tests mit Gegenproben, PowerPoint-Probe per COM, Texte. Selbst geprüft: jedes PNG, sechs SVG in PowerPoint, Prüfskript der Gutachter erneut laufen lassen.
+- **Getestet:** 17 Bilder ohne Fehler, zweiter Lauf byteweise gleich, nach neuem Auschecken der SVG kein Eintrag in `git status`; `npm run lint`, `npx tsc -b`, `npm test` (120 Dateien, 1932 grün, davon 312 in `diagrams.test.mjs`, 156 je Zone), `npm run build`, `npm run check:contrast`, Prettier für die geänderten Skripte und die Seiten in `docs/diagrams/`, `npm run e2e:fake` (52 grün), `npm run manual:pdf` (20 Seiten), Backend `./mvnw -o -q test-compile` (kein Backend-Code geändert); Ergebnisse und alle Gegenproben in TASKS.md (INT-91). Nicht getestet: Word und LibreOffice, Gitea-Darstellung, Beamer, Manual-PDF als Bild.
+- **Nächste Schritte:** Julian liest die neuen Bilder und `entscheidungen.md` gegen und bestätigt die Annahmen (9) bis (15) in TASKS.md; Team klärt die offenen Fragen; vor dem 04.12. die Markierungen „(in Arbeit)“ prüfen und die Bilder neu erzeugen; INT-51 und INT-52 nutzen die Bilder, dann „Fixes INT-91“.

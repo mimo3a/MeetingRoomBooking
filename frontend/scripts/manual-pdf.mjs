@@ -42,7 +42,8 @@ const MM_PER_PX = 0.12;
 /**
  * Diagramme aus docs/diagrams (INT-91) sind 1920 × 1080 für Folien und hätten mit MM_PER_PX volle
  * Breite. 130 mm sparen je Bild rund 27 mm Höhe (Seitenbudget, siehe oben). Ins Manual kommen nur
- * Diagramme mit mindestens 42 px Schrift, das sind hier rund 2,8 mm (8 pt).
+ * Diagramme mit mindestens 42 px Schrift, das sind hier rund 2,8 mm (8 pt); das prüft
+ * `diagrams.test.mjs` (MANUAL_MIN_FONT_PX).
  */
 const DIAGRAM_MM = 130;
 

@@ -173,10 +173,13 @@ dafür verantwortlich.
 ## So läuft eine Buchung ab
 
 Jede Buchung hat einen Status. Du siehst ihn unter **Meine Buchungen**. Ab Beginn hast du 5 Minuten
-zum Einchecken. Sonst gibt die App den Raum frei. Wie das je Zugangsart abläuft, zeigen die
-[Abläufe](../diagrams/README.md).
+zum Einchecken. Sonst gibt die App den Raum frei.
 
-![Status einer Buchung als Bild: Nach dem Buchen ist sie Reserviert. Mit Check-in wird sie Eingecheckt, nach 5 Minuten ohne Check-in Freigegeben, kein Check-in. Eingecheckt wird am Ende oder beim Auschecken Abgeschlossen. Stornieren führt zu Storniert, durch dich oder einen Admin.](../diagrams/status-buchung.png)
+<!-- pdf:aus -->
+Wie das je Zugangsart abläuft, zeigen die [Abläufe](../diagrams/README.md).
+<!-- pdf:an -->
+
+![Status einer Buchung als Bild: Eine Buchung ist zuerst Reserviert, ab Beginn hast du 5 Minuten zum Einchecken. Mit Check-in wird sie Eingecheckt, der Raum ist belegt. Nach 5 Minuten ohne Check-in wird sie Freigegeben. Eingecheckt wird sie am Ende oder beim Auschecken Abgeschlossen. Solange sie reserviert oder eingecheckt ist, kannst du oder ein Admin sie stornieren. Freigegeben, abgeschlossen und storniert heißt: Der Raum ist frei.](../diagrams/status-buchung.png)
 
 ## Einchecken
 

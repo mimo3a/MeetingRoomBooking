@@ -1,31 +1,36 @@
 ---
 config:
   flowchart:
-    nodeSpacing: 22
-    rankSpacing: 120
+    nodeSpacing: 10
+    rankSpacing: 36
+    padding: 16
 ---
 flowchart LR
-  accTitle: Anwendungsfälle für Admins (Rolle Admin)
-  accDescr: Admins können alles, was Mitarbeitende können. Dazu pflegen sie Gebäude, Stockwerke und Räume, legen Zugangsart und Boxcode fest, geben Räume für Studierende frei, verwalten Tags, sehen alle Buchungen und stornieren sie, richten die Türanzeige am Tablet ein. In Arbeit sind die Ansicht der Statistik mit CSV, der Türsystem-Simulator und das Ereignislog der Geräte; Nutzerkonten verwalten ist geplant.
+  accTitle: Anwendungsfälle: Admins
+  accDescr: Admins können außerdem alles, was Mitarbeitende können (Bild davor). Im Rahmen MCI Raumbuchung stehen ihre eigenen Anwendungsfälle: Gebäude, Stockwerke, Räume und Tags pflegen, Zugangsart und Boxcode festlegen, Räume für Studierende buchbar machen, alle Buchungen sehen und stornieren, die Türanzeige am Tablet einrichten. In Arbeit sind die Ansicht der Statistik, der Türsystem-Simulator und das Ereignislog der Geräte; Nutzerkonten verwalten ist geplant. Außerhalb des Rahmens wirken das Türsystem (über den Simulator) und die Person mit, deren Buchung storniert wird.
 
   person@{ shape: person, label: "Admin" }
+  wie["Kann außerdem alles,<br/>was Mitarbeitende<br/>können"]:::hinweis
 
-  wie(["Alles wie Mitarbeitende"])
-  raeume(["Gebäude, Stockwerke, Räume pflegen"])
-  zugang(["Zugangsart und Boxcode festlegen"])
-  studis(["Räume für Studierende freigeben"])
-  tags(["Tags verwalten"])
-  alle(["Alle Buchungen sehen, stornieren"])
-  anzeige(["Türanzeige am Tablet einrichten"])
-  statistik(["Statistik ansehen, CSV laden<br/>(Ansicht in Arbeit)"]):::arbeit
-  simulator(["Türsystem-Simulator bedienen<br/>(in Arbeit)"]):::arbeit
-  log(["Ereignislog der Geräte lesen<br/>(in Arbeit)"]):::arbeit
-  konten(["Nutzerkonten verwalten (geplant)"]):::geplant
+  subgraph system[" "]
+    rahmen@{ shape: text, label: "MCI Raumbuchung" }
+    raeume(["Gebäude, Stockwerke, Räume, Tags pflegen"])
+    zugang(["Zugangsart und Boxcode festlegen"])
+    studis(["Räume für Studierende buchbar machen"])
+    alle(["Alle Buchungen sehen, stornieren"])
+    anzeige(["Türanzeige am Tablet einrichten"])
+    statistik(["Statistik ansehen (in Arbeit)"]):::arbeit
+    simulator(["Türsystem-Simulator bedienen (in Arbeit)"]):::arbeit
+    log(["Ereignislog der Geräte lesen (in Arbeit)"]):::arbeit
+    konten(["Nutzerkonten verwalten (geplant)"]):::geplant
+  end
 
-  tuer["Türsystem<br/>(Simulation)"]:::akteur
+  tuer["Türsystem"]:::akteur
   betroffene["Person mit<br/>der Buchung"]:::akteur
 
-  person --- wie & raeume & zugang & studis & tags & alle & anzeige & statistik & simulator & log & konten
+  person ~~~ rahmen
+  person --- raeume & zugang & studis & alle & anzeige & statistik & simulator & log & konten
+  wie ~~~ rahmen
   simulator --- tuer
   alle --- betroffene
 
@@ -33,4 +38,7 @@ flowchart LR
   classDef akteur fill:#ffffff,stroke:#10202f,stroke-width:2px,color:#10202f
   classDef arbeit fill:#ffffff,stroke:#004983,stroke-width:2px,stroke-dasharray:8 6,color:#10202f
   classDef geplant fill:#ffffff,stroke:#8693a3,stroke-width:2px,stroke-dasharray:4 6,color:#10202f
+  classDef hinweis fill:#f6f7f8,stroke:#8693a3,stroke-width:2px,color:#10202f
+  classDef rahmen fill:#ffffff,stroke:#ffffff,color:#10202f
   class person akteur
+  class rahmen rahmen

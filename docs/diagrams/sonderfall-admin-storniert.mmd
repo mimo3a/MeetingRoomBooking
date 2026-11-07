@@ -1,26 +1,27 @@
-flowchart LR
-  accTitle: Sonderfall – ein Admin storniert eine Buchung
-  accDescr: Ein Admin storniert eine Buchung unter Alle Buchungen und bestätigt die Rückfrage. Die Buchung ist storniert, auch wenn die Person schon eingecheckt ist. Der PIN gilt nicht mehr und das Türsystem löscht ihn. In Räumen mit Türsystem gehen Tür und Licht aus, die Lüftung läuft 10 Minuten nach. Der Raum ist sofort für alle frei. Die Person sieht unter Meine Buchungen den Status Storniert; der Hinweis Buchung storniert per Push und Glocke ist in Arbeit.
+flowchart TB
+  accTitle: Was, wenn ein Admin eine Buchung storniert?
+  accDescr: Ein Admin storniert eine Buchung unter Alle Buchungen und bestätigt die Rückfrage. Die Buchung ist storniert, auch wenn die Person schon eingecheckt ist. Der PIN gilt nicht mehr und das Türsystem löscht ihn. War die Person schon eingecheckt und hat der Raum ein Türsystem, gehen Tür und Licht aus und die Lüftung läuft 10 Minuten nach; bei einer Buchung, die nur reserviert ist, wird nichts geschaltet. Der Raum ist sofort für alle frei. Die Person sieht unter Meine Buchungen den Status Storniert; der Hinweis Buchung storniert aufs Handy und in der App ist in Arbeit.
 
-  admin(["Admin storniert unter<br/>„Alle Buchungen“<br/>(mit Rückfrage)"]):::person
-  storno["Storniert, auch wenn<br/>schon eingecheckt"]:::system
+  admin(["Admin storniert"]):::person
+  storno["Storniert, auch wenn schon<br/>eingecheckt (mit Rückfrage)"]:::system
 
   subgraph folgen["Sofort danach"]
-    direction TB
+    direction LR
     pin["PIN gilt nicht mehr,<br/>Türsystem löscht ihn"]:::system
-    geraete["Tür zu, Licht aus,<br/>Lüftung 10 Min nach<br/>(nur mit Türsystem)"]:::system
+    geraete["War sie eingecheckt (mit<br/>Türsystem): Tür zu, Licht<br/>aus, Lüftung 10 Min nach"]:::system
     frei["Frei<br/>für alle buchbar"]:::frei
     pin ~~~ geraete ~~~ frei
   end
 
   subgraph person["Die Person mit der Buchung"]
-    direction TB
-    sieht["sieht „Storniert“<br/>unter „Meine Buchungen“"]:::system
-    hinweis["Hinweis „Buchung storniert“<br/>per Push und Glocke<br/>(in Arbeit)"]:::arbeit
+    direction LR
+    sieht["sieht „Storniert“ unter<br/>„Meine Buchungen“"]:::system
+    hinweis["Hinweis „Buchung<br/>storniert“ (in Arbeit)"]:::arbeit
     sieht ~~~ hinweis
   end
 
   admin --> storno --> folgen
+  folgen ~~~ person
   storno --> person
 
   classDef person fill:#ffffff,stroke:#10202f,stroke-width:2px,color:#10202f

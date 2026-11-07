@@ -4,3 +4,8 @@ SESSIONS.md merge=union
 # Maven-Wrapper: Skript für Windows mit CRLF, für Unix mit LF
 backend/mvnw text eol=lf
 backend/mvnw.cmd text eol=crlf
+
+# Diagramme (INT-91): Das Render-Skript schreibt SVG mit LF. Ohne diese Zeile checkt Git unter Windows
+# CRLF aus, und nach jedem Neu-Erzeugen stünden alle SVG in `git status`, obwohl der Inhalt gleich ist
+docs/diagrams/*.svg text eol=lf
+docs/diagrams/*.png binary

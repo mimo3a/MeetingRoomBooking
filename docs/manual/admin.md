@@ -115,8 +115,6 @@ bestehenden Buchungen dann sofort um:
 Alle mit einer laufenden oder künftigen Buchung in dem Raum bekommen eine Benachrichtigung
 „Neuer Zutritt“. Den neuen Code sehen sie unter „Meine Buchungen“.
 
-![Ablauf als Bild: Der Admin ändert die Zugangsart eines gebuchten Raums. Für jede laufende oder kommende Buchung gilt weg von Digital der PIN nicht mehr, hin zu Digital gibt es einen neuen PIN. Die Personen bekommen den Hinweis Neuer Zutritt ohne Code, den neuen Code gibt es nur unter Meine Buchungen.](../diagrams/sonderfall-zugangsart.png)
-
 ## Tags verwalten
 
 Tags beschreiben die Ausstattung, etwa „Whiteboard“. Nach ihnen filtern alle in der Raumliste.

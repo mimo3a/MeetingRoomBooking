@@ -1,21 +1,25 @@
+---
+config:
+  flowchart:
+    rankSpacing: 24
+---
 flowchart LR
-  accTitle: Sonderfall – kein Check-in, am Beispiel einer Buchung ab 10:00
-  accDescr: Um 09:55 kommt eine Push-Erinnerung (in Arbeit). Um 10:00 beginnt die Buchung, der Raum ist reserviert, die App zeigt einen Countdown. Um 10:03 kommt die zweite Erinnerung, Check-in nur noch bis 10:05 (Push in Arbeit). Um 10:05 ist die Frist vorbei, der Raum gilt sofort als frei. Spätestens 30 Sekunden später gibt das System die Buchung frei, der PIN gilt nicht mehr, und du bekommst einen Hinweis. Danach geht Einchecken nicht mehr; du kannst neu buchen, wenn der Raum noch frei ist. Die Buchung zählt in der Statistik als No-Show. Bei Serienbuchungen sollen nach zwei verpassten Check-ins in Folge die restlichen Termine storniert werden; das ist geplant.
+  accTitle: Was, wenn niemand eincheckt? Beispiel: Buchung ab 10:00
+  accDescr: Um 09:55 kommt eine Erinnerung aufs Handy (in Arbeit). Um 10:00 beginnt die Buchung, der Raum ist reserviert, die App zeigt einen Countdown. Um 10:03 kommt die zweite Erinnerung, Check-in nur noch bis 10:05 (in Arbeit). Um 10:05 ist die Frist vorbei: Der Raum ist frei, der PIN öffnet die Tür nicht mehr, und du bekommst einen Hinweis in der App, wenn sie offen ist; aufs Handy ist das in Arbeit. Einchecken geht dann nicht mehr. Neu buchen kannst du ab der nächsten Viertelstunde, im MCI-Netz des Gebäudes nach der Gehzeit, sonst frühestens in 60 Minuten. Die Buchung zählt in der Statistik als No-Show. Bei Serienbuchungen sollen nach zwei verpassten Check-ins in Folge die restlichen Termine storniert werden; das ist geplant.
 
   subgraph vor["Vor der Frist"]
     direction TB
-    a["09:55 Push-Erinnerung<br/>(in Arbeit)"]:::arbeit
-    b["10:00 Beginn: Reserviert,<br/>Countdown in der App"]:::reserviert
-    c["10:03 Push: Check-in nur<br/>noch bis 10:05 (in Arbeit)"]:::arbeit
+    a["09:55 Erinnerung<br/>(in Arbeit)"]:::arbeit
+    b["10:00 Reserviert,<br/>Countdown in der App"]:::reserviert
+    c["10:03 Erinnerung: nur<br/>bis 10:05 (in Arbeit)"]:::arbeit
     a --> b --> c
   end
 
-  subgraph nach["Ab 10:05 ohne Check-in"]
+  subgraph nach["Um 10:05 ohne Check-in"]
     direction TB
-    d["10:05 Frei: Der Raum gilt<br/>sofort als frei"]:::frei
-    e["Bis etwa 10:05:30 Freigabe: PIN gilt<br/>nicht mehr, Hinweis an dich"]:::system
-    f(["Einchecken geht nicht mehr;<br/>neu buchen, wenn noch frei"]):::person
-    d --> e --> f
+    d["Frei: PIN öffnet nicht<br/>mehr, Hinweis in der<br/>offenen App"]:::frei
+    e["Einchecken geht<br/>nicht mehr. Neu buchen<br/>ab der nächsten<br/>Viertelstunde, ohne<br/>MCI-Netz in 60 Min"]:::system
+    d --> e
   end
 
   subgraph folgen["Folgen"]
@@ -27,7 +31,6 @@ flowchart LR
 
   vor --> nach --> folgen
 
-  classDef person fill:#ffffff,stroke:#10202f,stroke-width:2px,color:#10202f
   classDef system fill:#e4f0fb,stroke:#004983,stroke-width:2px,color:#10202f
   classDef arbeit fill:#ffffff,stroke:#004983,stroke-width:2px,stroke-dasharray:8 6,color:#10202f
   classDef geplant fill:#ffffff,stroke:#8693a3,stroke-width:2px,stroke-dasharray:4 6,color:#10202f

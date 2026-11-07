@@ -1,0 +1,38 @@
+---
+config:
+  flowchart:
+    rankSpacing: 30
+---
+flowchart LR
+  accTitle: Was beim Buchen passiert
+  accDescr: Du gibst deinen Standort an: im MCI-Netz eines Gebäudes oder nicht (im Prototyp eine Simulation). Dann wählst du Raum und Zeit. Das System prüft dann die Zeit (Beginn zur vollen Viertelstunde, höchstens 4 Stunden, höchstens 30 Tage im Voraus, in der Öffnungszeit), den Vorlauf (im MCI-Netz des Gebäudes reicht die Gehzeit, sonst 60 Minuten), die Grenze von 2 Buchungen zur selben Zeit und ob der Raum frei ist; doppelt buchen ist auch bei gleichzeitigen Anfragen ausgeschlossen. Passt alles, ist der Raum ab Beginn für dich reserviert und du bekommst je nach Zugangsart einen PIN, den Code der Schlüsselbox oder nichts. Ist der Raum belegt, schlägt die App freie Zeiten am selben Tag vor und führt zur Suche nach anderen oder größeren Räumen. Passt eine Regel nicht, sagt die App, was nicht passt.
+
+  subgraph waehlen["1 Du wählst"]
+    direction TB
+    standort(["Standort (Simulation)"]):::person
+    raum(["Raum und Zeit"]):::person
+    standort --> raum
+  end
+
+  subgraph pruefen["2 Das System prüft"]
+    direction TB
+    zeit["Zeit: zur Viertelstunde,<br/>höchstens 4 Std., bis<br/>30 Tage voraus, in der<br/>Öffnungszeit"]:::system
+    vorlauf["Vorlauf: im MCI-Netz des<br/>Gebäudes die Gehzeit,<br/>sonst 60 Min"]:::system
+    grenze["Höchstens 2 Buchungen<br/>zur selben Zeit"]:::system
+    frei["Raum frei? Doppelt<br/>buchen geht nie"]:::system
+    zeit --> vorlauf --> grenze --> frei
+  end
+
+  gebucht["Reserviert ab Beginn<br/>PIN, Boxcode oder<br/>nichts, je nach<br/>Zugangsart"]:::reserviert
+  belegt["Andere freie Zeiten<br/>am selben Tag; andere<br/>oder größere Räume<br/>über die Suche"]:::system
+  regel["Die App sagt,<br/>was nicht passt"]:::hinweis
+
+  waehlen --> pruefen
+  pruefen -- "alles passt" --> gebucht
+  pruefen -- "Raum belegt" --> belegt
+  pruefen -- "Regel verletzt" --> regel
+
+  classDef person fill:#ffffff,stroke:#10202f,stroke-width:2px,color:#10202f
+  classDef system fill:#e4f0fb,stroke:#004983,stroke-width:2px,color:#10202f
+  classDef hinweis fill:#f6f7f8,stroke:#8693a3,stroke-width:2px,color:#10202f
+  classDef reserviert fill:#fcf1cf,stroke:#9a5b00,stroke-width:3px,color:#10202f

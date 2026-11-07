@@ -1,37 +1,31 @@
 ---
 config:
   flowchart:
-    nodeSpacing: 26
-    rankSpacing: 40
+    nodeSpacing: 34
+    rankSpacing: 28
 ---
-flowchart LR
+flowchart TB
   accTitle: Welche Daten wohin gehen
-  accDescr: Die App im Browser schickt Anmeldung, Buchungen, Check-ins und den simulierten Standort an den Server und bekommt die eigenen Buchungen zurück, PIN oder Boxcode nur für die buchende Person. Der Server speichert Buchungen und Konten in der Datenbank, Passwörter nur als Hash, PIN und Boxcode verschlüsselt. Er gibt den PIN mit Raum und Zeit an das Türsystem (Simulation), das einen an der Tür eingegebenen PIN als Check-in zurückmeldet. Licht und Lüftung schaltet er nur in Räumen mit Türsystem, im Demoraum das Licht über KNX. Die Türanzeige am Tablet bekommt Status und Zeiten ohne Namen. Admins sehen alle Buchungen mit Namen und die Statistik in Summen, aber keine Tür-PINs. Erinnerungen gehen verschlüsselt und ohne PIN über den Push-Dienst des Browsers an dein Gerät; das ist in Arbeit.
+  accDescr: Alles läuft über den MCI-Server. Deine App im Browser schickt ihm Buchung, Check-in und Standort (Simulation) und bekommt deine Buchungen zurück, PIN oder Boxcode nur für dich. Die App für Admins schickt Räume und Boxcode und bekommt alle Buchungen mit Namen, aber keinen Tür-PIN. Der Server speichert alles in der Datenbank, Passwörter unlesbar, PIN und Boxcode verschlüsselt. Er gibt den PIN mit Raum und Zeit an das Türsystem (Simulation); dass das Türsystem einen Check-in an der Tür zurückmeldet, ist in Arbeit. Tür, Licht und Lüftung schaltet er nur in Räumen mit Türsystem, im Demoraum das Licht echt über KNX. Die Türanzeige am Tablet bekommt Status und Zeiten ohne Namen. Erinnerungen gehen verschlüsselt und ohne PIN über den Push-Dienst des Browsers (Google, Apple oder Mozilla) an dein Handy oder deinen Laptop; das ist in Arbeit.
 
-  app["App im Browser<br/>(Handy, Laptop)"]:::geraet
-  appDaten@{ shape: text, label: "hin: Anmeldung, Buchung,<br/>Check-in, Standort (Simulation)<br/>zurück: eigene Buchungen,<br/>PIN oder Boxcode nur für dich" }
-  server["Server"]:::system
-
-  dbDaten@{ shape: text, label: "Buchungen und Konten;<br/>Passwort nur als Hash,<br/>PIN und Boxcode verschlüsselt" }
+  du["Du: App im Browser"]:::geraet
+  admin["Admin: App im Browser"]:::geraet
   db[("Datenbank")]:::system
-  tuerDaten@{ shape: text, label: "hin: PIN mit Raum und Zeit<br/>zurück: Check-in an der Tür" }
-  tuer["Türsystem<br/>(Simulation)"]:::geraet
-  geraeteDaten@{ shape: text, label: "an und aus, nur in<br/>Räumen mit Türsystem" }
-  geraete["Licht und Lüftung<br/>(Simulation; Licht im<br/>Demoraum über KNX)"]:::geraet
-  tabletDaten@{ shape: text, label: "Status und Zeiten,<br/>ohne Namen" }
+  server["MCI-Server: prüft, speichert, vergibt PINs"]:::system
+  tuer["Türsystem (Simulation),<br/>Check-in melden: in Arbeit"]:::geraet
+  geraete["Tür, Licht, Lüftung<br/>(Simulation; Licht im<br/>Demoraum über KNX)"]:::geraet
   tablet["Türanzeige<br/>am Tablet"]:::geraet
-  adminDaten@{ shape: text, label: "alle Buchungen mit Namen,<br/>Statistik in Summen,<br/>keine Tür-PINs" }
-  admin["App für Admins"]:::geraet
-  pushDaten@{ shape: text, label: "Erinnerung an dein Gerät,<br/>ohne PIN, verschlüsselt" }
-  push["Push-Dienst des<br/>Browsers (in Arbeit)"]:::arbeit
+  push["Push-Dienst<br/>(Google, Apple,<br/>Mozilla)"]:::arbeit
+  handy["Dein Handy<br/>oder Laptop"]:::geraet
 
-  app --- appDaten --- server
-  server --- dbDaten --- db
-  server --- tuerDaten --- tuer
-  server --- geraeteDaten --- geraete
-  server --- tabletDaten --- tablet
-  server --- adminDaten --- admin
-  server -.- pushDaten -.- push
+  du <-- "Buchung, Check-in, Standort;<br/>zurück: deine Buchungen,<br/>dein PIN oder Code" --> server
+  admin <-- "Räume, Boxcode;<br/>zurück: Buchungen<br/>mit Namen, ohne PIN" --> server
+  db <-- "Passwort unlesbar,<br/>PIN und Code<br/>verschlüsselt" --> server
+  server -- "PIN, Raum,<br/>Zeit" --> tuer
+  server -- "an, aus" --> geraete
+  server -- "Status,<br/>ohne Namen" --> tablet
+  server -. "Erinnerung<br/>ohne PIN,<br/>verschlüsselt<br/>(in Arbeit)" .-> push
+  push -.-> handy
 
   classDef system fill:#e4f0fb,stroke:#004983,stroke-width:2px,color:#10202f
   classDef geraet fill:#ffffff,stroke:#10202f,stroke-width:2px,color:#10202f

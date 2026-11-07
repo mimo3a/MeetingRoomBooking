@@ -379,10 +379,13 @@ mit runden Enden und Rand in `ink`, das System in `accent-soft` mit Rand in `acc
 hat die Statusflächen (`reserved-soft`, `occupied-soft`, `free-soft` mit Rand in `reserved`,
 `occupied`, `free`) und steht immer als Wort im Kästchen, nie nur als Farbe. Was noch in Arbeit ist,
 hat einen gestrichelten Rand in `accent` und „(in Arbeit)“ im Text, Geplantes einen gestrichelten
-Rand in `line-strong` und „(geplant)“. Hinweise stehen auf `surface-2`. Linien sind 3 px in `ink-2`,
-die kleinste Schrift im Bild 28 px bei 1920 × 1080 (auf einer Folie rund 14 pt). Erzeugt werden die
-Bilder mit `frontend/scripts/render-diagrams.mjs`; Einzelheiten in
-[docs/diagrams/README.md](../diagrams/README.md).
+Rand in `line-strong` und „(geplant)“ bzw. „(offene Frage)“. Hinweise stehen auf `surface-2`.
+Linien sind 3 px in `ink-2`, gestrichelte Pfeile (`-.->`) heißen „in Arbeit“. Jedes Bild ist eine
+ganze Folie (1920 × 1080) mit dem Titel oben links (52 px, fett); die kleinste Schrift ist 36 px,
+also 18 pt, wenn das Bild die Folie füllt. Diagramme einer Familie (Anwendungsfälle, Abläufe,
+Sonderfälle) haben dieselbe Schriftgröße. Eine Legende für die erste Diagrammfolie ist
+`legende.png`. Erzeugt werden die Bilder mit `frontend/scripts/render-diagrams.mjs`; Einzelheiten
+in [docs/diagrams/README.md](../diagrams/README.md).
 
 ## Was wir bewusst nicht tun
 

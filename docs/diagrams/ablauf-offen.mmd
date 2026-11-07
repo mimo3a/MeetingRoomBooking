@@ -1,38 +1,41 @@
+---
+config:
+  flowchart:
+    rankSpacing: 30
+---
 flowchart LR
-  accTitle: Ablauf einer Buchung in einem offenen Raum (Zugangsart Offen)
-  accDescr: Du buchst in der App. Du brauchst keinen Code, die Tür ist nicht versperrt. Ab Beginn ist der Raum reserviert, du hast 5 Minuten zum Einchecken. Du checkst in der App ein, der Raum ist belegt. Nach dem Ende oder dem Auschecken ist er frei. Ohne Check-in gibt das System den Raum nach 5 Minuten frei. Erinnerungen per Push sind noch in Arbeit.
+  accTitle: Ablauf einer Buchung: offener Raum
+  accDescr: Du buchst in der App. Du brauchst keinen Code, die Tür ist nicht versperrt. Eine Erinnerung aufs Handy 5 Minuten vor Beginn ist in Arbeit. Ab Beginn ist der Raum reserviert, du hast 5 Minuten zum Einchecken, die App zeigt einen Countdown; eine Erinnerung kurz vor Ablauf ist in Arbeit. Du checkst in der App ein, der Raum ist belegt, Geräte steuert das System hier keine. Nach dem Ende oder dem Auschecken ist er frei. Ohne Check-in ist der Raum nach 5 Minuten wieder frei; die App zeigt einen Hinweis, wenn sie offen ist. Der Check-in dient nur dazu, ungenutzte Räume wieder freizugeben.
 
   subgraph vorher["1 Buchen"]
     direction TB
     buchen(["Du buchst in der App"]):::person
-    code["Kein Code nötig:<br/>Die Tür ist nicht versperrt"]:::system
-    erinnerung["Push-Erinnerung<br/>5 Min vor Beginn<br/>(in Arbeit)"]:::arbeit
+    code["Kein Code: Die Tür<br/>ist nicht versperrt"]:::system
+    erinnerung["Erinnerung 5 Min<br/>vor Beginn (in Arbeit)"]:::arbeit
     buchen --> code --> erinnerung
   end
 
   subgraph beginn["2 Ab Beginn"]
     direction TB
     reserviert["Reserviert<br/>5 Min zum Einchecken,<br/>Countdown in der App"]:::reserviert
-    erinnerung2["Push-Erinnerung<br/>2 Min vor Fristende<br/>(in Arbeit)"]:::arbeit
+    erinnerung2["Erinnerung kurz vor<br/>Ablauf (in Arbeit)"]:::arbeit
     reserviert --> erinnerung2
   end
 
   subgraph mit["3 Eingecheckt"]
     direction TB
-    checkin(["Einchecken in der App"]):::person
-    belegt["Belegt<br/>keine Geräte gesteuert"]:::belegt
-    ende(["Ende oder Auschecken"]):::person
+    belegt["Belegt<br/>keine Geräte"]:::belegt
     frei["Frei"]:::frei
-    checkin --> belegt --> ende --> frei
+    belegt -- "Ende oder<br/>Auschecken" --> frei
   end
 
   subgraph ohne["3 Kein Check-in"]
     direction TB
-    freigabe["Frei (Freigabe)<br/>Hinweis in der App"]:::frei
+    freigabe["Frei nach 5 Min"]:::frei
   end
 
   vorher --> beginn
-  beginn -- "Check-in" --> mit
+  beginn -- "in der App" --> mit
   beginn -- "Frist vorbei" --> ohne
 
   classDef person fill:#ffffff,stroke:#10202f,stroke-width:2px,color:#10202f

@@ -1,19 +1,16 @@
 sequenceDiagram
-  accTitle: Der Weg des Tür-PINs (Zugangsart Digital)
-  accDescr: Du buchst. Der Server erzeugt einen PIN aus 6 zufälligen Ziffern, speichert ihn verschlüsselt in der Datenbank und gibt ihn mit Raum und Zeitraum an das Türsystem. Unter Meine Buchungen bekommst nur du den PIN. Ab Beginn gibst du ihn an der Tür ein, das Türsystem meldet den Check-in. Bei Ende, Auschecken, Storno oder Freigabe gilt der PIN nicht mehr und der Server lässt ihn am Türsystem löschen. Admins sehen den PIN nicht, Push-Nachrichten und Protokolle enthalten ihn nie.
+  accTitle: Der Weg des Tür-PINs (Raum mit Türsystem)
+  accDescr: Du buchst in der App. Der MCI-Server erzeugt einen PIN aus 6 zufälligen Ziffern und speichert ihn verschlüsselt. Er gibt den PIN mit Raum und Zeitraum an das Türsystem. Die App zeigt dir den PIN gleich in der Bestätigung und unter Meine Buchungen, nur dir. Ab Beginn tippst du ihn an der Tür ein, das Türsystem meldet den Check-in an den Server; dieser Weg ist in Arbeit, im Prototyp tippt den PIN ein Admin im Türsystem-Simulator. Bei Ende, Auschecken, Storno oder Freigabe gilt der PIN nicht mehr, der Server lässt ihn am Türsystem löschen. Verschlüsselt gespeichert bleibt er, gilt aber nicht mehr und wird nicht mehr angezeigt. Admins sehen den PIN nicht, Push-Nachrichten und Protokolle enthalten ihn nie.
 
-  actor du as Du (App)
-  participant server as Server
-  participant db as Datenbank
-  participant tuer as Türsystem (Simulation)
+  participant app as Du in der App
+  participant server as MCI-Server
+  participant tuer as Türsystem
+  participant tastatur as Du an der Tür
 
-  du->>server: Buchung (Raum, Zeit)
-  Note over server: PIN erzeugen: 6 Ziffern, zufällig
-  server->>db: PIN verschlüsselt speichern
-  server->>tuer: PIN mit Raum und Zeitraum
-  du->>server: Meine Buchungen öffnen
-  server-->>du: PIN, nur für dich
-  du->>tuer: PIN an der Tür (ab Beginn)
-  tuer->>server: Check-in melden
-  server->>tuer: Ende, Auschecken, Storno, Freigabe: PIN löschen
-  Note over du,tuer: Admins sehen den PIN nicht.<br/>Push-Nachrichten und Protokolle enthalten ihn nie.
+  Note over app,tastatur: Der PIN: 6 zufällige Ziffern, auf dem Server verschlüsselt<br/>gespeichert, nach dem Ende ungültig. Admins sehen ihn nicht,<br/>Push-Nachrichten und Protokolle enthalten ihn nie.
+  app->>server: Buchung
+  server->>tuer: PIN, Raum, Zeitraum
+  server->>app: PIN, nur für dich
+  tastatur->>tuer: PIN ab Beginn (in Arbeit)
+  tuer->>server: Check-in (in Arbeit)
+  server->>tuer: Am Ende: PIN löschen

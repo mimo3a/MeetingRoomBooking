@@ -1,38 +1,46 @@
 ---
 config:
   flowchart:
-    nodeSpacing: 22
-    rankSpacing: 120
+    nodeSpacing: 10
+    rankSpacing: 36
+    padding: 16
 ---
 flowchart LR
-  accTitle: Anwendungsfälle für Studierende (Rolle Student)
-  accDescr: Studierende nutzen die App wie Mitarbeitende, sehen und buchen aber nur Räume, die das MCI für Studierende freigegeben hat. Sie melden sich an, geben ihren Standort an (Simulation), suchen freigegebene Räume, buchen auch spontan, sehen den Zutritt, checken ein, checken aus oder stornieren. Lüftung schalten ist in Arbeit. Serienbuchung, Verwaltung und Statistik gibt es für Studierende nicht.
+  accTitle: Anwendungsfälle: Studierende (nur für sie buchbare Räume)
+  accDescr: Im Rahmen MCI Raumbuchung stehen die Anwendungsfälle. Studierende nutzen die App wie Mitarbeitende, sehen und buchen aber nur Räume, die für Studierende buchbar sind. Sie suchen Räume, sehen die Belegung, buchen auch spontan, geben ihren Standort an (Simulation), sehen den Zutritt, checken ein, checken aus oder stornieren. Die Lüftung schalten ist in Arbeit. Serien buchen, Verwaltung und Statistik gibt es für Studierende nicht. Außerhalb des Rahmens wirken zwei Systeme mit: beim Einchecken das Türsystem, das den PIN an der Tür annimmt (in Arbeit), und die Uhr des Systems, die erinnert (in Arbeit) und Räume ohne Check-in freigibt.
 
   person@{ shape: person, label: "Studierende" }
 
-  anmelden(["Anmelden"])
-  standort(["Standort angeben (Simulation)"])
-  suchen(["Freigegebene Räume suchen"])
-  buchen(["Freigegebenen Raum buchen,<br/>auch spontan"])
-  zutritt(["Zutritt sehen: PIN oder Boxcode"])
-  checkin(["Einchecken: App oder PIN an der Tür"])
-  aus(["Auschecken oder stornieren"])
-  lueftung(["Lüftung schalten (in Arbeit)"]):::arbeit
-  erinnern(["Erinnern vor Beginn und Fristende<br/>(Push in Arbeit)"]):::arbeit
-  freigeben(["Raum ohne Check-in freigeben"])
+  subgraph system[" "]
+    rahmen@{ shape: text, label: "MCI Raumbuchung" }
+    suchen(["Raum suchen, Belegung sehen"])
+    buchen(["Raum buchen, auch spontan"])
+    standort(["Standort angeben (Simulation)"])
+    zutritt(["Zutritt sehen: PIN oder Boxcode"])
+    checkin(["Einchecken"])
+    aus(["Auschecken oder stornieren"])
+    lueftung(["Lüftung schalten (in Arbeit)"]):::arbeit
+    erinnern(["Erinnern (in Arbeit)"]):::arbeit
+    freigeben(["Ohne Check-in freigeben"])
+  end
 
-  nicht["Nicht für Studierende:<br/>Serie buchen, Verwaltung,<br/>Statistik"]:::hinweis
+  nicht["Nicht für Studierende:<br/>Serie, Verwaltung, Statistik"]:::hinweis
+  tuer["Türsystem: PIN<br/>an der Tür<br/>(in Arbeit)"]:::akteurArbeit
+  uhr["Uhr des<br/>Systems"]:::akteur
 
-  tuer["Türsystem<br/>(Simulation)"]:::akteur
-  uhr["Uhr des Systems<br/>(alle 30 Sekunden)"]:::akteur
-
-  person --- anmelden & standort & suchen & buchen & zutritt & checkin & aus & lueftung & erinnern
+  person ~~~ rahmen
+  person --- suchen & buchen & standort & zutritt & checkin & aus & lueftung
   person ~~~ nicht
-  checkin --- tuer
+  checkin -..- tuer
+  lueftung ~~~ erinnern
+  lueftung ~~~ freigeben
   erinnern & freigeben --- uhr
 
   classDef default fill:#e4f0fb,stroke:#004983,stroke-width:2px,color:#10202f
   classDef akteur fill:#ffffff,stroke:#10202f,stroke-width:2px,color:#10202f
+  classDef akteurArbeit fill:#ffffff,stroke:#004983,stroke-width:2px,stroke-dasharray:8 6,color:#10202f
   classDef arbeit fill:#ffffff,stroke:#004983,stroke-width:2px,stroke-dasharray:8 6,color:#10202f
   classDef hinweis fill:#f6f7f8,stroke:#8693a3,stroke-width:2px,color:#10202f
+  classDef rahmen fill:#ffffff,stroke:#ffffff,color:#10202f
   class person akteur
+  class rahmen rahmen

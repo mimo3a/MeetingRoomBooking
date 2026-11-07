@@ -123,12 +123,14 @@ Platzhalter: Abschnitt „Für das Team“ in [docs/manual/README.md](docs/manua
 Anwendungsfälle je Rolle, Abläufe von der Buchung bis zur Freigabe je Zugangsart, Datenfluss,
 Sonderfälle und die Entscheidungen in einfacher Sprache stehen in
 [docs/diagrams/README.md](docs/diagrams/README.md) (INT-91). Quellen sind Mermaid-Dateien
-(`*.mmd`), daraus entstehen SVG und PNG (16:9). Mermaid ist keine Abhängigkeit des Projekts; man
-installiert es einmal außerhalb des Repos:
+(`*.mmd`), daraus entstehen SVG und PNG (16:9, je eine ganze Folie mit Titel). Mermaid ist keine
+Abhängigkeit des Projekts; man installiert es einmal außerhalb des Repos. Playwright und die Schrift
+kommen aus `frontend/node_modules`, also vorher einmal `npm ci` wie unter „Lokale Entwicklung“:
 
 ```bash
 npm install --prefix <ordner-außerhalb> mermaid@11.17.2
 cd frontend
+npm ci
 node scripts/render-diagrams.mjs --mermaid <ordner-außerhalb>/node_modules/mermaid/dist/mermaid.min.js
 ```
 
