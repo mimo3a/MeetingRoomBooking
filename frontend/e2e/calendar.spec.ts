@@ -40,6 +40,44 @@ async function expectNoAxeViolationsFromTop(page: Page, where: string): Promise<
   await expectNoAxeViolations(page, where);
 }
 
+/** `BookingCalendar.UID_DOMAIN`: hängt nicht an der Adresse der App. */
+const UID_DOMAIN = 'raumbuchung.mci.edu';
+
+/** Wie eine Kalender-App: ohne Anmeldung, ohne `Origin` und `Referer`, nur mit dem Link. */
+async function fetchLikeACalendarApp(url: string): Promise<{ status: number; text: string }> {
+  const response = await fetch(url, { redirect: 'manual' });
+  return { status: response.status, text: await response.text() };
+}
+
+/** Werte einer Eigenschaft im entfalteten Kalender, z. B. alle `URL:`. */
+function values(calendar: string, name: string): string[] {
+  return calendar
+    .replace(/\r\n /g, '')
+    .split('\r\n')
+    .filter((line) => line.startsWith(`${name}:`))
+    .map((line) => line.slice(name.length + 1));
+}
+
+/**
+ * Abstand von der Unterkante von „Link kopieren“ bis zum Hinweis „Wer den Link kennt …“ darunter.
+ * Der Hinweis ist das äußerste Element, dessen Text mit diesem Satz beginnt.
+ */
+async function gapBelowCopyButton(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const button = [...document.querySelectorAll('button')].find(
+      (candidate) => candidate.textContent?.trim() === 'Link kopieren',
+    )!;
+    const sentence = [...document.querySelectorAll('section *')].find((element) =>
+      element.textContent?.trim().startsWith('Wer den Link kennt'),
+    )!;
+    let notice: Element = sentence;
+    while (notice.parentElement?.textContent?.trim().startsWith('Wer den Link kennt')) {
+      notice = notice.parentElement;
+    }
+    return notice.getBoundingClientRect().top - button.getBoundingClientRect().bottom;
+  });
+}
+
 /** Ein Abo von früheren Läufen gegen eine bleibende Datenbank beenden. */
 async function noFeed(page: Page): Promise<void> {
   const token = await apiToken(page.request, seedUsers.user);
@@ -85,9 +123,10 @@ test.describe('Kalenderexport', () => {
       expect(download.suggestedFilename()).toBe(
         `raumbuchung-${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6)}-IV-1.02-Besprechung.ics`,
       );
+      // Ob der Browser speichert, weiß die Seite nicht; sie sagt nur, dass die Datei da ist
       await expect(
         row.getByText(
-          'Kalenderdatei gespeichert. Öffne sie, um den Termin in deinen Kalender zu übernehmen.',
+          'Kalenderdatei geladen. Öffne sie aus deinen Downloads, um den Termin in deinen Kalender zu übernehmen.',
         ),
       ).toBeVisible();
 
@@ -103,7 +142,7 @@ test.describe('Kalenderexport', () => {
       const unfolded = text.replace(/\r\n /g, '');
       expect(unfolded).toContain('METHOD:PUBLISH');
       expect(unfolded).toContain('BEGIN:VTIMEZONE\r\nTZID:Europe/Vienna');
-      expect(unfolded).toContain(`UID:buchung-${booking.id}@`);
+      expect(unfolded).toContain(`UID:buchung-${booking.id}@${UID_DOMAIN}\r\n`);
       expect(unfolded).toContain(`DTSTART;TZID=Europe/Vienna:${day}T200000`);
       expect(unfolded).toContain(`DTEND;TZID=Europe/Vienna:${day}T210000`);
       expect(unfolded).toContain('STATUS:CONFIRMED');
@@ -113,7 +152,9 @@ test.describe('Kalenderexport', () => {
         'Den Code der Box siehst du in der App unter „Meine Buchungen“\\, er steht aus Sicherheitsgründen nicht im Kalender.',
       );
       expect(unfolded).toContain('Check-in: von 20:00 bis 20:05 in der App');
-      expect(unfolded).toMatch(/URL:https?:\/\/[^\r]+\/buchungen\r\n/);
+      // Der Link zurück zeigt auf die App (dieselbe Adresse wie das Abo), nie auf die API dahinter
+      const app = new URL(page.url()).origin;
+      expect(values(text, 'URL')).toEqual([`${app}/buchungen`]);
       // Der Code aus der Zeile steht nirgends in der Datei
       expect(text).not.toContain(code);
     } finally {
@@ -156,6 +197,12 @@ test.describe('Kalenderexport', () => {
       );
       await expectNoAxeViolationsFromTop(page, 'Meine Buchungen, Kalender-Abo mit neuem Link');
 
+      // Unter den Schaltflächen derselbe Abstand wie überall im Abschnitt, solange die Meldung
+      // zum Kopieren leer ist (vorher zählte die leere Region als eigener Platz: doppelter Abstand)
+      expect(
+        await gapBelowCopyButton(page),
+        'Abstand unter „Link kopieren“ in px',
+      ).toBeLessThanOrEqual(16.5);
       await section.getByRole('button', { name: 'Link kopieren' }).click();
       await expect(
         section.getByText('Link kopiert. Füge ihn jetzt in deinem Kalender ein.'),
@@ -168,8 +215,21 @@ test.describe('Kalenderexport', () => {
       expect(feed.headers()['content-type']).toMatch(/^text\/calendar;\s*charset=utf-8$/i);
       const calendar = (await feed.text()).replace(/\r\n /g, '');
       expect(calendar).toContain('X-WR-CALNAME:MCI Raumbuchung');
-      expect(calendar).toContain(`UID:buchung-${booking.id}@`);
+      expect(calendar).toContain(`UID:buchung-${booking.id}@${UID_DOMAIN}\r\n`);
       expect(calendar).not.toMatch(/Code der Schlüsselbox\s*\d/);
+      // Ohne Origin und Referer (so fragt eine Kalender-App): jeder Link im Termin zeigt auf die
+      // App unter der Adresse des Abos, nicht auf die API dahinter
+      const appOrigin = new URL(first).origin;
+      const asApp = await fetchLikeACalendarApp(first);
+      expect(asApp.status, 'Abo wie eine Kalender-App').toBe(200);
+      expect(new Set(values(asApp.text, 'URL'))).toEqual(new Set([`${appOrigin}/buchungen`]));
+      expect(asApp.text.replace(/\r\n /g, '')).toContain(
+        `Zutritt\\, Check-in und Stornieren in der App: ${appOrigin}/buchungen`,
+      );
+      // HEAD wie GET, ohne Anmeldung (manche Clients fragen so erst nach)
+      const head = await page.request.head(first);
+      expect(head.status(), 'HEAD auf das Abo').toBe(200);
+      expect(head.headers()['content-type']).toMatch(/^text\/calendar/i);
 
       // Nach dem Neuladen: kein Link mehr, aber der Stand mit dem Abruf
       await page.reload();
@@ -182,7 +242,7 @@ test.describe('Kalenderexport', () => {
       await renew.click();
       const renewDialog = page.getByRole('alertdialog', { name: 'Neuen Link erstellen?' });
       await waitUntilStill(renewDialog);
-      await expect(renewDialog.getByRole('button', { name: 'Abbrechen' })).toBeFocused();
+      await expect(renewDialog.getByRole('button', { name: 'Alten Link behalten' })).toBeFocused();
       await expectNoAxeViolations(page, 'Meine Buchungen, Neuen Link erstellen?');
       await renewDialog.getByRole('button', { name: 'Neuen Link erstellen' }).click();
       await expect(renewDialog).toBeHidden();
@@ -209,8 +269,18 @@ test.describe('Kalenderexport', () => {
     }
   });
 
-  test('am Handy (320 px) scrollt mit dem Link nichts seitlich', async ({ page }) => {
+  test('am Handy (320 px) scrollt mit dem Link nichts seitlich, auch mit großer Schrift', async ({
+    page,
+  }) => {
     await noFeed(page);
+    const roomId = await roomIdFor(page.request, seedUsers.user, keyboxRoom.name);
+    const booking = await bookRoom(
+      page.request,
+      seedUsers.user,
+      roomId,
+      weekdayAt(7, 20),
+      weekdayAt(7, 21),
+    );
     try {
       await page.setViewportSize({ width: 320, height: 720 });
       await signIn(page, seedUsers.user);
@@ -218,14 +288,31 @@ test.describe('Kalenderexport', () => {
       const section = page.getByRole('region', { name: 'Kalender-Abo' });
       await section.getByRole('button', { name: 'Link erstellen' }).click();
       await expect(section.getByRole('textbox', { name: 'Dein Kalender-Link' })).toBeFocused();
+      await expect(
+        page.getByRole('button', { name: /^Zum Kalender hinzufügen: IV-1\.02/ }).first(),
+      ).toBeVisible();
 
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
-      expect(overflow, 'seitliches Scrollen in px').toBeLessThanOrEqual(0);
+      const overflow = () =>
+        page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+      expect(await overflow(), 'seitliches Scrollen in px').toBeLessThanOrEqual(0);
       await expectNoAxeViolationsFromTop(page, 'Meine Buchungen, Kalender-Abo am Handy');
+
+      // Größere Standardschrift im Browser (150 % „Sehr groß“, 200 %): lange Beschriftungen wie
+      // „Zum Kalender hinzufügen“ brechen um, statt die Seite breiter zu machen
+      for (const size of ['150%', '200%']) {
+        await page.evaluate((value) => {
+          document.documentElement.style.fontSize = value;
+        }, size);
+        expect(
+          await overflow(),
+          `seitliches Scrollen in px bei ${size} Schrift`,
+        ).toBeLessThanOrEqual(0);
+      }
     } finally {
       await noFeed(page);
+      await cancel(page, booking);
     }
   });
 });

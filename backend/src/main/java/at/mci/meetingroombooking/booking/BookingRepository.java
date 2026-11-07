@@ -32,6 +32,15 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
     Optional<Booking> findWithRoomById(Long id);
 
     /**
+     * Kalender-Abo (INT-41): alle Buchungen der Person in jedem Status, die nach {@code endsAfter} enden,
+     * chronologisch, mit Raum, Stockwerk und Gebäude. Eine eigene Abfrage statt einer Specification, damit die Tests
+     * ohne Datenbank sehen, für wen und ab wann das Abo liest.
+     */
+    @EntityGraph(attributePaths = {"room.floor.building", "user"})
+    @Query("select b from Booking b where b.user.id = :userId and b.end > :endsAfter order by b.start, b.id")
+    List<Booking> findForCalendarFeed(@Param("userId") Long userId, @Param("endsAfter") Instant endsAfter);
+
+    /**
      * Sperrt die Buchung bis zum Ende der Transaktion ({@code SELECT … FOR UPDATE}), damit Stornieren,
      * Auschecken und der Freigabe-Job nicht gleichzeitig denselben Status ändern.
      */

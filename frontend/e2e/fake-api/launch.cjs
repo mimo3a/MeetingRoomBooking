@@ -8,6 +8,11 @@
  * - `npm run e2e:fake [-- Argumente für Playwright]`: Ersatz und Vite auf freien Ports, dann
  *   `playwright test` mit E2E_BASE_URL auf dieses Vite (und E2E_FAKE_API_URL auf den Ersatz, für
  *   die Steuerung unter `/__fake`); danach beides beenden. Exit-Code = der von Playwright.
+ *
+ * Beide setzen FAKE_API_APP_URL (wie `APP_PUBLIC_URL` im Backend) auf die Adresse von Vite: Daraus
+ * baut das Ersatz-Abo (`calendar.cjs`) den Link zum Abonnieren und die Links in den Terminen. Bei
+ * `dev:fake` aus `--port` und `--host` (sonst 5173 wie `vite.config.ts`); eine eigene
+ * FAKE_API_APP_URL gilt dort vor, etwa die Adresse des Rechners im WLAN für einen Test am iPhone.
  */
 
 const { spawn } = require('node:child_process');
@@ -21,6 +26,24 @@ const PLAYWRIGHT = path.join(FRONTEND, 'node_modules', '@playwright', 'test', 'c
 const READY_TIMEOUT_MS = 60_000;
 
 const [mode, ...forwarded] = process.argv.slice(2);
+
+/**
+ * Adresse von Vite aus den Argumenten (`--port 5082`, `--port=5082`, `--host 127.0.0.1`), sonst
+ * wie `vite.config.ts`: Port 5173, und ohne bestimmten Host (`--host` allein, `0.0.0.0`) localhost.
+ */
+function viteOrigin(args) {
+  const value = (name) => {
+    const index = args.findIndex((arg) => arg === name || arg.startsWith(`${name}=`));
+    if (index < 0) return undefined;
+    if (args[index].startsWith(`${name}=`)) return args[index].slice(name.length + 1);
+    const next = args[index + 1];
+    return next && !next.startsWith('-') ? next : '';
+  };
+  const port = value('--port') || '5173';
+  const host = value('--host');
+  const name = !host || ['0.0.0.0', '::', 'true'].includes(host) ? 'localhost' : host;
+  return `http://${name}:${port}`;
+}
 
 /** Ein freier Port auf 127.0.0.1 (das System vergibt ihn, der Socket schließt gleich wieder). */
 function freePort() {
@@ -78,9 +101,11 @@ function stop(child) {
 
 async function dev() {
   const port = Number(process.env.FAKE_API_PORT ?? 8090);
+  process.env.FAKE_API_APP_URL ||= viteOrigin(forwarded);
   const api = await startFakeApi(port);
   const backend = `http://127.0.0.1:${port}`;
   console.log(`Ersatz-Backend mit Demo-Daten auf ${backend} (Passwort der Testnutzer: README)`);
+  console.log(`Links im Kalender-Abo auf ${process.env.FAKE_API_APP_URL} (FAKE_API_APP_URL)`);
   const vite = spawn(process.execPath, [VITE, ...forwarded], {
     cwd: FRONTEND,
     env: { ...process.env, VITE_BACKEND_URL: backend },
@@ -105,6 +130,8 @@ async function e2e() {
   const api = await startFakeApi(apiPort);
   const backend = `http://127.0.0.1:${apiPort}`;
   const frontend = `http://127.0.0.1:${vitePort}`;
+  // Immer dieses Vite: calendar.spec.ts prüft die Links im Abo gegen E2E_BASE_URL
+  process.env.FAKE_API_APP_URL = frontend;
   const viteLog = [];
   const vite = spawn(
     process.execPath,

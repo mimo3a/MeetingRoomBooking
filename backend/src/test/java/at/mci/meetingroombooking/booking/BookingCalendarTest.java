@@ -2,8 +2,8 @@ package at.mci.meetingroombooking.booking;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import at.mci.meetingroombooking.facility.AccessType;
@@ -16,6 +16,7 @@ import at.mci.meetingroombooking.identity.UserRepository;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -25,8 +26,6 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
@@ -112,7 +111,7 @@ class BookingCalendarTest {
     void reservationHasTitleRoomPlaceTimeAndLinkBack() {
         String ics = ics(booking(42, room("I-0.15 Projektraum", AccessType.DIGITAL), lena), NOW);
 
-        assertThat(unfolded(ics)).contains("UID:buchung-42@raumbuchung.example.org",
+        assertThat(unfolded(ics)).contains("UID:buchung-42@raumbuchung.mci.edu",
                 "SUMMARY:Raumbuchung I-0.15 Projektraum",
                 "LOCATION:I-0.15 Projektraum\\, Erdgeschoss\\, MCI I\\, Universitätsstraße 15\\, 6020 Innsbruck",
                 "DTSTART;TZID=Europe/Vienna:20261109T100000", "DTEND;TZID=Europe/Vienna:20261109T110000",
@@ -125,6 +124,21 @@ class BookingCalendarTest {
                 Check-in: von 10:00 bis 10:05 mit dem PIN an der Tür oder in der App unter „Meine Buchungen“. Ohne \
                 Check-in wird der Raum um 10:05 wieder frei.
                 Zutritt, Check-in und Stornieren in der App: https://raumbuchung.example.org/buchungen""");
+    }
+
+    /** Die UID hängt nicht an der Adresse der App: nach einem Umzug (Tunnel, neuer Server) bleibt jeder Termin derselbe. */
+    @Test
+    void uidStaysTheSameWhenTheAppAddressChanges() {
+        Booking booking = booking(42, room("I-0.15 Projektraum", AccessType.OPEN), lena);
+        CalendarProperties tunnel = new CalendarProperties(URI.create("https://abc123.ngrok-free.app"), 30);
+        CalendarProperties local = new CalendarProperties(URI.create("http://localhost:5173"), 30);
+
+        IcsEvent viaTunnel = BookingCalendar.event(booking, NOW, tunnel);
+        IcsEvent viaLocalhost = BookingCalendar.event(booking, NOW, local);
+
+        assertThat(viaTunnel.uid()).isEqualTo(viaLocalhost.uid()).isEqualTo("buchung-42@raumbuchung.mci.edu");
+        assertThat(viaTunnel.url()).isEqualTo("https://abc123.ngrok-free.app/buchungen");
+        assertThat(viaLocalhost.url()).isEqualTo("http://localhost:5173/buchungen");
     }
 
     @Test
@@ -181,7 +195,7 @@ class BookingCalendarTest {
         String ics = ics(booking, NOW);
 
         assertThat(unfolded(ics)).contains("STATUS:CANCELLED", "TRANSP:TRANSPARENT", "SEQUENCE:1",
-                "SUMMARY:Storniert: Raumbuchung I-0.15 Projektraum", "UID:buchung-47@raumbuchung.example.org");
+                "SUMMARY:Storniert: Raumbuchung I-0.15 Projektraum", "UID:buchung-47@raumbuchung.mci.edu");
         assertThat(property(ics, "DESCRIPTION")).startsWith("Diese Buchung ist storniert.")
                 .doesNotContain("Zutritt:", "Check-in:");
     }
@@ -231,7 +245,12 @@ class BookingCalendarTest {
         assertThat(BookingCalendar.filename(booking(1, room("I-0.15 Projektraum", AccessType.OPEN), lena)))
                 .isEqualTo("raumbuchung-2026-11-09-I-0.15-Projektraum.ics");
         assertThat(BookingCalendar.filename(booking(2, room("Bürö „Süd“ / 3", AccessType.OPEN), lena)))
-                .isEqualTo("raumbuchung-2026-11-09-Buro-Sud-3.ics");
+                .isEqualTo("raumbuchung-2026-11-09-Bueroe-Sued-3.ics");
+        // ß und Umlaute wie im Deutschen, auch groß und zerlegt (u + Trema); andere Akzente fallen weg
+        assertThat(BookingCalendar.filename(booking(4, room("Großer Hörsaal ÄÖÜ ẞ Café", AccessType.OPEN), lena)))
+                .isEqualTo("raumbuchung-2026-11-09-Grosser-Hoersaal-AeOeUe-SS-Cafe.ics");
+        assertThat(BookingCalendar.filename(booking(5, room("Büro", AccessType.OPEN), lena)))
+                .isEqualTo("raumbuchung-2026-11-09-Buero.ics");
         assertThat(BookingCalendar.filename(booking(3, room("会议室", AccessType.OPEN), lena)))
                 .isEqualTo("raumbuchung-2026-11-09.ics");
         // Kurz nach Mitternacht in Wien ist in UTC noch der Vortag
@@ -259,7 +278,7 @@ class BookingCalendarTest {
         BookingCalendar.CalendarFile file = withBooking(booking).single(42L, lena.getId());
 
         assertThat(file.filename()).isEqualTo("raumbuchung-2026-11-09-I-0.15-Projektraum.ics");
-        assertThat(new String(file.content(), StandardCharsets.UTF_8)).contains("UID:buchung-42@raumbuchung.example.org")
+        assertThat(new String(file.content(), StandardCharsets.UTF_8)).contains("UID:buchung-42@raumbuchung.mci.edu")
                 .doesNotContain(DOOR_PIN);
     }
 
@@ -294,21 +313,27 @@ class BookingCalendarTest {
                         e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED));
     }
 
+    /**
+     * Das Abo liest genau die Buchungen der Person ab {@code feed-past-days} vor jetzt: Die Mocks antworten nur auf
+     * diese Werte, für eine andere Person oder einen anderen Zeitraum bleibt der Kalender leer.
+     */
     @Test
-    @SuppressWarnings("unchecked")
     void feedListsAllBookingsOfThePersonWithCalendarName() {
         Booking reserved = booking(42, room("I-0.15 Projektraum", AccessType.DIGITAL), lena);
         Booking cancelled = booking(43, room("II-1.09 Teamraum", AccessType.OPEN), lena);
         cancelled.setStatus(BookingStatus.CANCELLED);
         BookingRepository bookings = mock(BookingRepository.class);
-        when(bookings.findAll(any(Specification.class), any(Sort.class))).thenReturn(List.of(reserved, cancelled));
+        Instant thirtyDaysAgo = NOW.minus(Duration.ofDays(30));
+        when(bookings.findForCalendarFeed(lena.getId(), thirtyDaysAgo)).thenReturn(List.of(reserved, cancelled));
 
         BookingCalendar.CalendarFile file = service(bookings, mock(UserRepository.class)).feed(lena.getId());
 
+        verify(bookings).findForCalendarFeed(lena.getId(), thirtyDaysAgo);
+
         String ics = new String(file.content(), StandardCharsets.UTF_8);
         assertThat(file.filename()).isEqualTo("raumbuchung.ics");
-        assertThat(unfolded(ics)).contains("X-WR-CALNAME:MCI Raumbuchung", "UID:buchung-42@raumbuchung.example.org",
-                "UID:buchung-43@raumbuchung.example.org", "STATUS:CANCELLED");
+        assertThat(unfolded(ics)).contains("X-WR-CALNAME:MCI Raumbuchung", "UID:buchung-42@raumbuchung.mci.edu",
+                "UID:buchung-43@raumbuchung.mci.edu", "STATUS:CANCELLED");
         assertThat(ics).doesNotContain(DOOR_PIN, DOOR_PIN_ENCRYPTED);
     }
 }

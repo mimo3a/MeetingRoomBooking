@@ -23,9 +23,11 @@ import org.springframework.web.server.ResponseStatusException;
  *
  * <p>Der Schlüssel sind 32 Zufallsbyte ({@link SecureRandom}) als Base64url (43 Zeichen). Gespeichert wird nur sein
  * SHA-256-Hash: Wer die Datenbank liest, kann den Link nicht nachbauen; deshalb zeigt die App den Link nur einmal,
- * direkt nach dem Erstellen. Gesucht wird über den Hash (eindeutiger Index), danach vergleicht
- * {@link MessageDigest#isEqual} in konstanter Zeit. Ein neuer Link ersetzt den alten sofort; Löschen beendet das Abo.
- * Ist das Konto deaktiviert, gilt der Link nicht mehr.
+ * direkt nach dem Erstellen. Gesucht wird über den Hash (eindeutiger Index). Ein Zeitunterschied beim Vergleich in der
+ * Datenbank verrät deshalb höchstens etwas über den Hash, nicht über den Schlüssel; der Schutz ist der Zufall von 256
+ * Bit, nicht der Vergleich. {@link MessageDigest#isEqual} danach prüft nur noch einmal, dass der gefundene Hash genau
+ * dieser ist. Ein neuer Link ersetzt den alten sofort; Löschen beendet das Abo. Solange das Konto deaktiviert ist, gilt
+ * der Link nicht; die Zeile bleibt dabei stehen, nach dem Reaktivieren gilt er wieder (Offene Frage in CLAUDE.md).
  */
 @Service
 public class CalendarFeedService {
@@ -81,7 +83,9 @@ public class CalendarFeedService {
 
     /**
      * Person zum Schlüssel aus dem Link, wenn er gilt (bekannt, nicht ersetzt, Konto aktiv), und merkt sich den
-     * Abruf. Alles andere ist leer, ohne zu sagen, warum.
+     * Abruf. Alles andere ist leer, ohne zu sagen, warum. Die gelesene Zeile bleibt unverändert; den Abruf schreibt
+     * {@link CalendarFeedRepository#markUsed} nur, wenn der Hash beim Schreiben noch drinsteht. Hat die Person den
+     * Link zwischen Lesen und Schreiben ersetzt oder beendet, ist der Abruf abgelehnt.
      */
     @Transactional
     public Optional<Long> authenticate(String token) {
@@ -92,10 +96,8 @@ public class CalendarFeedService {
         return feeds.findByTokenHash(hash)
                 .filter(feed -> MessageDigest.isEqual(ascii(feed.getTokenHash()), ascii(hash)))
                 .filter(feed -> feed.getUser().isActive())
-                .map(feed -> {
-                    feed.used(clock.instant());
-                    return feed.getUser().getId();
-                });
+                .filter(feed -> feeds.markUsed(feed.getId(), hash, clock.instant()) == 1)
+                .map(feed -> feed.getUser().getId());
     }
 
     /** Adresse des Abos: App-Adresse ({@code calendar.app-url}) mit dem Pfad der API. */

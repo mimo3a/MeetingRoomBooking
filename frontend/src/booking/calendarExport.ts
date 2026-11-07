@@ -22,12 +22,27 @@ export function addToCalendarLabel(
 /** So lange bleibt die Adresse des Blobs gültig: Safari (iOS) liest die Datei erst nach dem Klick. */
 const REVOKE_AFTER_MS = 60_000;
 
+/** Umlaute und ß, wie man sie im Deutschen ohne Sonderzeichen schreibt. */
+const GERMAN: Record<string, string> = {
+  ä: 'ae',
+  ö: 'oe',
+  ü: 'ue',
+  Ä: 'Ae',
+  Ö: 'Oe',
+  Ü: 'Ue',
+  ß: 'ss',
+  ẞ: 'SS',
+};
+
 /**
  * Dateiname wie im Backend (`BookingCalendar.filename`): `raumbuchung-2026-11-09-I-0.15-Projektraum.ics`,
- * Tag in Wien, Raum nur mit Buchstaben ohne Akzent, Ziffern, Punkt und Bindestrich.
+ * Tag in Wien, Raum nur mit Buchstaben ohne Akzent, Ziffern, Punkt und Bindestrich. Umlaute und ß
+ * wie im Deutschen („Großer Hörsaal“ wird `Grosser-Hoersaal`), andere Akzente fallen weg.
  */
 export function icsFilename(booking: { roomName: string; start: string }): string {
   let room = booking.roomName
+    .normalize('NFC')
+    .replace(/[äöüÄÖÜßẞ]/g, (char) => GERMAN[char] ?? char)
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
     .replace(/[^A-Za-z0-9.-]+/g, '-')

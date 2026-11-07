@@ -11,8 +11,10 @@ import org.springframework.validation.annotation.Validated;
  * „Konfigurationsparameter“.
  *
  * @param appUrl öffentliche Adresse der App ({@code APP_PUBLIC_URL}), unter der auch {@code /api} erreichbar ist
- *     (nginx bzw. Vite-Proxy). Daraus entstehen der Abo-Link und der Link zurück zur App in jedem Termin. Für Google
- *     und Outlook im Web muss sie aus dem Internet erreichbar sein, weil deren Server den Link abholen.
+ *     (nginx bzw. Vite-Proxy). Daraus entstehen der Abo-Link und der Link zurück zur App in jedem Termin, nicht die
+ *     UID der Termine ({@code BookingCalendar.UID_DOMAIN}). Das Gerät oder der Dienst, der das Abo abholt, muss sie
+ *     erreichen: Google und Outlook im Web holen es von ihren Servern (Adresse aus dem Internet), ein iPhone im WLAN
+ *     braucht mindestens die Adresse des Rechners im Netz; {@code localhost} geht nur auf dem Rechner selbst.
  * @param feedPastDays so viele Tage zurück enthält das Abo noch Buchungen (endet danach); künftige immer alle
  */
 @Validated
@@ -31,10 +33,5 @@ public record CalendarProperties(@NotNull URI appUrl, @Positive int feedPastDays
     public String base() {
         String text = appUrl.toString();
         return text.endsWith("/") ? text.substring(0, text.length() - 1) : text;
-    }
-
-    /** Host der App für die UID der Termine ({@code buchung-42@raumbuchung.mci.edu}). */
-    public String host() {
-        return appUrl.getHost();
     }
 }

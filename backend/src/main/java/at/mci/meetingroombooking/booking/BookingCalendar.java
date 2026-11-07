@@ -17,8 +17,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,8 +30,8 @@ import org.springframework.web.server.ResponseStatusException;
  *
  * <p>Status im Kalender: aktive und beendete Buchungen {@code CONFIRMED}; stornierte und freigegebene (auch eine
  * Reservierung mit abgelaufener Frist, die der Freigabe-Job noch nicht erfasst hat) {@code CANCELLED}, damit
- * abonnierte Kalender sie entfernen. {@code SEQUENCE} ist 0, solange die Buchung aktiv ist, danach 1: Beginn und Ende
- * ändern sich nur beim vorzeitigen Auschecken, und danach ändert sich nichts mehr.
+ * abonnierte Kalender sie entfernen oder als abgesagt zeigen. {@code SEQUENCE} ist 0, solange die Buchung aktiv ist,
+ * danach 1: Beginn und Ende ändern sich nur beim vorzeitigen Auschecken, und danach ändert sich nichts mehr.
  */
 @Service
 public class BookingCalendar {
@@ -43,8 +41,13 @@ public class BookingCalendar {
     static final String FEED_DESCRIPTION = "Deine Buchungen in der MCI Raumbuchung";
     /** Seite der App mit Zutritt und Check-in. */
     static final String MY_BOOKINGS_PATH = "/buchungen";
+    /**
+     * Fester Teil hinter dem {@code @} jeder UID ({@code buchung-42@raumbuchung.mci.edu}), unabhängig von
+     * {@code calendar.app-url}: Ändert sich die Adresse (Tunnel, neuer Server), bleibt jeder Termin derselbe, statt im
+     * Abo gelöscht und neu angelegt zu werden.
+     */
+    static final String UID_DOMAIN = "raumbuchung.mci.edu";
 
-    private static final Sort CHRONOLOGICAL = Sort.by("start", "id");
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm").withZone(IcsWriter.VIENNA);
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("uuuu-MM-dd").withZone(IcsWriter.VIENNA);
     private static final String WHERE_IN_APP = "in der App unter „Meine Buchungen“";
@@ -90,15 +93,15 @@ public class BookingCalendar {
 
     /**
      * Alle Buchungen der Person, die vor höchstens {@code calendar.feed-past-days} Tagen geendet haben oder noch
-     * kommen, in allen Status (stornierte als {@code CANCELLED}), chronologisch.
+     * kommen, in allen Status (stornierte als {@code CANCELLED}), chronologisch
+     * ({@link BookingRepository#findForCalendarFeed}).
      */
     @Transactional(readOnly = true)
     public CalendarFile feed(Long userId) {
         Objects.requireNonNull(userId, "userId");
         Instant now = clock.instant();
         Instant from = now.minus(Duration.ofDays(calendar.feedPastDays()));
-        List<IcsEvent> events = bookings.findAll(Specification.allOf(BookingSpecifications.ofUser(userId),
-                        BookingSpecifications.endsAfter(from)), CHRONOLOGICAL)
+        List<IcsEvent> events = bookings.findForCalendarFeed(userId, from)
                 .stream()
                 .map(booking -> event(booking, now, calendar))
                 .toList();
@@ -138,7 +141,7 @@ public class BookingCalendar {
         };
         String location = joined(", ", room.getName(), floor.getName(), building.getName(), building.getAddress());
         String app = calendar.base() + MY_BOOKINGS_PATH;
-        return new IcsEvent("buchung-" + booking.getId() + "@" + calendar.host(), phase == Phase.ACTIVE ? 0 : 1,
+        return new IcsEvent("buchung-" + booking.getId() + "@" + UID_DOMAIN, phase == Phase.ACTIVE ? 0 : 1,
                 phase.cancelled(), booking.getStart(), booking.getEnd(), booking.getCreatedAt(), summary, location,
                 description(booking, phase, app), app);
     }
@@ -197,9 +200,17 @@ public class BookingCalendar {
                 + ". Ohne Check-in wird der Raum um " + deadline + " wieder frei.";
     }
 
-    /** {@code raumbuchung-2026-11-09-I-0.15-Projektraum.ics}: Tag in Wien und Raum, nur ASCII ohne Leerzeichen. */
+    /**
+     * {@code raumbuchung-2026-11-09-I-0.15-Projektraum.ics}: Tag in Wien und Raum, nur ASCII ohne Leerzeichen.
+     * Umlaute und ß wie im Deutschen üblich ({@code Großer Hörsaal} wird {@code Grosser-Hoersaal}), andere Akzente
+     * fallen weg; dieselbe Regel steht in {@code calendarExport.ts} (dort speichert der Browser die Datei).
+     */
     static String filename(Booking booking) {
-        String room = Normalizer.normalize(booking.getRoom().getName(), Normalizer.Form.NFD)
+        String german = Normalizer.normalize(booking.getRoom().getName(), Normalizer.Form.NFC)
+                .replace("ß", "ss").replace("ẞ", "SS")
+                .replace("ä", "ae").replace("ö", "oe").replace("ü", "ue")
+                .replace("Ä", "Ae").replace("Ö", "Oe").replace("Ü", "Ue");
+        String room = Normalizer.normalize(german, Normalizer.Form.NFD)
                 .replaceAll("\\p{M}", "")
                 .replaceAll("[^A-Za-z0-9.-]+", "-")
                 .replaceAll("^-+|-+$", "");

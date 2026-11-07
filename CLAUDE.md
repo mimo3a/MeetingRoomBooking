@@ -144,7 +144,7 @@ Raum, WCAG-konform.
 | `devices.knx.room-id` | – | ID des KNX-Demoraums; mit `enabled` Pflicht, muss ein DIGITAL-Raum sein (sonst bricht der Start ab) |
 | `devices.knx.connect-timeout` | 2s | Verbindungsaufbau zum Pi |
 | `devices.knx.read-timeout` | 15s | Antwort des Pi (`POST /api/send` blockiert bis zu 10 s) |
-| `calendar.app-url` | `http://localhost:5173` | Öffentliche Adresse der App (`APP_PUBLIC_URL`, mit `/api` dahinter): Abo-Link und Link in jedem Termin des Kalenderexports; für Google und Outlook im Web aus dem Internet erreichbar (INT-41) |
+| `calendar.app-url` | `http://localhost:5173` | Öffentliche Adresse der App (`APP_PUBLIC_URL`, mit `/api` dahinter): Abo-Link und Link in jedem Termin des Kalenderexports (nicht die UID, die endet fest auf `@raumbuchung.mci.edu`). Muss von dort erreichbar sein, wo der Kalender abholt: für Google und Outlook im Web aus dem Internet, für ein iPhone mindestens im WLAN; `localhost` geht nur am selben Rechner (INT-41) |
 | `calendar.feed-past-days` | 30 | So viele Tage zurück enthält das Kalender-Abo noch beendete, stornierte und freigegebene Buchungen; künftige immer alle (INT-41) |
 
 ## Rollenmodell
@@ -475,6 +475,13 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   Link ohne Anmeldung (`GET /api/v1/bookings/me.ics?token=…`, nur Hash gespeichert, ein Link pro Person) als zweiter
   Endpunkt ohne JWT; Admins dürfen fremde Buchungen als `.ics` laden, andere bekommen 403 wie bei den übrigen
   Buchungs-Endpunkten (nicht 404); stornierte und freigegebene Buchungen stehen 30 Tage im Abo als abgesagt.
+- Im Team (INT-41, nach der Prüfung vom 07.11.): (1) Stornierte und freigegebene Buchungen im Abo als
+  `STATUS:CANCELLED` lassen (so verlangt; ob Outlook, Google und Apple sie dann ausblenden oder durchgestrichen
+  zeigen, prüft Julian mit Kriterium 3) oder ganz weglassen (ein Abo ist ein vollständiger Stand, alle drei
+  Kalender löschen dann, was fehlt)? Bis dahin sagt die App „verschwinden oder stehen dort als ‚Storniert‘“.
+  (2) Deaktiviertes Konto: Das Abo ruht nur (404, die Zeile bleibt, nach dem Reaktivieren gilt der Link wieder).
+  Soll INT-14 beim Deaktivieren die Zeile in `calendar_feed` löschen, wie beim Passwortwechsel zu klären?
+  (3) UID der Termine fest `buchung-<id>@raumbuchung.mci.edu`, unabhängig von `APP_PUBLIC_URL`: passt der Name?
 - ~~Im Team: Länge des Boxcodes (KEYBOX).~~ Entschieden: genau 4 Ziffern (INT-35, Josef, 28.10.2026).
 - ~~Im Team: Zutritt im echten Betrieb, PIN pro Raum oder pro Buchung.~~ Entschieden: Boxcode pro Raum
   vom Admin gepflegt, Tür-PIN pro Buchung (INT-35, Josef, 28.10.2026, siehe „Getroffene Entscheidungen“,

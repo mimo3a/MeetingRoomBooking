@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -44,9 +45,11 @@ import at.mci.meetingroombooking.identity.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.URI;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
@@ -57,8 +60,6 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -122,7 +123,6 @@ class CalendarControllerTest {
     }
 
     @BeforeEach
-    @SuppressWarnings("unchecked")
     void setUp() {
         for (User user : List.of(admin, lena, max)) {
             when(users.findById(user.getId())).thenReturn(Optional.of(user));
@@ -134,12 +134,25 @@ class CalendarControllerTest {
         booking = new Booking(room, lena, start, start.plusSeconds(3600), start.plusSeconds(300));
         ReflectionTestUtils.setField(booking, "id", 42L);
         when(bookings.findWithRoomById(42L)).thenReturn(Optional.of(booking));
-        when(bookings.findAll(any(Specification.class), any(Sort.class))).thenReturn(List.of(booking));
+        // Nur Lenas Buchungen ab 30 Tagen vor jetzt; jede andere Abfrage bliebe leer
+        when(bookings.findForCalendarFeed(2L, NOW.minus(Duration.ofDays(30)))).thenReturn(List.of(booking));
 
         when(feeds.findByUserId(2L)).thenAnswer(invocation -> Optional.ofNullable(lenasFeed.get()));
         when(feeds.save(any(CalendarFeed.class))).thenAnswer(invocation -> {
-            lenasFeed.set(invocation.getArgument(0));
-            return lenasFeed.get();
+            CalendarFeed feed = invocation.getArgument(0);
+            ReflectionTestUtils.setField(feed, "id", 7L);
+            lenasFeed.set(feed);
+            return feed;
+        });
+        // UPDATE … WHERE id = ? AND token_hash = ?
+        when(feeds.markUsed(any(), anyString(), any())).thenAnswer(invocation -> {
+            CalendarFeed feed = lenasFeed.get();
+            if (feed == null || !Objects.equals(feed.getId(), invocation.getArgument(0))
+                    || !feed.getTokenHash().equals(invocation.getArgument(1))) {
+                return 0;
+            }
+            ReflectionTestUtils.setField(feed, "lastUsedAt", invocation.getArgument(2));
+            return 1;
         });
         when(feeds.findByTokenHash(anyString())).thenAnswer(invocation -> Optional.ofNullable(lenasFeed.get())
                 .filter(feed -> feed.getTokenHash().equals(invocation.getArgument(0))));
@@ -167,7 +180,7 @@ class CalendarControllerTest {
                 .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
 
         assertThat(body).startsWith("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n")
-                .contains("UID:buchung-42@raumbuchung.example.org", "DTSTART;TZID=Europe/Vienna:20261109T100000",
+                .contains("UID:buchung-42@raumbuchung.mci.edu", "DTSTART;TZID=Europe/Vienna:20261109T100000",
                         "SUMMARY:Raumbuchung I-0.15 Projektraum")
                 .doesNotContain("X-WR-CALNAME");
     }
@@ -234,7 +247,8 @@ class CalendarControllerTest {
                 .andExpect(content().contentType("text/calendar;charset=UTF-8"))
                 .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"raumbuchung.ics\""))
                 .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
-        assertThat(body).contains("X-WR-CALNAME:MCI Raumbuchung", "UID:buchung-42@raumbuchung.example.org");
+        assertThat(body).contains("X-WR-CALNAME:MCI Raumbuchung", "UID:buchung-42@raumbuchung.mci.edu");
+        verify(bookings).findForCalendarFeed(2L, NOW.minus(Duration.ofDays(30)));
         mvc.perform(get("/api/v1/me/calendar-feed").with(as(lena)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.active").value(true))
@@ -278,12 +292,30 @@ class CalendarControllerTest {
         mvc.perform(get("/api/v1/bookings/me.ics")).andExpect(status().isBadRequest());
     }
 
+    /** Deaktiviert ruht das Abo (404); nach dem Reaktivieren gilt derselbe Link wieder (Offene Frage, INT-14). */
     @Test
-    void deactivatedAccountClosesTheFeed() throws Exception {
+    void deactivatedAccountPausesTheFeed() throws Exception {
         String token = createLink(lena);
         lena.setActive(false);
 
         feed(token).andExpect(status().isNotFound());
+
+        lena.setActive(true);
+        feed(token).andExpect(status().isOk());
+    }
+
+    /** HEAD wie GET ohne Inhalt, auch ohne Anmeldung; ein ungültiger Link 404, keine Aufforderung zur Anmeldung. */
+    @Test
+    void headOnTheFeedWorksWithoutLoginLikeGet() throws Exception {
+        String token = createLink(lena);
+
+        mvc.perform(head("/api/v1/bookings/me.ics").param("token", token))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("text/calendar;charset=UTF-8"))
+                .andExpect(header().doesNotExist(HttpHeaders.WWW_AUTHENTICATE));
+        mvc.perform(head("/api/v1/bookings/me.ics").param("token", "A".repeat(43)))
+                .andExpect(status().isNotFound())
+                .andExpect(header().doesNotExist(HttpHeaders.WWW_AUTHENTICATE));
     }
 
     /** Der Schlüssel ersetzt das Bearer-Token nur für das Abo: sonst öffnet er nichts. */
@@ -298,6 +330,8 @@ class CalendarControllerTest {
         mvc.perform(post("/api/v1/me/calendar-feed").param("token", token)).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/v1/bookings/me.ics").param("token", token)).andExpect(status().isUnauthorized());
         mvc.perform(delete("/api/v1/bookings/me.ics").param("token", token)).andExpect(status().isUnauthorized());
+        mvc.perform(head("/api/v1/bookings/42.ics").param("token", token)).andExpect(status().isUnauthorized());
+        mvc.perform(head("/api/v1/me/calendar-feed").param("token", token)).andExpect(status().isUnauthorized());
         verify(bookingListService, never()).mine(any(), any(), any());
     }
 

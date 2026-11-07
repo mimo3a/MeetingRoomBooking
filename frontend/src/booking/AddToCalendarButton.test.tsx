@@ -124,24 +124,25 @@ describe('Zum Kalender hinzufügen', () => {
     expect(within(current).queryByRole('button', { name: /Kalender/ })).not.toBeInTheDocument();
   });
 
-  it('lädt die Datei mit Token und speichert sie mit sprechendem Namen', async () => {
+  it('lädt die Datei mit Token und gibt sie mit sprechendem Namen an den Browser', async () => {
     const { fetchMock } = renderPage();
     const row = await rowOf('IV-0.01');
 
     await user().click(within(row).getByRole('button', { name: /^Zum Kalender hinzufügen/ }));
 
-    expect(
-      await within(row).findByText(
-        'Kalenderdatei gespeichert. Öffne sie, um den Termin in deinen Kalender zu übernehmen.',
-      ),
-    ).toHaveAttribute('role', 'status');
+    // Ob der Browser die Datei speichert, weiß die Seite nicht: der Text behauptet es nicht
+    const status = await within(row).findByText(
+      'Kalenderdatei geladen. Öffne sie aus deinen Downloads, um den Termin in deinen Kalender zu übernehmen.',
+    );
+    expect(status).toHaveAttribute('role', 'status');
+    expect(status).not.toHaveTextContent(/gespeichert/);
     const request = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/bookings/502.ics'));
     expect(new Headers(request?.[1]?.headers).get('Authorization')).toBe(`Bearer token-${LENA}`);
     expect(downloads.files).toHaveLength(1);
     expect(downloads.files[0]!.name).toBe('raumbuchung-2026-10-15-IV-0.01-Altbau-Salon.ics');
     expect(downloads.files[0]!.blob.type).toBe('text/calendar;charset=utf-8');
     const text = await downloads.files[0]!.blob.text();
-    expect(text).toContain('UID:buchung-502@raumbuchung.example.org');
+    expect(text).toContain('UID:buchung-502@raumbuchung.mci.edu');
     expect(text).toContain('DTSTART;TZID=Europe/Vienna:20261015T080000');
     expect(text).toContain('SUMMARY:Raumbuchung IV-0.01 Altbau Salon');
   });
@@ -183,9 +184,39 @@ describe('Zum Kalender hinzufügen', () => {
     await events.click(button);
     release();
 
-    await within(row).findByText(/^Kalenderdatei gespeichert/);
+    await within(row).findByText(/^Kalenderdatei geladen\./);
     expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('.ics'))).toHaveLength(1);
     expect(downloads.files).toHaveLength(1);
+  });
+
+  /**
+   * Der Name der Schaltfläche nennt die Buchung und bleibt beim Laden gleich; der Spinner darin
+   * zählt nicht (Kinder einer Schaltfläche sind für Screenreader nur Darstellung). Deshalb sagt die
+   * Live-Region darunter, dass geladen wird.
+   */
+  it('sagt während des Ladens in der Live-Region, dass die Datei kommt', async () => {
+    let release: () => void = () => {};
+    renderPage(({ url }) =>
+      url.pathname.endsWith('.ics')
+        ? new Promise<undefined>((resolve) => {
+            release = () => resolve(undefined);
+          })
+        : undefined,
+    );
+    const row = await rowOf('IV-0.01');
+    const name = 'Zum Kalender hinzufügen: IV-0.01 Altbau Salon morgen von 08:00 bis 09:30';
+    const button = within(row).getByRole('button', { name });
+
+    await user().click(button);
+
+    await waitFor(() => expect(button).toHaveAttribute('aria-busy', 'true'));
+    expect(button).toHaveAccessibleName(name);
+    // Die Region unter der Schaltfläche, nicht der Spinner darin (der hat auch role="status")
+    const status = within(row).getByText('Kalenderdatei wird geladen …');
+    expect(status).toHaveAttribute('role', 'status');
+    expect(button).not.toContainElement(status);
+    release();
+    await waitFor(() => expect(status).toHaveTextContent(/^Kalenderdatei geladen\./));
   });
 
   it('steht auch in der Bestätigung nach dem Buchen', async () => {
@@ -209,7 +240,7 @@ describe('Zum Kalender hinzufügen', () => {
 
     await user().click(screen.getByRole('button', { name: 'Zum Kalender hinzufügen' }));
 
-    expect(await screen.findByText(/^Kalenderdatei gespeichert/)).toBeVisible();
+    expect(await screen.findByText(/^Kalenderdatei geladen\./)).toBeVisible();
     expect(downloads.files.map((file) => file.name)).toEqual([
       'raumbuchung-2026-10-15-IV-0.01-Altbau-Salon.ics',
     ]);

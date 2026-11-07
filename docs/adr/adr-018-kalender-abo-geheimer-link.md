@@ -19,10 +19,18 @@ Jede Person kann sich unter „Meine Buchungen“ einen persönlichen Link erste
 (`POST /api/v1/me/calendar-feed`), ersetzen (derselbe Aufruf) und löschen (`DELETE`); `GET` sagt nur, ob es
 einen gibt. Der Link enthält einen Schlüssel aus 32 Zufallsbyte (`SecureRandom`, Base64url, 43 Zeichen):
 `/api/v1/bookings/me.ics?token=…`. Gespeichert wird nur sein SHA-256-Hash in `calendar_feed` (V7, eine Zeile
-pro Person); deshalb zeigt die App den Link nur einmal. Gesucht wird über den Hash, verglichen in konstanter
-Zeit (`MessageDigest.isEqual`). `SecurityConfig` erlaubt ohne JWT nur `GET /api/v1/bookings/me.ics`; der
-Schlüssel öffnet nur dieses Abo und nichts sonst. Ein ungültiger, ersetzter oder gelöschter Schlüssel und ein
-deaktiviertes Konto ergeben 404. Kein Termin enthält PIN oder Boxcode.
+pro Person); deshalb zeigt die App den Link nur einmal. Gesucht wird über den Hash (eindeutiger Index). Ein
+Zeitunterschied beim Vergleich verrät dabei höchstens etwas über den Hash, nicht über den Schlüssel: Der Schutz
+sind die 256 Bit Zufall, nicht ein Vergleich in konstanter Zeit (`MessageDigest.isEqual` danach prüft nur
+noch einmal denselben Hash). Den Abruf merkt sich ein gezieltes `UPDATE … SET last_used_at … WHERE id = ? AND
+token_hash = ?`; ist der Hash inzwischen ersetzt, ändert es nichts, und der Abruf gilt nicht. Ein Abruf schreibt
+also nie den alten Hash über einen neuen Link (Prüfung 07.11.: vorher schrieb Hibernate die ganze gelesene Zeile
+zurück, ein Abruf während „Neuen Link erstellen“ machte den alten Link wieder gültig). `SecurityConfig` erlaubt
+ohne JWT nur `GET` und `HEAD /api/v1/bookings/me.ics`; der Schlüssel öffnet nur dieses Abo und nichts sonst. Ein
+ungültiger, ersetzter oder gelöschter Schlüssel ergibt 404, ebenso ein deaktiviertes Konto: Dessen Zeile bleibt
+stehen, nach dem Reaktivieren gilt der Link wieder (offene Frage unten). Kein Termin enthält PIN oder Boxcode. Die
+UID der Termine (`buchung-42@raumbuchung.mci.edu`) hängt nicht an `APP_PUBLIC_URL`, damit ein Umzug der Adresse
+die Termine im Abo nicht löscht und neu anlegt.
 
 ## Alternativen
 
@@ -45,7 +53,8 @@ deaktiviertes Konto ergeben 404. Kein Termin enthält PIN oder Boxcode.
 - **Umgesetzt:** `booking/CalendarController`, `CalendarFeedService`, `CalendarFeed`, `BookingCalendar`,
   `IcsWriter`, `config/SecurityConfig`, `db/migration/V7__calendar_feed.sql`, `frontend/nginx.conf`;
   Frontend `booking/CalendarSubscription.tsx`.
-- **Offen:** Bestätigung im Team; ob das Abo bei einem Passwortwechsel (INT-14) erlöschen soll.
+- **Offen:** Bestätigung im Team; ob das Abo bei einem Passwortwechsel (INT-14) erlöschen soll und ob ein
+  deaktiviertes Konto sein Abo verliert (Zeile löschen beim Deaktivieren in INT-14) statt es nur ruhen zu lassen.
 
 ## Quellen
 

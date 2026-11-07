@@ -61,6 +61,32 @@ function user() {
 
 const section = () => screen.getByRole('region', { name: 'Kalender-Abo' });
 
+/**
+ * Jede Änderung einer Live-Region mit dem, was ein Screenreader in diesem Moment davon hätte: ob
+ * noch ein Dialog offen ist und ob die Region unter einem `aria-hidden` liegt (Radix blendet den
+ * Rest der Seite aus, solange der Dialog da ist). Leere Zwischenstände zählen nicht.
+ */
+function recordChanges(region: HTMLElement) {
+  const seen: { text: string; dialogOpen: boolean; hidden: boolean }[] = [];
+  const observer = new MutationObserver(() => {
+    const text = region.textContent ?? '';
+    if (!text) return;
+    seen.push({
+      text,
+      dialogOpen: document.querySelector('[role="alertdialog"]') !== null,
+      hidden: region.closest('[aria-hidden="true"]') !== null,
+    });
+  });
+  observer.observe(region, { childList: true, characterData: true, subtree: true });
+  return { seen, stop: () => observer.disconnect() };
+}
+
+/** Die sr-only-Region des Abschnitts; solange es keinen Link gibt, die einzige darin. */
+async function sectionStatus() {
+  await within(section()).findByRole('button', { name: 'Link erstellen' });
+  return within(section()).getByRole('status');
+}
+
 describe('CalendarSubscription', () => {
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
@@ -90,7 +116,7 @@ describe('CalendarSubscription', () => {
     expect((field as HTMLInputElement).selectionEnd).toBe((field as HTMLInputElement).value.length);
     expect(field).toHaveAccessibleDescription(/Nur jetzt sichtbar/);
     expect(
-      within(section()).getByText(
+      await within(section()).findByText(
         'Neuer Kalender-Link erstellt. Er steht im Feld „Dein Kalender-Link“.',
       ),
     ).toHaveAttribute('role', 'status');
@@ -116,6 +142,48 @@ describe('CalendarSubscription', () => {
     expect(screen.getByRole('button', { name: 'Abo beenden' })).toBeVisible();
   });
 
+  it('zeigt gleich nach dem Erstellen zuerst den Link und die Anleitung, die Verwaltung darunter', async () => {
+    renderSection();
+
+    await user().click(await screen.findByRole('button', { name: 'Link erstellen' }));
+
+    const field = await screen.findByRole('textbox', { name: 'Dein Kalender-Link' });
+    const copy = screen.getByRole('button', { name: 'Link kopieren' });
+    const guide = screen.getByRole('heading', { level: 3, name: 'So trägst du den Link ein' });
+    const active = within(section()).getByText('Kalender-Abo aktiv.');
+    const renew = screen.getByRole('button', { name: 'Neuen Link erstellen' });
+    const order = [field, copy, guide, active, renew];
+    for (let i = 1; i < order.length; i += 1) {
+      expect(
+        order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING,
+        `${order[i - 1]!.textContent} vor ${order[i]!.textContent}`,
+      ).toBeTruthy();
+    }
+  });
+
+  it('sagt ehrlich, was das Abo zeigt: 30 Tage zurück, Storniertes je nach Kalender, sonst doppelt', async () => {
+    renderSection();
+
+    await screen.findByRole('button', { name: 'Link erstellen' });
+
+    expect(section()).toHaveTextContent('alle kommenden und die der letzten 30 Tage');
+    expect(section()).toHaveTextContent('stornierte verschwinden oder stehen dort als „Storniert“');
+    expect(section()).toHaveTextContent(
+      '„Zum Kalender hinzufügen“ brauchst du dann nicht mehr, sonst steht ein Termin doppelt da.',
+    );
+  });
+
+  it('hebt die Menüwörter der Kalender-Apps halbfett hervor wie die Namen der Apps', async () => {
+    renderSection();
+    await user().click(await screen.findByRole('button', { name: 'Link erstellen' }));
+    await screen.findByRole('textbox', { name: 'Dein Kalender-Link' });
+
+    for (const word of ['Weitere Kalender', 'Per URL', 'Aus dem Internet abonnieren', 'Ablage']) {
+      expect(within(section()).getByText(word), word).toHaveClass('font-semibold');
+    }
+    expect(within(section()).getByText('Google Kalender')).toHaveClass('font-semibold');
+  });
+
   it('kopiert den Link in die Zwischenablage', async () => {
     // user-event legt eine Zwischenablage im Speicher an
     const events = user();
@@ -131,6 +199,24 @@ describe('CalendarSubscription', () => {
     expect(await navigator.clipboard.readText()).toBe(
       `https://raumbuchung.example.org/api/v1/bookings/me.ics?token=${api.feeds.get(LENA)!.token}`,
     );
+  });
+
+  it('sagt auch ein zweites Kopieren wieder an', async () => {
+    const events = user();
+    renderSection();
+    await events.click(await screen.findByRole('button', { name: 'Link erstellen' }));
+    await screen.findByRole('textbox', { name: 'Dein Kalender-Link' });
+    const copy = screen.getByRole('button', { name: 'Link kopieren' });
+    await events.click(copy);
+    const region = await screen.findByText('Link kopiert. Füge ihn jetzt in deinem Kalender ein.');
+    const changes = recordChanges(region);
+
+    await events.click(copy);
+
+    // Derselbe Satz noch einmal: die Region wird erst geleert und dann neu gefüllt
+    await waitFor(() => expect(changes.seen).toHaveLength(1));
+    expect(region).toHaveTextContent('Link kopiert. Füge ihn jetzt in deinem Kalender ein.');
+    changes.stop();
   });
 
   it('ohne Zwischenablage ist der Link markiert, und die App sagt das', async () => {
@@ -201,7 +287,7 @@ describe('CalendarSubscription', () => {
     const dialog = await screen.findByRole('alertdialog', { name: 'Neuen Link erstellen?' });
     expect(dialog).toHaveAccessibleDescription(/Der bisherige Link gilt dann sofort nicht mehr/);
     await waitFor(() =>
-      expect(within(dialog).getByRole('button', { name: 'Abbrechen' })).toHaveFocus(),
+      expect(within(dialog).getByRole('button', { name: 'Alten Link behalten' })).toHaveFocus(),
     );
     await events.keyboard('{Escape}');
     await waitFor(() => expect(renew).toHaveFocus());
@@ -224,11 +310,43 @@ describe('CalendarSubscription', () => {
     await waitFor(() => expect(field).toHaveFocus());
   });
 
+  /**
+   * Radix setzt `aria-hidden` auf den Rest der Seite, solange der Dialog da ist (auch während er
+   * ausblendet). Eine Meldung in dieser Zeit hört niemand; sie kommt erst, wenn er weg ist.
+   */
+  it('sagt nach „Neuen Link erstellen“ im Dialog an, sobald der Dialog weg ist', async () => {
+    renderSection();
+    const events = user();
+    const region = await sectionStatus();
+    const changes = recordChanges(region);
+    await events.click(screen.getByRole('button', { name: 'Link erstellen' }));
+    await screen.findByRole('textbox', { name: 'Dein Kalender-Link' });
+    await waitFor(() => expect(changes.seen).toHaveLength(1));
+
+    await events.click(screen.getByRole('button', { name: 'Neuen Link erstellen' }));
+    await events.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Neuen Link erstellen',
+      }),
+    );
+
+    await waitFor(() => expect(changes.seen).toHaveLength(2));
+    expect(changes.seen[1]).toEqual({
+      text: 'Neuer Kalender-Link erstellt. Er steht im Feld „Dein Kalender-Link“.',
+      dialogOpen: false,
+      hidden: false,
+    });
+    changes.stop();
+  });
+
   it('Abo beenden mit Rückfrage: danach wieder „Link erstellen“ mit Fokus, und der Link gilt nicht mehr', async () => {
     const { api, fetchMock } = renderSection();
     const events = user();
-    await events.click(await screen.findByRole('button', { name: 'Link erstellen' }));
+    const region = await sectionStatus();
+    await events.click(screen.getByRole('button', { name: 'Link erstellen' }));
     await screen.findByRole('textbox', { name: 'Dein Kalender-Link' });
+    await within(region).findByText(/^Neuer Kalender-Link erstellt/);
+    const changes = recordChanges(region);
 
     await events.click(screen.getByRole('button', { name: 'Abo beenden' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Kalender-Abo beenden?' });
@@ -242,9 +360,17 @@ describe('CalendarSubscription', () => {
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(api.feeds.has(LENA)).toBe(false);
     expect(calls(fetchMock, 'DELETE')).toHaveLength(1);
-    expect(
-      within(section()).getByText('Kalender-Abo beendet. Der Link gilt nicht mehr.'),
-    ).toHaveAttribute('role', 'status');
+    // Angesagt erst ohne Dialog und ohne aria-hidden über der Region
+    await waitFor(() =>
+      expect(changes.seen.map(({ text }) => text)).toContain(
+        'Kalender-Abo beendet. Der Link gilt nicht mehr.',
+      ),
+    );
+    for (const change of changes.seen) {
+      expect(change, change.text).toMatchObject({ dialogOpen: false, hidden: false });
+    }
+    expect(region).toHaveTextContent('Kalender-Abo beendet. Der Link gilt nicht mehr.');
+    changes.stop();
   });
 
   it('scheitert das Beenden, bleibt der Dialog mit dem Grund offen', async () => {

@@ -5,17 +5,21 @@
  * `CalendarController`, `BookingCalendar`, `CalendarFeedService` und `IcsWriter`:
  * - `GET /api/v1/bookings/{id}.ics`: eine Buchung als iCalendar-Datei, für die buchende Person und
  *   Admins (andere 403, unbekannt 404), `Content-Disposition: attachment`.
- * - `GET /api/v1/bookings/me.ics?token=…`: das Abo aller eigenen Buchungen ohne Anmeldung (in
- *   `accessFor` öffentlich); gültig ist nur der zuletzt erstellte Schlüssel eines aktiven Kontos,
+ * - `GET` und `HEAD /api/v1/bookings/me.ics?token=…`: das Abo aller eigenen Buchungen ohne
+ *   Anmeldung (in `accessFor` öffentlich); gültig ist nur der zuletzt erstellte Schlüssel eines aktiven Kontos,
  *   sonst 404, ohne `token` 400. Enthält Buchungen, die vor höchstens 30 Tagen geendet haben oder
  *   noch kommen (`calendar.feed-past-days`), stornierte und freigegebene mit STATUS:CANCELLED.
  * - `GET`, `POST`, `DELETE /api/v1/me/calendar-feed`: Stand, Link erstellen bzw. ersetzen (201 mit
  *   `url`, nur dieses eine Mal), Abo beenden (204).
  *
  * Gespeichert wird wie im Backend nur der SHA-256-Hash des Schlüssels, im Stand (`db()`, nach
- * `reset` leer). Die Adresse der App (`calendar.app-url`) nimmt der Ersatz aus FAKE_API_APP_URL,
- * sonst aus `Origin` bzw. `Referer` der Anfrage (der Vite-Proxy schreibt `Host` auf den Ersatz um),
- * zuletzt aus `Host`. Die Texte der Termine stehen wortgleich wie in `BookingCalendar`.
+ * `reset` leer). Die Adresse der App (`calendar.app-url`) ist wie im Backend ein fester Wert:
+ * FAKE_API_APP_URL, sonst `http://localhost:5173`. `launch.cjs` setzt sie auf die Adresse von
+ * Vite (`dev:fake` und `e2e:fake`). Nie aus den Kopfzeilen der Anfrage: Eine Kalender-App schickt
+ * weder `Origin` noch `Referer`, und der Vite-Proxy schreibt `Host` auf den Ersatz um; die Links
+ * in den Terminen zeigten sonst auf den Ersatz selbst. Die UID hängt wie im Backend an keiner
+ * Adresse (`buchung-42@raumbuchung.mci.edu`). Die Texte der Termine stehen wortgleich wie in
+ * `BookingCalendar`.
  */
 
 const { createHash, randomBytes } = require('node:crypto');
@@ -32,6 +36,12 @@ const REFRESH = 'PT1H';
 const WHERE_IN_APP = 'in der App unter „Meine Buchungen“';
 const NOT_IN_CALENDAR = 'er steht aus Sicherheitsgründen nicht im Kalender.';
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
+/** `BookingCalendar.UID_DOMAIN` */
+const UID_DOMAIN = 'raumbuchung.mci.edu';
+/** Standard von `calendar.app-url` (`application.yml`). */
+const DEFAULT_APP_URL = 'http://localhost:5173';
+/** Umlaute und ß wie in `BookingCalendar.filename`. */
+const GERMAN = { ä: 'ae', ö: 'oe', ü: 'ue', Ä: 'Ae', Ö: 'Oe', Ü: 'Ue', ß: 'ss', ẞ: 'SS' };
 
 /** `IcsWriter.VTIMEZONE`: Wien mit den Regeln der EU seit 1996. */
 const VTIMEZONE = [
@@ -212,17 +222,8 @@ function createCalendar(ctx) {
   const hash = (token) => createHash('sha256').update(token, 'ascii').digest('hex');
 
   /** `calendar.app-url`, siehe Kopf der Datei. */
-  function appUrl(headers = {}) {
-    if (process.env.FAKE_API_APP_URL) return process.env.FAKE_API_APP_URL.replace(/\/$/, '');
-    if (headers.origin && headers.origin !== 'null') return headers.origin;
-    if (headers.referer) {
-      try {
-        return new URL(headers.referer).origin;
-      } catch {
-        // weiter mit Host
-      }
-    }
-    return `http://${headers.host ?? '127.0.0.1'}`;
+  function appUrl() {
+    return (process.env.FAKE_API_APP_URL || DEFAULT_APP_URL).replace(/\/$/, '');
   }
 
   function event(booking, at, base) {
@@ -252,7 +253,7 @@ function createCalendar(ctx) {
     if (phase === 'ACTIVE') lines.push(accessText(room), checkInText(booking, room));
     lines.push(`Zutritt, Check-in und Stornieren in der App: ${app}`);
     return {
-      uid: `buchung-${booking.id}@${new URL(base).hostname}`,
+      uid: `buchung-${booking.id}@${UID_DOMAIN}`,
       sequence: phase === 'ACTIVE' ? 0 : 1,
       cancelled: phase === 'CANCELLED' || phase === 'RELEASED',
       start: booking.start,
@@ -268,7 +269,9 @@ function createCalendar(ctx) {
   /** `BookingCalendar.filename` */
   function filename(booking) {
     let room = roomById(booking.roomId)
-      .name.normalize('NFD')
+      .name.normalize('NFC')
+      .replace(/[äöüÄÖÜßẞ]/g, (char) => GERMAN[char])
+      .normalize('NFD')
       .replace(/\p{M}/gu, '')
       .replace(/[^A-Za-z0-9.-]+/g, '-')
       .replace(/^-+|-+$/g, '');
@@ -289,7 +292,7 @@ function createCalendar(ctx) {
   }
 
   /** `GET /bookings/{id}.ics` */
-  function single({ match, user, headers }) {
+  function single({ match, user }) {
     const id = longParam('id', match[1]);
     const booking = db().bookings.find((candidate) => candidate.id === id);
     if (!booking) throw new Problem(404, `Buchung ${id} existiert nicht.`);
@@ -300,12 +303,12 @@ function createCalendar(ctx) {
       );
     }
     const at = now();
-    const content = writeCalendar({ name: null, stamp: at }, [event(booking, at, appUrl(headers))]);
+    const content = writeCalendar({ name: null, stamp: at }, [event(booking, at, appUrl())]);
     return calendarFile(content, `attachment; filename="${filename(booking)}"`);
   }
 
-  /** `GET /bookings/me.ics?token=…` */
-  function feed({ params, headers }) {
+  /** `GET` und `HEAD /bookings/me.ics?token=…` (HEAD: Node schickt den Inhalt nicht mit) */
+  function feed({ params }) {
     const token = params.get('token');
     if (token === null) throw missingParam('token');
     const entry =
@@ -320,7 +323,7 @@ function createCalendar(ctx) {
     const at = now();
     entry.lastUsedAt = at;
     const from = new Date(at.getTime() - FEED_PAST_DAYS * time.MS_PER_DAY);
-    const base = appUrl(headers);
+    const base = appUrl();
     const events = db()
       .bookings.filter((b) => b.userId === owner.id && b.end > from)
       .sort((a, b) => a.start - b.start || a.id - b.id)
@@ -342,7 +345,7 @@ function createCalendar(ctx) {
   }
 
   /** `POST /me/calendar-feed`: neuer Link, der alte gilt sofort nicht mehr. */
-  function create({ user, headers }) {
+  function create({ user }) {
     if (!user.active) throw new Problem(401, 'Konto nicht gefunden.');
     const token = randomBytes(32).toString('base64url');
     const at = now();
@@ -354,7 +357,7 @@ function createCalendar(ctx) {
       list.push({ userId: user.id, tokenHash: hash(token), createdAt: at, lastUsedAt: null });
     }
     return created({
-      url: `${appUrl(headers)}/api/v1/bookings/me.ics?token=${token}`,
+      url: `${appUrl()}/api/v1/bookings/me.ics?token=${token}`,
       createdAt: iso(at),
     });
   }
@@ -371,6 +374,7 @@ function createCalendar(ctx) {
     routes: [
       ['GET', /^\/api\/v1\/bookings\/(\d+)\.ics$/, 'user', single],
       ['GET', /^\/api\/v1\/bookings\/me\.ics$/, 'public', feed],
+      ['HEAD', /^\/api\/v1\/bookings\/me\.ics$/, 'public', feed],
       ['GET', /^\/api\/v1\/me\/calendar-feed$/, 'user', status],
       ['POST', /^\/api\/v1\/me\/calendar-feed$/, 'user', create],
       ['DELETE', /^\/api\/v1\/me\/calendar-feed$/, 'user', revoke],
@@ -380,4 +384,4 @@ function createCalendar(ctx) {
   };
 }
 
-module.exports = { createCalendar, fold, text, vienna, writeCalendar };
+module.exports = { createCalendar, fold, text, vienna, writeCalendar, UID_DOMAIN, DEFAULT_APP_URL };

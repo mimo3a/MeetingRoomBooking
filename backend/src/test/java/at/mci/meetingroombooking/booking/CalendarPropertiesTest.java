@@ -32,11 +32,10 @@ class CalendarPropertiesTest {
     }
 
     @Test
-    void baseAndHostComeFromTheAppUrl() {
+    void baseHasNoTrailingSlash() {
         CalendarProperties properties = new CalendarProperties(URI.create("https://raumbuchung.example.org/"), 30);
 
         assertThat(properties.base()).isEqualTo("https://raumbuchung.example.org");
-        assertThat(properties.host()).isEqualTo("raumbuchung.example.org");
     }
 
     @Test
@@ -45,6 +44,7 @@ class CalendarPropertiesTest {
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("APP_PUBLIC_URL");
         assertThatThrownBy(() -> new CalendarProperties(URI.create("ftp://raumbuchung.example.org"), 30))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThat(new CalendarProperties(URI.create("http://localhost:5173"), 1).host()).isEqualTo("localhost");
+        assertThat(new CalendarProperties(URI.create("http://localhost:5173"), 1).base())
+                .isEqualTo("http://localhost:5173");
     }
 }

@@ -27,6 +27,13 @@ export const calendarKeys = {
   feed: ['calendar-feed'] as const,
 };
 
+/**
+ * So viele Tage zurück zeigt das Abo vergangene Buchungen, danach fallen sie aus dem Kalender:
+ * der Standard von `calendar.feed-past-days` (`CALENDAR_FEED_PAST_DAYS`) im Backend. Die API
+ * nennt den Wert nicht; stellt ein Betrieb ihn um, muss er hier mit.
+ */
+export const FEED_PAST_DAYS = 30;
+
 export function fetchCalendarFeed(): Promise<CalendarFeed> {
   return apiFetch<CalendarFeed>('/me/calendar-feed');
 }

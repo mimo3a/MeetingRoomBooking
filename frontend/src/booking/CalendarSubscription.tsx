@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarCheck, CalendarSync, ShieldAlert } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   calendarKeys,
   createCalendarFeed,
   deleteCalendarFeed,
+  FEED_PAST_DAYS,
   fetchCalendarFeed,
   webcalUrl,
   type CalendarFeed,
@@ -16,10 +17,15 @@ import { Dialog } from '@/components/ui/Dialog';
 import { Notice } from '@/components/ui/Notice';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { TextField } from '@/components/ui/TextField';
+import { useLiveMessage } from '@/components/ui/useLiveMessage';
+import { cn } from '@/lib/cn';
 import { loadErrorText } from '@/lib/loadError';
 import { timeFormat } from '@/lib/time';
 
 type Confirm = 'renew' | 'revoke';
+
+const CREATED_TEXT = 'Neuer Kalender-Link erstellt. Er steht im Feld „Dein Kalender-Link“.';
+const REVOKED_TEXT = 'Kalender-Abo beendet. Der Link gilt nicht mehr.';
 
 /** „heute um 10:42“, „am Sa., 7. Nov. um 10:42“ */
 function when(value: string, now: Date): string {
@@ -34,6 +40,11 @@ function statusText(feed: CalendarFeed, now: Date): string {
     ? `Zuletzt von einer Kalender-App abgerufen ${when(feed.lastUsedAt, now)}.`
     : 'Noch von keiner Kalender-App abgerufen.';
   return `${since} ${used}`;
+}
+
+/** Ein Menüwort der Kalender-App in der Anleitung: halbfett, weil man es dort suchen muss. */
+function Menu({ children }: { children: ReactNode }) {
+  return <span className="font-semibold">{children}</span>;
 }
 
 const dialogs: Record<
@@ -51,7 +62,7 @@ const dialogs: Record<
     description:
       'Der bisherige Link gilt dann sofort nicht mehr. Kalender, in denen er steht, bekommen keine Buchungen mehr; dort trägst du den neuen Link ein.',
     confirm: 'Neuen Link erstellen',
-    keep: 'Abbrechen',
+    keep: 'Alten Link behalten',
     variant: 'primary',
   },
   revoke: {
@@ -67,13 +78,16 @@ const dialogs: Record<
 /**
  * „Kalender-Abo“ auf „Meine Buchungen“ (INT-41): ein persönlicher Link, über den Outlook, Google
  * und Apple Kalender alle eigenen Buchungen von selbst abholen (`GET /bookings/me.ics?token=…`).
- * Ohne Abo eine Schaltfläche „Link erstellen“. Direkt danach steht der Link in einem nur lesbaren
- * Feld (der Fokus landet dort, der Text ist markiert) mit „Link kopieren“, „In Kalender-App
- * öffnen“ (`webcal:`), dem Hinweis, ihn nicht weiterzugeben, und kurz, wo man ihn in Google,
- * Outlook und Apple einträgt. Das Backend speichert nur einen Hash: Nach dem Neuladen gibt es den
- * Link nicht mehr, nur „Neuen Link erstellen“ (der alte gilt dann nicht mehr) und „Abo beenden“,
- * beides mit Rückfrage, weil es Kalender trennt, in denen der Link steht. Was passiert ist, sagt
- * eine höfliche Live-Region; Fehler stehen als Hinweis da, im Dialog im Dialog.
+ * Ohne Abo eine Schaltfläche „Link erstellen“. Direkt danach steht zuerst der Link in einem nur
+ * lesbaren Feld (der Fokus landet dort, der Text ist markiert) mit „Link kopieren“, „In
+ * Kalender-App öffnen“ (`webcal:`), dem Hinweis, ihn nicht weiterzugeben, und kurz, wo man ihn in
+ * Google, Outlook und Apple einträgt; der Stand des Abos mit „Neuen Link erstellen“ und „Abo
+ * beenden“ steht darunter. Das Backend speichert nur einen Hash: Nach dem Neuladen gibt es den
+ * Link nicht mehr, nur den Stand mit beiden Handlungen, jede mit Rückfrage, weil sie Kalender
+ * trennt, in denen der Link steht. Was passiert ist, sagt eine höfliche Live-Region
+ * (`useLiveMessage`): nach einem Dialog erst, wenn er zu ist (vorher blendet er die Region für
+ * Screenreader aus), und ein zweites „Link kopiert“ wird wieder angesagt. Fehler stehen als
+ * Hinweis da, im Dialog im Dialog.
  */
 export function CalendarSubscription({ now }: { now: Date }) {
   const headingId = useId();
@@ -82,8 +96,10 @@ export function CalendarSubscription({ now }: { now: Date }) {
   const [created, setCreated] = useState<CreatedCalendarFeed | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [lastConfirm, setLastConfirm] = useState<Confirm>('renew');
-  const [announcement, setAnnouncement] = useState('');
-  const [copyText, setCopyText] = useState('');
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  const copyStatusRef = useRef<HTMLParagraphElement>(null);
+  const status = useLiveMessage(statusRef);
+  const copyStatus = useLiveMessage(copyStatusRef);
   const [copyFailed, setCopyFailed] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
@@ -93,6 +109,8 @@ export function CalendarSubscription({ now }: { now: Date }) {
   const revokeRef = useRef<HTMLButtonElement>(null);
   /** Wohin der Fokus nach dem Schließen des Dialogs geht; ohne Angabe zurück auf den Auslöser. */
   const focusAfterDialog = useRef<(() => HTMLElement | null) | null>(null);
+  /** Was nach dem Schließen des Dialogs angesagt wird (solange er offen ist, hört es niemand). */
+  const announceAfterDialog = useRef<string | null>(null);
 
   /**
    * „Link erstellen“ setzt den Fokus ins Feld mit dem neuen Link, sobald es gerendert ist (ein
@@ -110,14 +128,14 @@ export function CalendarSubscription({ now }: { now: Date }) {
     mutationFn: createCalendarFeed,
     onSuccess: (result) => {
       setCreated(result);
-      setCopyText('');
+      copyStatus.clear();
+      setCopyFailed(false);
       client.setQueryData<CalendarFeed>(calendarKeys.feed, {
         active: true,
         createdAt: result.createdAt,
         lastUsedAt: null,
       });
       void client.invalidateQueries({ queryKey: calendarKeys.feed });
-      setAnnouncement('Neuer Kalender-Link erstellt. Er steht im Feld „Dein Kalender-Link“.');
     },
   });
 
@@ -131,7 +149,6 @@ export function CalendarSubscription({ now }: { now: Date }) {
         lastUsedAt: null,
       });
       void client.invalidateQueries({ queryKey: calendarKeys.feed });
-      setAnnouncement('Kalender-Abo beendet. Der Link gilt nicht mehr.');
     },
   });
 
@@ -139,6 +156,7 @@ export function CalendarSubscription({ now }: { now: Date }) {
     setCreateError(null);
     focusLinkWhenShown.current = true;
     create.mutate(undefined, {
+      onSuccess: () => status.announce(CREATED_TEXT),
       onError: (error) => {
         focusLinkWhenShown.current = false;
         setCreateError(`Der Link konnte nicht erstellt werden. ${loadErrorText(error)}`);
@@ -150,6 +168,7 @@ export function CalendarSubscription({ now }: { now: Date }) {
     setDialogError(null);
     setLastConfirm(kind);
     focusAfterDialog.current = null;
+    announceAfterDialog.current = null;
     setConfirm(kind);
   }
 
@@ -158,6 +177,7 @@ export function CalendarSubscription({ now }: { now: Date }) {
       create.mutate(undefined, {
         onSuccess: () => {
           focusAfterDialog.current = () => linkRef.current;
+          announceAfterDialog.current = CREATED_TEXT;
           setConfirm(null);
         },
         onError: (error) =>
@@ -167,6 +187,7 @@ export function CalendarSubscription({ now }: { now: Date }) {
       revoke.mutate(undefined, {
         onSuccess: () => {
           focusAfterDialog.current = () => createRef.current;
+          announceAfterDialog.current = REVOKED_TEXT;
           setConfirm(null);
         },
         onError: (error) =>
@@ -179,14 +200,16 @@ export function CalendarSubscription({ now }: { now: Date }) {
     try {
       await navigator.clipboard.writeText(url);
       setCopyFailed(false);
-      setCopyText('Link kopiert. Füge ihn jetzt in deinem Kalender ein.');
+      copyStatus.announce('Link kopiert. Füge ihn jetzt in deinem Kalender ein.');
     } catch {
       // Ohne Zwischenablage (unsicherer Kontext, verweigert): der Link ist markiert, kopieren geht
       // mit der Tastatur oder dem Menü des Systems
       linkRef.current?.focus();
       linkRef.current?.select();
       setCopyFailed(true);
-      setCopyText('Kopieren ging nicht. Der Link im Feld ist markiert, kopiere ihn selbst.');
+      copyStatus.announce(
+        'Kopieren ging nicht. Der Link im Feld ist markiert, kopiere ihn selbst.',
+      );
     }
   }
 
@@ -202,12 +225,14 @@ export function CalendarSubscription({ now }: { now: Date }) {
       </h2>
       <p className="mt-2 max-w-prose text-ink-2">
         Mit einem persönlichen Link zeigt dein Kalender (Outlook, Google, Apple) deine Buchungen von
-        selbst: neue kommen dazu, stornierte verschwinden. PIN und Codes stehen nicht im Kalender,
-        die siehst du nur hier.
+        selbst: alle kommenden und die der letzten {FEED_PAST_DAYS} Tage. Neue kommen dazu,
+        stornierte verschwinden oder stehen dort als „Storniert“. „Zum Kalender hinzufügen“ brauchst
+        du dann nicht mehr, sonst steht ein Termin doppelt da. PIN und Codes stehen nicht im
+        Kalender, die siehst du nur hier.
       </p>
 
-      <p role="status" className="sr-only">
-        {announcement}
+      <p ref={statusRef} role="status" className="sr-only">
+        {status.message}
       </p>
 
       {feed.isPending && (
@@ -222,7 +247,7 @@ export function CalendarSubscription({ now }: { now: Date }) {
           <Notice variant="danger" role="alert">
             Ob es ein Kalender-Abo gibt, konnte nicht geladen werden. {loadErrorText(feed.error)}
           </Notice>
-          <Button variant="secondary" size="sm" onClick={() => void feed.refetch()}>
+          <Button variant="secondary" size="sm" wrap onClick={() => void feed.refetch()}>
             Erneut laden
           </Button>
         </div>
@@ -233,6 +258,7 @@ export function CalendarSubscription({ now }: { now: Date }) {
           <Button
             ref={createRef}
             variant="secondary"
+            wrap
             leadingIcon={<CalendarSync className="size-4.5" aria-hidden="true" />}
             loading={create.isPending}
             loadingLabel="Link wird erstellt"
@@ -248,8 +274,82 @@ export function CalendarSubscription({ now }: { now: Date }) {
         </div>
       )}
 
+      {/* Gleich nach dem Erstellen ist der Link die Hauptsache: zuerst Link und Anleitung, die
+          Verwaltung des Abos darunter */}
+      {created && (
+        <div className="mt-5 flex max-w-2xl flex-col gap-4">
+          <TextField
+            ref={linkRef}
+            label="Dein Kalender-Link"
+            readOnly
+            value={created.url}
+            onFocus={(event) => event.currentTarget.select()}
+            hint="Nur jetzt sichtbar. Kopiere ihn und füge ihn in deinem Kalender ein; brauchst du ihn später noch einmal, erstell einen neuen."
+            className="min-w-0"
+            spellCheck={false}
+          />
+          {/* Die Meldung zum Kopieren gehört zu den Schaltflächen: leer ohne Höhe und ohne
+              eigenen Abstand im Raster darüber */}
+          <div>
+            <div className="flex flex-wrap gap-3">
+              <Button variant="secondary" wrap onClick={() => void copy(created.url)}>
+                Link kopieren
+              </Button>
+              <Button variant="secondary" wrap asChild>
+                <a href={webcalUrl(created.url)}>In Kalender-App öffnen</a>
+              </Button>
+            </div>
+            <p
+              ref={copyStatusRef}
+              role="status"
+              className={cn(
+                'text-sm [&:not(:empty)]:mt-2',
+                copyFailed ? 'text-danger' : 'text-ink-2',
+              )}
+            >
+              {copyStatus.message}
+            </p>
+          </div>
+          <Notice icon={<ShieldAlert className="size-4.5" />}>
+            Wer den Link kennt, sieht deine Buchungen: Raum, Zeit, Zugangsart. Gib ihn nicht weiter.
+            Gerät er in falsche Hände, erstell einen neuen.
+          </Notice>
+          <div>
+            <h3 className="schild text-xl">So trägst du den Link ein</h3>
+            {/* Lange Menüwörter („Neues Kalenderabonnement“) trennen bei großer Schrift */}
+            <ul className="mt-2 flex max-w-prose list-disc flex-col gap-2 pl-5 wrap-break-word hyphens-auto">
+              <li>
+                <span className="font-semibold">Google Kalender</span> (im Browser am Computer):
+                links neben <Menu>Weitere Kalender</Menu> auf <Menu>+</Menu> und dann auf{' '}
+                <Menu>Per URL</Menu> klicken, den Link einfügen und <Menu>Kalender hinzufügen</Menu>{' '}
+                klicken. Google holt Änderungen nur alle paar Stunden.
+              </li>
+              <li>
+                <span className="font-semibold">Outlook</span>: <Menu>Kalender hinzufügen</Menu> und
+                dann <Menu>Aus dem Internet abonnieren</Menu> wählen (Outlook für Windows:{' '}
+                <Menu>Aus dem Internet</Menu>), den Link einfügen und bestätigen.
+              </li>
+              <li>
+                <span className="font-semibold">Apple Kalender</span>: am iPhone oder iPad auf{' '}
+                <Menu>In Kalender-App öffnen</Menu> tippen und <Menu>Abonnieren</Menu> wählen. Am
+                Mac <Menu>Ablage</Menu> und dann <Menu>Neues Kalenderabonnement</Menu> wählen und
+                den Link einfügen.
+              </li>
+            </ul>
+            <p className="mt-2 max-w-prose text-meta text-ink-2">
+              Die Menüs heißen je nach Version etwas anders.
+            </p>
+          </div>
+        </div>
+      )}
+
       {feed.data && active && (
-        <div className="mt-5 flex flex-col items-start gap-3">
+        <div
+          className={cn(
+            'flex flex-col items-start gap-3',
+            created ? 'mt-8 max-w-2xl border-t border-line pt-6' : 'mt-5',
+          )}
+        >
           <p className="flex max-w-prose items-start gap-2.5 text-label">
             <CalendarCheck className="mt-0.5 size-4.5 shrink-0 text-ink-2" aria-hidden="true" />
             <span>
@@ -263,74 +363,13 @@ export function CalendarSubscription({ now }: { now: Date }) {
               neuen; der bisherige gilt dann nicht mehr.
             </p>
           )}
-          <div className="flex flex-wrap gap-3">
-            <Button ref={renewRef} variant="secondary" size="sm" onClick={() => ask('renew')}>
+          <div className="flex max-w-full flex-wrap gap-3">
+            <Button ref={renewRef} variant="secondary" size="sm" wrap onClick={() => ask('renew')}>
               Neuen Link erstellen
             </Button>
-            <Button ref={revokeRef} variant="danger" size="sm" onClick={() => ask('revoke')}>
+            <Button ref={revokeRef} variant="danger" size="sm" wrap onClick={() => ask('revoke')}>
               Abo beenden
             </Button>
-          </div>
-        </div>
-      )}
-
-      {created && (
-        <div className="mt-6 flex max-w-2xl flex-col gap-4 border-t border-line pt-6">
-          <TextField
-            ref={linkRef}
-            label="Dein Kalender-Link"
-            readOnly
-            value={created.url}
-            onFocus={(event) => event.currentTarget.select()}
-            hint="Nur jetzt sichtbar. Kopiere ihn und füge ihn in deinem Kalender ein; brauchst du ihn später noch einmal, erstell einen neuen."
-            className="min-w-0"
-            spellCheck={false}
-          />
-          <div className="flex flex-wrap gap-3">
-            <Button variant="secondary" onClick={() => void copy(created.url)}>
-              Link kopieren
-            </Button>
-            <Button variant="secondary" asChild>
-              <a href={webcalUrl(created.url)}>In Kalender-App öffnen</a>
-            </Button>
-          </div>
-          <p role="status" className={copyFailed ? 'text-sm text-danger' : 'text-sm text-ink-2'}>
-            {copyText}
-          </p>
-          <Notice icon={<ShieldAlert className="size-4.5" />}>
-            Wer den Link kennt, sieht deine Buchungen: Raum, Zeit, Zugangsart. Gib ihn nicht weiter.
-            Gerät er in falsche Hände, erstell einen neuen.
-          </Notice>
-          <div>
-            <h3 className="schild text-xl">So trägst du den Link ein</h3>
-            <ul className="mt-2 flex max-w-prose list-disc flex-col gap-2 pl-5">
-              <li>
-                <span className="font-semibold">Google Kalender</span> (im Browser am Computer):
-                links neben <span className="font-medium">Weitere Kalender</span> auf{' '}
-                <span className="font-medium">+</span> und dann auf{' '}
-                <span className="font-medium">Per URL</span> klicken, den Link einfügen und{' '}
-                <span className="font-medium">Kalender hinzufügen</span> klicken. Google holt
-                Änderungen nur alle paar Stunden.
-              </li>
-              <li>
-                <span className="font-semibold">Outlook</span>:{' '}
-                <span className="font-medium">Kalender hinzufügen</span> und dann{' '}
-                <span className="font-medium">Aus dem Internet abonnieren</span> wählen (Outlook für
-                Windows: <span className="font-medium">Aus dem Internet</span>), den Link einfügen
-                und bestätigen.
-              </li>
-              <li>
-                <span className="font-semibold">Apple Kalender</span>: am iPhone oder iPad auf{' '}
-                <span className="font-medium">In Kalender-App öffnen</span> tippen und{' '}
-                <span className="font-medium">Abonnieren</span> wählen. Am Mac{' '}
-                <span className="font-medium">Ablage</span> und dann{' '}
-                <span className="font-medium">Neues Kalenderabonnement</span> wählen und den Link
-                einfügen.
-              </li>
-            </ul>
-            <p className="mt-2 max-w-prose text-meta text-ink-2">
-              Die Menüs heißen je nach Version etwas anders.
-            </p>
           </div>
         </div>
       )}
@@ -349,13 +388,23 @@ export function CalendarSubscription({ now }: { now: Date }) {
             (lastConfirm === 'renew' ? renewRef.current : revokeRef.current);
           (target ?? document.getElementById(headingId))?.focus();
           focusAfterDialog.current = null;
+          // Erst jetzt ansagen: solange der Dialog da war, war die Region für Screenreader
+          // ausgeblendet (`useLiveMessage` wartet zur Sicherheit, bis sie wieder sichtbar ist)
+          const pending = announceAfterDialog.current;
+          announceAfterDialog.current = null;
+          if (pending) status.announce(pending);
         }}
         actions={
           <>
-            <Button variant="secondary" disabled={pendingDialog} onClick={() => setConfirm(null)}>
+            <Button
+              variant="secondary"
+              wrap
+              disabled={pendingDialog}
+              onClick={() => setConfirm(null)}
+            >
               {shown.keep}
             </Button>
-            <Button variant={shown.variant} loading={pendingDialog} onClick={confirmDialog}>
+            <Button variant={shown.variant} wrap loading={pendingDialog} onClick={confirmDialog}>
               {shown.confirm}
             </Button>
           </>

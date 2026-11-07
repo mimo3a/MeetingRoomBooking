@@ -27,12 +27,21 @@ describe('icsFilename', () => {
   it('macht Umlaute und Sonderzeichen zu ASCII und lässt leere Namen weg', () => {
     const start = '2026-11-09T09:00:00Z';
     expect(icsFilename({ roomName: 'Bürö „Süd“ / 3', start })).toBe(
-      'raumbuchung-2026-11-09-Buro-Sud-3.ics',
+      'raumbuchung-2026-11-09-Bueroe-Sued-3.ics',
     );
     expect(icsFilename({ roomName: '会议室', start })).toBe('raumbuchung-2026-11-09.ics');
     expect(icsFilename({ roomName: 'A'.repeat(60), start })).toBe(
       `raumbuchung-2026-11-09-${'A'.repeat(40)}.ics`,
     );
+  });
+
+  it('schreibt ß und Umlaute wie im Deutschen, wie das Backend', () => {
+    const start = '2026-11-09T09:00:00Z';
+    // Wie BookingCalendarTest#filenameHasViennaDayAndRoomInAscii, auch groß und zerlegt (u + Trema)
+    expect(icsFilename({ roomName: 'Großer Hörsaal ÄÖÜ ẞ Café', start })).toBe(
+      'raumbuchung-2026-11-09-Grosser-Hoersaal-AeOeUe-SS-Cafe.ics',
+    );
+    expect(icsFilename({ roomName: 'Büro', start })).toBe('raumbuchung-2026-11-09-Buero.ics');
   });
 });
 

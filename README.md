@@ -153,6 +153,7 @@ Anmelden mit den Testnutzern oben. Alles liegt im Speicher: Ein Neustart gibt fr
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
+| `FAKE_API_APP_URL` | Adresse von Vite (aus `--port`/`--host`, sonst `http://localhost:5173`) | Wie `APP_PUBLIC_URL` im Backend: Adresse im Kalender-Abo-Link und in den Terminen. Für einen Test am iPhone die Adresse des Rechners im WLAN, etwa `http://192.168.0.10:5173`, und Vite mit `-- --host` starten. Bei `e2e:fake` immer das Vite des Laufs |
 | `FAKE_API_PORT` | `8090` | Port des Ersatzes bei `dev:fake` (bei `e2e:fake` ein freier Port) |
 | `FAKE_API_NOW` | echte Zeit | Uhr des Ersatzes ab diesem Zeitpunkt, z. B. `2026-10-26T09:50` (Wiener Zeit) oder mit Zone; sie läuft von dort weiter. Hilft abends und am Wochenende, wenn alle Räume geschlossen sind |
 
@@ -279,8 +280,10 @@ und Apple Kalender ohne Anmeldung abholen (INT-41). Der Link entsteht aus der ö
 APP_PUBLIC_URL=https://raumbuchung.example.org   # Standard http://localhost:5173
 ```
 
-- Google Kalender und Outlook im Web holen das Abo von ihren Servern ab; mit `localhost` geht das nicht, nur mit
-  einer aus dem Internet erreichbaren Adresse (HTTPS). Apple Kalender und Outlook am Computer holen es vom Gerät.
+- Die Adresse muss von dort erreichbar sein, wo der Kalender abholt. Google Kalender und Outlook im Web holen das
+  Abo von ihren Servern ab: nur mit einer Adresse aus dem Internet (HTTPS, etwa per Tunnel). Apple Kalender und
+  Outlook holen es vom Gerät: `localhost` geht nur am selben Rechner; für ein iPhone oder iPad die Adresse des
+  Rechners im WLAN (z. B. `http://192.168.0.10:5173`). Die UID der Termine hängt nicht an dieser Adresse.
 - Gespeichert ist nur ein Hash des Schlüssels im Link (`calendar_feed`, V7). Der Schlüssel steht in der Adresse:
   Das nginx des Frontends schreibt sie nicht ins Zugriffslog (`frontend/nginx.conf`); ein weiterer Proxy davor
   (TLS) muss das genauso halten.

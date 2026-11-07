@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -19,6 +20,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Base64;
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
@@ -30,7 +32,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Geheimer Link für das Kalender-Abo (INT-41): zufällig, nur als Hash gespeichert, ein neuer ersetzt den alten,
- * Löschen beendet ihn. Die Tabelle ist ein Feld im Speicher, das sich wie {@code calendar_feed} verhält.
+ * Löschen beendet ihn. Die Tabelle ist ein Feld im Speicher, das sich wie {@code calendar_feed} verhält; auch
+ * {@code markUsed} schreibt nur, solange der Hash in der Zeile steht (wie das {@code UPDATE … WHERE token_hash = ?}).
  */
 class CalendarFeedServiceTest {
 
@@ -42,6 +45,8 @@ class CalendarFeedServiceTest {
     private final UserRepository users = mock(UserRepository.class);
     /** Die eine Zeile von Lena in {@code calendar_feed}, leer ohne Abo. */
     private final AtomicReference<CalendarFeed> row = new AtomicReference<>();
+    /** Was ein überholter Abruf gelesen hat. */
+    private final AtomicReference<CalendarFeed> stalePoll = new AtomicReference<>();
     private final User lena = new User("Lena Lehrende", "lena@demo.mci.local", "hash", Role.USER);
     private CalendarFeedService service;
 
@@ -51,11 +56,22 @@ class CalendarFeedServiceTest {
         when(users.findByIdForUpdate(2L)).thenReturn(Optional.of(lena));
         when(feeds.findByUserId(2L)).thenAnswer(invocation -> Optional.ofNullable(row.get()));
         when(feeds.save(any(CalendarFeed.class))).thenAnswer(invocation -> {
-            row.set(invocation.getArgument(0));
-            return row.get();
+            CalendarFeed feed = invocation.getArgument(0);
+            ReflectionTestUtils.setField(feed, "id", 7L);
+            row.set(feed);
+            return feed;
         });
         when(feeds.findByTokenHash(anyString())).thenAnswer(invocation -> Optional.ofNullable(row.get())
                 .filter(feed -> feed.getTokenHash().equals(invocation.getArgument(0))));
+        when(feeds.markUsed(any(), anyString(), any())).thenAnswer(invocation -> {
+            CalendarFeed feed = row.get();
+            if (feed == null || !Objects.equals(feed.getId(), invocation.getArgument(0))
+                    || !feed.getTokenHash().equals(invocation.getArgument(1))) {
+                return 0;
+            }
+            ReflectionTestUtils.setField(feed, "lastUsedAt", invocation.getArgument(2));
+            return 1;
+        });
         when(feeds.deleteByUserId(2L)).thenAnswer(invocation -> row.getAndSet(null) == null ? 0 : 1);
         service = new CalendarFeedService(feeds, users, CALENDAR, Clock.fixed(NOW, ZoneOffset.UTC));
     }
@@ -108,6 +124,52 @@ class CalendarFeedServiceTest {
         verify(feeds).save(any(CalendarFeed.class));
     }
 
+    /**
+     * Ein Abruf liest die Zeile, dann erstellt die Person einen neuen Link, dann schreibt der Abruf: Er darf den alten
+     * Link nicht wieder gültig machen. Die gelesene Entity bleibt unverändert (sonst schriebe Hibernate beim Commit
+     * den alten Hash zurück), und der Abruf gilt nicht mehr.
+     */
+    @Test
+    void pollThatOverlapsANewLinkChangesNothingAndIsRejected() {
+        String old = tokenOf(service.rotate(2L).url());
+        CalendarFeed readByThePoll = row.get();
+        // Die Abfrage des Abrufs kam vor dem neuen Link: sie liefert die Zeile mit dem alten Hash
+        when(feeds.findByTokenHash(CalendarFeedService.hash(old))).thenAnswer(invocation -> {
+            CalendarFeed stale = new CalendarFeed(lena, readByThePoll.getTokenHash(), readByThePoll.getCreatedAt());
+            ReflectionTestUtils.setField(stale, "id", readByThePoll.getId());
+            String fresh = tokenOf(service.rotate(2L).url());
+            assertThat(row.get().getTokenHash()).isEqualTo(CalendarFeedService.hash(fresh));
+            stalePoll.set(stale);
+            return Optional.of(stale);
+        });
+
+        assertThat(service.authenticate(old)).isEmpty();
+
+        CalendarFeed stale = stalePoll.get();
+        assertThat(stale.getTokenHash()).isEqualTo(CalendarFeedService.hash(old));
+        assertThat(stale.getCreatedAt()).isEqualTo(NOW);
+        assertThat(stale.getLastUsedAt()).as("die gelesene Entity bleibt, wie sie war").isNull();
+        assertThat(row.get().getTokenHash()).isNotEqualTo(CalendarFeedService.hash(old));
+        assertThat(row.get().getLastUsedAt()).isNull();
+        verify(feeds).markUsed(eq(7L), eq(CalendarFeedService.hash(old)), eq(NOW));
+    }
+
+    /** Auch ein gültiger Abruf ändert die gelesene Entity nicht, nur die eine Spalte über {@code markUsed}. */
+    @Test
+    void validPollWritesOnlyTheVisit() {
+        String token = tokenOf(service.rotate(2L).url());
+        CalendarFeed stored = row.get();
+        CalendarFeed copy = new CalendarFeed(lena, stored.getTokenHash(), stored.getCreatedAt());
+        ReflectionTestUtils.setField(copy, "id", 7L);
+        when(feeds.findByTokenHash(CalendarFeedService.hash(token))).thenReturn(Optional.of(copy));
+
+        assertThat(service.authenticate(token)).contains(2L);
+
+        assertThat(copy.getLastUsedAt()).isNull();
+        assertThat(stored.getLastUsedAt()).isEqualTo(NOW);
+        verify(feeds).markUsed(7L, CalendarFeedService.hash(token), NOW);
+    }
+
     @Test
     void revokedLinkNoLongerWorks() {
         String token = tokenOf(service.rotate(2L).url());
@@ -142,12 +204,17 @@ class CalendarFeedServiceTest {
         verify(feeds, never()).findByTokenHash(anyString());
     }
 
+    /** Deaktiviert ruht das Abo; die Zeile bleibt, nach dem Reaktivieren gilt der Link wieder (Offene Frage). */
     @Test
-    void deactivatedAccountClosesTheFeed() {
+    void deactivatedAccountPausesTheFeed() {
         String token = tokenOf(service.rotate(2L).url());
         lena.setActive(false);
 
         assertThat(service.authenticate(token)).isEmpty();
+        verify(feeds, never()).markUsed(any(), anyString(), any());
+
+        lena.setActive(true);
+        assertThat(service.authenticate(token)).contains(2L);
     }
 
     @Test

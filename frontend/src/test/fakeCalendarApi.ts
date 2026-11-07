@@ -1,15 +1,20 @@
 import type { CalendarFeed, CreatedCalendarFeed } from '@/api/calendar';
 import type { RoomDetails } from '@/api/rooms';
 import type { User } from '@/auth/types';
-import { wallClock } from '@/lib/zone';
+import { isoDate, wallClock } from '@/lib/zone';
 import type { FakeApiOverrides, FakeBooking } from '@/test/fakeApi';
 
 /*
  * Kalenderexport (INT-41) für Vitest, wie `CalendarController` im Backend und `calendar.cjs` im
- * Ersatz für den Browser, aber ohne die Texte der Termine: Die Datei ist ein kleiner, gültiger
- * Kalender mit Raum und Zeit; was genau darin steht, prüfen die Tests des Backends und E2E.
- * - `GET /bookings/{id}.ics`: buchende Person und Admins, sonst 403, unbekannt 404
- * - `GET /bookings/me.ics?token=…`: ohne Anmeldung; nur der zuletzt erstellte Schlüssel gilt
+ * Ersatz für den Browser, aber ohne die Texte der Beschreibung: Die Datei ist ein kleiner, gültiger
+ * Kalender nach RFC 5545 (CRLF, gefaltet nach 75 Oktetten, `VTIMEZONE` zur `TZID`, je Termin `UID`,
+ * `DTSTAMP`, Zeiten, `SEQUENCE`, `STATUS` und `TRANSP` wie im Backend, Titel mit „Storniert:“ bzw.
+ * „Freigegeben:“). Was genau in der Beschreibung steht, prüfen die Tests des Backends und E2E;
+ * die doppelte Stunde im Oktober schreibt nur das Backend in UTC.
+ * - `GET /bookings/{id}.ics`: buchende Person und Admins, sonst 403, unbekannt 404; Dateiname wie
+ *   `BookingCalendar.filename`
+ * - `GET` und `HEAD /bookings/me.ics?token=…`: ohne Anmeldung; nur der zuletzt erstellte Schlüssel
+ *   gilt (Konten sind hier immer aktiv); die letzten 30 Tage und alle kommenden
  * - `GET`, `POST`, `DELETE /me/calendar-feed`
  * Ohne Abhängigkeit zur Laufzeit von `fakeApi.ts` (der bindet dieses Modul ein): Buchungen, Räume
  * und Nutzer kommen als Getter herein.
@@ -32,8 +37,46 @@ export interface FakeCalendarApi {
 
 /** Adresse der App im Test (wie `calendar.app-url`). */
 export const FAKE_APP_URL = 'https://raumbuchung.example.org';
+/** `BookingCalendar.UID_DOMAIN`: hängt nicht an der Adresse der App. */
+export const UID_DOMAIN = 'raumbuchung.mci.edu';
 
 const MS_PER_MINUTE = 60_000;
+const FEED_PAST_DAYS = 30;
+const CRLF = '\r\n';
+const MAX_OCTETS = 75;
+
+/** `IcsWriter.VTIMEZONE`: Wien mit den Regeln der EU seit 1996. */
+const VTIMEZONE = [
+  'BEGIN:VTIMEZONE',
+  'TZID:Europe/Vienna',
+  'X-LIC-LOCATION:Europe/Vienna',
+  'BEGIN:DAYLIGHT',
+  'TZNAME:CEST',
+  'TZOFFSETFROM:+0100',
+  'TZOFFSETTO:+0200',
+  'DTSTART:19700329T020000',
+  'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU',
+  'END:DAYLIGHT',
+  'BEGIN:STANDARD',
+  'TZNAME:CET',
+  'TZOFFSETFROM:+0200',
+  'TZOFFSETTO:+0100',
+  'DTSTART:19701025T030000',
+  'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU',
+  'END:STANDARD',
+  'END:VTIMEZONE',
+];
+
+const GERMAN: Record<string, string> = {
+  ä: 'ae',
+  ö: 'oe',
+  ü: 'ue',
+  Ä: 'Ae',
+  Ö: 'Oe',
+  Ü: 'Ue',
+  ß: 'ss',
+  ẞ: 'SS',
+};
 
 function json(status: number, body: unknown) {
   return new Response(JSON.stringify(body), {
@@ -52,28 +95,94 @@ function vienna(date: Date): string {
   return `${year}${two(month)}${two(day)}T${two(hour)}${two(minute)}${two(second)}`;
 }
 
-/** Kleiner Kalender mit den Pflichtangaben, CRLF wie RFC 5545. */
+/** `20261109T085000Z` */
+function utc(date: Date): string {
+  return date
+    .toISOString()
+    .replace(/\.\d{3}Z$/, 'Z')
+    .replace(/[-:]/g, '');
+}
+
+/** TEXT nach RFC 5545: Backslash, Semikolon, Komma und Zeilenumbruch geschützt. */
+function text(value: string): string {
+  return value.replace(/[\\;,]/g, (char) => `\\${char}`).replace(/\r?\n/g, '\\n');
+}
+
+/** Nach 75 Oktetten (UTF-8) falten, nie mitten in einem Zeichen. */
+function fold(line: string): string {
+  const encoder = new TextEncoder();
+  let out = '';
+  let octets = 0;
+  for (const char of line) {
+    const length = encoder.encode(char).length;
+    if (octets + length > MAX_OCTETS) {
+      out += `${CRLF} `;
+      octets = 1;
+    }
+    out += char;
+    octets += length;
+  }
+  return out + CRLF;
+}
+
+/** Wie `BookingCalendar.Phase`: eine Reservierung nach der Frist ist freigegeben. */
+function phaseOf(
+  booking: FakeBooking,
+  now: Date,
+): 'ACTIVE' | 'COMPLETED' | 'CANCELLED' | 'RELEASED' {
+  switch (booking.status) {
+    case 'RESERVED':
+      return booking.checkinDeadline > now ? 'ACTIVE' : 'RELEASED';
+    case 'CHECKED_IN':
+      return booking.end > now ? 'ACTIVE' : 'COMPLETED';
+    default:
+      return booking.status;
+  }
+}
+
+/** Kleiner, gültiger Kalender mit den Pflichtangaben; `now` ist `DTSTAMP` und die Uhr der Phase. */
 export function fakeIcs(
   events: { booking: FakeBooking; room: RoomDetails | undefined }[],
   name?: string,
+  now: Date = new Date(),
 ): string {
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MCI Raumbuchung//Buchungen//DE'];
-  lines.push('METHOD:PUBLISH');
-  if (name) lines.push(`X-WR-CALNAME:${name}`);
+  lines.push('CALSCALE:GREGORIAN', 'METHOD:PUBLISH');
+  if (name) lines.push(`X-WR-CALNAME:${text(name)}`);
+  lines.push(...VTIMEZONE);
   for (const { booking, room } of events) {
-    const cancelled = booking.status === 'CANCELLED' || booking.status === 'RELEASED';
+    const phase = phaseOf(booking, now);
+    const cancelled = phase === 'CANCELLED' || phase === 'RELEASED';
+    const prefix =
+      phase === 'CANCELLED' ? 'Storniert: ' : phase === 'RELEASED' ? 'Freigegeben: ' : '';
     lines.push(
       'BEGIN:VEVENT',
-      `UID:buchung-${booking.id}@raumbuchung.example.org`,
+      `UID:buchung-${booking.id}@${UID_DOMAIN}`,
+      `DTSTAMP:${utc(now)}`,
       `DTSTART;TZID=Europe/Vienna:${vienna(booking.start)}`,
       `DTEND;TZID=Europe/Vienna:${vienna(booking.end)}`,
+      `SEQUENCE:${phase === 'ACTIVE' ? 0 : 1}`,
       `STATUS:${cancelled ? 'CANCELLED' : 'CONFIRMED'}`,
-      `SUMMARY:Raumbuchung ${room?.name ?? ''}`,
+      `TRANSP:${cancelled ? 'TRANSPARENT' : 'OPAQUE'}`,
+      `SUMMARY:${text(`${prefix}Raumbuchung ${room?.name ?? ''}`)}`,
       'END:VEVENT',
     );
   }
   lines.push('END:VCALENDAR');
-  return lines.join('\r\n') + '\r\n';
+  return lines.map(fold).join('');
+}
+
+/** `BookingCalendar.filename`: `raumbuchung-2026-11-09-I-0.15-Projektraum.ics`. */
+function filename(booking: FakeBooking, room: RoomDetails | undefined): string {
+  let slug = (room?.name ?? '')
+    .normalize('NFC')
+    .replace(/[äöüÄÖÜßẞ]/g, (char) => GERMAN[char] ?? char)
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[^A-Za-z0-9.-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  if (slug.length > 40) slug = slug.slice(0, 40).replace(/-+$/, '');
+  return `raumbuchung-${isoDate(booking.start)}${slug ? `-${slug}` : ''}.ics`;
 }
 
 function ics(text: string, disposition: string) {
@@ -111,19 +220,22 @@ export function createFakeCalendarApi({
     const path = url.pathname.replace(/^\/api\/v1/, '');
     const method = (init?.method ?? 'GET').toUpperCase();
 
-    if (path === '/bookings/me.ics' && method === 'GET') {
+    if (path === '/bookings/me.ics' && (method === 'GET' || method === 'HEAD')) {
       const token = url.searchParams.get('token');
       if (token === null) return problem(400, "Required parameter 'token' is not present.");
       const owner = [...feeds.entries()].find(([, feed]) => feed.token === token)?.[0];
       if (owner === undefined) {
         return problem(404, 'Dieser Kalender-Link gilt nicht mehr.');
       }
-      feeds.get(owner)!.lastUsedAt = new Date();
-      const from = new Date(Date.now() - 30 * 24 * 60 * MS_PER_MINUTE);
+      const now = new Date();
+      feeds.get(owner)!.lastUsedAt = now;
+      const from = new Date(now.getTime() - FEED_PAST_DAYS * 24 * 60 * MS_PER_MINUTE);
       const own = bookings()
         .filter((booking) => booking.userId === owner && booking.end > from)
+        .sort((a, b) => a.start.getTime() - b.start.getTime() || a.id - b.id)
         .map((booking) => ({ booking, room: roomOf(booking.roomId) }));
-      return ics(fakeIcs(own, 'MCI Raumbuchung'), 'inline; filename="raumbuchung.ics"');
+      const body = fakeIcs(own, 'MCI Raumbuchung', now);
+      return ics(method === 'HEAD' ? '' : body, 'inline; filename="raumbuchung.ics"');
     }
 
     const single = /^\/bookings\/(\d+)\.ics$/.exec(path);
@@ -140,10 +252,8 @@ export function createFakeCalendarApi({
       if (booking.userId !== user.id && user.role !== 'ADMIN') {
         return problem(403, 'Nur die buchende Person und Admins können diese Buchung exportieren.');
       }
-      return ics(
-        fakeIcs([{ booking, room: roomOf(booking.roomId) }]),
-        `attachment; filename="raumbuchung-${booking.id}.ics"`,
-      );
+      const room = roomOf(booking.roomId);
+      return ics(fakeIcs([{ booking, room }]), `attachment; filename="${filename(booking, room)}"`);
     }
 
     if (method === 'GET') {

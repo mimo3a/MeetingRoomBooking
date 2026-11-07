@@ -54,11 +54,6 @@ public class CalendarFeed {
         this.lastUsedAt = null;
     }
 
-    /** Eine Kalender-App hat das Abo abgeholt. */
-    void used(Instant at) {
-        this.lastUsedAt = at;
-    }
-
     public Long getId() {
         return id;
     }

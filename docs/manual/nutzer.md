@@ -208,7 +208,8 @@ Kalender. PIN und Codes stehen nie im Kalender. Die siehst du nur in der App unt
 
 1. Tippe auf **Meine Buchungen** (am Handy **Buchungen**) und dann auf **Kommend**.
 2. Tippe bei der Buchung auf **Zum Kalender hinzufügen**.\
-   Die App speichert eine Kalenderdatei (`.ics`). Darunter steht „Kalenderdatei gespeichert“.
+   Die App lädt eine Kalenderdatei (`.ics`) und gibt sie deinem Browser. Darunter steht
+   „Kalenderdatei geladen“. Meist landet sie in deinen Downloads.
 3. Öffne die Datei. Outlook und Apple Kalender übernehmen den Termin.\
    Für Google Kalender öffne am Computer die **Einstellungen**, dann **Importieren und
    exportieren**. Wähle die Datei und tippe auf **Importieren**.
@@ -232,12 +233,18 @@ Kalender stehen. Lösch ihn dann selbst. Das Kalender-Abo unten macht das von al
    - **Apple Kalender:** Am iPhone oder iPad tippst du in der App auf **In Kalender-App öffnen** und
      dann auf **Abonnieren**. Am Mac wählst du **Ablage** und dann **Neues Kalenderabonnement**.
 
-Dein Kalender holt deine Buchungen dann von selbst. Neue kommen dazu, stornierte verschwinden. Das
-kann ein paar Stunden dauern, bei Google auch länger. Die Menüs heißen je nach Version etwas anders.
+Dein Kalender holt deine Buchungen dann von selbst: alle kommenden und die der letzten 30 Tage.
+Ältere fallen aus dem Kalender heraus. Neue kommen dazu. Stornierte verschwinden oder stehen dort als
+„Storniert“, je nach Kalender. Das kann ein paar Stunden dauern, bei Google auch länger. Die Menüs
+heißen je nach Version etwas anders.
+
+Hast du das Abo, brauchst du **Zum Kalender hinzufügen** nicht mehr. Sonst steht der Termin doppelt
+in deinem Kalender.
 
 Gib den Link nicht weiter. Wer ihn kennt, sieht deine Buchungen. Ist er in falsche Hände geraten,
-tippe auf **Neuen Link erstellen**. Der alte Link gilt dann sofort nicht mehr; trag den neuen in
-deinem Kalender ein. Willst du kein Abo mehr, tippe auf **Abo beenden**.
+tippe auf **Neuen Link erstellen** und bestätige. Der alte Link gilt dann sofort nicht mehr; trag
+den neuen in deinem Kalender ein. Willst du doch keinen neuen, tippe auf **Alten Link behalten**.
+Willst du kein Abo mehr, tippe auf **Abo beenden**.
 
 ## Erinnerungen aktivieren (Push)
 

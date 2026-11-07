@@ -1567,7 +1567,8 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     if (path === '/actuator/health') return 'public';
     if (method === 'POST' && path === '/api/v1/auth/login') return 'public';
     if (method === 'GET' && /^\/api\/v1\/display\/rooms\/[^/]+$/.test(path)) return 'public';
-    if (method === 'GET' && path === '/api/v1/bookings/me.ics') return 'public';
+    if ((method === 'GET' || method === 'HEAD') && path === '/api/v1/bookings/me.ics')
+      return 'public';
     if (path.startsWith('/api/v1/admin/')) return 'admin';
     return 'user';
   }
