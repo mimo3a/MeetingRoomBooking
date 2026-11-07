@@ -209,7 +209,34 @@ test.describe.serial('Buchen, Einchecken, Auschecken', () => {
     await expect(
       page.getByRole('gridcell', { name: '10:00 bis 10:15, meine Buchung von 10:00 bis 11:00' }),
     ).toBeVisible();
-    // Die Liste „Meine Buchungen“ zeigt sie mit INT-28 (dann hier prüfen)
+
+    // „Meine Buchungen“ (INT-28) über die Navigation: die neue Buchung steht unter „Kommend“ mit
+    // Tag, Zeit, Raum, Zugang und Check-in-Fenster. Den Reiter wählt der Test selbst: Ohne Wahl
+    // öffnet die Seite den ersten mit Einträgen, und je nach Wochentag läuft gerade eine von Lenas
+    // Buchungen aus dem Seed
+    await page
+      .getByRole('navigation', { name: 'Hauptnavigation' })
+      .getByRole('link', { name: 'Meine Buchungen' })
+      .click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Meine Buchungen' })).toBeVisible();
+    await page.getByRole('tab', { name: /^Kommend/ }).click();
+    await expect(page.getByRole('tab', { name: /^Kommend/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    const row = page
+      .getByRole('tabpanel')
+      .getByRole('listitem')
+      .filter({ hasText: flowRoom.name })
+      .filter({ hasText: '10:00 bis 11:00' });
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText('Heute');
+    await expect(row.getByRole('link', { name: flowRoom.name })).toBeVisible();
+    // Offener Raum: die Zeile für den Zutritt sagt das statt eines PINs (PIN: Test „ein größerer
+    // Raum aus den Alternativen …“ unten)
+    await expect(row).toContainText('Raum ist offen');
+    await expect(row).toContainText('Reserviert');
+    await expect(row).toContainText('Check-in 10:00 bis 10:05');
   });
 
   test('Einchecken mit Countdown, danach Auschecken: Raum belegt, dann wieder frei', async ({
@@ -437,8 +464,25 @@ test.describe('Buchen bei einem Konflikt', () => {
     const done = page.getByRole('dialog', { name: 'Buchung bestätigt' });
     await expect(done).toContainText('14:00 bis 15:00');
     await expect(done).toContainText('III-0.02');
-    // III-0.02 hat eine Tür mit PIN (DIGITAL): die Bestätigung zeigt ihn (INT-35)
+    // III-0.02 hat eine Tür mit PIN (DIGITAL): die Bestätigung zeigt ihn (INT-35), Ziffer für Ziffer
     await expect(done).toContainText('PIN für die Tür');
+    const pin = await done.getByText(/^\d{6}$/).textContent();
+
+    // „Meine Buchungen“ nennt unter „Kommend“ in der Zeile der Buchung denselben PIN (INT-27)
+    await done.getByRole('button', { name: 'Fertig' }).click();
+    await expect(done).toBeHidden();
+    await page
+      .getByRole('navigation', { name: 'Hauptnavigation' })
+      .getByRole('link', { name: 'Meine Buchungen' })
+      .click();
+    await page.getByRole('tab', { name: /^Kommend/ }).click();
+    const row = page
+      .getByRole('tabpanel')
+      .getByRole('listitem')
+      .filter({ hasText: 'III-0.02 Besprechung' })
+      .filter({ hasText: '14:00 bis 15:00' });
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText(`PIN für die Tür ${pin}`);
   });
 });
 
