@@ -12,8 +12,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Alternativvorschläge bei Konflikt (INT-25): für die 409 {@code ROOM_TAKEN} von {@code POST /bookings}
- * ({@link #forConflict}) und für die Vorschau im Buchungsdialog ({@code GET /bookings/alternatives}, {@link #find}).
+ * Alternativvorschläge bei Konflikt (INT-25): für die 409 {@code ROOM_TAKEN} und {@code LIMIT_REACHED} von
+ * {@code POST /bookings} ({@link #forConflict}) und für die Vorschau im Buchungsdialog
+ * ({@code GET /bookings/alternatives}, {@link #find}).
  * Beide liefern dasselbe: Kandidaten aus {@link AlternativesRepository} (native SQL), ausgewählt von
  * {@link AlternativeSelection} mit den Regeln von {@code POST /bookings} ({@link BookingRules}).
  *
@@ -53,8 +54,9 @@ public class BookingAlternativesService {
     }
 
     /**
-     * Vorschläge für eine Buchung, die {@code POST /bookings} mit 409 {@code ROOM_TAKEN} abgelehnt hat. Läuft nach dem
-     * Rollback der abgelehnten Buchung in einer eigenen Transaktion (der Controller ruft es auf).
+     * Vorschläge für eine Buchung, die {@code POST /bookings} mit 409 ({@code ROOM_TAKEN}, {@code LIMIT_REACHED})
+     * abgelehnt hat. Läuft nach dem Rollback der abgelehnten Buchung in einer eigenen Transaktion (der Controller ruft
+     * es auf).
      */
     @Transactional(readOnly = true)
     public BookingAlternatives forConflict(Long userId, CreateBookingRequest request, SimulatedLocation location) {

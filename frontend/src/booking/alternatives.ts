@@ -28,6 +28,8 @@ export interface RoomOption extends TimeOption {
   buildingName: string;
   seats: number;
   walkMinutes: number;
+  /** Tags des Wunschraums, die diesem Raum fehlen (nur bei größeren Räumen möglich). */
+  missingTags: string[];
 }
 
 export interface ServerOptions {
@@ -40,8 +42,8 @@ export interface ServerOptions {
  * Die Vorschläge des Servers als Optionen des Dialogs. Er hat mit seiner Uhr und seiner Belegung
  * gerechnet; der Dialog lässt weg, was er selbst schon anders sieht: eine Zeit, die nach seiner Uhr
  * zu früh ist (`allowedFrom` je Raum, mit der Minute Luft wie alle Vorschläge), die seine Belegung
- * schon als gebucht kennt (`busy`) oder an der das Limit greift (`allowed`). Sonst böte er etwas
- * an, das seine eigene Vorschau gleich darauf ablehnt.
+ * schon als gebucht kennt (`busy`, nur im Wunschraum) oder an der das Limit greift (`allowed`, für
+ * Zeiten und Räume). Sonst böte er etwas an, das seine eigene Vorschau gleich darauf ablehnt.
  */
 export function fromServer(
   alternatives: BookingAlternatives,
@@ -65,7 +67,7 @@ export function fromServer(
   const rooms = (options: BookingAlternatives['otherRooms']): RoomOption[] =>
     options
       .map((option) => ({ ...option, ...time(option) }))
-      .filter((option) => option.start >= allowedFrom(option.walkMinutes));
+      .filter((option) => option.start >= allowedFrom(option.walkMinutes) && allowed(option));
   return {
     times: alternatives.sameRoom
       .map(time)

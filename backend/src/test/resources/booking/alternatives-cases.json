@@ -1,6 +1,7 @@
 {
-  "_comment": "Gemeinsame Fälle der Alternativvorschläge (INT-25). Geprüft gegen AlternativeSelection (AlternativeSelectionTest) und gegen beide Ersatz-Backends des Frontends (frontend/src/booking/alternatives.backend.test.mjs). Zeiten in UTC; open/close in Wiener Zeit am Tag der Wunschzeit, null = geschlossen; busy = Buchungen, die den Raum halten; own = aktive Buchungen der Person; expected.otherRooms/largerRooms = Raum-IDs in Reihenfolge (start/end = Wunschzeit).",
+  "_comment": "Gemeinsame Fälle der Alternativvorschläge (INT-25). Geprüft gegen AlternativeSelection (AlternativeSelectionTest) und gegen beide Ersatz-Backends des Frontends (frontend/src/booking/alternatives.backend.test.mjs). Zeiten in UTC; open/close in Wiener Zeit am Tag der Wunschzeit, null = geschlossen; busy = Buchungen, die den Raum halten; own = aktive Buchungen der Person; expected.otherRooms/largerRooms = Raum-IDs in Reihenfolge (start/end = Wunschzeit); tagIds verweisen auf tagNames; expected.missingTags (wo angegeben) = fehlende Tags des Wunschraums je vorgeschlagenem Raum, nach Name ohne Groß/klein.",
   "rules": {"gridMinutes": 15, "maxDurationMinutes": 240, "maxAdvanceDays": 30, "minLeadMinutesRemote": 60, "maxParallelPerUser": 2},
+  "tagNames": {"1": "Beamer", "2": "Videokonferenz", "3": "Whiteboard", "4": "barrierefrei"},
   "cases": [
     {
       "name": "(a) gleicher Raum: die nächsten freien Fenster gleicher Dauer auf beiden Seiten, ohne gegenseitige Überschneidung",
@@ -51,6 +52,22 @@
       }
     },
     {
+      "name": "(a) gleicher Raum: Öffnungszeit einschließlich, ein Fenster darf genau zur Öffnung beginnen und genau zum Schluss enden",
+      "now": "2026-11-09T05:00:00Z",
+      "role": "USER",
+      "location": "building:1",
+      "wish": {"roomId": 1, "start": "2026-11-09T07:00:00Z", "end": "2026-11-09T08:00:00Z"},
+      "rooms": [
+        {"id": 1, "name": "I-0.12 Besprechung", "buildingId": 1, "buildingName": "MCI I", "seats": 6, "walkMinutes": 2, "active": true, "studentBookable": true, "tagIds": [3], "open": "07:00", "close": "10:00", "busy": [{"start": "2026-11-09T07:00:00Z", "end": "2026-11-09T08:00:00Z"}]}
+      ],
+      "own": [],
+      "expected": {
+        "sameRoom": [{"start": "2026-11-09T06:00:00Z", "end": "2026-11-09T07:00:00Z"}, {"start": "2026-11-09T08:00:00Z", "end": "2026-11-09T09:00:00Z"}],
+        "otherRooms": [],
+        "largerRooms": []
+      }
+    },
+    {
       "name": "(a) gleicher Raum: keine Zeit, an der das Limit gleichzeitiger Buchungen greift",
       "now": "2026-11-09T05:00:00Z",
       "role": "USER",
@@ -78,6 +95,22 @@
       "own": [],
       "expected": {
         "sameRoom": [{"start": "2026-12-09T06:00:00Z", "end": "2026-12-09T07:00:00Z"}, {"start": "2026-12-09T07:00:00Z", "end": "2026-12-09T08:00:00Z"}, {"start": "2026-12-09T08:00:00Z", "end": "2026-12-09T09:00:00Z"}],
+        "otherRooms": [],
+        "largerRooms": []
+      }
+    },
+    {
+      "name": "(a) gleicher Raum: die Wunschzeit selbst ist kein Vorschlag, auch wenn sie frei ist",
+      "now": "2026-11-09T05:00:00Z",
+      "role": "USER",
+      "location": "building:1",
+      "wish": {"roomId": 1, "start": "2026-11-09T09:00:00Z", "end": "2026-11-09T10:00:00Z"},
+      "rooms": [
+        {"id": 1, "name": "I-0.12 Besprechung", "buildingId": 1, "buildingName": "MCI I", "seats": 6, "walkMinutes": 2, "active": true, "studentBookable": true, "tagIds": [3], "open": "07:00", "close": "22:00", "busy": []}
+      ],
+      "own": [],
+      "expected": {
+        "sameRoom": [{"start": "2026-11-09T07:45:00Z", "end": "2026-11-09T08:45:00Z"}, {"start": "2026-11-09T08:45:00Z", "end": "2026-11-09T09:45:00Z"}, {"start": "2026-11-09T09:45:00Z", "end": "2026-11-09T10:45:00Z"}],
         "otherRooms": [],
         "largerRooms": []
       }
@@ -126,6 +159,29 @@
         "sameRoom": [{"start": "2026-11-09T07:00:00Z", "end": "2026-11-09T08:00:00Z"}, {"start": "2026-11-09T08:00:00Z", "end": "2026-11-09T09:00:00Z"}, {"start": "2026-11-09T10:00:00Z", "end": "2026-11-09T11:00:00Z"}],
         "otherRooms": [25],
         "largerRooms": [26, 21, 23]
+      }
+    },
+    {
+      "name": "(c) größerer Raum: jeder mit mehr Plätzen, der nicht schon unter (b) steht, auch mit 1 bis 2 Plätzen mehr; fehlende Tags stehen dabei",
+      "now": "2026-11-09T05:00:00Z",
+      "role": "USER",
+      "location": "building:1",
+      "wish": {"roomId": 40, "start": "2026-11-09T09:00:00Z", "end": "2026-11-09T10:00:00Z"},
+      "rooms": [
+        {"id": 40, "name": "I-0.12 Besprechung", "buildingId": 1, "buildingName": "MCI I", "seats": 6, "walkMinutes": 2, "active": true, "studentBookable": true, "tagIds": [1, 3, 4], "open": "07:00", "close": "22:00", "busy": [{"start": "2026-11-09T09:00:00Z", "end": "2026-11-09T10:00:00Z"}]},
+        {"id": 41, "name": "I-1.04 Meeting", "buildingId": 1, "buildingName": "MCI I", "seats": 8, "walkMinutes": 4, "active": true, "studentBookable": true, "tagIds": [2], "open": "07:00", "close": "22:00", "busy": []},
+        {"id": 42, "name": "I-1.07 Ähnlich", "buildingId": 1, "buildingName": "MCI I", "seats": 7, "walkMinutes": 3, "active": true, "studentBookable": true, "tagIds": [1, 3, 4], "open": "07:00", "close": "22:00", "busy": []},
+        {"id": 43, "name": "I-1.10 Fokus", "buildingId": 1, "buildingName": "MCI I", "seats": 4, "walkMinutes": 1, "active": true, "studentBookable": true, "tagIds": [], "open": "07:00", "close": "22:00", "busy": []},
+        {"id": 44, "name": "I-0.15 Projektraum", "buildingId": 1, "buildingName": "MCI I", "seats": 10, "walkMinutes": 3, "active": true, "studentBookable": true, "tagIds": [3], "open": "07:00", "close": "22:00", "busy": []},
+        {"id": 45, "name": "I-2.01 Konferenz", "buildingId": 1, "buildingName": "MCI I", "seats": 20, "walkMinutes": 6, "active": true, "studentBookable": true, "tagIds": [1, 2, 3, 4], "open": "07:00", "close": "22:00", "busy": []},
+        {"id": 46, "name": "I-0.13 Gleich groß", "buildingId": 1, "buildingName": "MCI I", "seats": 6, "walkMinutes": 1, "active": true, "studentBookable": true, "tagIds": [], "open": "07:00", "close": "22:00", "busy": []}
+      ],
+      "own": [],
+      "expected": {
+        "sameRoom": [{"start": "2026-11-09T07:00:00Z", "end": "2026-11-09T08:00:00Z"}, {"start": "2026-11-09T08:00:00Z", "end": "2026-11-09T09:00:00Z"}, {"start": "2026-11-09T10:00:00Z", "end": "2026-11-09T11:00:00Z"}],
+        "otherRooms": [42],
+        "largerRooms": [41, 44, 45],
+        "missingTags": {"41": ["barrierefrei", "Beamer", "Whiteboard"], "42": [], "44": ["barrierefrei", "Beamer"], "45": []}
       }
     },
     {

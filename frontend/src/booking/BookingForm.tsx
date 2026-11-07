@@ -10,7 +10,6 @@ import {
   fetchAlternatives,
   fetchMyBookings,
   refreshAfterBookingChange,
-  type BookingAlternatives as ServerAlternatives,
   type NewBooking,
 } from '@/api/bookings';
 import { ApiError, isTimeoutError } from '@/api/client';
@@ -67,7 +66,7 @@ import { useMinuteClock } from '@/lib/useMinuteClock';
 import { addDays, atClockTime, isoDate, isSameDay, wallClock } from '@/lib/zone';
 import { emptyFilters, toSearchParams } from '@/rooms/roomFilters';
 import { formatWhen } from '@/rooms/roomTime';
-import { timeRange } from '@/timeline/labels';
+import { splitRoomName, timeRange } from '@/timeline/labels';
 import type { BookingDraft } from '@/booking/BookingSheet';
 
 /** Schnellwahl der Dauer wie auf den Zeichenflächen „Raum“ und „Raum am Handy“. */
@@ -129,15 +128,20 @@ function TakenWord({ result }: { result: Extract<Preview, { kind: 'taken' }> }) 
   );
 }
 
-/** Was Screenreader zur Vorschau hören: ein Satz, höflich, ohne die Felder zu wiederholen. */
-function summaryText(result: Preview): string {
+/**
+ * Was Screenreader zur Vorschau hören: ein Satz, höflich, ohne die Felder zu wiederholen. Ist die
+ * Zeit belegt und greift zugleich das Limit (`limited`), sagt er beides (Prüfung G1).
+ */
+function summaryText(result: Preview, limited = false): string {
   switch (result.kind) {
     case 'problem':
       return `${fieldLabels[result.field]}: ${result.message}`;
     case 'loading':
       return '';
     case 'taken':
-      return `${takenText(result)} Darunter stehen andere Möglichkeiten.`;
+      return limited
+        ? `${takenText(result)} ${limitText()} Darunter stehen andere Möglichkeiten.`
+        : `${takenText(result)} Darunter stehen andere Möglichkeiten.`;
     case 'limit':
       return limitText();
     case 'free':
@@ -180,18 +184,39 @@ function leadHint(
   return `${rule}${when} Im Betrieb erkennt das MCI-Intranet den Standort selbst.`;
 }
 
-/** Wohin der Satz nach einem 409 zeigt: was unter „Andere Möglichkeiten“ steht (INT-25). */
-function offerText(offered: ServerAlternatives | undefined): string {
-  if (!offered) return 'Unter „Andere Möglichkeiten“ stehen freie Zeiten.';
-  const rooms = offered.otherRooms.length + offered.largerRooms.length > 0;
-  if (offered.sameRoom.length > 0) {
+/**
+ * Wohin der Satz nach einem 409 zeigt: was unter „Andere Möglichkeiten“ wirklich steht, nach dem
+ * Filter des Dialogs (`fromServer`), nicht was der Server schickte (Prüfung L4/C4). Mit dem Limit
+ * gibt es keine Räume und keinen Link; ohne Zeiten bleibt der Satz dann leer.
+ */
+function offerText({ times, otherRooms, largerRooms }: ServerOptions, limited: boolean): string {
+  const rooms = otherRooms.length + largerRooms.length > 0;
+  if (times.length > 0) {
     return rooms
       ? 'Unter „Andere Möglichkeiten“ stehen freie Zeiten und andere Räume.'
       : 'Unter „Andere Möglichkeiten“ stehen freie Zeiten.';
   }
-  return rooms
-    ? 'Unter „Andere Möglichkeiten“ stehen andere Räume.'
-    : 'Unter „Andere Möglichkeiten“ führt ein Link zur Raumsuche.';
+  if (rooms) return 'Unter „Andere Möglichkeiten“ stehen andere Räume.';
+  return limited ? '' : 'Unter „Andere Möglichkeiten“ führt ein Link zur Raumsuche.';
+}
+
+/** „Buchen“ auf belegter Zeit: wohin es weitergeht, je nachdem, was dasteht (Prüfung G8). */
+function chooseText({ otherRooms, largerRooms }: ServerOptions): string {
+  return otherRooms.length + largerRooms.length > 0
+    ? 'Wähle eine andere Zeit oder einen anderen Raum unter „Andere Möglichkeiten“.'
+    : 'Wähle eine andere Zeit, zum Beispiel unter „Andere Möglichkeiten“.';
+}
+
+/**
+ * Erste Ansage nach dem Wechsel in einen anderen Raum oder zurück (`intro`), mit der Vorschau des
+ * neuen Raums in einem Satz: Nur diese Region spricht, die des Sheets schweigt (Prüfung G7).
+ */
+function arrivalText(intro: string, result: Preview, limited: boolean): string {
+  if (result.kind === 'free') {
+    return `${intro} ${timeRange(result.start, result.end)} frei. Mit „Buchen“ bestätigst du.`;
+  }
+  const summary = summaryText(result, limited);
+  return summary ? `${intro} ${summary}` : intro;
 }
 
 /** Was nach dem Buchen gilt, je Zugangsart, und die Frist für den Check-in (Schritt „Bestätigen“). */
@@ -243,6 +268,7 @@ export function BookingForm({
   onSubmit,
   onEdit,
   onSwitchRoom,
+  onBack,
   onLeave,
 }: {
   draft: BookingDraft;
@@ -262,7 +288,12 @@ export function BookingForm({
    * Ein anderer Raum aus „Andere Möglichkeiten“ (INT-25): der Dialog wechselt dorthin, gleiche Zeit,
    * mit Vorlauf und Gehzeit des neuen Raums.
    */
-  onSwitchRoom: (draft: BookingDraft) => void;
+  onSwitchRoom: (draft: BookingDraft, taken: TimeOption | null) => void;
+  /**
+   * Zurück zum Raum, aus dem gewechselt wurde (`draft.instead`), zur Zeit des Wechsels (Prüfung G10,
+   * Hauptszenario Schritt 5: „wählt oder kehrt zur Auswahl zurück“).
+   */
+  onBack?: () => void;
   /** Ein Link führt aus dem Dialog (Raumsuche, Meine Buchungen): vorher schließen. */
   onLeave: () => void;
 }) {
@@ -283,11 +314,27 @@ export function BookingForm({
   const [from, setFrom] = useState(() => fieldValue(draft.start));
   const [to, setTo] = useState(() => fieldValue(draft.end));
   // Zeit, die der Server mit 409 abgelehnt hat: gilt in diesem Dialog als belegt
-  const [serverTaken, setServerTaken] = useState<TimeOption | null>(null);
+  const [serverTaken, setServerTaken] = useState<TimeOption | null>(() => draft.taken ?? null);
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
   // Meldung nach einer Handlung (Absenden, Übernehmen); `n` macht gleiche Sätze neu vorlesbar
   const [notice, setNotice] = useState<{ text: string; n: number } | null>(null);
   const [focusRequest, setFocusRequest] = useState<{ target: FocusTarget; n: number } | null>(null);
+  // Nach dem Wechsel in einen anderen Raum oder zurück: der Anfang der ersten Ansage (G7); fällt
+  // mit der ersten Eingabe oder Meldung weg
+  const [intro, setIntro] = useState<string | null>(() =>
+    draft.arrival === 'switched'
+      ? `Raum gewechselt: ${draft.roomName}.`
+      : draft.arrival === 'back'
+        ? `Zurück zu ${draft.roomName}.`
+        : null,
+  );
+  // Nach einem 409: der Anfang des Satzes, bis „Andere Möglichkeiten“ zeigt, was dasteht (L4/C4)
+  const [pendingOffer, setPendingOffer] = useState<string | null>(null);
+  // Fokus nach dem Wechsel: auf „Buchen“; zurück im vorigen Raum auf „Andere Möglichkeiten“,
+  // sobald die Vorschau steht
+  const arrivalFocus = useRef<'submit' | 'alternatives' | null>(
+    draft.arrival === 'switched' ? 'submit' : draft.arrival === 'back' ? 'alternatives' : null,
+  );
   // Was die Person selbst geändert hat: den Beginn (Tag, Beginn, übernommene Alternative) bzw. die
   // Dauer (Schnellwahl, Ende). Solange der Beginn der Vorschlag ist, rückt er mit dem Standort mit
   const [touched, setTouched] = useState({ start: false, end: false });
@@ -347,14 +394,27 @@ export function BookingForm({
     result.kind === 'taken' || result.kind === 'free' || result.kind === 'limit'
       ? { roomId: draft.roomId, start: result.start, end: result.end }
       : null;
-  const wishKey = wish ? `${wish.start.getTime()}/${wish.end.getTime()}/${location}` : null;
+  // Entprellt wird nur die Zeit (Tippen); ein anderer Standort ist eine Wahl im Dialog und fragt
+  // sofort, sein Wert steht im Schlüssel der Abfrage (Prüfung C1, F1b)
+  const wishKey = wish ? `${wish.start.getTime()}/${wish.end.getTime()}` : null;
   const settledKey = useDebouncedValue(wishKey, ALTERNATIVES_DEBOUNCE_MS);
+  // Zur Wunschzeit hat die Person schon so viele Buchungen, wie gleichzeitig gehen: auch wenn die
+  // Zeit zudem belegt ist (die Vorschau sagt dann „belegt“), oder der Server es mit 409 sagte
+  const limited =
+    submitError?.limit === true ||
+    (wish !== null &&
+      own !== undefined &&
+      parallelCount(own, wish.start, wish.end, now) >= BOOKING_RULES.maxParallelPerUser);
+  // „Andere Möglichkeiten“ bei belegter Zeit und beim Limit (auch nach einem 409 LIMIT_REACHED)
+  const showAlternatives =
+    wish !== null &&
+    (result.kind === 'taken' || result.kind === 'limit' || submitError?.limit === true);
   const alternativesQuery = useQuery({
     queryKey: wish
       ? bookingKeys.alternatives(wish, location)
       : (['bookings', 'alternatives', 'keine'] as const),
     queryFn: ({ signal }) => fetchAlternatives(wish!, { signal }),
-    enabled: result.kind === 'taken' && wishKey !== null && settledKey === wishKey,
+    enabled: showAlternatives && settledKey === wishKey,
     staleTime: POLL_INTERVAL_MS,
     refetchInterval: POLL_INTERVAL_MS,
   });
@@ -378,6 +438,7 @@ export function BookingForm({
   }, [focusRequest, formId, submitRef]);
 
   function say(text: string) {
+    setIntro(null);
     setNotice((current) => ({ text, n: (current?.n ?? 0) + 1 }));
   }
 
@@ -389,6 +450,7 @@ export function BookingForm({
   function edited(part: 'start' | 'end') {
     setSubmitError(null);
     setNotice(null);
+    setIntro(null);
     setTouched((current) => ({ ...current, [part]: true }));
     onEdit?.();
   }
@@ -452,13 +514,16 @@ export function BookingForm({
 
   /** Ein anderer Raum zur selben Zeit: der Dialog wechselt dorthin (BookingSheet). */
   function switchRoom(option: RoomOption) {
-    onSwitchRoom({
-      roomId: option.roomId,
-      roomName: option.roomName,
-      buildingName: option.buildingName,
-      start: option.start,
-      end: option.end,
-    });
+    onSwitchRoom(
+      {
+        roomId: option.roomId,
+        roomName: option.roomName,
+        buildingName: option.buildingName,
+        start: option.start,
+        end: option.end,
+      },
+      serverTaken,
+    );
   }
 
   function adopt(option: TimeOption) {
@@ -474,12 +539,13 @@ export function BookingForm({
 
   function failed(error: unknown, start: Date, end: Date) {
     const code = bookingConflictCode(error);
-    if (code === 'ROOM_TAKEN') {
-      setServerTaken({ start, end });
+    if (code === 'ROOM_TAKEN' || code === 'LIMIT_REACHED') {
+      if (code === 'ROOM_TAKEN') setServerTaken({ start, end });
+      else setSubmitError({ text: limitText(), limit: true });
       // Etwas hat sich auf dem Server geändert: Belegung, Liste und Status neu laden
       refreshAfterBookingChange(queryClient);
-      // Danach die Vorschläge aus der Antwort ablegen, wo die Vorschau sie sucht (INT-25): sie
-      // stehen sofort da, ohne zweite Anfrage; fehlen sie, fragt die Vorschau selbst
+      // Danach die Vorschläge aus der Antwort ablegen, wo die Vorschau sie sucht (INT-25; beim Limit
+      // nur andere Zeiten): sie stehen sofort da, ohne zweite Anfrage; fehlen sie, fragt sie selbst
       const offered = conflictAlternatives(error);
       if (offered) {
         queryClient.setQueryData(
@@ -487,15 +553,14 @@ export function BookingForm({
           offered,
         );
       }
-      say(
-        `Buchen hat nicht geklappt: Zu dieser Zeit ist der Raum inzwischen gebucht. ${offerText(offered)}`,
+      // Der Rest des Satzes, sobald darunter steht, was der Dialog davon wirklich anbietet
+      setPendingOffer(
+        code === 'ROOM_TAKEN'
+          ? 'Buchen hat nicht geklappt: Zu dieser Zeit ist der Raum inzwischen gebucht.'
+          : `Buchen hat nicht geklappt: ${limitText()}`,
       );
+      setIntro(null);
       focus('alternatives');
-      return;
-    }
-    if (code === 'LIMIT_REACHED') {
-      setSubmitError({ text: limitText(), limit: true });
-      say(`Buchen hat nicht geklappt: ${limitText()}`);
       return;
     }
     if (error instanceof BookingOutcomeUnknown) {
@@ -545,12 +610,14 @@ export function BookingForm({
       return;
     }
     if (check.kind === 'taken') {
-      say(`${takenText(check)} Wähle eine andere Zeit, zum Beispiel unter „Andere Möglichkeiten“.`);
+      say(`${takenText(check)} ${chooseText(offered)}`);
       focus('alternatives');
       return;
     }
     if (check.kind === 'limit') {
-      say(limitText());
+      const offer = offerText(offered, true);
+      say(offer ? `${limitText()} ${offer}` : limitText());
+      if (offered.times.length > 0) focus('alternatives');
       return;
     }
     if (!room.data) {
@@ -588,14 +655,14 @@ export function BookingForm({
   );
   const underLimit = (option: TimeOption) =>
     !own || parallelCount(own, option.start, option.end, now) < BOOKING_RULES.maxParallelPerUser;
-  const serverAlternatives = result.kind === 'taken' ? alternativesQuery.data : undefined;
+  const serverAlternatives = showAlternatives ? alternativesQuery.data : undefined;
   const source: AlternativesSource = serverAlternatives
     ? 'server'
     : alternativesQuery.isError
       ? 'fallback'
       : 'loading';
   let offered: ServerOptions = { times: [], otherRooms: [], largerRooms: [] };
-  if (result.kind === 'taken' && lead && room.data) {
+  if (showAlternatives && wish && lead && room.data) {
     const { buildingId } = room.data;
     const networkId = networkBuildingIdFor(choice);
     if (serverAlternatives) {
@@ -609,11 +676,13 @@ export function BookingForm({
           ),
         allowed: underLimit,
       });
-    } else if (source === 'fallback') {
-      // Ohne Antwort des Servers: andere Zeiten aus der eigenen Belegung (wie vor INT-25)
+    } else {
+      // Ohne Antwort des Servers (noch unterwegs oder gescheitert): andere Zeiten aus der eigenen
+      // Belegung wie vor INT-25; so steht die Gruppe sofort da, auch beim Wechsel zwischen zwei
+      // belegten Zeiten (Prüfung G6)
       offered = {
         times: otherTimes({
-          wish: { start: result.start, end: result.end },
+          wish,
           opening: day.opening,
           busy: [...holding, ...(serverTaken ? [serverTaken] : [])],
           earliest: proposedStart(now, lead),
@@ -625,6 +694,27 @@ export function BookingForm({
       };
     }
   }
+
+  // Der Satz nach einem 409, sobald „Andere Möglichkeiten“ zeigt, was wirklich dasteht (nicht schon
+  // bei „werden gesucht“); einmal, damit ein Neuladen ihn nicht wiederholt. Im Zeichnen statt in
+  // einem Effekt (abgeleiteter Zustand): React zeichnet gleich neu, ohne Zwischenstand
+  if (pendingOffer !== null && !(showAlternatives && source === 'loading')) {
+    const offer = showAlternatives ? offerText(offered, limited) : '';
+    setPendingOffer(null);
+    say(offer ? `${pendingOffer} ${offer}` : pendingOffer);
+  }
+
+  // Fokus nach dem Wechsel des Raums (BookingSheet): sofort auf „Buchen“; zurück im vorigen Raum auf
+  // „Andere Möglichkeiten“, sobald die Vorschau steht, sonst (inzwischen frei) auf „Buchen“
+  useEffect(() => {
+    const target = arrivalFocus.current;
+    if (!target || (target === 'alternatives' && result.kind === 'loading')) return;
+    arrivalFocus.current = null;
+    (target === 'alternatives'
+      ? (alternativesRef.current ?? submitRef.current)
+      : submitRef.current
+    )?.focus();
+  });
   const searchPath = (minSeats: number | null) =>
     `/?${toSearchParams({
       ...emptyFilters,
@@ -635,8 +725,19 @@ export function BookingForm({
       minSeats,
     })}`;
 
-  const liveText = notice ? notice.text + (notice.n % 2 === 0 ? ' ' : '') : summaryText(result);
+  // Still, solange ein Satz noch auf seinen Rest wartet (409) oder die Vorschau des neuen Raums lädt
+  const introWaits =
+    intro !== null && result.kind === 'loading' && !room.isError && !timeline.isError;
+  const liveText =
+    pendingOffer !== null || introWaits
+      ? ''
+      : notice
+        ? notice.text + (notice.n % 2 === 0 ? ' ' : '')
+        : intro !== null
+          ? arrivalText(intro, result, limited)
+          : summaryText(result, limited);
   const buildingName = room.data?.buildingName ?? draft.buildingName;
+  const instead = draft.instead ? splitRoomName(draft.instead.roomName) : null;
 
   return (
     <>
@@ -652,6 +753,21 @@ export function BookingForm({
               </span>
             )}
           </dd>
+          {/* Nach dem Wechsel aus „Andere Möglichkeiten“: woher, und der Weg zurück (G10) */}
+          {draft.instead && instead && onBack && (
+            <dd className="col-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
+              <span className="text-meta text-ink-2 wrap-anywhere">
+                Statt <bdi>{draft.instead.roomName}</bdi>, dort ist die Zeit belegt.
+              </span>
+              {/* Ein Text in einem Element (der Button setzt Abstand zwischen seine Kinder); ein
+                langer Name ohne Code wird gekürzt, ganz steht er im Satz daneben */}
+              <Button variant="secondary" size="sm" className="max-w-full min-w-0" onClick={onBack}>
+                <span className="min-w-0 truncate">
+                  Zurück zu <bdi>{instead.code || draft.instead.roomName}</bdi>
+                </span>
+              </Button>
+            </dd>
+          )}
         </dl>
 
         {/* Zeit */}
@@ -784,7 +900,9 @@ export function BookingForm({
           )}
         </div>
 
-        {(result.kind === 'limit' || submitError?.limit) && (
+        {(result.kind === 'limit' ||
+          (result.kind === 'taken' && limited) ||
+          submitError?.limit) && (
           <Notice>
             {limitText()}{' '}
             <Link to="/buchungen" onClick={onLeave}>
@@ -808,13 +926,14 @@ export function BookingForm({
           </Notice>
         )}
 
-        {result.kind === 'taken' && (
+        {showAlternatives && (
           <BookingAlternatives
             ref={alternativesRef}
             source={source}
             times={offered.times}
             otherRooms={offered.otherRooms}
             largerRooms={offered.largerRooms}
+            limited={limited}
             durationMinutes={duration ?? 0}
             otherRoomsPath={searchPath(null)}
             largerRoomsPath={searchPath((room.data?.seats ?? 0) + 1)}
@@ -822,6 +941,7 @@ export function BookingForm({
             onAdopt={adopt}
             onSwitchRoom={switchRoom}
             onLeave={onLeave}
+            onGone={say}
           />
         )}
 

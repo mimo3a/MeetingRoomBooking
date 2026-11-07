@@ -2,8 +2,9 @@ package at.mci.meetingroombooking.booking;
 
 /**
  * Buchung widerspricht bestehenden Buchungen oder ihrem Status; wird als 409 mit {@code code} beantwortet. Bei
- * {@link Code#ROOM_TAKEN} aus {@code POST /bookings} hängt der Controller die Alternativvorschläge an
- * ({@link #withAlternatives}, INT-25); sie stehen dann als {@code alternatives} in der Antwort.
+ * {@link Code#ROOM_TAKEN} und {@link Code#LIMIT_REACHED} aus {@code POST /bookings} hängt der Controller die
+ * Alternativvorschläge an ({@link #withAlternatives}, INT-25); sie stehen dann als {@code alternatives} in der
+ * Antwort.
  */
 public class BookingConflictException extends RuntimeException {
 
@@ -19,7 +20,7 @@ public class BookingConflictException extends RuntimeException {
     }
 
     private final Code code;
-    /** Vorschläge für die Antwort; {@code null} = keine (alle Codes außer ROOM_TAKEN aus {@code POST /bookings}). */
+    /** Vorschläge für die Antwort; {@code null} = keine (Status-Konflikte, oder die Suche ist gescheitert). */
     private final transient BookingAlternatives alternatives;
 
     public BookingConflictException(Code code, String message) {

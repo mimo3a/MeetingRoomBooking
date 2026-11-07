@@ -20,6 +20,18 @@ export interface BookingDraft {
   end: Date;
   /** Aus „Jetzt buchen“: der Dialog sagt dazu, dass er so früh wie möglich bucht. */
   spontaneous?: boolean;
+  /**
+   * Entstanden aus „Andere Möglichkeiten“ (INT-25): gewechselt in diesen Raum oder zurück in den
+   * vorigen. Das Formular sagt es einmal an und setzt den Fokus.
+   */
+  arrival?: 'switched' | 'back';
+  /** Der Raum, aus dem gewechselt wurde, zur Zeit des Wechsels: dorthin führt „Zurück zu …“. */
+  instead?: BookingDraft;
+  /**
+   * Zeit, die der Server in diesem Raum mit 409 abgelehnt hat (zurück aus einem Wechsel): gilt im
+   * Formular gleich als belegt, auch wenn die Belegung des Raums es noch nicht weiß.
+   */
+  taken?: { start: Date; end: Date };
 }
 
 /**
@@ -35,7 +47,9 @@ export interface BookingDraft {
  *
  * Wählt jemand unter „Andere Möglichkeiten“ einen anderen Raum (INT-25), wechselt der Dialog
  * dorthin: gleiche Zeit, neues Formular mit Belegung, Vorlauf und Gehzeit des neuen Raums, der
- * Fokus auf „Buchen“ und eine Ansage, welcher Raum es jetzt ist.
+ * Fokus auf „Buchen“ und eine Ansage, welcher Raum es jetzt ist (die des Formulars, nur sie spricht,
+ * Prüfung G7). Unter dem Raum steht, woher, mit „Zurück zu …“: das führt in den vorigen Raum zur
+ * Zeit des Wechsels zurück (Prüfung G10).
  */
 export function BookingSheet({
   draft,
@@ -56,7 +70,6 @@ export function BookingSheet({
   // wurde; ein neuer Entwurf von außen beginnt wieder bei seinem Raum
   const [switched, setSwitched] = useState<{ from: BookingDraft; to: BookingDraft } | null>(null);
   const current = switched && switched.from === shown ? switched.to : shown;
-  const [switchNotice, setSwitchNotice] = useState<{ text: string; n: number } | null>(null);
   const [booked, setBooked] = useState<{ draft: BookingDraft; booking: Booking } | null>(null);
   const [announcement, setAnnouncement] = useState('');
   // Entwurf, dessen Zeit oder MCI-Netz jemand geändert hat: „so früh wie möglich“ stimmt dann nicht
@@ -95,18 +108,26 @@ export function BookingSheet({
     if (done) doneRef.current?.focus();
   }, [done]);
 
-  // Nach dem Wechsel des Raums steht das Formular neu da; der Fokus geht auf „Buchen“ (Fußzeile)
-  useEffect(() => {
-    if (switchNotice) submitRef.current?.focus();
-  }, [switchNotice]);
+  /** In einen anderen Raum aus „Andere Möglichkeiten“; den Fokus setzt das neue Formular. */
+  function switchRoom(next: BookingDraft, taken: { start: Date; end: Date } | null) {
+    if (!shown || !current) return;
+    // Der Raum von eben zur Zeit des Wechsels, mit der Zeit, die der Server dort ablehnte: dorthin
+    // führt „Zurück zu …“ (auch über mehrere Wechsel)
+    const previous: BookingDraft = {
+      ...current,
+      start: next.start,
+      end: next.end,
+      spontaneous: false,
+      arrival: undefined,
+      taken: taken ?? undefined,
+    };
+    setSwitched({ from: shown, to: { ...next, arrival: 'switched', instead: previous } });
+  }
 
-  function switchRoom(next: BookingDraft) {
-    if (!shown) return;
-    setSwitched({ from: shown, to: next });
-    setSwitchNotice((previous) => ({
-      text: `Raum gewechselt: ${next.roomName}, ${timeRange(next.start, next.end)}. Mit „Buchen“ bestätigst du.`,
-      n: (previous?.n ?? 0) + 1,
-    }));
+  /** Zurück in den Raum, aus dem gewechselt wurde, zur Zeit des Wechsels. */
+  function switchBack() {
+    if (!shown || !current?.instead) return;
+    setSwitched({ from: shown, to: { ...current.instead, arrival: 'back' } });
   }
 
   function close() {
@@ -172,18 +193,14 @@ export function BookingSheet({
           }}
           onEdit={() => setEdited(current)}
           onSwitchRoom={switchRoom}
+          onBack={switchBack}
           onLeave={onClose}
         />
       )}
-      {/* Nach dem Buchen steht der Fokus auf „Fertig“; was gebucht ist, sagt diese Region. Nach
-        dem Wechsel des Raums sagt sie, welcher es ist: das Formular darüber ist dann neu, seine
-        eigene Region hätte die Ansage noch nicht gehört */}
+      {/* Nach dem Buchen steht der Fokus auf „Fertig“; was gebucht ist, sagt diese Region. Den
+        Wechsel des Raums sagt das Formular selbst an, in einem Satz mit seiner Vorschau */}
       <p role="status" className="sr-only">
-        {done
-          ? announcement
-          : switchNotice && switched?.from === shown
-            ? switchNotice.text + (switchNotice.n % 2 === 0 ? ' ' : '')
-            : ''}
+        {done ? announcement : ''}
       </p>
     </Sheet>
   );

@@ -10,10 +10,9 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -30,13 +29,16 @@ class AlternativesRepository {
     /**
      * Wunschraum und die aktiven Räume seines Gebäudes. Der Wunschraum steht immer dabei (auch deaktiviert), damit der
      * Dienst ihn wie {@code POST /bookings} mit 404 ablehnen kann. Öffnungszeit wie in {@code BookingService}: ein
-     * Eintrag des Raums für den Wochentag überschreibt den des Gebäudes, keiner = geschlossen.
+     * Eintrag des Raums für den Wochentag überschreibt den des Gebäudes, keiner = geschlossen. Tags als zwei Arrays in
+     * derselben Reihenfolge (ID und Name, für {@code missingTags}).
      */
     private static final String ROOMS = """
             SELECT r.id, r.name, r.seats, r.walk_minutes, r.student_bookable,
                    r.active AND bu.active AS bookable,
                    bu.id AS building_id, bu.name AS building_name,
                    ARRAY(SELECT rt.tag_id FROM room_tag rt WHERE rt.room_id = r.id ORDER BY rt.tag_id) AS tag_ids,
+                   ARRAY(SELECT t.name FROM room_tag rt JOIN tag t ON t.id = rt.tag_id WHERE rt.room_id = r.id
+                         ORDER BY rt.tag_id) AS tag_names,
                    coalesce(rh.open_time, bh.open_time) AS open_time,
                    coalesce(rh.close_time, bh.close_time) AS close_time
             FROM room w
@@ -76,13 +78,13 @@ class AlternativesRepository {
      */
     List<CandidateRoom> roomsOfBuilding(long roomId, LocalDate day, Instant now) {
         record Row(long id, String name, int seats, int walkMinutes, boolean studentBookable, boolean active,
-                long buildingId, String buildingName, Set<Long> tagIds, LocalTime open, LocalTime close) {
+                long buildingId, String buildingName, Map<Long, String> tags, LocalTime open, LocalTime close) {
         }
         List<Row> rows = jdbc.query(ROOMS, new MapSqlParameterSource("roomId", roomId)
                 .addValue("weekday", day.getDayOfWeek().getValue()), (rs, index) -> new Row(rs.getLong("id"),
                         rs.getString("name"), rs.getInt("seats"), rs.getInt("walk_minutes"),
                         rs.getBoolean("student_bookable"), rs.getBoolean("bookable"), rs.getLong("building_id"),
-                        rs.getString("building_name"), tagIds(rs.getArray("tag_ids")),
+                        rs.getString("building_name"), tags(rs.getArray("tag_ids"), rs.getArray("tag_names")),
                         rs.getObject("open_time", LocalTime.class), rs.getObject("close_time", LocalTime.class)));
         if (rows.isEmpty()) {
             return List.of();
@@ -100,7 +102,7 @@ class AlternativesRepository {
         });
 
         return rows.stream().map(row -> new CandidateRoom(row.id(), row.name(), row.buildingId(), row.buildingName(),
-                row.seats(), row.walkMinutes(), row.active(), row.studentBookable(), row.tagIds(), row.open(),
+                row.seats(), row.walkMinutes(), row.active(), row.studentBookable(), row.tags(), row.open(),
                 row.close(), List.copyOf(busy.getOrDefault(row.id(), List.of())))).toList();
     }
 
@@ -108,17 +110,28 @@ class AlternativesRepository {
         return instant.atOffset(ZoneOffset.UTC);
     }
 
-    private static Set<Long> tagIds(Array array) throws SQLException {
-        Set<Long> ids = new LinkedHashSet<>();
-        if (array == null) {
-            return ids;
+    /** Tags aus den beiden Arrays der Abfrage (gleiche Reihenfolge), ID auf Name. */
+    private static Map<Long, String> tags(Array ids, Array names) throws SQLException {
+        List<Object> idValues = values(ids);
+        List<Object> nameValues = values(names);
+        Map<Long, String> tags = new LinkedHashMap<>();
+        for (int i = 0; i < idValues.size(); i++) {
+            tags.put(((Number) idValues.get(i)).longValue(), (String) nameValues.get(i));
         }
-        try (ResultSet values = array.getResultSet()) {
-            while (values.next()) {
+        return tags;
+    }
+
+    private static List<Object> values(Array array) throws SQLException {
+        List<Object> values = new ArrayList<>();
+        if (array == null) {
+            return values;
+        }
+        try (ResultSet rows = array.getResultSet()) {
+            while (rows.next()) {
                 // Spalte 1 ist der Index, Spalte 2 der Wert (java.sql.Array#getResultSet)
-                ids.add(values.getLong(2));
+                values.add(rows.getObject(2));
             }
         }
-        return ids;
+        return values;
     }
 }

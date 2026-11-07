@@ -8,8 +8,9 @@ import java.util.List;
  * Alternativvorschläge zu einer Wunschzeit (INT-25, CLAUDE.md „Hauptszenario“, Schritt 5), in drei Gruppen mit je
  * höchstens {@value AlternativeSelection#MAX_PER_GROUP} Vorschlägen. Jeder Vorschlag besteht dieselben Regeln wie
  * {@code POST /bookings} in diesem Moment (Öffnungszeit, Student-Flag, aktive Räume, Limit, 30 Tage, Mindestvorlauf
- * vom Standort im Header). Steht als {@code alternatives} in der 409-Antwort {@code ROOM_TAKEN} und ist die Antwort
- * von {@code GET /bookings/alternatives}.
+ * vom Standort im Header). Steht als {@code alternatives} in den 409-Antworten {@code ROOM_TAKEN} und
+ * {@code LIMIT_REACHED} von {@code POST /bookings} (siehe {@link BookingConflictProblem}) und ist die Antwort von
+ * {@code GET /bookings/alternatives}.
  */
 @Schema(description = "Alternativvorschläge (INT-25): je Gruppe höchstens 3, jeder Vorschlag ist jetzt buchbar")
 public record BookingAlternatives(
@@ -20,8 +21,9 @@ public record BookingAlternatives(
         @Schema(description = "(b) Andere Räume im selben Gebäude mit mindestens den Tags des Wunschraums und "
                 + "höchstens 2 Plätzen mehr oder weniger, frei zur Wunschzeit; nach Gehzeit, dann Name sortiert")
         List<RoomOption> otherRooms,
-        @Schema(description = "(c) Größere Räume im selben Gebäude (mehr als 2 Plätze mehr als der Wunschraum, "
-                + "Tags egal), frei zur Wunschzeit; nach Plätzen, dann Gehzeit, dann Name sortiert")
+        @Schema(description = "(c) Größere Räume im selben Gebäude: mehr Plätze als der Wunschraum und nicht schon "
+                + "unter (b), Tags egal (fehlende stehen in missingTags), frei zur Wunschzeit; nach Plätzen, dann "
+                + "Gehzeit, dann Name sortiert")
         List<RoomOption> largerRooms) {
 
     /** Keine Vorschläge. */
@@ -43,6 +45,9 @@ public record BookingAlternatives(
             @Schema(example = "10") int seats,
             @Schema(description = "Gehzeit vom Haupteingang in Minuten (Vorlauf im Netz des Gebäudes)", example = "3")
             int walkMinutes,
+            @Schema(description = "Tags des Wunschraums, die dieser Raum nicht hat (nach Name); unter otherRooms "
+                    + "immer leer")
+            List<String> missingTags,
             @Schema(example = "2026-11-09T09:00:00Z") Instant start,
             @Schema(example = "2026-11-09T10:00:00Z") Instant end) {
     }

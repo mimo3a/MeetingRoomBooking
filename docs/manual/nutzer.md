@@ -150,18 +150,23 @@ Im Zeitplan **Woche** blätterst du mit **Vorige Woche**, **Heute** und **Nächs
 
 Ist deine Zeit im Fenster **Raum buchen** schon belegt, zeigt die App darunter **Andere
 Möglichkeiten**. Das passiert, wenn du eine belegte Zeit wählst, und wenn jemand anderes gerade
-schneller war und **Buchen** deshalb nicht klappt.
+schneller war und **Buchen** deshalb nicht klappt. Ebenso, wenn du zu dieser Zeit schon 2 Buchungen
+hast.
 
 1. Schau unter **Andere Möglichkeiten**.\
    Dort stehen je Gruppe bis zu drei Vorschläge:
    - **Andere Zeit, gleicher Raum**: derselbe Raum am selben Tag, gleich lang, so nah wie möglich
      an deiner Zeit.
-   - **Anderer Raum, gleiche Zeit**: Räume im selben Gebäude mit derselben Ausstattung und ähnlich
-     vielen Plätzen (höchstens zwei mehr oder weniger). Der mit der kürzesten Gehzeit steht oben.
-   - **Größerer Raum**: Räume im selben Gebäude mit mehr Plätzen. Der kleinste steht oben.
+   - **Anderer Raum, gleiche Zeit**: Räume im selben Gebäude mit mindestens derselben Ausstattung
+     und ähnlich vielen Plätzen (höchstens zwei mehr oder weniger). Der mit der kürzesten Gehzeit
+     steht oben.
+   - **Größerer Raum**: die anderen Räume im selben Gebäude mit mehr Plätzen. Der kleinste steht
+     oben. Fehlt dort etwas von der Ausstattung deines Raums, steht es dabei, etwa „ohne
+     Whiteboard“.
 2. Tippe auf einen Vorschlag.\
    Eine Zeit landet in **Beginn** und **Ende**. Ein Raum ersetzt den Raum oben im Fenster, die
-   Zeit bleibt.
+   Zeit bleibt. Darunter steht, statt welchem Raum. Mit **Zurück zu …** kommst du zu deinem Raum
+   und deiner Zeit zurück.
 3. Tippe auf **Buchen**.
 
 Gut zu wissen:
@@ -169,9 +174,10 @@ Gut zu wissen:
 - Die App schlägt nur vor, was du jetzt auch buchen kannst: in der Öffnungszeit, mit deinem
   Vorlauf (siehe Standort), höchstens 30 Tage im Voraus und nicht mehr als 2 Buchungen
   gleichzeitig. Studierende sehen nur Räume, die für Studierende freigegeben sind.
-- Gibt es in einer Gruppe nichts, führt dort ein Link in die Raumsuche mit derselben Zeit.
-- Hast du zu dieser Zeit schon 2 Buchungen, hilft ein anderer Raum nicht. Die App zeigt dann
-  einen Link zu **Meine Buchungen**.
+- Gibt es bei anderen oder größeren Räumen nichts, führt dort ein Link in die Raumsuche mit
+  derselben Zeit.
+- Hast du zu dieser Zeit schon 2 Buchungen, hilft ein anderer Raum nicht. Die App sagt das bei den
+  Räumen, schlägt andere Zeiten vor, an denen es geht, und zeigt einen Link zu **Meine Buchungen**.
 
 ## Wo du gerade bist (Standort)
 

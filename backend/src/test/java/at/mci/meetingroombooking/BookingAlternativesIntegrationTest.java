@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -151,6 +152,17 @@ class BookingAlternativesIntegrationTest {
         return names;
     }
 
+    /** {@code missingTags} je Vorschlag, als Text („Whiteboard“, „Beamer, Whiteboard“, „“ ohne). */
+    private static List<String> missingTags(JsonNode options) {
+        List<String> missing = new ArrayList<>();
+        options.forEach(option -> {
+            List<String> tags = new ArrayList<>();
+            option.path("missingTags").forEach(tag -> tags.add(tag.asText()));
+            missing.add(String.join(", ", tags));
+        });
+        return missing;
+    }
+
     @Test
     void sameRoomOffersTheNearestFreeWindowsOfTheSameDuration() {
         Room room = room("I-0.12 Besprechung");
@@ -211,6 +223,21 @@ class BookingAlternativesIntegrationTest {
     }
 
     @Test
+    void largerRoomsAlsoHaveOneOrTwoSeatsMoreWithoutTheTagsAndNameWhatIsMissing() {
+        // I-0.12 hat 6 Plätze und ein Whiteboard; I-1.04 hat 8 Plätze, aber kein Whiteboard: nicht ähnlich (b),
+        // also ein größerer Raum (c), mit dem fehlenden Tag
+        Room wished = room("I-0.12 Besprechung");
+        reserved(wished, MAX, at(10, 0), at(11, 0));
+
+        JsonNode body = alternatives(token(LENA), wished, at(10, 0), at(11, 0), inBuildingOf(wished)).getBody();
+
+        assertThat(body.path("otherRooms")).isEmpty();
+        assertThat(names(body.path("largerRooms")))
+                .containsExactly("I-1.04 Meeting", "I-0.15 Projektraum", "I-2.01 Konferenz");
+        assertThat(missingTags(body.path("largerRooms"))).containsExactly("Whiteboard", "", "");
+    }
+
+    @Test
     void conflictOfPostBookingsCarriesTheAlternatives() {
         Room room = room("III-0.05 Gruppenraum");
         reserved(room, MAX, at(10, 0), at(11, 0));
@@ -230,13 +257,15 @@ class BookingAlternativesIntegrationTest {
         assertThat(alternatives.path("otherRooms")).isEmpty();
         assertThat(names(alternatives.path("largerRooms")))
                 .containsExactly("III-0.02 Besprechung", "III-1.11 Workshop");
+        // III-0.02 hat nur Videokonferenz: das Whiteboard des Wunschraums fehlt dort
+        assertThat(missingTags(alternatives.path("largerRooms"))).containsExactly("Whiteboard", "");
         // Dasselbe wie die Vorschau
         assertThat(alternatives(token(LENA), room, at(10, 0), at(11, 0), inBuildingOf(room)).getBody())
                 .isEqualTo(alternatives);
     }
 
     @Test
-    void limitConflictCarriesNoAlternativesAndOtherRoomsAreNotSuggested() {
+    void limitConflictCarriesOtherTimesLikeThePreviewButNoOtherRooms() {
         reserved(room("I-0.12 Besprechung"), LENA, at(10, 0), at(11, 0));
         reserved(room("I-0.15 Projektraum"), LENA, at(10, 0), at(11, 0));
         Room fokus = room("I-1.10 Fokus");
@@ -249,9 +278,10 @@ class BookingAlternativesIntegrationTest {
                 JsonNode.class);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(response.getBody().path("code").asText()).isEqualTo("LIMIT_REACHED");
-        assertThat(response.getBody().has("alternatives")).isFalse();
 
-        JsonNode body = alternatives(token, fokus, at(10, 0), at(11, 0), inBuildingOf(fokus)).getBody();
+        // Ohne Header gilt remote: dieselbe Vorschau wie in der 409 (Linear: „Bei 409 Conflict …“)
+        JsonNode body = alternatives(token, fokus, at(10, 0), at(11, 0), null).getBody();
+        assertThat(response.getBody().path("alternatives")).isEqualTo(body);
         assertThat(body.path("otherRooms")).isEmpty();
         assertThat(body.path("largerRooms")).isEmpty();
         // Andere Zeiten ohne Überschneidung mit den beiden eigenen Buchungen gibt es
@@ -302,6 +332,8 @@ class BookingAlternativesIntegrationTest {
             assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
             slowest = Math.max(slowest, millis);
         }
+        LoggerFactory.getLogger(BookingAlternativesIntegrationTest.class)
+                .info("GET /bookings/alternatives: langsamste von 10 Antworten {} ms", slowest);
         assertThat(slowest).as("langsamste von 10 Antworten in ms").isLessThan(300);
     }
 }

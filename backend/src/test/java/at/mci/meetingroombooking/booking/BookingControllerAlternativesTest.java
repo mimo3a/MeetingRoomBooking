@@ -34,8 +34,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 /**
  * Alternativvorschläge über HTTP (INT-25): {@code GET /api/v1/bookings/alternatives} prüft seine Parameter (400 als
  * Problem Details mit {@code errors}), liest den Standort aus dem Header und gibt die Vorschläge weiter; ein 409
- * {@code ROOM_TAKEN} von {@code POST /bookings} trägt dieselbe Form als {@code alternatives}, ein 409
- * {@code LIMIT_REACHED} nicht. Web-Schicht mit der echten Sicherheitskonfiguration, ohne Datenbank.
+ * {@code ROOM_TAKEN} oder {@code LIMIT_REACHED} von {@code POST /bookings} trägt dieselbe Form als
+ * {@code alternatives}. Web-Schicht mit der echten Sicherheitskonfiguration, ohne Datenbank.
  */
 @WebMvcTest(controllers = BookingController.class)
 @Import({SecurityConfig.class, JwtConfig.class})
@@ -47,7 +47,11 @@ class BookingControllerAlternativesTest {
     private static final BookingAlternatives SUGGESTIONS = new BookingAlternatives(
             List.of(new TimeOption(Instant.parse("2026-11-09T10:00:00Z"), Instant.parse("2026-11-09T11:00:00Z"))),
             List.of(),
-            List.of(new RoomOption(22L, "I-0.15 Projektraum", "MCI I", 10, 3, START, END)));
+            List.of(new RoomOption(22L, "I-0.15 Projektraum", "MCI I", 10, 3, List.of("Whiteboard"), START, END)));
+    /** Beim Limit gibt es nur andere Zeiten: andere und größere Räume gingen zur Wunschzeit ebenso wenig. */
+    private static final BookingAlternatives OTHER_TIMES = new BookingAlternatives(
+            List.of(new TimeOption(Instant.parse("2026-11-09T11:00:00Z"), Instant.parse("2026-11-09T12:00:00Z"))),
+            List.of(), List.of());
     private static final String TAKEN = "Der Raum ist in diesem Zeitraum bereits gebucht.";
     private static final String BODY = """
             {"roomId": 20, "start": "2026-11-09T09:00:00Z", "end": "2026-11-09T10:00:00Z"}""";
@@ -163,17 +167,34 @@ class BookingControllerAlternativesTest {
                 .andExpect(jsonPath("$.detail").value(TAKEN))
                 .andExpect(jsonPath("$.alternatives.sameRoom[0].start").value("2026-11-09T10:00:00Z"))
                 .andExpect(jsonPath("$.alternatives.otherRooms").isEmpty())
-                .andExpect(jsonPath("$.alternatives.largerRooms[0].roomId").value(22));
+                .andExpect(jsonPath("$.alternatives.largerRooms[0].roomId").value(22))
+                .andExpect(jsonPath("$.alternatives.largerRooms[0].missingTags[0]").value("Whiteboard"));
     }
 
     @Test
-    void limitConflictCarriesNoAlternatives() throws Exception {
+    void limitConflictCarriesTheOtherTimes() throws Exception {
         when(bookingService.create(any(), any(), any())).thenThrow(new BookingConflictException(Code.LIMIT_REACHED,
                 "In diesem Zeitraum sind höchstens 2 Buchungen gleichzeitig möglich."));
+        when(alternativesService.forConflict(eq(2L), any(CreateBookingRequest.class), eq(SimulatedLocation.REMOTE)))
+                .thenReturn(OTHER_TIMES);
 
         mvc.perform(book())
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("LIMIT_REACHED"))
+                .andExpect(jsonPath("$.title").value("Buchungslimit erreicht"))
+                .andExpect(jsonPath("$.alternatives.sameRoom[0].start").value("2026-11-09T11:00:00Z"))
+                .andExpect(jsonPath("$.alternatives.otherRooms").isEmpty())
+                .andExpect(jsonPath("$.alternatives.largerRooms").isEmpty());
+    }
+
+    @Test
+    void statusConflictsCarryNoAlternatives() throws Exception {
+        when(bookingService.create(any(), any(), any())).thenThrow(new BookingConflictException(Code.INVALID_STATUS,
+                "Im aktuellen Status nicht möglich."));
+
+        mvc.perform(book())
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("INVALID_STATUS"))
                 .andExpect(jsonPath("$.alternatives").doesNotExist());
         verifyNoInteractions(alternativesService);
     }

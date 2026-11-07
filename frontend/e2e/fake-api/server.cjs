@@ -42,8 +42,9 @@ const http = require('node:http');
 const time = require('./time.cjs');
 const { DEMO_PASSWORD, createSeed, newDoorPin } = require('./seed.cjs');
 const { createAlternatives } = require('./alternatives.cjs');
+const bookingRules = require('./booking-rules.cjs');
 
-const { MS_PER_MINUTE, MS_PER_DAY, WEEKDAYS, instantJson: iso } = time;
+const { MS_PER_MINUTE, WEEKDAYS, instantJson: iso } = time;
 
 /** Buchungsregeln wie `application.yml` (`booking.*`) mit den Standardwerten. */
 const RULES = {
@@ -54,7 +55,7 @@ const RULES = {
   minLeadMinutesRemote: 60,
 };
 /** Buchungen beginnen zur vollen Viertelstunde (`BookingService.GRID`). */
-const GRID_MS = 15 * MS_PER_MINUTE;
+const { GRID_MS, maxConcurrent } = bookingRules;
 /** Header mit dem simulierten Standort (`SimulatedLocation.HEADER`, INT-29); Node liefert ihn klein. */
 const LOCATION_HEADER = 'x-simulated-location';
 /** Meldung bei einem ungültigen Wert (`SimulatedLocation.INVALID_MESSAGE`). */
@@ -132,8 +133,8 @@ const BOOKING_TITLES = {
   CHECKIN_NOT_OPEN: 'Check-in noch nicht möglich',
 };
 /**
- * `BookingConflictException` über `BookingExceptionHandler`: 409 mit `code`; bei `ROOM_TAKEN` von
- * `POST /bookings` dazu `alternatives` (INT-25).
+ * `BookingConflictException` über `BookingExceptionHandler`: 409 mit `code`; bei `ROOM_TAKEN` und
+ * `LIMIT_REACHED` von `POST /bookings` dazu `alternatives` (INT-25).
  */
 const bookingConflict = (code, detail, extra = {}) =>
   new Problem(409, detail, { title: BOOKING_TITLES[code], code, ...extra });
@@ -304,9 +305,6 @@ function throwIfInvalid(errors) {
   if (Object.keys(errors).length > 0) throw invalid(errors);
 }
 
-/** `LocalTime.toString()`: ohne Sekunden, wenn sie null sind. */
-const clockText = (value) => (value.endsWith(':00') ? value.slice(0, 5) : value);
-
 /** Sortierung der Datenbank (`ORDER BY name`, PostgreSQL mit `en_US.utf8`), angenähert. */
 const byName = (a, b) => a.localeCompare(b, 'en');
 
@@ -315,27 +313,6 @@ function ignoringCase(a, b) {
   const x = a.toLowerCase();
   const y = b.toLowerCase();
   return x < y ? -1 : x > y ? 1 : 0;
-}
-
-/**
- * Höchste Zahl gleichzeitig laufender Zeiträume innerhalb von `window` (`TimeSlot.maxConcurrent`).
- * Angrenzende Zeiträume laufen nicht gleichzeitig: bei gleichem Zeitpunkt zuerst die Enden.
- */
-function maxConcurrent(slots, window) {
-  const changes = [];
-  for (const slot of slots) {
-    const from = Math.max(slot.start.getTime(), window.start.getTime());
-    const to = Math.min(slot.end.getTime(), window.end.getTime());
-    if (from < to) changes.push([from, 1], [to, -1]);
-  }
-  changes.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  let running = 0;
-  let max = 0;
-  for (const [, delta] of changes) {
-    running += delta;
-    max = Math.max(max, running);
-  }
-  return max;
 }
 
 // ---------- Der Server ----------
@@ -805,21 +782,13 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     };
   }
 
-  /** `BookingService.checkTimes`: Reihenfolge, Raster, Dauer, Vorlauf. */
+  /**
+   * `BookingService.checkTimes`: Reihenfolge, Raster, Dauer, 30 Tage; die Regel steht in
+   * `booking-rules.cjs` (dieselbe prüft jeden Alternativvorschlag).
+   */
   function checkTimes(start, end, at) {
-    if (end.date <= start.date) throw invalidField('end', 'Ende muss nach dem Beginn liegen.');
-    if (start.date.getTime() % GRID_MS !== 0 || start.subMillis) {
-      throw invalidField('start', 'Beginn muss auf einer vollen Viertelstunde liegen.');
-    }
-    if (end.date - start.date > RULES.maxDurationMinutes * MS_PER_MINUTE) {
-      throw invalidField(
-        'end',
-        `Eine Buchung dauert höchstens ${RULES.maxDurationMinutes} Minuten.`,
-      );
-    }
-    if (start.date > new Date(at.getTime() + RULES.maxAdvanceDays * MS_PER_DAY)) {
-      throw invalidField('start', `Höchstens ${RULES.maxAdvanceDays} Tage im Voraus buchbar.`);
-    }
+    const violation = bookingRules.timesViolation(start.date, end.date, at, RULES, start.subMillis);
+    if (violation) throw invalidField(violation.field, violation.message);
   }
 
   /**
@@ -831,9 +800,9 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
   function checkLeadTime(room, networkBuildingId, start, at) {
     const building = buildingOf(room);
     const inBuilding = networkBuildingId !== null && networkBuildingId === building.id;
-    const lead = inBuilding ? room.walkMinutes : RULES.minLeadMinutesRemote;
+    const lead = bookingRules.leadMinutes(building.id, room.walkMinutes, networkBuildingId, RULES);
+    if (bookingRules.leadAllows(start, at, lead)) return;
     const allowedFrom = at.getTime() + lead * MS_PER_MINUTE;
-    if (start.getTime() >= allowedFrom) return;
     const earliest = new Date(Math.ceil(allowedFrom / GRID_MS) * GRID_MS);
     const when =
       time.dayOf(earliest) === time.dayOf(start)
@@ -857,19 +826,9 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
 
   /** Öffnungszeiten: Raum vor Gebäude, kein Eintrag = geschlossen, Buchung am selben Tag im Intervall. */
   function checkOpeningHours(room, start, end) {
-    const day = time.dayOf(start);
-    const hours = hoursFor(room, time.weekdayOf(day));
-    if (!hours) throw invalidField('start', 'Der Raum ist an diesem Tag geschlossen.');
-    const inside =
-      time.dayOf(end) === day &&
-      time.secondsOfDay(start) >= time.clockSeconds(hours.open) &&
-      time.secondsOfDay(end) <= time.clockSeconds(hours.close);
-    if (!inside) {
-      throw invalidField(
-        'start',
-        `Der Raum ist an diesem Tag von ${clockText(hours.open)} bis ${clockText(hours.close)} Uhr geöffnet.`,
-      );
-    }
+    const hours = hoursFor(room, time.weekdayOf(time.dayOf(start)));
+    const message = bookingRules.openingViolation(hours, start, end);
+    if (message) throw invalidField('start', message);
   }
 
   function createBooking({ body, user, headers }) {
@@ -906,9 +865,19 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
         (b.status === 'CHECKED_IN' || (b.status === 'RESERVED' && b.checkinDeadline > at)),
     );
     if (maxConcurrent(overlapping, window) >= RULES.maxParallelPerUser) {
+      // Auch hier mit Vorschlägen: andere Zeiten im Raum, andere Räume gehen zur Wunschzeit nicht
       throw bookingConflict(
         'LIMIT_REACHED',
         `In diesem Zeitraum sind höchstens ${RULES.maxParallelPerUser} Buchungen gleichzeitig möglich.`,
+        {
+          alternatives: alternatives.forConflict(
+            user,
+            room,
+            start.date,
+            end.date,
+            networkBuildingId,
+          ),
+        },
       );
     }
     // Abgelaufene Reservierungen im Zeitraum gibt das Backend beim Buchen frei (INT-30), statt

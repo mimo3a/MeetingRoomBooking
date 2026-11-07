@@ -8,9 +8,9 @@ import type { BookingStatus } from '@/api/timeline';
  * Buchungen (Backend `booking/BookingController`, `AdminBookingController`; INT-24, INT-26).
  * Typen und Fehler wie in den DTOs von Josef: alle Zeitpunkte als UTC-Text, Regelverstöße als 400
  * mit `errors` an `start` bzw. `end` (lesen mit `fieldError` aus `api/admin.ts`), Konflikte als 409
- * mit `code` (`bookingConflictCode`). Ein 409 `ROOM_TAKEN` trägt Alternativvorschläge
- * (`conflictAlternatives`), dieselben liefert `GET /bookings/alternatives` (`fetchAlternatives`,
- * INT-25). Eine einzelne eigene Buchung mit Zutritt liefert auch `GET /bookings/{id}` (INT-35).
+ * mit `code` (`bookingConflictCode`). Ein 409 `ROOM_TAKEN` oder `LIMIT_REACHED` trägt
+ * Alternativvorschläge (`conflictAlternatives`), dieselben liefert `GET /bookings/alternatives`
+ * (`fetchAlternatives`, INT-25). Eine einzelne eigene Buchung mit Zutritt liefert auch `GET /bookings/{id}` (INT-35).
  */
 
 export type { BookingStatus };
@@ -305,6 +305,11 @@ export interface AlternativeRoom {
   seats: number;
   /** Gehzeit vom Haupteingang; im Netz des Gebäudes der Mindestvorlauf. */
   walkMinutes: number;
+  /**
+   * Tags des Wunschraums, die dieser Raum nicht hat, nach Name (`String.CASE_INSENSITIVE_ORDER`);
+   * unter `otherRooms` immer leer, unter `largerRooms` möglich („ohne Whiteboard“).
+   */
+  missingTags: string[];
   start: string;
   end: string;
 }
@@ -313,7 +318,9 @@ export interface AlternativeRoom {
  * Alternativvorschläge des Servers (INT-25, `BookingAlternatives`), je Gruppe höchstens 3, jeder
  * jetzt buchbar: (a) `sameRoom` gleicher Raum, gleiche Dauer, selber Tag, der Wunschzeit am
  * nächsten; (b) `otherRooms` selbes Gebäude, mindestens dieselben Tags, Plätze ±2, nach Gehzeit;
- * (c) `largerRooms` selbes Gebäude, mehr als 2 Plätze mehr, der kleinste zuerst.
+ * (c) `largerRooms` selbes Gebäude, mehr Plätze und nicht schon unter (b), der kleinste zuerst, mit
+ * den fehlenden Tags. Nach einem 409 `LIMIT_REACHED` sind (b) und (c) leer: Das Limit gilt zur
+ * Wunschzeit in jedem Raum.
  */
 export interface BookingAlternatives {
   sameRoom: AlternativeTime[];
@@ -338,7 +345,9 @@ function isRoom(value: unknown): value is AlternativeRoom {
     isText(option.roomName) &&
     isText(option.buildingName) &&
     typeof option.seats === 'number' &&
-    typeof option.walkMinutes === 'number'
+    typeof option.walkMinutes === 'number' &&
+    Array.isArray(option.missingTags) &&
+    option.missingTags.every(isText)
   );
 }
 
@@ -378,7 +387,10 @@ export async function fetchAlternatives(
 /** Antwort einer 409 mit Konfliktcode (`BookingExceptionHandler`). */
 export interface BookingProblem extends Problem {
   code?: BookingConflictCode;
-  /** Nur bei `ROOM_TAKEN` von `POST /bookings` (INT-25); fehlt, wenn die Suche scheiterte. */
+  /**
+   * Bei `ROOM_TAKEN` und `LIMIT_REACHED` von `POST /bookings` (INT-25); fehlt, wenn die Suche
+   * scheiterte.
+   */
   alternatives?: BookingAlternatives;
 }
 
@@ -398,9 +410,10 @@ export function bookingConflictCode(error: unknown): BookingConflictCode | undef
     : undefined;
 }
 
-/** Alternativvorschläge aus einer 409 `ROOM_TAKEN`, sonst `undefined`. */
+/** Alternativvorschläge aus einer 409 `ROOM_TAKEN` oder `LIMIT_REACHED`, sonst `undefined`. */
 export function conflictAlternatives(error: unknown): BookingAlternatives | undefined {
-  if (bookingConflictCode(error) !== 'ROOM_TAKEN') return undefined;
+  const code = bookingConflictCode(error);
+  if (code !== 'ROOM_TAKEN' && code !== 'LIMIT_REACHED') return undefined;
   const alternatives = ((error as ApiError).body as BookingProblem | undefined)?.alternatives;
   return isBookingAlternatives(alternatives) ? alternatives : undefined;
 }

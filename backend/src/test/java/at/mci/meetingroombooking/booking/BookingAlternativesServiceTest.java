@@ -21,8 +21,8 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
@@ -52,7 +52,7 @@ class BookingAlternativesServiceTest {
     }
 
     private static CandidateRoom room(long id, int seats, boolean active, boolean studentBookable, TimeSlot... busy) {
-        return new CandidateRoom(id, "Raum " + id, 1, "MCI I", seats, 2, active, studentBookable, Set.of(),
+        return new CandidateRoom(id, "Raum " + id, 1, "MCI I", seats, 2, active, studentBookable, Map.of(),
                 LocalTime.of(7, 0), LocalTime.of(22, 0), List.of(busy));
     }
 
@@ -91,8 +91,8 @@ class BookingAlternativesServiceTest {
         BookingAlternatives result = service.find(USER_ID, ROOM_ID, at(10, 0), at(11, 0),
                 SimulatedLocation.inBuilding(1));
 
-        assertThat(result.largerRooms()).containsExactly(new RoomOption(21L, "Raum 21", "MCI I", 6, 2, at(10, 0),
-                at(11, 0)));
+        assertThat(result.largerRooms()).containsExactly(new RoomOption(21L, "Raum 21", "MCI I", 6, 2, List.of(),
+                at(10, 0), at(11, 0)));
     }
 
     @Test

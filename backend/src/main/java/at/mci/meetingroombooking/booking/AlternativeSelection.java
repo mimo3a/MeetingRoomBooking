@@ -9,6 +9,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Predicate;
 
 /**
@@ -25,10 +26,12 @@ import java.util.function.Predicate;
  *   gegenseitig zu überschneiden (sonst stünden 11:00, 11:15 und 11:30 nebeneinander); nach Beginn sortiert. So
  *   rechnete der Buchungsdialog bisher selbst ({@code frontend/src/booking/alternatives.ts}).</li>
  *   <li>(b) {@code otherRooms}: andere Räume im selben Gebäude mit mindestens den Tags des Wunschraums und
- *   {@value #SIMILAR_SEATS} Plätzen mehr oder weniger, frei zur Wunschzeit; nach Gehzeit, dann Name.</li>
- *   <li>(c) {@code largerRooms}: andere Räume im selben Gebäude mit mehr als {@value #SIMILAR_SEATS} Plätzen mehr
- *   (also nie zugleich in (b)), Tags egal, frei zur Wunschzeit; der kleinste passende zuerst (nach Plätzen), dann
- *   Gehzeit und Name.</li>
+ *   höchstens {@value #SIMILAR_SEATS} Plätzen mehr oder weniger ({@code similar}), frei zur Wunschzeit; nach
+ *   Gehzeit, dann Name.</li>
+ *   <li>(c) {@code largerRooms}: andere Räume im selben Gebäude mit mehr Plätzen als der Wunschraum, die nicht schon
+ *   nach (b) ähnlich sind (also nie zugleich in (b)), Tags egal, frei zur Wunschzeit; der kleinste zuerst (nach
+ *   Plätzen), dann Gehzeit und Name. Fehlen einem Raum Tags des Wunschraums, nennt der Vorschlag sie
+ *   ({@code missingTags}).</li>
  * </ul>
  * Je Gruppe höchstens {@value #MAX_PER_GROUP}. Dieselben Fälle prüfen {@code AlternativeSelectionTest} und die
  * Ersatz-Backends des Frontends ({@code alternatives-cases.json}).
@@ -75,7 +78,7 @@ final class AlternativeSelection {
         }
         return new BookingAlternatives(sameRoom(request, wished),
                 rooms(request, wished, room -> similar(room, wished), BY_WALK),
-                rooms(request, wished, room -> room.seats() > wished.seats() + SIMILAR_SEATS, BY_SEATS));
+                rooms(request, wished, room -> larger(room, wished), BY_SEATS));
     }
 
     /** (a) Freie Fenster gleicher Dauer am Tag der Wunschzeit im Wunschraum. */
@@ -121,14 +124,28 @@ final class AlternativeSelection {
                 .sorted(order)
                 .limit(MAX_PER_GROUP)
                 .map(room -> new RoomOption(room.id(), room.name(), room.buildingName(), room.seats(),
-                        room.walkMinutes(), wish.start(), wish.end()))
+                        room.walkMinutes(), missingTags(room, wished), wish.start(), wish.end()))
                 .toList();
+    }
+
+    /** Namen der Tags des Wunschraums, die {@code room} fehlen, wie die Tags eines Raums sortiert (ohne Groß/klein). */
+    private static List<String> missingTags(CandidateRoom room, CandidateRoom wished) {
+        return wished.tags().entrySet().stream().filter(tag -> !room.tagIds().contains(tag.getKey()))
+                .map(Map.Entry::getValue).sorted(String.CASE_INSENSITIVE_ORDER).toList();
     }
 
     /** (b): mindestens die Tags des Wunschraums und höchstens {@value #SIMILAR_SEATS} Plätze Unterschied. */
     private static boolean similar(CandidateRoom room, CandidateRoom wished) {
         return room.tagIds().containsAll(wished.tagIds())
                 && Math.abs(room.seats() - wished.seats()) <= SIMILAR_SEATS;
+    }
+
+    /**
+     * (c): mehr Plätze als der Wunschraum und nicht schon ähnlich nach (b). Ein Raum mit 1 oder 2 Plätzen mehr, aber
+     * ohne die Tags, ist so ein größerer Raum; mit den Tags steht er unter (b).
+     */
+    private static boolean larger(CandidateRoom room, CandidateRoom wished) {
+        return room.seats() > wished.seats() && !similar(room, wished);
     }
 
     /** Ginge {@code POST /bookings} für diesen Raum und Zeitraum jetzt durch? Dieselben Regeln, ohne Datenbank. */

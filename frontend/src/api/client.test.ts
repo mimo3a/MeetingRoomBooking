@@ -37,18 +37,29 @@ describe('apiFetch', () => {
     expect(retryOnceUnlessTimeout(1, new TypeError('Failed to fetch'))).toBe(false);
   });
 
-  it('behält ein eigenes Signal der aufrufenden Stelle (Türanzeige, Anmeldung)', async () => {
-    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout');
-    const fetchMock = hangingFetch();
-    vi.stubGlobal('fetch', fetchMock);
+  it('behält ein eigenes Signal der aufrufenden Stelle (Türanzeige, Anmeldung, TanStack Query)', async () => {
+    vi.stubGlobal('fetch', hangingFetch());
     const own = new AbortController();
 
     const request = apiFetch('/me', { signal: own.signal });
-    expect(timeoutSpy).not.toHaveBeenCalled();
-    expect(fetchMock.mock.calls[0]?.[1]?.signal).toBe(own.signal);
     own.abort(new DOMException('abgebrochen', 'AbortError'));
 
     await expect(request).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
+  it('bricht auch mit eigenem Signal nach dem Zeitlimit ab (INT-25: Vorschau der Alternativen)', async () => {
+    const timeout = new AbortController();
+    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeout.signal);
+    vi.stubGlobal('fetch', hangingFetch());
+    // Wie TanStack Query: ein Signal, das nur beim Verwerfen der Abfrage abbricht
+    const own = new AbortController();
+
+    const request = apiFetch('/bookings/alternatives', { signal: own.signal });
+    expect(timeoutSpy).toHaveBeenCalledWith(API_TIMEOUT_MS);
+    timeout.abort(new DOMException('Zeitlimit', 'TimeoutError'));
+
+    await expect(request).rejects.toMatchObject({ name: 'TimeoutError' });
+    expect(own.signal.aborted).toBe(false);
   });
 
   // INT-29: der simulierte Standort geht mit jeder Anfrage als Header an den Server

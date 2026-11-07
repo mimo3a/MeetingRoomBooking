@@ -6,42 +6,35 @@
  *   Parameter in der Reihenfolge roomId, start, end (400 mit `errors` und denselben Sätzen), dann
  *   der Header `X-Simulated-Location` (400 wie beim Buchen), dann die Form der Wunschzeit (Ende nach
  *   Beginn, Viertelstunde, höchstens 240 Minuten), dann der Raum (404 wie `POST /bookings`).
- * - `forConflict(…)`: die Property `alternatives` der 409 `ROOM_TAKEN` von `POST /bookings`.
+ * - `forConflict(…)`: die Property `alternatives` der 409 `ROOM_TAKEN` und `LIMIT_REACHED` von
+ *   `POST /bookings`.
  *
  * Ausgewählt wird wie `AlternativeSelection` im Backend (`selectAlternatives`, ohne Stand): (a)
  * gleicher Raum, gleiche Dauer, selber Tag, der Wunschzeit am nächsten, ohne gegenseitige
  * Überschneidung; (b) andere Räume im Gebäude mit mindestens den Tags und Plätzen ±2, nach Gehzeit;
- * (c) Räume mit mehr als 2 Plätzen mehr, nach Plätzen. Jeder Vorschlag besteht die Regeln von
- * `POST /bookings`. Dieselben Fälle wie `AlternativeSelectionTest` prüft
- * `src/booking/alternatives.backend.test.mjs` (`backend/src/test/resources/booking/alternatives-cases.json`).
+ * (c) Räume mit mehr Plätzen, die nicht schon nach (b) ähnlich sind, nach Plätzen, mit den
+ * fehlenden Tags des Wunschraums (`missingTags`). Jeder Vorschlag besteht die Regeln von
+ * `POST /bookings`, und zwar mit denselben Funktionen (`booking-rules.cjs`). Dieselben Fälle wie
+ * `AlternativeSelectionTest` prüft `src/booking/alternatives.backend.test.mjs`
+ * (`backend/src/test/resources/booking/alternatives-cases.json`).
  */
 
 const time = require('./time.cjs');
+const rules = require('./booking-rules.cjs');
 
 /** Höchstens so viele Vorschläge je Gruppe (`AlternativeSelection.MAX_PER_GROUP`). */
 const MAX_PER_GROUP = 3;
 /** „Sitzplätze ±2“ (`AlternativeSelection.SIMILAR_SEATS`). */
 const SIMILAR_SEATS = 2;
-/** Buchungen beginnen zur vollen Viertelstunde (`BookingService.GRID`). */
-const GRID_MS = 15 * time.MS_PER_MINUTE;
+const { GRID_MS } = rules;
+/** Größte ID, die `Long.parseLong` noch liest; darüber 400 wie im Backend (Prüfung L5). */
+const MAX_LONG = 9223372036854775807n;
 
-/** Höchste Zahl gleichzeitig laufender Zeiträume im Fenster (`TimeSlot.maxConcurrent`). */
-function maxConcurrent(slots, window) {
-  const changes = [];
-  for (const slot of slots) {
-    const from = Math.max(slot.start.getTime(), window.start.getTime());
-    const to = Math.min(slot.end.getTime(), window.end.getTime());
-    if (from < to) changes.push([from, 1], [to, -1]);
-  }
-  // Bei gleicher Zeit zuerst die Enden: angrenzende Zeiträume laufen nicht gleichzeitig
-  changes.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  let running = 0;
-  let max = 0;
-  for (const [, delta] of changes) {
-    running += delta;
-    max = Math.max(max, running);
-  }
-  return max;
+/** `String.CASE_INSENSITIVE_ORDER` (Tags eines Raums): Zeichen für Zeichen, ohne Sprache. */
+function ignoringCase(a, b) {
+  const x = a.toLowerCase();
+  const y = b.toLowerCase();
+  return x < y ? -1 : x > y ? 1 : 0;
 }
 
 const overlaps = (a, b) => a.start < b.end && b.start < a.end;
@@ -53,35 +46,27 @@ const bySeats = (a, b) => a.seats - b.seats || byWalk(a, b);
  * Die drei Gruppen wie `AlternativeSelection.select`, ohne Stand. `input`: `now`, `role`,
  * `location` (Gebäude-ID oder `null` = nicht im MCI-Netz), `wish` (`roomId`, `start`, `end`),
  * `rooms` (Räume im Gebäude des Wunschraums mit `tagIds`, `open`/`close` am Tag der Wunschzeit als
- * `HH:MM[:SS]` oder `null`, `busy`), `own` (aktive Buchungen der Person). `rules` wie `RULES`.
- * Liefert Zeitpunkte als `Date` und Räume mit ihren Angaben.
+ * `HH:MM[:SS]` oder `null`, `busy`), `own` (aktive Buchungen der Person), `tagNames` (Name je
+ * Tag-ID). `limits` wie `RULES`. Liefert Zeitpunkte als `Date` und Räume mit ihren Angaben.
  */
-function selectAlternatives(input, rules) {
-  const { now, role, location, wish, rooms, own } = input;
+function selectAlternatives(input, limits) {
+  const { now, role, location, wish, rooms, own, tagNames } = input;
   const wished = rooms.find((room) => room.id === wish.roomId);
   if (!wished) return { sameRoom: [], otherRooms: [], largerRooms: [] };
 
-  /** Ginge `POST /bookings` für diesen Raum und Zeitraum jetzt durch? */
+  /** Ginge `POST /bookings` für diesen Raum und Zeitraum jetzt durch? Dieselben Regeln. */
   function bookable(room, slot) {
     const { start, end } = slot;
-    const lead =
-      location !== null && location === room.buildingId
-        ? room.walkMinutes
-        : rules.minLeadMinutesRemote;
+    const hours = room.open === null ? null : { open: room.open, close: room.close };
+    const lead = rules.leadMinutes(room.buildingId, room.walkMinutes, location, limits);
     return (
       room.active &&
-      (role !== 'STUDENT' || room.studentBookable) &&
-      end > start &&
-      start.getTime() % GRID_MS === 0 &&
-      end - start <= rules.maxDurationMinutes * time.MS_PER_MINUTE &&
-      start.getTime() <= now.getTime() + rules.maxAdvanceDays * time.MS_PER_DAY &&
-      start.getTime() >= now.getTime() + lead * time.MS_PER_MINUTE &&
-      room.open !== null &&
-      time.dayOf(end) === time.dayOf(start) &&
-      time.secondsOfDay(start) >= time.clockSeconds(room.open) &&
-      time.secondsOfDay(end) <= time.clockSeconds(room.close) &&
+      rules.mayBook(role, room.studentBookable) &&
+      rules.timesViolation(start, end, now, limits) === null &&
+      rules.leadAllows(start, now, lead) &&
+      rules.openingViolation(hours, start, end) === null &&
       room.busy.every((busy) => !overlaps(busy, slot)) &&
-      maxConcurrent(own, slot) < rules.maxParallelPerUser
+      rules.maxConcurrent(own, slot) < limits.maxParallelPerUser
     );
   }
 
@@ -103,7 +88,12 @@ function selectAlternatives(input, rules) {
   }
   picked.sort((a, b) => a.start - b.start);
 
-  // (b) und (c): andere Räume im selben Gebäude zur Wunschzeit
+  // (b) und (c): andere Räume im selben Gebäude zur Wunschzeit, mit den fehlenden Tags
+  const missingTags = (room) =>
+    wished.tagIds
+      .filter((tag) => !room.tagIds.includes(tag))
+      .map((tag) => tagNames[tag])
+      .sort(ignoringCase);
   const others = (kind, order) =>
     rooms
       .filter((room) => room.id !== wished.id && room.buildingId === wished.buildingId)
@@ -117,17 +107,20 @@ function selectAlternatives(input, rules) {
         buildingName: room.buildingName,
         seats: room.seats,
         walkMinutes: room.walkMinutes,
+        missingTags: missingTags(room),
         start: wish.start,
         end: wish.end,
       }));
   const similar = (room) =>
     wished.tagIds.every((tag) => room.tagIds.includes(tag)) &&
     Math.abs(room.seats - wished.seats) <= SIMILAR_SEATS;
+  // (c): mehr Plätze und nicht schon ähnlich, also auch 1 bis 2 Plätze mehr ohne die Tags
+  const larger = (room) => room.seats > wished.seats && !similar(room);
 
   return {
     sameRoom: picked,
     otherRooms: others(similar, byWalk),
-    largerRooms: others((room) => room.seats > wished.seats + SIMILAR_SEATS, bySeats),
+    largerRooms: others(larger, bySeats),
   };
 }
 
@@ -185,6 +178,7 @@ function createAlternatives(ctx) {
       wish: { roomId: room.id, start, end },
       rooms,
       own,
+      tagNames: Object.fromEntries(db().tags.map((tag) => [tag.id, tag.name])),
     };
   }
 
@@ -198,7 +192,7 @@ function createAlternatives(ctx) {
     };
   }
 
-  /** `alternatives` der 409 `ROOM_TAKEN` (`BookingController.withAlternatives`). */
+  /** `alternatives` der 409 `ROOM_TAKEN` und `LIMIT_REACHED` (`BookingController.withAlternatives`). */
   function forConflict(user, room, start, end, location) {
     return json(selectAlternatives(input(user, room, start, end, location, now()), RULES));
   }
@@ -209,7 +203,9 @@ function createAlternatives(ctx) {
     const rawRoom = params.get('roomId');
     if (blank(rawRoom)) throw invalidField('roomId', 'Raum fehlt.');
     const roomText = rawRoom.trim();
-    const roomId = /^[+-]?\d{1,19}$/.test(roomText) ? Number(roomText) : NaN;
+    // `Long.parseLong`: höchstens 19 Ziffern und nicht über Long.MAX_VALUE, sonst 400 wie für 0
+    const roomId =
+      /^[+-]?\d{1,19}$/.test(roomText) && BigInt(roomText) <= MAX_LONG ? Number(roomText) : NaN;
     if (!(roomId > 0)) {
       throw invalidField('roomId', 'Raum muss eine ganze Zahl größer als 0 sein.');
     }
@@ -228,18 +224,20 @@ function createAlternatives(ctx) {
     return { roomId, start: instant('start', 'Beginn'), end: instant('end', 'Ende') };
   }
 
-  /** `BookingRules.checkShape`: Ende nach Beginn, Viertelstunde, höchstens 240 Minuten. */
+  /**
+   * `BookingRules.checkShape`: Ende nach Beginn, Viertelstunde, höchstens 240 Minuten; dieselbe
+   * Regel wie beim Buchen, nur ohne die 30 Tage (die Wunschzeit selbst darf zu weit weg sein).
+   */
   function checkShape(start, end) {
-    if (end.date <= start.date) throw invalidField('end', 'Ende muss nach dem Beginn liegen.');
-    if (start.date.getTime() % GRID_MS !== 0 || start.subMillis) {
-      throw invalidField('start', 'Beginn muss auf einer vollen Viertelstunde liegen.');
-    }
-    if (end.date - start.date > RULES.maxDurationMinutes * time.MS_PER_MINUTE) {
-      throw invalidField(
-        'end',
-        `Eine Buchung dauert höchstens ${RULES.maxDurationMinutes} Minuten.`,
-      );
-    }
+    const shape = { ...RULES, maxAdvanceDays: Infinity };
+    const violation = rules.timesViolation(
+      start.date,
+      end.date,
+      start.date,
+      shape,
+      start.subMillis,
+    );
+    if (violation) throw invalidField(violation.field, violation.message);
   }
 
   function alternativesRoute({ params, user, headers }) {

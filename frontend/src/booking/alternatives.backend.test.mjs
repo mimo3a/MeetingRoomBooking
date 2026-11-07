@@ -13,7 +13,9 @@ import {
   BOOKING_RULES as FAKE_RULES,
   MAX_ALTERNATIVES_PER_GROUP,
   SIMILAR_SEATS,
+  createFakeBookingApi,
   selectAlternatives as selectInVitestFake,
+  users,
 } from '@/test/fakeApi';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -44,16 +46,28 @@ function input(test) {
     wish: { roomId: test.wish.roomId, ...span(test.wish) },
     rooms: test.rooms.map((room) => ({ ...room, busy: room.busy.map(span) })),
     own: test.own.map(span),
+    tagNames: document.tagNames,
   };
 }
 
-/** Vergleichbare Form: Zeiten als Text, Räume als ID mit Zeit. */
-function shape(result) {
+/**
+ * Vergleichbare Form: Zeiten als Text, Räume als ID mit Zeit; nennt der Fall `missingTags`, dazu
+ * die fehlenden Tags je Raum.
+ */
+function shape(result, test) {
   const times = (option) => `${option.start.toISOString()}/${option.end.toISOString()}`;
+  const rooms = [...result.otherRooms, ...result.largerRooms];
   return {
     sameRoom: result.sameRoom.map(times),
     otherRooms: result.otherRooms.map((option) => `${option.roomId} ${times(option)}`),
     largerRooms: result.largerRooms.map((option) => `${option.roomId} ${times(option)}`),
+    ...(test.expected.missingTags
+      ? {
+          missingTags: Object.fromEntries(
+            rooms.map((option) => [String(option.roomId), option.missingTags]),
+          ),
+        }
+      : {}),
   };
 }
 
@@ -65,6 +79,7 @@ function expected(test) {
     ),
     otherRooms: test.expected.otherRooms.map((id) => `${id} ${wish}`),
     largerRooms: test.expected.largerRooms.map((id) => `${id} ${wish}`),
+    ...(test.expected.missingTags ? { missingTags: test.expected.missingTags } : {}),
   };
 }
 
@@ -75,13 +90,13 @@ describe('Alternativvorschläge wie im Backend (INT-25)', () => {
 
   describe.each(document.cases.map((test) => [test.name, test]))('%s', (_name, test) => {
     it('Ersatz-Backend für dev:fake und E2E (alternatives.cjs)', () => {
-      expect(shape(fakeModule.selectAlternatives(input(test), SERVER_RULES))).toEqual(
+      expect(shape(fakeModule.selectAlternatives(input(test), SERVER_RULES), test)).toEqual(
         expected(test),
       );
     });
 
     it('Vitest-Ersatz (fakeApi.ts)', () => {
-      expect(shape(selectInVitestFake(input(test)))).toEqual(expected(test));
+      expect(shape(selectInVitestFake(input(test)), test)).toEqual(expected(test));
     });
   });
 
@@ -143,6 +158,7 @@ describe('Alternativvorschläge wie im Backend (INT-25)', () => {
       'buildingName',
       'seats',
       'walkMinutes',
+      'missingTags',
       'start',
       'end',
     ]);
@@ -152,5 +168,62 @@ describe('Alternativvorschläge wie im Backend (INT-25)', () => {
       Object.keys(fakeModule.selectAlternatives(input(test), SERVER_RULES).largerRooms[0]),
     ).toEqual(room);
     expect(Object.keys(selectInVitestFake(input(test)).largerRooms[0])).toEqual(room);
+  });
+
+  describe('Raum-ID über Long.MAX_VALUE: 400 wie Long.parseLong, nicht 404 (Prüfung L5)', () => {
+    const query = (roomId) =>
+      new URLSearchParams({
+        roomId,
+        start: '2026-11-09T09:00:00Z',
+        end: '2026-11-09T10:00:00Z',
+      });
+    const tooLarge = '9223372036854775808';
+    const largest = '9223372036854775807';
+
+    it('Ersatz-Backend für dev:fake und E2E (alternatives.cjs)', () => {
+      class Problem {
+        constructor(status, detail) {
+          this.status = status;
+          this.detail = detail;
+        }
+      }
+      const { routes } = fakeModule.createAlternatives({
+        Problem,
+        invalidField: (field, message) => new Problem(400, { [field]: message }),
+        simulatedLocation: () => null,
+        locationHeader: 'x-simulated-location',
+        RULES: SERVER_RULES,
+        roomById: () => undefined,
+      });
+      const [, , , route] = routes[0];
+      const answer = (roomId) => {
+        try {
+          route({ params: query(roomId), user: { role: 'USER' }, headers: {} });
+        } catch (problem) {
+          return problem;
+        }
+        throw new Error('keine Ablehnung');
+      };
+      expect(answer(tooLarge)).toEqual(
+        new Problem(400, { roomId: 'Raum muss eine ganze Zahl größer als 0 sein.' }),
+      );
+      expect(answer(largest).status).toBe(404);
+    });
+
+    it('Vitest-Ersatz (fakeApi.ts)', async () => {
+      const { handle } = createFakeBookingApi();
+      const answer = (roomId) =>
+        handle({
+          url: new URL(`http://localhost/api/v1/bookings/alternatives?${query(roomId)}`),
+          init: {},
+          headers: new Headers({ Authorization: `Bearer token-${users.USER.id}` }),
+        });
+      const rejected = await answer(tooLarge);
+      expect(rejected.status).toBe(400);
+      expect((await rejected.json()).errors).toEqual({
+        roomId: 'Raum muss eine ganze Zahl größer als 0 sein.',
+      });
+      expect((await answer(largest)).status).toBe(404);
+    });
   });
 });
