@@ -175,12 +175,14 @@ function BuildingItem({
               variant="ghost"
               wrap
               leadingIcon={<Plus className="size-5" aria-hidden />}
-              aria-label={`Stockwerk anlegen in ${building.name}`}
               onClick={() => onAddFloor(building)}
             >
-              {/* Weicher Trennstrich: Bei 320 px und 200 % passt „Stockwerk“ neben dem Zeichen nicht
-                  in die Zeile. Vorgelesen wird `aria-label` */}
-              Stock&shy;werk anlegen
+              {/* Sichtbar mit weichem Trennstrich: Bei 320 px und 200 % passt „Stockwerk“ neben dem
+                  Zeichen nicht in die Zeile. Vorgelesen wird der Name ohne (wie die Tab-Leiste);
+                  als `aria-label` neben dem Text mit Trennstrich meldete axe, dass der sichtbare
+                  Text nicht im Namen steht (label-content-name-mismatch) */}
+              <span aria-hidden="true">Stock&shy;werk anlegen</span>
+              <span className="sr-only">Stockwerk anlegen in {building.name}</span>
             </Button>
           </div>
         </div>
