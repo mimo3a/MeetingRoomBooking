@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { bookRoom, myBookings, roomIdFor } from './support/api';
 import { apiToken, authHeaders, signIn } from './support/auth';
+import { waitUntilStill } from './support/axe';
 import { pinClockToNextWeekday, weekdayAt } from './support/clock';
 import { expectFocusVisible } from './support/focus';
 import { seedRoom, seedRooms, seedUsers } from './support/seed';
@@ -648,24 +649,112 @@ test.describe('Große Schrift am Handy (320 px)', () => {
     }
   });
 
-  test('„Raum buchen“ bei 150 und 200 %: Tab läuft im Kreis, der Fokus bleibt im Bild', async ({
+  /**
+   * Zeilen der Öffnungszeiten, in denen der Name des Tags unter dem Haken daneben liegt: Text des
+   * Tags (erstes Element der Zeile) gegen den Rahmen der Beschriftung des Hakens in derselben Zeile.
+   */
+  async function daysUnderCheckbox(hours: Locator): Promise<string[]> {
+    return hours.getByRole('listitem').evaluateAll((rows) =>
+      rows.flatMap((row) => {
+        const day = row.firstElementChild;
+        const label = row.querySelector('label');
+        if (!day || !label) return [];
+        const range = document.createRange();
+        range.selectNodeContents(day);
+        const box = label.getBoundingClientRect();
+        const over = Math.max(
+          0,
+          ...[...range.getClientRects()]
+            .filter(
+              (rect) => rect.width > 0 && rect.bottom > box.top + 1 && rect.top < box.bottom - 1,
+            )
+            .map((rect) => rect.right - box.left),
+        );
+        return over > 0.5 ? [`„${day.textContent}“ ${Math.round(over)} px unter dem Haken`] : [];
+      }),
+    );
+  }
+
+  test('„Gebäude bearbeiten“ und „Raum bearbeiten“ bei 125 und 200 %: „… deaktivieren“ und die Öffnungszeiten ganz zu sehen', async ({
     page,
   }) => {
-    // WCAG 2.4.7 und 2.4.11. Die Fokusfalle von Radix setzt den Fokus beim Umlauf ohne zu scrollen
-    // (`preventScroll`). Mit INT-29 scrollt bei großer Schrift das ganze Sheet (`low:`, höchstens
-    // 30 rem Höhe); im Merge lag dann bei 320 × 640 px und 150 % nach Umschalt+Tab von „Schließen“
-    // „Buchen“ 1 381 px unter dem Bild und nach Tab vom letzten Element „Schließen“ 1 386 px
-    // darüber (200 %: 2 545 und 2 573 px; bei 320 × 900 px und 200 % 2 311 und 2 313 px). 200 %
-    // bei 900 px Höhe: Bei 640 px sind auf diesem Stand ohne INT-29 Kopf und Fußzeile höher als das
-    // Sheet; 900 px liegen bei 200 % ebenfalls unter `low:` (960 px)
-    await pinClockToNextWeekday(page);
-    await signIn(page, seedUsers.user);
-    const roomId = await roomIdFor(page.request, seedUsers.user, dialogRoom.name);
-    for (const [scale, height] of [
-      [150, 640],
-      [200, 900],
-    ] as const) {
+    // Vorher bei 320 px und 200 %: „Gebäude deaktivieren“ ragte 105 px über das Sheet, „Raum
+    // deaktivieren“ 58 px (ohne `wrap`), und in den Öffnungszeiten lag der Tag unter dem Haken
+    // („Donnerstag“ 149 px); beim Raum mit eigenen Zeiten („Wie das Gebäude“) schon bei 125 %
+    // („Donnerstag“ 42 px). Ohne feste Uhr wie „Räume mit Filter“: In der Verwaltung hängt nichts
+    // am Wochentag. Die Daten bleiben unverändert (der Raum wird nicht gespeichert)
+    await signIn(page, seedUsers.admin);
+    for (const scale of [125, 200]) {
+      await setTextScale(page, scale);
+      await page.goto('/verwaltung');
+      const toggle = page.getByRole('heading', { level: 2, name: /^MCI I\b/ }).getByRole('button');
+      await expect(toggle).toBeVisible();
+      expect(await rootFontSize(page)).toBe((16 * scale) / 100);
+
+      await page.getByRole('button', { name: 'MCI I bearbeiten', exact: true }).click();
+      const building = page.getByRole('dialog', { name: 'Gebäude bearbeiten' });
+      const deactivateBuilding = building.getByRole('button', { name: 'Gebäude deaktivieren' });
+      await expect(deactivateBuilding).toBeVisible();
+      await waitUntilStill(building);
+      await expectWholeLabels(deactivateBuilding, `„Gebäude deaktivieren“ bei ${scale} %`);
+      const buildingHours = building.getByRole('group', { name: 'Öffnungszeiten' });
+      expect(
+        await daysUnderCheckbox(buildingHours),
+        `Gebäude bearbeiten, Öffnungszeiten bei ${scale} %`,
+      ).toEqual([]);
+      expect(
+        await overflowInDialog(building),
+        `Gebäude bearbeiten, breiter als das Sheet bei ${scale} %`,
+      ).toEqual([]);
+      // Ohne Änderung schließt das Sheet ohne Rückfrage
+      await page.keyboard.press('Escape');
+      await expect(building).toBeHidden();
+
+      if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+      await page.getByRole('button', { name: /^I-0\.12 Besprechung, .*bearbeiten$/ }).click();
+      const room = page.getByRole('dialog', { name: 'Raum bearbeiten' });
+      await room.getByLabel('Öffnungszeiten', { exact: true }).selectOption('own');
+      const roomHours = room.getByRole('group', { name: 'Eigene Öffnungszeiten' });
+      await expect(roomHours.getByRole('listitem')).toHaveCount(7);
+      await waitUntilStill(room);
+      await expectWholeLabels(
+        room.getByRole('button', { name: 'Raum deaktivieren' }),
+        `„Raum deaktivieren“ bei ${scale} %`,
+      );
+      expect(
+        await daysUnderCheckbox(roomHours),
+        `Raum bearbeiten, eigene Öffnungszeiten bei ${scale} %`,
+      ).toEqual([]);
+      expect(
+        await overflowInDialog(room),
+        `Raum bearbeiten, breiter als das Sheet bei ${scale} %`,
+      ).toEqual([]);
+      // Nicht schließen: Escape fragt jetzt, ob die Änderung verworfen wird; `goto` verwirft sie
+    }
+  });
+
+  // WCAG 2.4.7 und 2.4.11. Die Fokusfalle von Radix setzt den Fokus beim Umlauf ohne zu scrollen
+  // (`preventScroll`). Mit INT-29 scrollt bei großer Schrift das ganze Sheet (`low:`, höchstens
+  // 30 rem Höhe); im Merge lag dann bei 320 × 640 px und 150 % nach Umschalt+Tab von „Schließen“
+  // „Buchen“ 1 381 px unter dem Bild und nach Tab vom letzten Element „Schließen“ 1 386 px darüber
+  // (200 %: 2 545 und 2 573 px; bei 320 × 900 px und 200 % 2 311 und 2 313 px). 200 % bei 900 px
+  // Höhe: Bei 640 px sind auf diesem Stand ohne INT-29 Kopf und Fußzeile höher als das Sheet;
+  // 900 px liegen bei 200 % ebenfalls unter `low:` (960 px). Je Größe ein eigener Test und am Ende
+  // kein Escape: Mit beiden Größen nacheinander in derselben Seite blieb das Sheet nach Escape oft
+  // offen (`data-state="closed"`, 12 von 60 Läufen mit 12 Workern), wie bei „Räume mit Filter“
+  // unter der Uhr von Playwright (`page.clock`), die auch Timer und Frames der Seite übernimmt.
+  // Getrennt: 120 von 120 Läufen grün
+  for (const [scale, height] of [
+    [150, 640],
+    [200, 900],
+  ] as const) {
+    test(`„Raum buchen“ bei ${scale} % (320 × ${height} px): Tab läuft im Kreis, der Fokus bleibt im Bild`, async ({
+      page,
+    }) => {
       await page.setViewportSize({ width: 320, height });
+      await pinClockToNextWeekday(page);
+      await signIn(page, seedUsers.user);
+      const roomId = await roomIdFor(page.request, seedUsers.user, dialogRoom.name);
       await setTextScale(page, scale);
       await page.goto(`/raeume/${roomId}`);
       const bookNow = page.getByRole('button', { name: 'Jetzt buchen' });
@@ -678,10 +767,8 @@ test.describe('Große Schrift am Handy (320 px)', () => {
       expect(await scrollsInside(sheet), `Raum buchen scrollt bei ${scale} %`).toBe(true);
       const stops = await tabAround(page, close, `Raum buchen, 320 × ${height} px, ${scale} %`);
       expect(stops, 'Tab-Stopps im Sheet').toBeGreaterThan(8);
-      await page.keyboard.press('Escape');
-      await expect(sheet).toBeHidden();
-    }
-  });
+    });
+  }
 
   test('„Buchung stornieren?“ bei 200 %: Tab läuft im Kreis, der Fokus bleibt im Bild, Beschriftungen in ihren Schaltflächen', async ({
     page,

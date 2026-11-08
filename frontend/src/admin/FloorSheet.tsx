@@ -200,9 +200,12 @@ export function FloorSheet({
                   : `Löschen geht nur ohne Räume, auch deaktivierte zählen. Hier liegen ${roomCountLabel(roomCount)}; verschiebe sie zuerst auf ein anderes Stockwerk.`}
               </Notice>
             ) : (
+              // `wrap`: Bei 320 px und 200 % Schrift ragte „Stockwerk löschen“ 55 px über das
+              // Sheet (INT-46)
               <Button
                 id={ids.remove}
                 variant="danger"
+                wrap
                 disabled={save.isPending}
                 onClick={() => {
                   setRemoveError(undefined);

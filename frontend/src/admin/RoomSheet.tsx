@@ -597,11 +597,14 @@ export function RoomSheet({
 
         {room && (
           <div className="flex flex-col items-start gap-2 border-t border-line pt-5">
+            {/* `wrap` an beiden Schaltflächen: Bei 320 px und 200 % Schrift ragte „Raum
+                deaktivieren“ 58 px und „Wieder aktivieren“ 41 px über das Sheet (INT-46) */}
             {room.active ? (
               <>
                 <Button
                   id={ids.remove}
                   variant="danger"
+                  wrap
                   aria-describedby={ids.removeHint}
                   loading={deactivate.isPending}
                   loadingLabel="Raum wird deaktiviert"
@@ -624,6 +627,7 @@ export function RoomSheet({
               <>
                 <Button
                   variant="secondary"
+                  wrap
                   aria-describedby={ids.removeHint}
                   loading={Boolean(reactivating)}
                   loadingLabel="Raum wird aktiviert"
