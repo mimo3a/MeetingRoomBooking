@@ -79,7 +79,8 @@ API mit Uhr ab Montag 09.11.2026, 09:50 (`FAKE_API_NOW`):
 - **Ansichten:** Räume (Liste und Belegung), Raumseite, Meine Buchungen (Kommend, Vergangen, Aktuell
   mit einer Buchung im offenen Check-in-Fenster und einer eingecheckten), Verwaltung, Tags (mit
   eigenem Tag), Alle Buchungen, Statistik, Dialog „Buchung bestätigt“, die Raumliste auch nach
-  Schluss (22:30). Zusammen rund 1.700 Messungen je Stand.
+  Schluss (22:30). Nachher zusammen rund 1.700 Messungen; vorher dieselben Ansichten, die
+  Zusatzzustände (laufende Buchungen, eigener Tag, nach Schluss) nur bei 100, 150 und 200 %.
 - **Gemessen:** seitliches Scrollen der Seite (und im Dialog), Elemente über dem rechten Rand,
   Inhalte breiter als ihr Rahmen, und für jedes Wort, in welcher Zeile jedes Zeichen steht: Bricht
   ein Wort ohne Trennstrich (weicher Trennstrich, Bindestrich) um, zählt es als „mitten im Wort“.
@@ -100,10 +101,10 @@ Vorher (a80279c), jeweils bei 320 px, sofern nicht anders genannt:
 | Buchung bestätigt | 175 %: 42 px, 200 %: 93 px (Raumseite dahinter, „Zu meinen Buchungen“ abgeschnitten), Titel „Buch\|ung bestä\|tigt“; bei 320 × 640 px und 200 % war „Buchen“ im Sheet „Raum buchen“ nicht erreichbar (Titel und Beschreibung neben „Schließen“ füllten die Höhe) |
 
 Nachher: In allen Messungen scrollt keine Seite und kein Dialog seitlich, nichts ragt über den
-Rand, keine Schaltfläche ist breiter als ihr Rahmen, und Wörter der App brechen nur zwischen Wörtern
+rechten Rand, keine Schaltfläche ist breiter als ihr Rahmen, und Wörter der App brechen nur zwischen Wörtern
 oder an einer Silbe mit Trennstrich („Bu-chun-gen“). Was sich geändert hat, steht in
 [design/README.md](design/README.md) unter „Große Schrift am Handy“. Tab-Leiste bei 320 px: 64, 96
-und 145 px hoch bei 100, 150 und 200 % (wie vorher). Bei 100 % sind alle Ansichten bei 320, 375,
+und 145 px hoch bei 100, 150 und 200 % (bei 200 % wie vorher). Bei 100 % sind alle Ansichten bei 320, 375,
 768, 1024 und 1280 px (neun Seiten und das Sheet „Raum buchen“) Pixel für Pixel gleich wie vorher,
 bis auf die zufälligen Tür-PINs.
 
