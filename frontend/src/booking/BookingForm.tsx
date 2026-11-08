@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { Link } from 'react-router-dom';
-import { fieldErrors } from '@/api/admin';
+import { fieldErrors, problemDetail } from '@/api/admin';
 import {
   BookingOutcomeUnknown,
   bookingConflictCode,
@@ -14,6 +14,13 @@ import {
 } from '@/api/bookings';
 import { ApiError, isTimeoutError } from '@/api/client';
 import { buildingsQuery, fetchRoom, type RoomDetails } from '@/api/rooms';
+import {
+  previewSeries,
+  seriesKeys,
+  seriesNothingFree,
+  type SeriesRequest,
+  type SeriesRhythm,
+} from '@/api/series';
 import { fetchRoomTimeline } from '@/api/timeline';
 import {
   fromServer,
@@ -41,6 +48,18 @@ import {
   preview,
   type Preview,
 } from '@/booking/preview';
+import {
+  defaultUntil,
+  earliestUntil,
+  firstOccurrenceProblem,
+  latestUntil,
+  occurrenceCounts,
+  previewAnnouncement,
+  untilHint,
+  untilProblem,
+} from '@/booking/series';
+import { SeriesFields, type Repeat } from '@/booking/SeriesFields';
+import { SeriesPreview, type SeriesPreviewState } from '@/booking/SeriesPreview';
 import {
   BOOKING_RULES,
   latestStart,
@@ -81,7 +100,15 @@ export const ALTERNATIVES_DEBOUNCE_MS = 300;
 const MS_PER_MINUTE = 60_000;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-const fieldLabels: Record<BookingField, string> = { date: 'Datum', start: 'Beginn', end: 'Ende' };
+/** Felder mit eigener Fehlermeldung: die der Zeit und „Bis“ einer Serie (INT-94). */
+type FormField = BookingField | 'until';
+
+const fieldLabels: Record<FormField, string> = {
+  date: 'Datum',
+  start: 'Beginn',
+  end: 'Ende',
+  until: 'Bis',
+};
 
 /**
  * `HH:MM` in Wiener Zeit für ein Zeitfeld; `timeFormat` liefert Wiener Zeit, aber nicht garantiert
@@ -220,8 +247,12 @@ function arrivalText(intro: string, result: Preview, limited: boolean): string {
 }
 
 /** Was nach dem Buchen gilt, je Zugangsart, und die Frist für den Check-in (Schritt „Bestätigen“). */
-function confirmText(room: RoomDetails | undefined): string {
+function confirmText(room: RoomDetails | undefined, series = false): string {
   const checkin = `Checke innerhalb von ${BOOKING_RULES.checkinWindowMinutes} Minuten nach Beginn ein, sonst wird der Raum wieder frei.`;
+  // Serie (INT-94): `POST /booking-series` liefert keinen Zutritt, er steht je Termin in der Liste
+  if (series) {
+    return `Den Zutritt für jeden Termin siehst du nach dem Buchen unter „Meine Buchungen“. Checke bei jedem Termin innerhalb von ${BOOKING_RULES.checkinWindowMinutes} Minuten nach Beginn ein, sonst wird der Raum wieder frei.`;
+  }
   if (room?.accessType === 'OPEN') return `Der Raum ist offen zugänglich. ${checkin}`;
   if (room?.accessType === 'KEYBOX') {
     return `Den Code der Schlüsselbox siehst du nach dem Buchen. ${checkin}`;
@@ -232,14 +263,18 @@ function confirmText(room: RoomDetails | undefined): string {
 /** Fehlerantwort beim Buchen, als Satz und, wenn sie an einem Feld hängt, mit dem Feld. */
 interface SubmitError {
   text: string;
-  field?: BookingField;
+  field?: FormField;
   /** 409 `LIMIT_REACHED`: dieselbe Meldung wie die Vorschau, mit Link zu „Meine Buchungen“. */
   limit?: boolean;
   /** Keine Antwort, auch nicht beim Nachsehen: ob die Buchung gilt, ist offen (kein „nicht geklappt“). */
   unsure?: boolean;
 }
 
-type FocusTarget = BookingField | 'alternatives' | 'submit';
+type FocusTarget = FormField | 'alternatives' | 'submit' | 'series';
+
+/** Ob eine Serie angelegt ist, weiß nach einem Fehler ohne Antwort niemand (kein Nachsehen, INT-94). */
+const SERIES_UNSURE =
+  'Ob die Serie angelegt ist, ist offen. Sieh unter „Meine Buchungen“ nach, bevor du es noch einmal versuchst.';
 
 /**
  * Formular des Buchungsdialogs in drei Teilen: Raum (steht fest, gewählt vor dem Öffnen), Zeit
@@ -259,6 +294,12 @@ type FocusTarget = BookingField | 'alternatives' | 'submit';
  * Alle Meldungen gehen über eine höfliche Live-Region (`role="status"`), ein Satz auf einmal:
  * beim Tippen die Vorschau, nach dem Absenden der Fehler. Fehler an Feldern stehen zusätzlich
  * am Feld (`aria-describedby`), und der Fokus springt nach dem Absenden dorthin.
+ *
+ * Serie (INT-94, nur mit `seriesAllowed`, also nicht für Studierende): „Wiederholen“ zwischen
+ * „Dauer“ und Standort; mit „Jede Woche“ oder „Alle 2 Wochen“ und „Bis“ ersetzt die Terminliste
+ * des Servers (`SeriesPreview`, entprellt wie die Alternativen) die Vorschau des einen Termins samt
+ * „Andere Möglichkeiten“. Formfehler am ersten Termin und am Enddatum verhindern das Senden;
+ * Vorlauf, Öffnungszeit, Limit und „belegt“ nicht, die Liste sagt sie je Termin.
  */
 export function BookingForm({
   draft,
@@ -270,6 +311,9 @@ export function BookingForm({
   onSwitchRoom,
   onBack,
   onLeave,
+  seriesAllowed = false,
+  onSubmitSeries,
+  onSeriesChange,
 }: {
   draft: BookingDraft;
   formId: string;
@@ -296,6 +340,12 @@ export function BookingForm({
   onBack?: () => void;
   /** Ein Link führt aus dem Dialog (Raumsuche, Meine Buchungen): vorher schließen. */
   onLeave: () => void;
+  /** Die Person darf eine Serie buchen (Rolle USER oder ADMIN); sonst fehlt „Wiederholen“ ganz. */
+  seriesAllowed?: boolean;
+  /** Sendet eine Serie; `onError` bekommt die Antwort, wenn sie scheitert. */
+  onSubmitSeries?: (request: SeriesRequest, onError: (error: unknown) => void) => void;
+  /** Serie an oder aus und wie viele Termine frei sind, für die Beschriftung der Hauptaktion. */
+  onSeriesChange?: (series: { active: boolean; free: number | null }) => void;
 }) {
   const ids = {
     date: `${formId}-date`,
@@ -309,6 +359,7 @@ export function BookingForm({
   const queryClient = useQueryClient();
   const now = useMinuteClock();
   const alternativesRef = useRef<HTMLHeadingElement>(null);
+  const seriesRef = useRef<HTMLHeadingElement>(null);
 
   const [date, setDate] = useState(() => isoDate(draft.start));
   const [from, setFrom] = useState(() => fieldValue(draft.start));
@@ -317,7 +368,9 @@ export function BookingForm({
   const [serverTaken, setServerTaken] = useState<TimeOption | null>(() => draft.taken ?? null);
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
   // Meldung nach einer Handlung (Absenden, Übernehmen); `n` macht gleiche Sätze neu vorlesbar
-  const [notice, setNotice] = useState<{ text: string; n: number } | null>(null);
+  // `after`: Ansage zum Standort in einer Serie; ein danach eingetroffenes Ergebnis der Terminliste
+  // löst sie ab, damit die neuen Zahlen auch vorgelesen werden (INT-94)
+  const [notice, setNotice] = useState<{ text: string; n: number; after?: number } | null>(null);
   const [focusRequest, setFocusRequest] = useState<{ target: FocusTarget; n: number } | null>(null);
   // Nach dem Wechsel in einen anderen Raum oder zurück: der Anfang der ersten Ansage (G7); fällt
   // mit der ersten Eingabe oder Meldung weg
@@ -341,6 +394,10 @@ export function BookingForm({
   const [locationOpen, setLocationOpen] = useState(false);
   // Ansage nach dem Standort-Dialog, erst wenn er ganz zu ist (vorher hört man diese Region nicht)
   const locationNotice = useRef<string | null>(null);
+  // Serie (INT-94): „Wiederholen“ und ein selbst gewähltes Enddatum; ohne eigenes rückt „Bis“ mit
+  // dem ersten Termin mit (Vorschlag: der letzte mögliche Termin)
+  const [repeat, setRepeat] = useState<Repeat>('ONCE');
+  const [ownUntil, setOwnUntil] = useState<string | null>(null);
 
   const room = useQuery({
     queryKey: ['room', draft.roomId],
@@ -406,7 +463,10 @@ export function BookingForm({
       own !== undefined &&
       parallelCount(own, wish.start, wish.end, now) >= BOOKING_RULES.maxParallelPerUser);
   // „Andere Möglichkeiten“ bei belegter Zeit und beim Limit (auch nach einem 409 LIMIT_REACHED)
+  const rhythm: SeriesRhythm | null = seriesAllowed && repeat !== 'ONCE' ? repeat : null;
+  const seriesMode = rhythm !== null;
   const showAlternatives =
+    !seriesMode &&
     wish !== null &&
     (result.kind === 'taken' || result.kind === 'limit' || submitError?.limit === true);
   const alternativesQuery = useQuery({
@@ -418,6 +478,45 @@ export function BookingForm({
     staleTime: POLL_INTERVAL_MS,
     refetchInterval: POLL_INTERVAL_MS,
   });
+  // Serie: der erste Termin muss eine gültige Buchungszeit sein, das Enddatum zur Serie passen;
+  // dann fragt die Terminliste den Server, entprellt wie die Alternativen
+  const firstProblem = seriesMode ? firstOccurrenceProblem({ date, from, to, now }) : null;
+  const until = ownUntil ?? (rhythm && times.start ? defaultUntil(times.start, rhythm) : '');
+  const untilError =
+    rhythm && !firstProblem && times.start && times.end
+      ? untilProblem({ start: times.start, end: times.end, rhythm, until })
+      : null;
+  const seriesRequest: SeriesRequest | null =
+    rhythm && !firstProblem && !untilError && times.start && times.end
+      ? { roomId: draft.roomId, start: times.start, end: times.end, rhythm, until }
+      : null;
+  const seriesKey = seriesRequest
+    ? `${seriesRequest.start.getTime()}/${seriesRequest.end.getTime()}/${seriesRequest.rhythm}/${seriesRequest.until}`
+    : null;
+  const settledSeriesKey = useDebouncedValue(seriesKey, ALTERNATIVES_DEBOUNCE_MS);
+  const seriesQuery = useQuery({
+    queryKey: seriesRequest
+      ? seriesKeys.preview(seriesRequest, location)
+      : (['bookings', 'series-preview', 'keine'] as const),
+    // Das Signal bricht eine Anfrage ab, deren Zeit inzwischen nicht mehr gilt
+    queryFn: ({ signal }) => previewSeries(seriesRequest!, { signal }),
+    enabled: seriesRequest !== null && settledSeriesKey === seriesKey,
+    staleTime: POLL_INTERVAL_MS,
+    refetchInterval: POLL_INTERVAL_MS,
+  });
+  const seriesPreview = seriesRequest ? seriesQuery.data : undefined;
+  const seriesFree = seriesPreview ? occurrenceCounts(seriesPreview.occurrences).free : null;
+  const seriesState: SeriesPreviewState = seriesPreview
+    ? { kind: 'ready', occurrences: seriesPreview.occurrences }
+    : seriesQuery.isError && settledSeriesKey === seriesKey
+      ? { kind: 'error', error: seriesQuery.error }
+      : { kind: 'loading' };
+
+  // Die Hauptaktion steht in der Fußzeile des Sheets: „3 Termine buchen“
+  useEffect(() => {
+    onSeriesChange?.({ active: seriesMode, free: seriesFree });
+  }, [onSeriesChange, seriesMode, seriesFree]);
+
   const freeSpan = freeWindow(day, times.start, serverTaken);
   const duration =
     times.start && times.end && times.end > times.start
@@ -433,13 +532,15 @@ export function BookingForm({
         ? submitRef.current
         : target === 'alternatives'
           ? alternativesRef.current
-          : document.getElementById(`${formId}-${target}`);
+          : target === 'series'
+            ? seriesRef.current
+            : document.getElementById(`${formId}-${target}`);
     element?.focus();
   }, [focusRequest, formId, submitRef]);
 
-  function say(text: string) {
+  function say(text: string, after?: number) {
     setIntro(null);
-    setNotice((current) => ({ text, n: (current?.n ?? 0) + 1 }));
+    setNotice((current) => ({ text, n: (current?.n ?? 0) + 1, after }));
   }
 
   function focus(target: FocusTarget) {
@@ -463,6 +564,22 @@ export function BookingForm({
       setTo(fieldValue(new Date(moved.getTime() + duration * MS_PER_MINUTE)));
     }
     edited('start');
+  }
+
+  /** „Wiederholen“: einmal oder als Serie; alte Meldungen fallen weg, die Vorschau spricht. */
+  function chooseRepeat(next: Repeat) {
+    setRepeat(next);
+    setSubmitError(null);
+    setNotice(null);
+    setIntro(null);
+    // „So früh wie möglich“ beschreibt eine Buchung, keine Serie
+    if (next !== 'ONCE') onEdit?.();
+  }
+
+  function changeUntil(value: string) {
+    setOwnUntil(value);
+    setSubmitError(null);
+    setNotice(null);
   }
 
   function pickDuration(minutes: number) {
@@ -508,7 +625,9 @@ export function BookingForm({
     setSubmitError(null);
     setNotice(null);
     const after = preview({ ...fields, now: clicked, lead: nextLead, day, serverTaken, own });
-    const summary = summaryText(after);
+    // In einer Serie prüft der Server die Termine mit dem neuen Standort neu: was sie sagen, steht
+    // erst beim Schließen fest (`onClosed` unten)
+    const summary = seriesMode ? '' : summaryText(after);
     locationNotice.current = `Standort übernommen: ${locationText(next, buildings.data)}.${moved}${summary ? ` ${summary}` : ''}`;
   }
 
@@ -596,10 +715,102 @@ export function BookingForm({
     say(`Buchen hat nicht geklappt. ${text}`);
   }
 
+  /**
+   * Eine Serie scheitert (docs/serienbuchungen.md 6.3): 400 am Feld („Bis“ für `until`), 403 und
+   * 404 als Hinweis, 409 `SERIES_NOTHING_FREE` mit den Terminen des Servers in der Liste und dem
+   * Fokus auf „Termine“, ohne Antwort oder 5xx offen (kein Nachsehen).
+   */
+  function seriesFailed(error: unknown, request: SeriesRequest) {
+    const occurrences = seriesNothingFree(error);
+    if (occurrences) {
+      refreshAfterBookingChange(queryClient);
+      queryClient.setQueryData(seriesKeys.preview(request, location), {
+        roomId: request.roomId,
+        roomName: draft.roomName,
+        rhythm: request.rhythm,
+        until: request.until,
+        occurrences,
+      });
+      say('Buchen hat nicht geklappt: Kein Termin der Serie ist mehr frei.');
+      focus('series');
+      return;
+    }
+    if (!(error instanceof ApiError) || error.status >= 500) {
+      refreshAfterBookingChange(queryClient);
+      setSubmitError({ text: SERIES_UNSURE, unsure: true });
+      say(SERIES_UNSURE);
+      return;
+    }
+    const fields = fieldErrors(error);
+    const field = (['until', 'start', 'end'] as const).find((name) => fields?.[name]);
+    if (field && fields?.[field]) {
+      setSubmitError({ field, text: fields[field] });
+      say(`Buchen hat nicht geklappt. ${fieldLabels[field]}: ${fields[field]}`);
+      focus(field);
+      return;
+    }
+    if (error.status === 409) refreshAfterBookingChange(queryClient);
+    const text =
+      error.status === 404
+        ? 'Diesen Raum kannst du nicht mehr buchen. Vielleicht wurde er gerade deaktiviert.'
+        : error.status === 403
+          ? (problemDetail(error) ?? loadErrorText(error))
+          : error.status === 409
+            ? 'Ein Termin ist inzwischen belegt. Prüf die Termine und versuch es noch einmal.'
+            : loadErrorText(error);
+    setSubmitError({ text });
+    say(`Buchen hat nicht geklappt. ${text}`);
+  }
+
+  /**
+   * Senden einer Serie: Formfehler am ersten Termin und am Enddatum halten auf (mit der genauen
+   * Uhr), sonst geht die Serie, sobald die Terminliste steht und mindestens ein Termin frei ist.
+   * Keine zweite Rückfrage: Die Liste ist die Bestätigung.
+   */
+  function submitSeries(seriesRhythm: SeriesRhythm) {
+    const check = firstOccurrenceProblem({ date, from, to, now: new Date() });
+    if (check) {
+      setSubmitError({ field: check.field, text: check.message });
+      say(`${fieldLabels[check.field]}: ${check.message}`);
+      focus(check.field);
+      return;
+    }
+    const { start, end } = fieldTimes(date, from, to);
+    if (!start || !end) return;
+    const problem = untilProblem({ start, end, rhythm: seriesRhythm, until });
+    if (problem) {
+      setSubmitError({ field: 'until', text: problem });
+      say(`Bis: ${problem}`);
+      focus('until');
+      return;
+    }
+    if (!seriesPreview) {
+      say('Die Termine werden noch geprüft.');
+      return;
+    }
+    if (seriesFree === 0) {
+      say('Kein Termin ist frei. Wähle eine andere Zeit oder einen anderen Raum.');
+      focus('series');
+      return;
+    }
+    const request: SeriesRequest = {
+      roomId: draft.roomId,
+      start,
+      end,
+      rhythm: seriesRhythm,
+      until,
+    };
+    onSubmitSeries?.(request, (error) => seriesFailed(error, request));
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault();
     if (pending) return;
     setSubmitError(null);
+    if (rhythm) {
+      submitSeries(rhythm);
+      return;
+    }
     // Mit der genauen Uhr: die Vorschau rechnet minutengenau, der Server auf die Sekunde
     const check = evaluate(new Date());
     if (check.kind === 'problem') {
@@ -629,11 +840,13 @@ export function BookingForm({
     onSubmit({ roomId: draft.roomId, start, end }, (error) => failed(error, start, end));
   }
 
+  // In der Serie gelten am ersten Termin nur die Formfehler (Vorlauf und Öffnungszeit sagt die Liste)
+  const formProblem = seriesMode ? firstProblem : result.kind === 'problem' ? result : null;
   const fieldError = (field: BookingField) =>
     submitError?.field === field
       ? submitError.text
-      : result.kind === 'problem' && result.field === field
-        ? result.message
+      : formProblem?.field === field
+        ? formProblem.message
         : undefined;
 
   const startHint = freeSpan
@@ -642,9 +855,11 @@ export function BookingForm({
       : `Frei bis ${timeFormat.format(freeSpan.until)}.`
     : undefined;
   // Eine Dauer, die in die nächste Buchung oder über den Schluss reicht, ist durchgestrichen
+  // In einer Serie zählt die Belegung des ersten Tages nicht: die Liste sagt es je Termin
   const fits = (minutes: number) =>
     minutes <= BOOKING_RULES.maxDurationMinutes &&
-    (!freeSpan ||
+    (seriesMode ||
+      !freeSpan ||
       !times.start ||
       times.start.getTime() + minutes * MS_PER_MINUTE <= freeSpan.until.getTime());
 
@@ -728,14 +943,29 @@ export function BookingForm({
   // Still, solange ein Satz noch auf seinen Rest wartet (409) oder die Vorschau des neuen Raums lädt
   const introWaits =
     intro !== null && result.kind === 'loading' && !room.isError && !timeline.isError;
+  // Serie: ein Fehler an einem Feld oder einmal je neuem Ergebnis die Zahlen der Terminliste
+  const seriesLive = !seriesMode
+    ? null
+    : firstProblem
+      ? `${fieldLabels[firstProblem.field]}: ${firstProblem.message}`
+      : untilError
+        ? `Bis: ${untilError}`
+        : seriesPreview
+          ? previewAnnouncement(seriesPreview.occurrences)
+          : '';
+  const noticeHolds =
+    notice !== null &&
+    !(seriesMode && notice.after !== undefined && seriesQuery.dataUpdatedAt > notice.after);
   const liveText =
     pendingOffer !== null || introWaits
       ? ''
-      : notice
+      : notice && noticeHolds
         ? notice.text + (notice.n % 2 === 0 ? ' ' : '')
-        : intro !== null
-          ? arrivalText(intro, result, limited)
-          : summaryText(result, limited);
+        : seriesLive !== null
+          ? seriesLive
+          : intro !== null
+            ? arrivalText(intro, result, limited)
+            : summaryText(result, limited);
   const buildingName = room.data?.buildingName ?? draft.buildingName;
   const instead = draft.instead ? splitRoomName(draft.instead.roomName) : null;
 
@@ -796,7 +1026,7 @@ export function BookingForm({
               step={BOOKING_RULES.gridMinutes * 60}
               value={from}
               onChange={(event) => changeStart(event.target.value)}
-              hint={startHint}
+              hint={seriesMode ? undefined : startHint}
               error={fieldError('start')}
             />
             <TextField
@@ -836,6 +1066,24 @@ export function BookingForm({
               })}
             </div>
           </div>
+          {/* Serie (INT-94): für Studierende fehlt der Teil ganz (Kriterium 1) */}
+          {seriesAllowed && (
+            <SeriesFields
+              repeat={repeat}
+              onRepeat={chooseRepeat}
+              untilId={`${formId}-until`}
+              until={until}
+              onUntil={changeUntil}
+              min={rhythm && times.start ? earliestUntil(times.start, rhythm) : undefined}
+              max={times.start ? latestUntil(times.start) : undefined}
+              hint={
+                rhythm && times.start && times.end
+                  ? untilHint({ start: times.start, end: times.end, rhythm, until })
+                  : `Höchstens ${BOOKING_RULES.seriesMaxWeeks} Wochen ab dem ersten Termin.`
+              }
+              error={submitError?.field === 'until' ? submitError.text : (untilError ?? undefined)}
+            />
+          )}
           {/* Standort für die Netzwerk-Regel (INT-29): ohne Wahl „Nicht im MCI-Netz“ mit dem längeren
             Vorlauf (Entscheidung 21.10.2026). Gewählt wird im Standort-Dialog, der beim Start fragt;
             hier steht, was gilt, mit „Ändern“. Im Betrieb erkennt das MCI-Intranet den Standort */}
@@ -871,46 +1119,68 @@ export function BookingForm({
           )}
         </fieldset>
 
+        {/* Serie: die Terminliste des Servers statt der Vorschau des einen Termins */}
+        {seriesMode && seriesRequest && (
+          <SeriesPreview
+            ref={seriesRef}
+            state={seriesState}
+            now={now}
+            onRetry={() => void seriesQuery.refetch()}
+          />
+        )}
+
         {/* Vorschau: wie auf den Zeichenflächen die Auswahl gestrichelt in MCI-Blau, die Zeit als
           Schild, dazu frei oder belegt mit Zeichen und Wort. Vorgelesen wird sie über die
           Live-Region darunter, ein Satz auf einmal. */}
-        <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1.5">
-          {result.kind === 'free' && (
-            <>
-              <span
-                aria-hidden="true"
-                className="h-3 w-7 shrink-0 rounded-block border border-dashed border-accent bg-accent-soft"
-              />
-              <span className="text-label text-ink-2">Deine Auswahl</span>{' '}
-              <span className="schild text-xl">{timeRange(result.start, result.end)}</span>{' '}
-              <span className="inline-flex items-center gap-1.5 text-label font-semibold text-free">
-                <StatusGlyph glyph="ring" size={12} />
-                Frei
-              </span>
-            </>
-          )}
-          {result.kind === 'taken' && (
-            <>
-              <TakenWord result={result} />{' '}
-              <span className="tnum text-label text-ink">{takenText(result)}</span>
-            </>
-          )}
-          {result.kind === 'loading' && !room.isError && (
-            <span className="text-meta text-ink-2">Belegung wird geladen</span>
-          )}
-        </div>
+        {!seriesMode && (
+          <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1.5">
+            {result.kind === 'free' && (
+              <>
+                <span
+                  aria-hidden="true"
+                  className="h-3 w-7 shrink-0 rounded-block border border-dashed border-accent bg-accent-soft"
+                />
+                <span className="text-label text-ink-2">Deine Auswahl</span>{' '}
+                <span className="schild text-xl">{timeRange(result.start, result.end)}</span>{' '}
+                <span className="inline-flex items-center gap-1.5 text-label font-semibold text-free">
+                  <StatusGlyph glyph="ring" size={12} />
+                  Frei
+                </span>
+              </>
+            )}
+            {result.kind === 'taken' && (
+              <>
+                <TakenWord result={result} />{' '}
+                <span className="tnum text-label text-ink">{takenText(result)}</span>
+              </>
+            )}
+            {result.kind === 'loading' && !room.isError && (
+              <span className="text-meta text-ink-2">Belegung wird geladen</span>
+            )}
+          </div>
+        )}
 
-        {(result.kind === 'limit' ||
-          (result.kind === 'taken' && limited) ||
-          submitError?.limit) && (
+        {!seriesMode &&
+          (result.kind === 'limit' ||
+            (result.kind === 'taken' && limited) ||
+            submitError?.limit) && (
+            <Notice>
+              {limitText()}{' '}
+              <Link to="/buchungen" onClick={onLeave}>
+                Meine Buchungen ansehen
+              </Link>
+            </Notice>
+          )}
+        {submitError?.unsure && seriesMode && (
           <Notice>
-            {limitText()}{' '}
-            <Link to="/buchungen" onClick={onLeave}>
-              Meine Buchungen ansehen
-            </Link>
+            Ob die Serie angelegt ist, ist offen. Sieh unter{' '}
+            <Link to="/buchungen?ansicht=kommend" onClick={onLeave}>
+              Meine Buchungen
+            </Link>{' '}
+            nach, bevor du es noch einmal versuchst.
           </Notice>
         )}
-        {submitError?.unsure && <Notice>{submitError.text}</Notice>}
+        {submitError?.unsure && !seriesMode && <Notice>{submitError.text}</Notice>}
         {submitError && !submitError.field && !submitError.limit && !submitError.unsure && (
           <Notice variant="danger">Buchen hat nicht geklappt. {submitError.text}</Notice>
         )}
@@ -919,7 +1189,7 @@ export function BookingForm({
             Die Angaben zum Raum lassen sich gerade nicht laden. {loadErrorText(room.error)}
           </Notice>
         )}
-        {timeline.isError && !timeline.data && validDate && (
+        {timeline.isError && !timeline.data && validDate && !seriesMode && (
           <Notice>
             Die Belegung lässt sich gerade nicht laden. Ob die Zeit frei ist, prüft der Server beim
             Buchen.
@@ -946,7 +1216,7 @@ export function BookingForm({
         )}
 
         {/* Bestätigen: was nach dem Buchen gilt */}
-        <p className="text-meta text-ink-2">{confirmText(room.data)}</p>
+        <p className="text-meta text-ink-2">{confirmText(room.data, seriesMode)}</p>
 
         <p role="status" className="sr-only">
           {liveText}
@@ -963,7 +1233,16 @@ export function BookingForm({
         onClosed={() => {
           const text = locationNotice.current;
           locationNotice.current = null;
-          if (text) say(text);
+          if (!text) return;
+          if (!seriesMode) {
+            say(text);
+          } else if (seriesPreview) {
+            // Die Termine mit dem neuen Standort sind schon da: ein Satz mit beidem
+            say(`${text} ${previewAnnouncement(seriesPreview.occurrences)}`);
+          } else {
+            // Sonst löst das nächste Ergebnis der Terminliste diese Ansage ab
+            say(`${text} Die Termine werden neu geprüft.`, Date.now());
+          }
         }}
       />
     </>
