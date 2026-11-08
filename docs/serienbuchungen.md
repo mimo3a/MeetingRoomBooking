@@ -985,8 +985,11 @@ Freigabe beim Buchen), und Push.
      im Browser): die Termine stehen unter „Vergangen“ mit „Storniert“ und „Serie jede Woche,
      Termin k von n“, ohne „Serie storniert: zweimal kein Check-in“ (das steht nur bei
      `AUTO_CANCELLED`); „Kommend“ ist leer und zeigt den Hinweis auf das Auto-Storno nicht.
-9. `SESSIONS.md` hat `merge=union`; `TASKS.md`, `CLAUDE.md` („Offene Fragen“ hängen alle Branches
-   unten an) und `docs/adr/README.md` geben kleine Konflikte, die man von Hand zusammenführt.
+9. `SESSIONS.md` hat `merge=union`, und `TASKS.md` führt Git in der Kette aller Branches selbst
+   zusammen (Punkt 13; nachgeprüft mit den End-Tips am 08.11. nach dem Probe-Merge 4). Von Hand
+   zusammenführen muss man beim Merge von INT-93 nur `CLAUDE.md` („Offene Fragen“ hängen alle
+   Branches unten an) und `docs/adr/README.md` (Punkt 2); die Konflikte von INT-94 stehen in
+   TASKS.md bei INT-94 („Achtung (Merge, Gegenprüfung)“).
 10. INT-94 nach der Prüfung von INT-93 (08.11.): `series.cjs` und `fakeSeriesApi.ts` brauchen die
     Regel „Ende muss auf einer vollen Minute liegen.“ (Abschnitt 7, Fall 18 in `series-cases.json`),
     und `SeriesLine` zeigt „Serie storniert: zweimal kein Check-in“ bei jedem Termin einer
@@ -995,8 +998,11 @@ Freigabe beim Buchen), und Push.
     Swagger jetzt als `SeriesProblem` beschrieben.
 11. Nach INT-41 (kommt vor INT-93 auf `main`) kompiliert das Backend nicht mehr, obwohl
     `git merge-tree` keinen Konflikt meldet (es sieht nur Text): `CalendarControllerTest.java` von
-    INT-41 ruft im Test `icsMappingsDoNotTakeOverTheJsonEndpoints` (um Zeile 208, nach allen
-    Branches davor um Zeile 215, Punkt 13)
+    INT-41 ruft im Test `icsMappingsDoNotTakeOverTheJsonEndpoints` (um Zeile 208, auch nach allen
+    Branches davor: `test-compile` meldet `CalendarControllerTest.java:[208,34]`; erst mit den
+    Ergänzungen, die INT-14 in TASKS.md für diese Klasse nennt, nach INT-25
+    `@MockitoBean BookingAlternativesService` und nach INT-14 `AccountTokenValidator` und
+    `AccountLookup`, steht der Aufruf um Zeile 215 wie im Probe-Merge 3 und 4)
     `new MyBookingResponse(…)` mit 12 Argumenten auf, INT-93 hängt als 13. Komponente `series` an.
     Dort nach `new MyBookingResponse.Access(AccessType.DIGITAL, null, null)` noch `, null`
     anhängen. Gilt genauso für INT-94 (enthält INT-93).
@@ -1025,9 +1031,16 @@ Freigabe beim Buchen), und Push.
     wie es dessen TASKS.md beschreibt), dann INT-93 (2804175, Baum wie der Abschluss davor):
     Konflikte nur in `docs/adr/README.md` (Punkt 2) und `CLAUDE.md` („Offene Fragen“: INT-91 und
     INT-93 hängen beide unten an, beide behalten, Punkt 9); `SESSIONS.md` hat `merge=union`.
-    `test-compile` braucht dort Punkt 11 (im Probe-Merge 3 an `CalendarControllerTest.java:215`)
-    und Punkt 3. Im Probe-Merge 3 (Baum mit INT-93 6e2258a, Code bis auf eine Javadoc gleich) liefen
+    `test-compile` braucht dort nur Punkt 11 (im Probe-Merge 3 an `CalendarControllerTest.java:215`,
+    in der Kette mit den End-Tips an `[208,34]`, siehe dort); Punkt 3 braucht erst der Testlauf
+    (ohne ihn scheitern alle 19 Tests der zwei Klassen am Spring-Kontext, 12 und 7). Im Probe-Merge 3
+    (Baum mit INT-93 6e2258a, Code bis auf eine Javadoc gleich) liefen
     laut dessen Protokoll alle 27 Klassen mit Datenbank gegen eine eigene PostgreSQL 17 (nicht
     Testcontainers mit 16), Flyway V1 bis V9 der Reihe nach; `BookingSeriesIntegrationTest` 17,
     `SeriesAutoCancelIntegrationTest` 8 und `SchemaIntegrationTest` 16 grün, rot nur ein Test in
-    `DoorSimulatorIntegrationTest` (INT-36, nicht von hier).
+    `DoorSimulatorIntegrationTest` (INT-36, nicht von hier). Mit den End-Tips der Liste (08.11.,
+    Gegenprüfung und Probe-Merge 4, INT-14 6b8056a, INT-46 2359095, INT-93 7c89341, vorher 339ab07,
+    Baum gleich) dieselben zwei Konflikte; dort sind die Punkte 2, 3, 4 und 11 nötig und reichen
+    (laut Protokoll des Probe-Merge 4, eines anderen Laufs: `test-compile` rot → grün, 19 Fehler →
+    grün, gegen PostgreSQL 17 `BookingSeriesIntegrationTest` 17 und
+    `SeriesAutoCancelIntegrationTest` 8 grün, V1 bis V9 auf 27 frischen Datenbanken).
