@@ -66,7 +66,7 @@ class SeriesAutoCancel {
         }
         // Nach der Sperre der Serie neu gelesen: hat inzwischen jemand eingecheckt, gilt die Folge nicht mehr
         List<SeriesOccurrenceRow> rows = seriesRepository.findOccurrenceRows(seriesId);
-        if (!SeriesRules.twoNoShowsInARow(rows.stream().map(SeriesOccurrenceRow::status).toList())) {
+        if (!SeriesRules.twoNoShowsInARow(rows)) {
             return false;
         }
         Long ownerId = series.getUser() == null ? null : series.getUser().getId();

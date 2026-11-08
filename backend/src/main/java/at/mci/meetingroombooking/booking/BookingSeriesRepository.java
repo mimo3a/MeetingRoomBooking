@@ -33,9 +33,11 @@ public interface BookingSeriesRepository extends JpaRepository<BookingSeries, Lo
     @Query("select b from Booking b where b.series.id = :seriesId order by b.start")
     List<Booking> findOccurrences(@Param("seriesId") Long seriesId);
 
-    /** Wie {@link #findOccurrences}, nur ID, Beginn und Status (lädt keine Buchung in den Persistenzkontext). */
+    /**
+     * Wie {@link #findOccurrences}, nur ID, Beginn, Status und Check-in (lädt keine Buchung in den Persistenzkontext).
+     */
     @Query("""
-            select new at.mci.meetingroombooking.booking.SeriesOccurrenceRow(b.id, b.start, b.status)
+            select new at.mci.meetingroombooking.booking.SeriesOccurrenceRow(b.id, b.start, b.status, b.checkedInAt)
             from Booking b where b.series.id = :seriesId order by b.start
             """)
     List<SeriesOccurrenceRow> findOccurrenceRows(@Param("seriesId") Long seriesId);
@@ -57,9 +59,10 @@ public interface BookingSeriesRepository extends JpaRepository<BookingSeries, Lo
 
     /**
      * Kandidaten für das Auto-Storno (docs/serienbuchungen.md 2.8): aktive Serien mit noch nicht begonnenen
-     * Reservierungen, deren letzte zwei entschiedene Termine (RELEASED, CHECKED_IN, COMPLETED, nach Beginn)
-     * freigegeben sind. Nur IDs; der Job sperrt und prüft jede Serie danach einzeln ({@link SeriesRules#twoNoShowsInARow}).
-     * Nutzt den Index {@code uq_booking_series_start}.
+     * Reservierungen, deren letzte zwei entschiedene Termine (nach Beginn) freigegeben sind. Entschieden: RELEASED,
+     * CHECKED_IN, COMPLETED und jeder Termin mit Check-in, auch wenn er danach storniert wurde. Nur IDs; der Job sperrt
+     * und prüft jede Serie danach einzeln ({@link SeriesRules#twoNoShowsInARow}). Nutzt den Index
+     * {@code uq_booking_series_start}.
      */
     @Query(value = """
             SELECT s.id FROM booking_series s
@@ -68,7 +71,8 @@ public interface BookingSeriesRepository extends JpaRepository<BookingSeries, Lo
                           WHERE f.series_id = s.id AND f.status = 'RESERVED' AND f.start_ts > :now)
               AND (SELECT count(*) FILTER (WHERE d.status = 'RELEASED')
                    FROM (SELECT b.status FROM booking b
-                         WHERE b.series_id = s.id AND b.status IN ('RELEASED', 'CHECKED_IN', 'COMPLETED')
+                         WHERE b.series_id = s.id
+                           AND (b.status IN ('RELEASED', 'CHECKED_IN', 'COMPLETED') OR b.checked_in_at IS NOT NULL)
                          ORDER BY b.start_ts DESC LIMIT 2) d) = 2
             ORDER BY s.id
             """, nativeQuery = true)

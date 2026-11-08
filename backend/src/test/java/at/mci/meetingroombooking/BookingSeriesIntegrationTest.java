@@ -60,7 +60,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Serienbuchungen gegen PostgreSQL mit den Demo-Daten (INT-93, Kriterien 1 bis 3; Profil {@code dev} für den Seed,
  * {@code test} hält die Jobs an): Vorschau und Anlegen mit teilweise belegten Terminen samt Vorschlägen (höchstens einer
  * je Gruppe), ein Termin, der zwischen Vorschau und Anlegen belegt wird, der Exclusion Constraint als Netz, 409 ohne
- * Serie, der doppelte Klick, 403 für Students, die Zeitumstellung, Tür-PIN je Termin, {@code series} unter
+ * Serie, der doppelte Klick, zwei Personen mit sich überschneidenden Serien zugleich (Sperre des Raums), 403 für
+ * Students, die Zeitumstellung, Tür-PIN je Termin, {@code series} unter
  * „Meine Buchungen“, Lesen und Stornieren mit Rechten und die Dauer des Anlegens.
  *
  * <p>Die Uhr des Dienstes steht auf einem Montag mindestens eine Woche voraus um 08:00 (Wien); der Seeder legt seine
@@ -481,14 +482,70 @@ class BookingSeriesIntegrationTest {
             Future<ResponseEntity<JsonNode>> second = executor.submit(click);
             go.countDown();
 
-            List<HttpStatus> statuses = List.of(HttpStatus.valueOf(first.get(30, TimeUnit.SECONDS).getStatusCode()
-                    .value()), HttpStatus.valueOf(second.get(30, TimeUnit.SECONDS).getStatusCode().value()));
-            assertThat(statuses).containsExactlyInAnyOrder(HttpStatus.CREATED, HttpStatus.CONFLICT);
+            // Der zweite Klick wartet an der Sperre der Person und findet danach jeden Termin (eigen) belegt: 409
+            // SERIES_NOTHING_FREE, nicht ROOM_TAKEN vom Constraint (das hieße, er kam an den Sperren vorbei)
+            List<String> outcomes = new ArrayList<>();
+            JsonNode conflict = null;
+            for (Future<ResponseEntity<JsonNode>> response : List.of(first, second)) {
+                ResponseEntity<JsonNode> done = response.get(30, TimeUnit.SECONDS);
+                outcomes.add(done.getStatusCode().value() + " " + done.getBody().path("code").asText(""));
+                if (done.getStatusCode().value() == HttpStatus.CONFLICT.value()) {
+                    conflict = done.getBody();
+                }
+            }
+            assertThat(outcomes).containsExactlyInAnyOrder("201 ", "409 SERIES_NOTHING_FREE");
+            assertThat(statuses(conflict.path("occurrences"))).containsExactly("1 TAKEN ROOM_TAKEN",
+                    "2 TAKEN ROOM_TAKEN", "3 TAKEN ROOM_TAKEN", "4 TAKEN ROOM_TAKEN");
         } finally {
             executor.shutdownNow();
         }
         assertThat(seriesCount()).isEqualTo(1);
         assertThat(occurrenceCount()).isEqualTo(4);
+    }
+
+    @Test
+    void twoPeopleWithOverlappingSeriesAtOnceBothGetASeries() throws Exception {
+        // Lena dienstags 10 bis 11 in Woche 1 bis 6, Max 10:30 bis 11:30 in Woche 3 bis 8: Wochen 3 bis 6 überschneiden
+        // sich. Wer die Sperre des Raums zuerst hat, bucht alles; der andere wartet, liest danach die Belegung und
+        // überspringt die vier gemeinsamen Wochen, statt am Constraint mit 409 ROOM_TAKEN die ganze Serie zu verlieren
+        Room room = room("I-1.04 Meeting");
+        String lena = token(LENA);
+        String max = token(MAX);
+        Map<String, Object> lenaSeries = weekly(room, 10, 11, 6);
+        Map<String, Object> maxSeries = request(room, at(week(3), 10, 30), at(week(3), 11, 30), "WEEKLY", week(8));
+
+        for (int round = 1; round <= 3; round++) {
+            ExecutorService executor = Executors.newFixedThreadPool(2);
+            CountDownLatch go = new CountDownLatch(1);
+            try {
+                Future<ResponseEntity<JsonNode>> forLena = executor.submit(() -> {
+                    go.await();
+                    return create(lena, lenaSeries, inBuildingOf(room));
+                });
+                Future<ResponseEntity<JsonNode>> forMax = executor.submit(() -> {
+                    go.await();
+                    return create(max, maxSeries, inBuildingOf(room));
+                });
+                go.countDown();
+
+                List<String> outcomes = new ArrayList<>();
+                List<String> skipped = new ArrayList<>();
+                for (Future<ResponseEntity<JsonNode>> response : List.of(forLena, forMax)) {
+                    ResponseEntity<JsonNode> done = response.get(30, TimeUnit.SECONDS);
+                    outcomes.add(done.getStatusCode().value() + " " + done.getBody().path("code").asText(""));
+                    skipped.addAll(statuses(done.getBody().path("skipped")));
+                }
+                assertThat(outcomes).as("Runde " + round).containsExactly("201 ", "201 ");
+                assertThat(skipped).as("Runde " + round).hasSize(4)
+                        .allSatisfy(entry -> assertThat(entry).endsWith(" TAKEN ROOM_TAKEN"));
+                assertThat(seriesCount()).isEqualTo(2);
+                assertThat(occurrenceCount()).isEqualTo(6 + 6 - 4);
+            } finally {
+                executor.shutdownNow();
+            }
+            jdbc.update("DELETE FROM booking WHERE series_id IS NOT NULL");
+            jdbc.update("DELETE FROM booking_series");
+        }
     }
 
     @Test

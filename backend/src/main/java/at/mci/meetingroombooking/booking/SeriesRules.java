@@ -22,6 +22,8 @@ import java.util.Locale;
 final class SeriesRules {
 
     static final String UNTIL = "until";
+    /** Nur für Serien; {@code POST /bookings} nimmt ein Ende mit Sekunden an. */
+    static final String END_ON_A_MINUTE = "Ende muss auf einer vollen Minute liegen.";
 
     /** Spätestes Enddatum in der Meldung, österreichisches Deutsch („Jänner“) wie {@link LeadTime}. */
     private static final DateTimeFormatter LONG_DAY = DateTimeFormatter.ofPattern("EEEE, d. MMMM yyyy",
@@ -68,12 +70,17 @@ final class SeriesRules {
      * Prüfung der Anfrage ohne Datenbank, Schritte 3 bis 8 aus docs/serienbuchungen.md 2.3; der erste Verstoß oder
      * {@code null}. Die Form des ersten Termins und die 30 Tage wie bei {@code POST /bookings}
      * ({@link BookingRules#shapeViolation}, {@link BookingRules#timesViolation}); nur der erste Termin muss in den
-     * {@code max-advance-days} liegen, die folgenden dürfen darüber hinaus (Linear INT-93).
+     * {@code max-advance-days} liegen, die folgenden dürfen darüber hinaus (Linear INT-93). Dazu muss das Ende auf
+     * einer vollen Minute liegen: Die Serie speichert die Dauer in Minuten ({@code duration_minutes}), sonst stimmten
+     * Plan und gebuchte Termine nicht überein.
      */
     Violation requestViolation(Instant start, Instant end, SeriesRhythm rhythm, LocalDate until, Instant now) {
         Violation shape = rules.shapeViolation(start, end);
         if (shape != null) {
             return shape;
+        }
+        if (end.getEpochSecond() % 60 != 0 || end.getNano() != 0) {
+            return new Violation(BookingRules.END, END_ON_A_MINUTE);
         }
         if (start.isBefore(now)) {
             return new Violation(BookingRules.START, "Der erste Termin liegt in der Vergangenheit.");
@@ -152,20 +159,24 @@ final class SeriesRules {
 
     /**
      * Ghost-Schutz (docs/serienbuchungen.md 2.8): Sind die letzten zwei entschiedenen Termine der Serie
-     * {@code RELEASED}? Entschieden heißt RELEASED (kein Check-in), CHECKED_IN oder COMPLETED; ein Termin mit
-     * Check-in unterbricht die Folge, stornierte (und übersprungene, die keine Zeile haben) zählen nicht und
-     * unterbrechen nicht. Noch offene Reservierungen sind nicht entschieden.
+     * {@code RELEASED}? Entschieden heißt RELEASED (kein Check-in), CHECKED_IN, COMPLETED oder mit Check-in und danach
+     * storniert; jeder Termin mit Check-in unterbricht die Folge, auch wenn er danach storniert wurde (Linear: „2
+     * verpasste Check-ins in Folge“). Stornierte ohne Check-in (und übersprungene, die keine Zeile haben) zählen nicht
+     * und unterbrechen nicht. Noch offene Reservierungen sind nicht entschieden.
      *
-     * @param statusesByStart gespeicherte Status der gebuchten Termine, nach Beginn sortiert
+     * @param rowsByStart gebuchte Termine mit gespeichertem Status und Check-in, nach Beginn sortiert
      */
-    static boolean twoNoShowsInARow(List<BookingStatus> statusesByStart) {
+    static boolean twoNoShowsInARow(List<SeriesOccurrenceRow> rowsByStart) {
         int releasedInARow = 0;
-        for (int i = statusesByStart.size() - 1; i >= 0 && releasedInARow < 2; i--) {
-            BookingStatus status = statusesByStart.get(i);
+        for (int i = rowsByStart.size() - 1; i >= 0 && releasedInARow < 2; i--) {
+            SeriesOccurrenceRow row = rowsByStart.get(i);
+            BookingStatus status = row.status();
+            if (row.checkedInAt() != null || status == BookingStatus.CHECKED_IN
+                    || status == BookingStatus.COMPLETED) {
+                return false;
+            }
             if (status == BookingStatus.RELEASED) {
                 releasedInARow++;
-            } else if (status == BookingStatus.CHECKED_IN || status == BookingStatus.COMPLETED) {
-                return false;
             }
         }
         return releasedInARow == 2;

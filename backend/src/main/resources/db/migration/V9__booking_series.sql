@@ -5,7 +5,8 @@
 CREATE TABLE booking_series (
     id               BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     room_id          BIGINT      NOT NULL REFERENCES room (id) ON DELETE RESTRICT,
-    -- wie booking.user_id: wird bei der Anonymisierung nach 12 Monaten auf NULL gesetzt
+    -- wie booking.user_id: wird bei der Anonymisierung nach 12 Monaten auf NULL gesetzt, in jedem Status (eine Serie,
+    -- die von selbst zu Ende geht, bleibt ACTIVE); eine Person beim Anlegen sichert der Dienst
     user_id          BIGINT      REFERENCES app_user (id) ON DELETE RESTRICT,
     rhythm           VARCHAR(10) NOT NULL CHECK (rhythm IN ('WEEKLY', 'BIWEEKLY')),
     -- Beginn des ersten Termins; alle Termine haben seine Wanduhrzeit in Europe/Vienna
@@ -17,8 +18,7 @@ CREATE TABLE booking_series (
         CHECK (status IN ('ACTIVE', 'CANCELLED', 'AUTO_CANCELLED')),
     created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
     ended_at         TIMESTAMPTZ,
-    CONSTRAINT ck_booking_series_ended CHECK ((status = 'ACTIVE') = (ended_at IS NULL)),
-    CONSTRAINT ck_booking_series_active_user CHECK (user_id IS NOT NULL OR status <> 'ACTIVE')
+    CONSTRAINT ck_booking_series_ended CHECK ((status = 'ACTIVE') = (ended_at IS NULL))
 );
 
 ALTER TABLE booking

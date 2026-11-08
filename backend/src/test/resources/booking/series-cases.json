@@ -257,6 +257,16 @@
       "busy": [],
       "own": [],
       "expected": {"error": {"field": "end", "message": "Eine Buchung dauert höchstens 240 Minuten."}}
+    },
+    {
+      "name": "Form: Ende nicht auf einer vollen Minute (die Serie speichert die Dauer in Minuten), vor dem Enddatum geprüft",
+      "now": "2026-11-09T08:50:00Z",
+      "location": "building:1",
+      "request": {"roomId": 1, "start": "2026-11-10T09:00:00Z", "end": "2026-11-10T10:00:30Z", "rhythm": "WEEKLY", "until": "2027-03-02"},
+      "room": {"id": 1, "name": "I-0.12 Besprechung", "buildingId": 1, "buildingName": "MCI I", "walkMinutes": 2, "open": "07:00", "close": "22:00"},
+      "busy": [],
+      "own": [],
+      "expected": {"error": {"field": "end", "message": "Ende muss auf einer vollen Minute liegen."}}
     }
   ]
 }

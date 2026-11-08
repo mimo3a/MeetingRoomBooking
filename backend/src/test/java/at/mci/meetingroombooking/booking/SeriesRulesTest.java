@@ -137,11 +137,11 @@ class SeriesRulesTest {
 
         List<String> names = new ArrayList<>();
         document.path("cases").forEach(node -> names.add(node.path("name").asText()));
-        assertThat(names).hasSize(17);
+        assertThat(names).hasSize(18);
         for (String topic : List.of("wöchentlich", "alle 2 Wochen", "Enddatum einen Tag nach dem letzten erlaubten",
                 "Zeitumstellung im Herbst", "Zeitumstellung im Frühling", "Wiener Tag", "belegt, angrenzend und Limit",
                 "Limit pro Zeitpunkt", "nicht im MCI-Netz", "im Netz des Gebäudes", "geschlossen", "über den Schluss",
-                "nur ein Termin", "Vergangenheit", "30 Tage", "Viertelstunde", "240 Minuten")) {
+                "nur ein Termin", "Vergangenheit", "30 Tage", "Viertelstunde", "240 Minuten", "vollen Minute")) {
             assertThat(names).as(topic).anyMatch(name -> name.contains(topic));
         }
     }
@@ -190,6 +190,22 @@ class SeriesRulesTest {
                         + "bis spätestens Montag, 7. Dezember 2026."));
     }
 
+    /** Termine einer Woche nach der anderen; CHECKED_IN und COMPLETED mit Check-in wie in der Datenbank. */
+    private static List<SeriesOccurrenceRow> rows(BookingStatus... statuses) {
+        List<SeriesOccurrenceRow> rows = new ArrayList<>();
+        Instant start = Instant.parse("2026-11-10T09:00:00Z");
+        for (int i = 0; i < statuses.length; i++) {
+            Instant at = start.plusSeconds(i * 7L * 24 * 3600);
+            boolean checkedIn = statuses[i] == BookingStatus.CHECKED_IN || statuses[i] == BookingStatus.COMPLETED;
+            rows.add(new SeriesOccurrenceRow((long) i + 1, at, statuses[i], checkedIn ? at.plusSeconds(60) : null));
+        }
+        return rows;
+    }
+
+    private static boolean twoNoShows(BookingStatus... statuses) {
+        return SeriesRules.twoNoShowsInARow(rows(statuses));
+    }
+
     @Test
     void twoReleasedInARowAmongTheDecidedOccurrences() {
         BookingStatus released = BookingStatus.RELEASED;
@@ -198,18 +214,49 @@ class SeriesRulesTest {
         BookingStatus cancelled = BookingStatus.CANCELLED;
         BookingStatus reserved = BookingStatus.RESERVED;
 
-        assertThat(SeriesRules.twoNoShowsInARow(List.of(released, released, reserved, reserved))).isTrue();
-        assertThat(SeriesRules.twoNoShowsInARow(List.of(completed, released, released, reserved))).isTrue();
-        // Stornierte zählen nicht und unterbrechen nicht
-        assertThat(SeriesRules.twoNoShowsInARow(List.of(released, cancelled, released, reserved))).isTrue();
-        assertThat(SeriesRules.twoNoShowsInARow(List.of(released, cancelled, cancelled, reserved))).isFalse();
+        assertThat(twoNoShows(released, released, reserved, reserved)).isTrue();
+        assertThat(twoNoShows(completed, released, released, reserved)).isTrue();
+        // Stornierte ohne Check-in zählen nicht und unterbrechen nicht
+        assertThat(twoNoShows(released, cancelled, released, reserved)).isTrue();
+        assertThat(twoNoShows(released, cancelled, cancelled, reserved)).isFalse();
         // Ein Check-in dazwischen oder danach unterbricht die Folge
-        assertThat(SeriesRules.twoNoShowsInARow(List.of(released, completed, released, reserved))).isFalse();
-        assertThat(SeriesRules.twoNoShowsInARow(List.of(released, released, completed, reserved))).isFalse();
-        assertThat(SeriesRules.twoNoShowsInARow(List.of(released, released, checkedIn))).isFalse();
+        assertThat(twoNoShows(released, completed, released, reserved)).isFalse();
+        assertThat(twoNoShows(released, released, completed, reserved)).isFalse();
+        assertThat(twoNoShows(released, released, checkedIn)).isFalse();
         // Eine einzige Freigabe reicht nicht; offene Reservierungen sind nicht entschieden
-        assertThat(SeriesRules.twoNoShowsInARow(List.of(released, reserved, reserved))).isFalse();
-        assertThat(SeriesRules.twoNoShowsInARow(List.of(reserved, reserved))).isFalse();
-        assertThat(SeriesRules.twoNoShowsInARow(List.of())).isFalse();
+        assertThat(twoNoShows(released, reserved, reserved)).isFalse();
+        assertThat(twoNoShows(reserved, reserved)).isFalse();
+        assertThat(twoNoShows()).isFalse();
+    }
+
+    @Test
+    void aCheckInBreaksTheStreakEvenIfTheOccurrenceWasCancelledAfterwards() {
+        // Termin 2: eingecheckt, danach storniert (die Person oder die Verwaltung, solange er läuft, INT-26)
+        List<SeriesOccurrenceRow> rows = new ArrayList<>(rows(BookingStatus.RELEASED, BookingStatus.CANCELLED,
+                BookingStatus.RELEASED, BookingStatus.RESERVED));
+        SeriesOccurrenceRow second = rows.get(1);
+        rows.set(1, new SeriesOccurrenceRow(second.bookingId(), second.start(), BookingStatus.CANCELLED,
+                second.start().plusSeconds(60)));
+
+        assertThat(SeriesRules.twoNoShowsInARow(rows)).isFalse();
+        // Erst zwei weitere Freigaben danach sind wieder zwei in Folge
+        rows.set(3, new SeriesOccurrenceRow(4L, rows.get(3).start(), BookingStatus.RELEASED, null));
+        assertThat(SeriesRules.twoNoShowsInARow(rows)).isTrue();
+    }
+
+    @Test
+    void theEndOfASeriesLiesOnAFullMinute() {
+        SeriesRules rules = new SeriesRules(new BookingProperties(5, 5, 2, 2, 240, 30, 60, 30, 16));
+        Instant start = Instant.parse("2026-11-10T09:00:00Z");
+        Instant now = Instant.parse("2026-11-09T08:00:00Z");
+        LocalDate until = LocalDate.of(2026, 11, 24);
+
+        // Sekunden prüft der gemeinsame Fall; hier Bruchteile einer Sekunde (JSON erlaubt „10:00:00.5Z“)
+        assertThat(rules.requestViolation(start, start.plusSeconds(3600).plusMillis(500), SeriesRhythm.WEEKLY, until,
+                now)).isEqualTo(new Violation("end", "Ende muss auf einer vollen Minute liegen."));
+        assertThat(rules.requestViolation(start, start.plusSeconds(3660), SeriesRhythm.WEEKLY, until, now)).isNull();
+        // Die Form wie bei POST /bookings geht vor: länger als 240 Minuten bleibt die Meldung zur Dauer
+        assertThat(rules.requestViolation(start, start.plusSeconds(4 * 3600 + 30), SeriesRhythm.WEEKLY, until, now))
+                .isEqualTo(new Violation("end", "Eine Buchung dauert höchstens 240 Minuten."));
     }
 }

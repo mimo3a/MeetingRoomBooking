@@ -188,6 +188,10 @@ class BookingSeriesServiceTest {
         order.verify(users).findByIdForUpdate(LENA);
         order.verify(roomLock).lock(ROOM_ID);
         order.verify(rooms).findAccessTypeById(ROOM_ID);
+        // Belegung des Raums und Buchungen der Person erst unter beiden Sperren lesen, sonst sieht eine gleichzeitige
+        // Serie im selben Raum die andere nicht und scheitert ganz am Constraint
+        order.verify(seriesRepository).findHoldingSlots(eq(ROOM_ID), any(), any(), any(), any(), any());
+        order.verify(bookings).findActiveSlotsOfUser(eq(LENA), any(), any(), any(), any(), any());
         order.verify(seriesRepository).save(any(BookingSeries.class));
         order.verify(bookings, times(3)).saveAndFlush(any(Booking.class));
 

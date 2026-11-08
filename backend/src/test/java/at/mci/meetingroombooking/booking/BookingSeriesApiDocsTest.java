@@ -28,7 +28,8 @@ import org.springframework.test.web.servlet.MockMvc;
 /**
  * Swagger beschreibt die Serien so, wie sie gelten (INT-93, Kriterium 1 „OpenAPI“): vier Endpunkte unter dem Tag
  * „Serien“, die Anfrage mit fünf Pflichtfeldern und ihren Typen, der Standort-Header, {@code from} beim Stornieren,
- * Status und Grund je Termin als Aufzählung, die 409 als {@code SeriesConflictProblem} und die neuen Felder an den
+ * Status und Grund je Termin als Aufzählung, die 409 als {@code SeriesConflictProblem}, die Fehler 400 bis 404 als
+ * {@code SeriesProblem} (nicht mit dem Schema der erfolgreichen Antwort) und die neuen Felder an den
  * Antworten von {@code /bookings} und {@code /admin/bookings}. Wie {@code BookingApiDocsTest} für INT-25.
  */
 @WebMvcTest(controllers = {BookingSeriesController.class, BookingController.class, AdminBookingController.class})
@@ -170,6 +171,26 @@ class BookingSeriesApiDocsTest {
         assertThat(texts(problem.path("code").path("enum"))).containsExactly("SERIES_NOTHING_FREE", "ROOM_TAKEN");
         assertThat(problem.path("occurrences").path("items").path("$ref").asText())
                 .isEqualTo("#/components/schemas/SeriesOccurrencePreview");
+    }
+
+    @Test
+    void errorsAreProblemDetailsNotTheSchemaOfTheSuccess() {
+        // Ohne eigene Angabe nennt springdoc für jeden Fehler das Schema der erfolgreichen Antwort
+        List<String> checked = new ArrayList<>();
+        for (String[] endpoint : List.of(new String[] {SERIES + "/preview", "post"}, new String[] {SERIES, "post"},
+                new String[] {SERIES + "/{id}", "get"}, new String[] {SERIES + "/{id}", "delete"})) {
+            JsonNode responses = operation(endpoint[0], endpoint[1]).path("responses");
+            for (String code : List.of("400", "401", "403", "404")) {
+                JsonNode content = responses.path(code).path("content");
+                String label = endpoint[1] + " " + endpoint[0] + " " + code;
+                assertThat(names(content)).as(label).containsExactly("application/problem+json");
+                assertThat(ref(content)).as(label).isEqualTo("#/components/schemas/SeriesProblem");
+                checked.add(label);
+            }
+        }
+        assertThat(checked).hasSize(16);
+        assertThat(names(schema("SeriesProblem").path("properties"))).containsExactly("type", "title", "status",
+                "detail", "instance", "errors");
     }
 
     @Test

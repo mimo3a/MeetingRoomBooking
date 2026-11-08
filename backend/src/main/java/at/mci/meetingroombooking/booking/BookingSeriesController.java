@@ -37,7 +37,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class BookingSeriesController {
 
     private static final String RULES = "Nur USER und ADMIN, für sich selbst. Der erste Termin hat die Form einer "
-            + "Buchung (Ende nach Beginn, Viertelstunde, höchstens booking.max-duration-minutes), liegt nicht in der "
+            + "Buchung (Ende nach Beginn, Viertelstunde, höchstens booking.max-duration-minutes), endet auf einer "
+            + "vollen Minute (die Serie speichert die Dauer in Minuten), liegt nicht in der "
             + "Vergangenheit und höchstens booking.max-advance-days voraus; die folgenden dürfen weiter weg. Rhythmus "
             + "am Wochentag des ersten Termins, alle Termine mit dessen Wanduhrzeit in Wien. Enddatum einschließlich, "
             + "höchstens booking.series-max-weeks Wochen ab dem ersten Termin (16: erster Tag + 111 Tage), mindestens "
@@ -48,6 +49,8 @@ public class BookingSeriesController {
             + "verletzt (erster Verstoß in errors am Feld start, end oder until) oder ungültiger Header "
             + SimulatedLocation.HEADER + " an errors." + SimulatedLocation.HEADER + "; unlesbares JSON, unbekannter "
             + "Rhythmus oder unlesbares Datum ohne errors";
+    private static final String UNAUTHORIZED = "Nicht angemeldet (ohne Inhalt) oder Konto inaktiv (Problem Details)";
+    private static final String PROBLEM = "application/problem+json";
 
     private final BookingSeriesService seriesService;
 
@@ -62,10 +65,18 @@ public class BookingSeriesController {
                     + "sameRoom); scheitert die Suche, fehlt alternatives an diesem Termin.",
             responses = {
                     @ApiResponse(responseCode = "200", description = "Jeder Termin des Plans mit Status"),
-                    @ApiResponse(responseCode = "400", description = BAD_REQUEST),
-                    @ApiResponse(responseCode = "401", description = "Nicht angemeldet oder Konto inaktiv"),
-                    @ApiResponse(responseCode = "403", description = "Rolle STUDENT (aus der Datenbank)"),
-                    @ApiResponse(responseCode = "404", description = "Raum existiert nicht oder ist deaktiviert")})
+                    @ApiResponse(responseCode = "400", description = BAD_REQUEST,
+                            content = @Content(mediaType = PROBLEM,
+                                    schema = @Schema(implementation = SeriesProblem.class))),
+                    @ApiResponse(responseCode = "401", description = UNAUTHORIZED,
+                            content = @Content(mediaType = PROBLEM,
+                                    schema = @Schema(implementation = SeriesProblem.class))),
+                    @ApiResponse(responseCode = "403", description = "Rolle STUDENT (aus der Datenbank)",
+                            content = @Content(mediaType = PROBLEM,
+                                    schema = @Schema(implementation = SeriesProblem.class))),
+                    @ApiResponse(responseCode = "404", description = "Raum existiert nicht oder ist deaktiviert",
+                            content = @Content(mediaType = PROBLEM,
+                                    schema = @Schema(implementation = SeriesProblem.class)))})
     public BookingSeriesPreview preview(@Valid @RequestBody BookingSeriesRequest request,
             @Parameter(in = ParameterIn.HEADER, example = "building:1",
                     description = "Simulierter Standort wie bei POST /bookings; fehlt er, gilt remote")
@@ -83,10 +94,18 @@ public class BookingSeriesController {
                     + "GET /bookings/me).",
             responses = {
                     @ApiResponse(responseCode = "201", description = "Serie angelegt, mindestens ein Termin gebucht"),
-                    @ApiResponse(responseCode = "400", description = BAD_REQUEST),
-                    @ApiResponse(responseCode = "401", description = "Nicht angemeldet oder Konto inaktiv"),
-                    @ApiResponse(responseCode = "403", description = "Rolle STUDENT (aus der Datenbank)"),
-                    @ApiResponse(responseCode = "404", description = "Raum existiert nicht oder ist deaktiviert"),
+                    @ApiResponse(responseCode = "400", description = BAD_REQUEST,
+                            content = @Content(mediaType = PROBLEM,
+                                    schema = @Schema(implementation = SeriesProblem.class))),
+                    @ApiResponse(responseCode = "401", description = UNAUTHORIZED,
+                            content = @Content(mediaType = PROBLEM,
+                                    schema = @Schema(implementation = SeriesProblem.class))),
+                    @ApiResponse(responseCode = "403", description = "Rolle STUDENT (aus der Datenbank)",
+                            content = @Content(mediaType = PROBLEM,
+                                    schema = @Schema(implementation = SeriesProblem.class))),
+                    @ApiResponse(responseCode = "404", description = "Raum existiert nicht oder ist deaktiviert",
+                            content = @Content(mediaType = PROBLEM,
+                                    schema = @Schema(implementation = SeriesProblem.class))),
                     @ApiResponse(responseCode = "409", description = "code SERIES_NOTHING_FREE: kein Termin frei, "
                             + "nichts gebucht, keine Serie (occurrences nennt jeden Termin mit Grund); code ROOM_TAKEN "
                             + "nur, wenn trotz der Sperren eine andere Buchung dazwischenkam (nichts gespeichert)",
@@ -107,10 +126,18 @@ public class BookingSeriesController {
                     + "Verwaltung.",
             responses = {
                     @ApiResponse(responseCode = "200", description = "Serie"),
-                    @ApiResponse(responseCode = "400", description = "id ist keine Zahl"),
-                    @ApiResponse(responseCode = "401", description = "Nicht angemeldet oder Konto inaktiv"),
-                    @ApiResponse(responseCode = "403", description = "Fremde Serie (nicht für die Verwaltung)"),
-                    @ApiResponse(responseCode = "404", description = "Serie existiert nicht")})
+                    @ApiResponse(responseCode = "400", description = "id ist keine Zahl",
+                            content = @Content(mediaType = PROBLEM,
+                                    schema = @Schema(implementation = SeriesProblem.class))),
+                    @ApiResponse(responseCode = "401", description = UNAUTHORIZED,
+                            content = @Content(mediaType = PROBLEM,
+                                    schema = @Schema(implementation = SeriesProblem.class))),
+                    @ApiResponse(responseCode = "403", description = "Fremde Serie (nicht für die Verwaltung)",
+                            content = @Content(mediaType = PROBLEM,
+                                    schema = @Schema(implementation = SeriesProblem.class))),
+                    @ApiResponse(responseCode = "404", description = "Serie existiert nicht",
+                            content = @Content(mediaType = PROBLEM,
+                                    schema = @Schema(implementation = SeriesProblem.class)))})
     public BookingSeriesResponse get(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
         return seriesService.get(id, userId(jwt));
     }
@@ -124,10 +151,18 @@ public class BookingSeriesController {
                     + "Hinweis). Einen einzelnen Termin storniert DELETE /bookings/{id}.",
             responses = {
                     @ApiResponse(responseCode = "200", description = "Stornierte Buchungen und die Serie danach"),
-                    @ApiResponse(responseCode = "400", description = "id keine Zahl oder from unlesbar"),
-                    @ApiResponse(responseCode = "401", description = "Nicht angemeldet oder Konto inaktiv"),
-                    @ApiResponse(responseCode = "403", description = "Fremde Serie (nicht für die Verwaltung)"),
-                    @ApiResponse(responseCode = "404", description = "Serie existiert nicht")})
+                    @ApiResponse(responseCode = "400", description = "id keine Zahl oder from unlesbar",
+                            content = @Content(mediaType = PROBLEM,
+                                    schema = @Schema(implementation = SeriesProblem.class))),
+                    @ApiResponse(responseCode = "401", description = UNAUTHORIZED,
+                            content = @Content(mediaType = PROBLEM,
+                                    schema = @Schema(implementation = SeriesProblem.class))),
+                    @ApiResponse(responseCode = "403", description = "Fremde Serie (nicht für die Verwaltung)",
+                            content = @Content(mediaType = PROBLEM,
+                                    schema = @Schema(implementation = SeriesProblem.class))),
+                    @ApiResponse(responseCode = "404", description = "Serie existiert nicht",
+                            content = @Content(mediaType = PROBLEM,
+                                    schema = @Schema(implementation = SeriesProblem.class)))})
     public BookingSeriesCancelResponse cancel(@PathVariable Long id,
             @Parameter(description = "Nur Termine, die hier oder später beginnen (UTC); die App schickt den Beginn "
                     + "des gewählten Termins", example = "2026-11-17T09:00:00Z")

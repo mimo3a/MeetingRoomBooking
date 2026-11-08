@@ -224,12 +224,21 @@ class SchemaIntegrationTest {
     }
 
     @Test
-    void activeSeriesNeedsAPersonEndedOnesNotAfterAnonymising() {
-        insertSeries(null, "CANCELLED", START);
+    void aSeriesThatEndedOnItsOwnCanBeAnonymisedLikeItsBookings() {
+        // Von selbst zu Ende: Status bleibt ACTIVE (docs/serienbuchungen.md 2.7), die Termine sind entschieden
+        long seriesId = insertSeries(user.getId(), "ACTIVE", null);
+        Booking done = booking(START, Duration.ofHours(1));
+        done.setStatus(BookingStatus.RELEASED);
+        attach(bookings.saveAndFlush(done), seriesId);
+        long cancelledId = insertSeries(user.getId(), "CANCELLED", START);
 
-        assertThatThrownBy(() -> insertSeries(null, "ACTIVE", null))
-                .isInstanceOf(DataIntegrityViolationException.class)
-                .hasMessageContaining("ck_booking_series_active_user");
+        // Anonymisierung nach 12 Monaten (INT-48): Termine und Serien, in jedem Status
+        assertThat(jdbc.update("UPDATE booking SET user_id = NULL WHERE series_id = ?", seriesId)).isEqualTo(1);
+        assertThat(jdbc.update("UPDATE booking_series SET user_id = NULL WHERE id IN (?, ?)", seriesId, cancelledId))
+                .isEqualTo(2);
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM booking b JOIN booking_series s ON s.id = b.series_id "
+                + "WHERE b.user_id IS NOT NULL OR s.user_id IS NOT NULL", Integer.class)).isZero();
     }
 
     @Test

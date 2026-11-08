@@ -3,6 +3,7 @@ package at.mci.meetingroombooking;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import at.mci.meetingroombooking.booking.BookingReleaseService;
+import at.mci.meetingroombooking.booking.BookingSeriesRepository;
 import at.mci.meetingroombooking.booking.BookingSeriesRequest;
 import at.mci.meetingroombooking.booking.BookingSeriesResponse;
 import at.mci.meetingroombooking.booking.BookingSeriesService;
@@ -55,9 +56,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 /**
  * Auto-Storno nach zwei verpassten Check-ins im Freigabe-Job (INT-93, Kriterium 4, docs/serienbuchungen.md 2.8):
  * zwei Freigaben in Folge stornieren die noch nicht begonnenen Termine, die Serie wird {@code AUTO_CANCELLED}, die
- * Person bekommt genau einen Hinweis; ein Check-in dazwischen unterbricht die Folge, ein stornierter Termin nicht; die
- * Freigabe beim Buchen desselben Zeitraums zählt; ohne künftige Termine und bei einer schon stornierten Serie passiert
- * nichts; ein zweiter Lauf ändert nichts. Die Uhr stellt der Test, den Job ruft er selbst auf (Profil {@code test}).
+ * Person bekommt genau einen Hinweis; ein Check-in dazwischen unterbricht die Folge (auch wenn der Termin danach
+ * storniert wurde), ein stornierter Termin ohne Check-in nicht; die Freigabe beim Buchen desselben Zeitraums zählt;
+ * ohne künftige Termine und bei einer schon stornierten Serie passiert nichts; ein zweiter Lauf ändert nichts. Die Uhr
+ * stellt der Test, den Job ruft er selbst auf (Profil {@code test}).
  */
 @SpringBootTest
 @ExtendWith(OutputCaptureExtension.class)
@@ -110,6 +112,7 @@ class SeriesAutoCancelIntegrationTest {
     @Autowired BookingService bookingService;
     @Autowired CheckInService checkInService;
     @Autowired BookingReleaseService releases;
+    @Autowired BookingSeriesRepository seriesRepository;
     @Autowired MutableClock clock;
 
     private User uwe;
@@ -260,6 +263,33 @@ class SeriesAutoCancelIntegrationTest {
         assertThat(statuses(series)).containsExactly("RELEASED", "COMPLETED", "RELEASED", "RELEASED", "CANCELLED");
         assertThat((String) seriesNotice().get("body")).endsWith("ist ab " + NOTICE_DAY.format(dayOf(5))
                 + " storniert, 1 Termin ist wieder frei.");
+    }
+
+    @Test
+    void aCheckInBreaksTheStreakEvenIfTheOccurrenceIsCancelledAfterwards() {
+        BookingSeriesResponse series = series(5);
+        runJobAt(week(1, 10, 5));
+        // Termin 2: Uwe checkt ein, danach storniert die Verwaltung den laufenden Termin (INT-26, Admin-Liste)
+        clock.now = week(2, 10, 1);
+        checkInService.checkInAsOwner(bookingOf(series, 2), uwe.getId());
+        clock.now = week(2, 10, 20);
+        bookingService.cancel(bookingOf(series, 2), anna.getId());
+
+        BookingReleaseService.Result third = runJobAt(week(3, 10, 5));
+
+        // Freigegeben, mit Check-in storniert, freigegeben: keine zwei verpassten Check-ins in Folge
+        assertThat(seriesRepository.findAutoCancelCandidateIds(week(3, 10, 5))).doesNotContain(series.id());
+        assertThat(third.released()).isEqualTo(1);
+        assertThat(third.seriesCancelled()).isZero();
+        assertThat(statuses(series)).containsExactly("RELEASED", "CANCELLED", "RELEASED", "RESERVED", "RESERVED");
+        assertThat(seriesRow(series).get("status")).isEqualTo("ACTIVE");
+        assertThat(noticeKinds()).doesNotContain("SERIES_CANCELLED");
+
+        // Erst die nächste Freigabe ergibt zwei in Folge (Termine 3 und 4)
+        BookingReleaseService.Result fourth = runJobAt(week(4, 10, 5));
+
+        assertThat(fourth.seriesCancelled()).isEqualTo(1);
+        assertThat(statuses(series)).containsExactly("RELEASED", "CANCELLED", "RELEASED", "RELEASED", "CANCELLED");
     }
 
     @Test
