@@ -189,6 +189,36 @@ describe('Button', () => {
     expect(screen.getByRole('button', { name: 'Mittel' })).not.toHaveClass('hit-44');
   });
 
+  // Bei großer Schrift am Handy (150 %, 320 px) ragte „Zum Kalender hinzufügen“ über den Rand
+  // (INT-41); `wrap` lässt umbrechen und hält trotzdem mindestens die Höhe der Größe
+  it.each([
+    ['sm', 'min-h-9'],
+    ['md', 'min-h-11'],
+    ['lg', 'min-h-14'],
+  ] as const)(
+    'bricht mit wrap bei size=%s um, nie breiter als die Zeile, mindestens %s',
+    (size, minHeight) => {
+      render(
+        <Button size={size} wrap>
+          Zum Kalender hinzufügen
+        </Button>,
+      );
+
+      const button = screen.getByRole('button', { name: 'Zum Kalender hinzufügen' });
+      expect(button).toHaveClass('max-w-full', minHeight);
+      expect(button).not.toHaveClass('whitespace-nowrap', 'h-9', 'h-11', 'h-14');
+    },
+  );
+
+  it('bleibt ohne wrap einzeilig', () => {
+    render(<Button size="sm">Stornieren</Button>);
+
+    expect(screen.getByRole('button', { name: 'Stornieren' })).toHaveClass(
+      'whitespace-nowrap',
+      'h-9',
+    );
+  });
+
   it('ist mit iconOnly quadratisch und ohne seitlichen Innenabstand', () => {
     render(
       <Button variant="ghost" size="sm" iconOnly aria-label="Passwort anzeigen">

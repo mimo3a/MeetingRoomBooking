@@ -2662,3 +2662,40 @@ und Installation als PWA in einem echten Browser.
 - Team: Schalter-Name bestätigen, dann `Fixes INT-36`.
 - `./mvnw verify` mit Docker (alle Integrationstests).
 - Nach dem Merge von INT-38 und INT-46: Log-Tabelle bei großer Schrift beheben, „An Tür eingeben“ mit `wrap`.
+
+---
+
+## 2026-11-08 · Julian · INT-36 (Nacharbeit nach Probe-Merge 3: große Schrift, Merge-Hinweise)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-36-tursystem-simulator-im-admin-bereich-und-pin-ubergabe-pop-up · **Commits/PR:** Part of INT-36 (große Schrift: `wrap`, Merge-Hinweise), PR #42
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die drei Notizen zu INT-36 aus Probe-Merge 3 nachstellen und erledigen: roter Integrationstest am Probe-Merge, seitliches Scrollen des Simulators bei 320 px und großer Schrift, fehlende Merge-Hinweise zu den Testfixes nach INT-29.
+
+**Gemacht:**
+- Integrationstest: auf Probe-Merge 3 (4717767) rot wie gemeldet, mit dda7cef zusammengeführt (8883fe1) grün, dazu sechs weitere Klassen rund um Tür und Geräte; keine Änderung am Code.
+- Simulator bei großer Schrift am Probe-Merge und auf dem Branch gemessen (Playwright, leeres Log und nach einem Check-in). Ursachen getrennt: Beschriftung von „An Tür eingeben“ (INT-36), `DeviceEventTable` (INT-38), Unternavigation und Innenabstand (INT-46), Raumauswahl (natives `<select>`).
+- `admin/DoorSimulatorPage.tsx`: `wrap` an „An Tür eingeben“ und „Zu Gebäude & Räume“. `Button` `wrap` dafür zeilengleich aus INT-41 (`Button.tsx`, `Button.test.tsx`, Zeile im Gestaltungs-README).
+- `e2e/door-simulator.spec.ts`: „Große Schrift am Handy“ prüft auch, dass die Beschriftung nicht aus „An Tür eingeben“ ragt.
+- TASKS.md (INT-36): Erledigt, Getestet, Nicht getestet, Annahmen (Raumauswahl mit Zahlen, `wrap` als Kopie), Merge-Hinweise zu `wrap`, `DeviceEventTable`, der alten Zahl in INT-46 und den Testfixes nach INT-29.
+
+**Entscheidungen:**
+- `wrap` hier mitgebracht statt nur als Merge-Hinweis: Die Zeilen sind dieselben wie in INT-41, INT-14 und INT-46, Git nimmt sie beim Merge einmal. Vorschlag der KI, im Review bestätigen. In CLAUDE.md eingetragen: nein (keine Entscheidung zu Architektur, API oder Scope).
+- `DeviceEventTable` nicht angefasst (gehört INT-38), nur als Merge-Hinweis mit Zahlen.
+- Raumauswahl: kein Umbau; ein natives Auswahlfeld bricht nicht um, INT-14 ändert `SelectField` gerade; als Annahme mit Zahlen festgehalten.
+
+**Probleme / Erkenntnisse:**
+- Die Prüfung „seitliches Scrollen der Seite“ allein sah nicht, dass die Beschriftung bei 150 % aus der Schaltfläche ragte; der Test misst das jetzt eigens.
+- `DeviceEventTable` ohne `showRoom` ragt am Probe-Merge schon bei 100 % 4 px über 320 px hinaus, sobald Geräte im Log stehen.
+- Die Ports 8734 und 5734 belegte ein anderer Lauf; der Ersatz lief deshalb auf 8746/5746 (Probe-Merge) und 8747/5747 (Branch).
+
+**KI-Einsatz:**
+- Wofür: Nachstellen am Probe-Merge (Datenbank und Browser), Messskripte, Behebung, Gegenproben, Merge-Prüfung mit `git merge-tree`, Doku.
+- Selbst geprüft/angepasst: `Button.tsx` und `Button.test.tsx` byte-gleich mit 4000ee5 nach jeder Gegenprobe; Konfliktstellen je Branch vor und nach der Änderung gezählt.
+
+**Getestet:** Backend gegen PostgreSQL 17.11 lokal (nicht Testcontainers mit PostgreSQL 16 wie in der CI): 4717767 `DoorSimulatorIntegrationTest` 1 von 4 rot; 8883fe1 sieben Klassen, 46 Tests grün. Frontend: Prettier (geänderte Code-Dateien), `npm run lint`, `npx tsc -b`, `npm test` (1672 grün), `npm run build`, `npm run check:contrast`, `npm run e2e:fake` (53 von 54, rot nur der bekannte INT-32-Test, allein grün), `npm run manual:pdf` (19 Seiten). Gegenproben: ohne `wrap` an „An Tür eingeben“ E2E rot; `wrap` ohne Wirkung 6 Vitest-Tests rot; ohne Standard `whitespace-nowrap` 2 rot; am Probe-Merge ohne die Fixes aus 250e1b3 bzw. e5056f7 die Tests von INT-36 rot. Nicht getestet: Testcontainers mit PostgreSQL 16, `SelectField` nach INT-14, echte Handys, Safari, Firefox, Screenreader.
+
+**Nächste Schritte:**
+- Team: Schalter-Name bestätigen, dann `Fixes INT-36`.
+- Nach dem Merge von INT-38: `DeviceEventTable` am Handy (Kasten oder Stapeln), dann mit `large-text.spec.ts` (INT-46) messen.
+- Nach dem Merge von INT-14: Raumauswahl bei großer Schrift neu messen.

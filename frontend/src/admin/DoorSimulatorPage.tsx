@@ -173,7 +173,7 @@ export function DoorSimulatorPage() {
             title="Kein Raum mit Türsystem"
             description="Den Simulator gibt es nur für Räume mit Zugangsart „Digital“. Stell die Zugangsart eines Raums unter „Gebäude & Räume“ um."
             action={
-              <Button variant="secondary" asChild>
+              <Button variant="secondary" asChild wrap>
                 <Link to="/verwaltung">Zu Gebäude & Räume</Link>
               </Button>
             }
@@ -226,10 +226,13 @@ export function DoorSimulatorPage() {
                     hint={`${DOOR_PIN_LENGTH} Ziffern, wie die buchende Person sie unter „Meine Buchungen“ sieht.`}
                     error={pinMessage}
                   />
+                  {/* `wrap`: Bei großer Schrift am Handy bricht die Beschriftung um, statt aus der
+                      Schaltfläche und über den Rand zu ragen (320 px und 150 %: 25 px hinaus) */}
                   <Button
                     type="submit"
                     size="lg"
                     fullWidth
+                    wrap
                     loading={entry.isPending}
                     loadingLabel="PIN wird eingegeben"
                   >

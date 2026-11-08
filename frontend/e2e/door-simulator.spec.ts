@@ -186,7 +186,7 @@ test.describe('Türsystem-Simulator', () => {
     await lenaContext.close();
   });
 
-  test('Große Schrift am Handy: 320 px und Schrift des Browsers auf 150 %, kein seitliches Scrollen', async ({
+  test('Große Schrift am Handy: 320 px und Schrift des Browsers auf 150 %, kein seitliches Scrollen, „An Tür eingeben“ bricht um', async ({
     browser,
   }) => {
     // Ein Raum, an dessen Tür kein Test etwas eingibt: Das Log ist leer. Die Tabelle des Logs ist
@@ -214,6 +214,12 @@ test.describe('Türsystem-Simulator', () => {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(sideways, 'seitliches Scrollen der Seite in px').toBe(0);
+    // „An Tür eingeben“ bricht um (`wrap`); vorher ragte die Beschriftung 25 px aus der
+    // Schaltfläche, ohne dass die Seite scrollte (die Prüfung oben sah es nicht)
+    const enter = panel.getByRole('button', { name: 'An Tür eingeben' });
+    await expect(enter).toBeVisible();
+    const outside = await enter.evaluate((button) => button.scrollWidth - button.clientWidth);
+    expect(outside, 'Beschriftung ragt aus „An Tür eingeben“ in px').toBe(0);
 
     await context.close();
   });
