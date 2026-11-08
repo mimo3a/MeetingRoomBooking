@@ -2637,7 +2637,7 @@ und Installation als PWA in einem echten Browser.
 
 ## 2026-11-08 · Julian · INT-46 (Zoom-Teil: zweite Gegenprüfung und Probe-Merges)
 
-**Dauer:** ca. 3 h · **Branch:** aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit (auf 88128c7) · **Commits/PR:** „Part of INT-46: Zugang der Schlüsselbox bei großer Schrift, large-text.spec robuster“ (a813bd4), „Part of INT-46: Zugang auf der Raumseite, flex-wrap wieder gesetzt“ (76a4672), „Part of INT-46: large-text.spec, zwei Seiten auch gegen eine bleibende Datenbank“ (e4506c8), „Part of INT-46: Doku nach der zweiten Gegenprüfung“, noch kein PR
+**Dauer:** ca. 3 h · **Branch:** aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit (auf 88128c7) · **Commits/PR:** „Part of INT-46: Zugang der Schlüsselbox bei großer Schrift, large-text.spec robuster“ (a813bd4), „Part of INT-46: Zugang auf der Raumseite, flex-wrap wieder gesetzt“ (76a4672), „Part of INT-46: large-text.spec, zwei Seiten auch gegen eine bleibende Datenbank“ (e4506c8), „Part of INT-46: Doku nach der zweiten Gegenprüfung“ (3e4bfcb), „Part of INT-46: Merge-Notiz auf den neuen Stand von INT-14“ (2359095; beide Hashes nachgetragen nach der dritten Gegenprüfung), noch kein PR
 **KI:** Claude Code (Opus 5.5)
 
 **Ziel:** Die Befunde einer zweiten unabhängigen Gegenprüfung (Stand 88128c7) und die Notizen aus Probe-Merge 3 aller Branches nachstellen, echte Mängel beheben, falsche begründet ablehnen, Merge-Notizen ergänzen.
@@ -2666,4 +2666,40 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Julian: Diff gegenlesen, Annahmen bestätigen.
 - Nach den Merges: Statistik (INT-40) und Gerätepanel (INT-38) beheben, Kopf und „Raum buchen“ am gemergten Stand neu messen, `e2e/large-text.spec.ts` laufen lassen.
+- Screenreader-Prüfung nach der Checkliste, danach PR.
+
+---
+
+## 2026-11-08 · Julian · INT-46 (Zoom-Teil: dritte Gegenprüfung, nur Doku)
+
+**Dauer:** ca. 2 h · **Branch:** aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit (auf 2359095) · **Commits/PR:** „Part of INT-46: Doku nach der dritten Gegenprüfung“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Befunde einer dritten unabhängigen Gegenprüfung (Stand 2359095, alle Doku) und die Notizen aus Probe-Merge 4 aller Branches nachstellen, die Doku berichtigen, Merge-Notizen ergänzen, Punkte für später unter „Offen“ festhalten.
+
+**Gemacht:**
+- „Raum buchen“ bei großer Schrift neu gemessen, diesmal mit dem Ausschnitt des scrollenden Inhalts: Bei 200 % ist der Inhalt bei 640 und 568 px Höhe auf allen Breiten nur 32 px hoch, die Felder bleiben zum größten Teil verdeckt; bei 175 % und 640 px Höhe bis 390 px Breite. Berichtigt in TASKS.md, `docs/wcag-pruefung.md` (Zeile 1.4.4, „Offen“, neuer Abschnitt „Dritte Gegenprüfung“) und `docs/design/README.md`. Im Probe-Merge mit INT-14 (enthält INT-29) mit Schrift des Browsers nichts verdeckt.
+- Den Hash des Probe-Merges von INT-36 in TASKS.md ersetzt: Er ist in git ein Baum, kein Commit (Verweis jetzt auf INT-36 in 4e32d5e).
+- Im Eintrag davor die Hashes 3e4bfcb und 2359095 nachgetragen; Merge-Notiz „44da04f, nur Doku“ berichtigt (gleicher Baum wie 41649fd; 6b8056a ändert auch Code, gleiches Ergebnis bei `git merge-tree`).
+- Raumseite von IV-1.02: der Titel „Raum“ im Header bricht um, in „Getestet (… zweite Gegenprüfung)“ ergänzt.
+- Probe-Merge 4: neu der Hinweis auf das Auto-Storno (INT-94), „hintereinande|r“ bei 320 px und 200 %; in einem eigenen Probe-Merge mit INT-94 nachgestellt, Merge-Notiz mit Vorschlag (weicher Trennstrich, gemessen) und dem Hinweis, dass `large-text.spec.ts` „Kommend“ keine Serie hat.
+- Unter „Offen“: zitierte Hashes, die auf keinem Branch liegen (auch die heute umbenannten Tips von INT-14, INT-93 und INT-94).
+
+**Entscheidungen:**
+- Keine Entscheidung im Team nötig. Kein Code geändert: Die Höhe von „Raum buchen“ behebt INT-29 (mit Schrift des Browsers), der Hinweis auf das Auto-Storno gehört zu INT-94 bzw. zum Merge. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- „Lässt sich ins Bild scrollen“ reicht als Messung nicht, wenn ein Element in einem eigenen scrollenden Bereich liegt: Der Bereich kann es abschneiden, obwohl es im Fenster liegt. Gemessen werden muss gegen jeden Vorfahren, der seinen Inhalt abschneidet.
+- Mehrere Ports meines Blocks waren von fremden Prozessen belegt (5923, 5924, 5926, 8923, 8924, 8925). Ein erster Messlauf gegen 5923 traf einen fremden Server (nur Anmeldungen und Lesen, nichts gebucht); die Zahlen daraus sind verworfen. Danach jeden Port vorher per Bind geprüft und vor jeder Messung verglichen, ob der Server die eigene `index.html` ausliefert.
+- Die Branches von INT-14, INT-93 und INT-94 wurden heute umbenannt (gleiche Bäume); 6b8056a, 339ab07 und f60555c liegen dadurch auf keinem Branch mehr.
+
+**KI-Einsatz:**
+- Wofür: Nachstellen der Befunde, Messskripte, zwei Probe-Merges in einem Klon, Doku.
+- Selbst geprüft/angepasst: Bild von „Raum buchen“ bei 375 × 640 px und 200 % angesehen (vom Feld „Beginn“ ist nur ein Streifen zu sehen); jede Zahl in der Doku gegen die Messung; jeder Hash in den geänderten Zeilen mit `git cat-file -t`.
+
+**Getestet:** Messungen mit geladener Webschrift (Noto Sans, keine Anfrage gescheitert): „Raum buchen“ auf 2359095 und im Probe-Merge mit INT-14 (je 60 Messungen, 320 bis 414 px × 640 und 568 px × 150, 175 und 200 % × beide Wege), Header der Raumseite, „Kommend“ im Probe-Merge mit INT-94 (50 Messungen, dazu der weiche Trennstrich). `git merge-tree` gegen alle Tips laut Plan und gegen die umbenannten. Prettier auf den geänderten Doku-Dateien (scheitern wie auf 2359095, nicht umformatiert), `git diff --check`. Nicht getestet: Vitest, Build, E2E (kein Code geändert); der Merge in der geplanten Reihenfolge als Ganzes; echte Handys, Safari, Firefox, Screenreader.
+
+**Nächste Schritte:**
+- Julian: Doku gegenlesen; beim Merge von INT-94 den Hinweis auf das Auto-Storno und `large-text.spec.ts` „Kommend“ wie in TASKS.md.
+- Vor dem PR: Hashes, die auf keinem Branch liegen, ersetzen (TASKS.md, „Offen (08.11., dritte Gegenprüfung)“).
 - Screenreader-Prüfung nach der Checkliste, danach PR.

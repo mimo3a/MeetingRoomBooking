@@ -303,10 +303,13 @@ nicht), deshalb gilt:
 
 Geprüft in `e2e/large-text.spec.ts` (320 px, Schrift des Browsers auf 150 und 200 %). Offen
 (TASKS.md, INT-46): der Titel im Header am Handy (kommt mit INT-14; bis dahin verdeckt der Kopf
-mit Schrift der Seite bei 200 % den Inhalt) und die Höhe von Sheets bei 200 % auf kleinen Handys:
-Bei 320 × 640 px sind Kopf (408 px) und Fußzeile (257 px) von „Raum buchen“ zusammen höher als das
-Sheet (576 px), „Buchen“ ragt unten 21 px hinaus (360 × 640 px: 23 px), „Abbrechen“ auf allen
-Breiten, bei 568 px Höhe und 320 oder 360 px auch die Felder. INT-29 lässt bei wenig Höhe das ganze
+mit Schrift der Seite bei 200 % den Inhalt) und die Höhe von Sheets bei 175 und 200 % auf kleinen
+Handys: Bei 320 × 640 px und 200 % sind Kopf (408 px) und Fußzeile (257 px) von „Raum buchen“
+zusammen höher als das Sheet (576 px). Der scrollende Inhalt dazwischen ist bei 200 % auf allen
+Breiten (640 und 568 px Höhe) nur 32 px hoch, Felder und Umschalter bleiben zum größten Teil
+verdeckt (Datum, Beginn, Ende je 64 von 96 px); „Buchen“ ragt unten 21 px hinaus (360 × 640 px:
+23 px), „Abbrechen“ auf allen Breiten. Bei 175 % und 640 px Höhe sind die Felder bis 390 px Breite
+41 bis 56 px verdeckt, bei 568 px Höhe auf allen Breiten. INT-29 lässt bei wenig Höhe das ganze
 Sheet scrollen (`low:`, nur mit Schrift des Browsers; im Probe-Merge mit INT-14 dann alles
 erreichbar); danach neu messen. Auswahlfelder (`select`) brechen nicht um, ihr gewählter Text ist
 bei 200 % abgeschnitten („Nicht im MCI-Netz“, „Alle Räume“); ein eigenes Auswahlfeld wäre die
