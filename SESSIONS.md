@@ -2763,3 +2763,36 @@ und Installation als PWA in einem echten Browser.
 - Mit Docker einmal `./mvnw verify` (Testcontainers mit PostgreSQL 16 wie in CI).
 - PR erst nach INT-41 (V7) und INT-14 (V8); nach INT-14 braucht `BookingSeriesControllerTest`/`BookingSeriesApiDocsTest` `AccountTokenValidator` im `@Import` und `@MockitoBean AccountLookup`.
 - INT-94 (Oberfläche, Ersatz-Backends) gegen diesen Stand prüfen; dort die Regel „Ende muss auf einer vollen Minute liegen.“ in beiden Ersatz-Backends (Fall 18) und „Serie storniert: zweimal kein Check-in“ bei jedem Termin einer automatisch stornierten Serie nachziehen.
+
+---
+
+## 2026-11-08 · Julian · INT-93 (Abschluss: Merge-Hinweise und Javadoc)
+
+**Dauer:** ca. 1 h · **Branch:** aj8725/int-93-backend-serienbuchungen-wochentlich14-tagig · **Commits/PR:** „Fixes INT-93: Merge-Hinweise und Javadoc nachgezogen“; der Commit der Nacharbeit heißt seit dem Umbenennen „Part of INT-93: Nacharbeit aus der Prüfung (…)“ (6e2258a, Baum unverändert), damit „Fixes INT-93“ nur im letzten Commit steht; lokal, noch nicht gepusht, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** INT-93 abschließen: veraltete Javadoc zur Person einer Serie, falscher Branch in der Statuszeile von INT-94, Merge-Hinweise mit allem, was `git merge-tree` nicht sieht, an einem echten Probe-Merge mit INT-41 und INT-14 nachgeprüft.
+
+**Gemacht:**
+- `BookingSeries.user`: Javadoc sagt jetzt, dass `user_id` in jedem Status leer werden kann, auch bei `ACTIVE` (der Constraint `ck_booking_series_active_user` ist seit der Nacharbeit weg). Weitere Stellen gesucht, keine veraltete gefunden.
+- TASKS.md: Statuszeile von INT-94 mit dessen eigenem Branch; bei INT-93 Abschluss (Erledigt, Getestet, Nicht getestet), „Offen“ mit dem neuen letzten Commit, „Achtung (Merge, Abschluss)“ mit (a) bis (d).
+- `docs/serienbuchungen.md` 8: Reihenfolge mit INT-46, ADR-Index als einziger Textkonflikt, Punkt 3 mit dem gemessenen Fehler, Punkt 8 neu (was nach dem Deaktivieren eines Kontos API und „Meine Buchungen“ zeigen), neu 11 (`CalendarControllerTest` nach INT-41: `, null`) und 12 (der Probe-Merge). CLAUDE.md „Offene Fragen“ (6) verweist darauf.
+
+**Entscheidungen:**
+- Keine neue. Was beim Deaktivieren mit der Serie passiert, bleibt Frage (6) fürs Team; Punkt 8 beschreibt nur den Ist-Zustand nach dem Merge. In CLAUDE.md eingetragen: nur der Verweis bei (6).
+
+**Probleme / Erkenntnisse:**
+- `git merge-tree` meldet für INT-41 und INT-93 keinen Konflikt, trotzdem kompiliert der Merge nicht: `CalendarControllerTest` (INT-41) baut `MyBookingResponse` mit 12 Argumenten, INT-93 hängt `series` an. Ein Probe-Merge mit `test-compile` findet so etwas, der Textvergleich nicht.
+- Nach dem Deaktivieren bleibt die Serie auf Dauer `ACTIVE` mit `remaining` 0: `DELETE` storniert nichts mehr und setzt sie deshalb nicht auf `CANCELLED`, und das Auto-Storno findet keine künftigen Termine. Die Person sieht das erst nach dem Wiederaktivieren (vorher 401).
+- Die Merges von INT-41 und INT-14 auf INT-25 haben eigene Konflikte (`server.cjs`, README, Design- und Manual-README, `useDebouncedValue.ts`, `BookingControllerLocationTest`); für den Probe-Merge nur grob zusammengeführt, das Frontend dort nicht geprüft.
+
+**KI-Einsatz:**
+- Wofür: Suche nach veralteten Kommentaren, Probe-Merge im Scratch-Verzeichnis (`git clone --shared`), `test-compile` und Tests darin, eine Nachstellung zum Deaktivieren als Testmethode nur im Probe-Merge gegen eine eigene PostgreSQL 17, eine Probe in Vitest für „Meine Buchungen“ im Worktree von INT-94 (danach mit `git checkout` entfernt), Doku.
+- Selbst geprüft/angepasst: die Ausgabe der Nachstellung Zeile für Zeile gegen den Text von Punkt 8, die Fehlermeldungen von `test-compile` und der Kontexte.
+
+**Getestet:** Backend `./mvnw -o -q test-compile` grün; `./mvnw -o test` 429 Tests, alle 197 ohne Docker grün, die 232 mit Datenbank scheitern nur am fehlenden Docker. Gegen eine eigene PostgreSQL 17 (nicht Testcontainers mit 16), je Klasse eine frische Datenbank: `BookingSeriesIntegrationTest` 17 und `SeriesAutoCancelIntegrationTest` 8 grün. Probe-Merge (INT-25, INT-41 4000ee5, INT-14 18bad9b, dann INT-93): Textkonflikt nur `docs/adr/README.md`; `test-compile` rot nur in `CalendarControllerTest`, mit `, null` grün; die zwei Serien-`@WebMvcTest` ohne die Beans von INT-14 mit 12 bzw. 7 Fehlern, mit ihnen 69 Serien-Tests ohne Datenbank grün; `CalendarControllerTest` 14 grün mit `, null` und den Ergänzungen aus INT-14; gegen PostgreSQL 17 Flyway V1 bis V9 der Reihe nach und grün `BookingSeriesIntegrationTest` (17 plus Nachstellung), `SeriesAutoCancelIntegrationTest` 8, `SchemaIntegrationTest` 16, `UserAdminIntegrationTest` 11, `NotificationIntegrationTest` 18. Keine Gegenprobe (kein Test neu oder geändert). Nicht getestet: Testcontainers mit PostgreSQL 16, der Probe-Merge mit den übrigen Branches der Liste, das Frontend im Probe-Merge, Push an echte Geräte.
+
+**Nächste Schritte:**
+- INT-94 holt diesen Stand herein (Merge-Hinweise, Javadoc).
+- Team: Frage (6) in CLAUDE.md anhand von `docs/serienbuchungen.md` 8, Punkt 8 entscheiden.
+- Beim Merge nach INT-41: `, null` in `CalendarControllerTest`; nach INT-14: die zwei `@WebMvcTest` ergänzen; ADR-Index 018, 019, 020.

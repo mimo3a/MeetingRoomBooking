@@ -525,7 +525,8 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   (5) Die Vorschläge je belegtem Termin sind
   nur ein Hinweis; ein Ersatztermin wird einzeln gebucht und gehört nicht zur Serie. (6) Deaktiviert ein Admin ein
   Konto (INT-14), werden dessen Termine einzeln storniert, mit je einem Hinweis, und die Serie bleibt `ACTIVE`: so
-  lassen, oder die Serie `CANCELLED` setzen und einen Hinweis für die ganze Serie schicken? (7) Ändert die Verwaltung
+  lassen, oder die Serie `CANCELLED` setzen und einen Hinweis für die ganze Serie schicken? (Was API und „Meine
+  Buchungen“ dann zeigen, im Probe-Merge nachgestellt: `docs/serienbuchungen.md` 8, Punkt 8.) (7) Ändert die Verwaltung
   die Zugangsart eines Raums (INT-96), bekommt jeder aktive Termin einer Serie einen eigenen Hinweis `ACCESS_CHANGED`
   (16 Termine, 16 Hinweise mit Push): so lassen (wie bei mehreren Einzelbuchungen), oder ein Hinweis je Person und
   Raum? (8) Unter „Meine Buchungen“ sagt jeder Termin einer automatisch stornierten Serie „Serie storniert: zweimal

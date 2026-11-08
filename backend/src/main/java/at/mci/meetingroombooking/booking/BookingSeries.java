@@ -35,7 +35,12 @@ public class BookingSeries {
     @JoinColumn(name = "room_id", nullable = false)
     private Room room;
 
-    /** Leer nach der Anonymisierung (12 Monate), wie bei {@link Booking}; eine aktive Serie hat immer eine Person. */
+    /**
+     * Leer nach der Anonymisierung (12 Monate), wie bei {@link Booking}, und zwar in jedem Status: Eine Serie, die von
+     * selbst zu Ende geht, bleibt {@link SeriesStatus#ACTIVE}, also kann auch eine aktive Serie ohne Person sein (V9
+     * erlaubt {@code NULL} deshalb immer). Beim Anlegen setzt {@link BookingSeriesService} die Person; die Datenbank
+     * verlangt das nicht.
+     */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id")
     private User user;
