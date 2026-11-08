@@ -3,7 +3,7 @@ import { bookRoom, myBookings, roomIdFor } from './support/api';
 import { apiToken, authHeaders, signIn } from './support/auth';
 import { pinClockToNextWeekday, weekdayAt } from './support/clock';
 import { expectFocusVisible } from './support/focus';
-import { seedRoom, seedUsers } from './support/seed';
+import { seedRoom, seedRooms, seedUsers } from './support/seed';
 import {
   contentWiderThanBox,
   fieldsNarrowerThanContent,
@@ -191,10 +191,16 @@ test.describe('Große Schrift am Handy (320 px)', () => {
         await expect(addButtons.first()).toBeVisible();
         await expectNoSidewaysScroll(page, 'Verwaltung, MCI I aufgeklappt');
         await expectWholeLabels(addButtons, 'Verwaltung, „Stockwerk anlegen“ und „Raum anlegen“');
-        await expectWholeLabels(
-          tree.getByRole('button', { name: /, bearbeiten$/ }),
-          'Verwaltung, Raumzeilen',
-        );
+        // Nur die Räume des Seeds: Ein eigener Raum aus admin-room.spec.ts (Name aus Daten, ohne
+        // Leerzeichen) darf irgendwo umbrechen
+        const seedNames = seedRooms
+          .filter((room) => room.building === 'MCI I')
+          .map((room) => room.name.replace(/[.-]/g, '\\$&'));
+        const rows = tree.getByRole('button', {
+          name: new RegExp(`^(${seedNames.join('|')}), .*bearbeiten$`),
+        });
+        await expect(rows).toHaveCount(seedNames.length);
+        await expectWholeLabels(rows, 'Verwaltung, Raumzeilen des Seeds');
       } finally {
         const token = await apiToken(page.request, seedUsers.admin);
         await page.request.delete(`/api/v1/bookings/${booking.id}`, {
