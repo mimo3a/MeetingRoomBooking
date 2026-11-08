@@ -2889,7 +2889,7 @@ und Installation als PWA in einem echten Browser.
 
 ## 2026-11-08 · Julian · INT-93 (Gegenprüfung: Merge-Hinweise zu ADR-Index, push.cjs und der Kette aller Branches)
 
-**Dauer:** ca. 1 h · **Branch:** aj8725/int-93-backend-serienbuchungen-wochentlich14-tagig · **Commits/PR:** „Fixes INT-93: Merge-Hinweise aus der Gegenprüfung (ADR-Index, push.cjs, Kette aller Branches)“; der Abschluss davor heißt seit dem Umbenennen „Part of INT-93: Merge-Hinweise und Javadoc nachgezogen“ (2804175, vorher be355ca, Baum unverändert), damit „Fixes INT-93“ nur im letzten Commit steht; lokal, noch nicht gepusht, kein PR
+**Dauer:** ca. 1 h · **Branch:** aj8725/int-93-backend-serienbuchungen-wochentlich14-tagig · **Commits/PR:** „Fixes INT-93: Merge-Hinweise aus der Gegenprüfung (ADR-Index, push.cjs, Kette aller Branches)“ (339ab07; seit dem Probe-Merge 4 „Part of INT-93: …“, 7c89341, Baum unverändert); der Abschluss davor heißt seit dem Umbenennen „Part of INT-93: Merge-Hinweise und Javadoc nachgezogen“ (2804175, vorher be355ca, Baum unverändert), damit „Fixes INT-93“ nur im letzten Commit steht; lokal, noch nicht gepusht, kein PR
 **KI:** Claude Code (Opus 5.5)
 
 **Ziel:** Die Restbefunde der Gegenprüfung und des Probe-Merge 3 zu INT-93 nachstellen und in die Merge-Hinweise bringen: fehlender Konflikt in `docs/adr/README.md` in Punkt 12, veralteter Absatz zu ADR-020 nach dem Merge, `SERIES_CANCELLED` in `push.cjs`, `CalendarControllerTest`.
@@ -2953,3 +2953,34 @@ und Installation als PWA in einem echten Browser.
 - Team: Fragen (9) und (10) in CLAUDE.md (Grenze an „Bis“, Manual).
 - INT-46: Fokus beim Umlauf im `Sheet` unter `low:` sichtbar machen, schon ab 150 %.
 - Merge: INT-93 vor INT-94; die drei Konflikte der Kette wie in TASKS.md „Achtung (Merge, Gegenprüfung)“; nach #44 `SERIES_CANCELLED` in `NotificationKind` und `KINDS`.
+
+---
+
+## 2026-11-08 · Julian · INT-93 (Merge-Hinweise nach dem Probe-Merge 4: Zeile in CalendarControllerTest, test-compile, Konflikte der Kette)
+
+**Dauer:** ca. 1 h · **Branch:** aj8725/int-93-backend-serienbuchungen-wochentlich14-tagig · **Commits/PR:** „Fixes INT-93: Merge-Hinweise nach dem Probe-Merge 4 (Zeile in CalendarControllerTest, test-compile, Konflikte der Kette)“; vorher umbenannt: die Gegenprüfung 339ab07 → 7c89341 („Part of INT-93“, Baum unverändert), damit „Fixes INT-93“ nur im letzten Commit steht; lokal, noch nicht gepusht, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Befunde der zweiten Gegenprüfung zu den Merge-Hinweisen von INT-93 nachstellen und korrigieren (Zeile in `CalendarControllerTest`, was `test-compile` braucht, Konflikte in `TASKS.md`) und die Notizen des Probe-Merge 4 eintragen.
+
+**Gemacht:**
+- `docs/serienbuchungen.md` 8: Punkt 11 (Zeile 208 auch nach allen Branches davor; 215 erst mit den Ergänzungen von INT-14 für diese Klasse), Punkt 13 (`test-compile` braucht nur Punkt 11, Punkt 3 erst der Testlauf; Kette mit den End-Tips und Ergebnis des Probe-Merge 4), Punkt 9 (`TASKS.md` ohne Konflikt in der Kette).
+- TASKS.md INT-93: (h) korrigiert, „Achtung (Merge, nach dem Probe-Merge 4)“ (i) und (j), Erledigt, Getestet, Nicht getestet, „Offen“ mit dem neuen letzten Commit, Frage (6) und dem Drift-Test nach dem Merge.
+- Commit 339ab07 in „Part of INT-93: …“ umbenannt (7c89341), Branch mit `git reset --keep` darauf gesetzt.
+
+**Entscheidungen:**
+- Nur Doku, kein Code: Alle drei Befunde betrafen den Text der Merge-Hinweise; die Abhilfen selbst (`, null`, Punkt 3) stimmten. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Die Zeile in `CalendarControllerTest` hängt davon ab, ob beim Merge von INT-93 die Ergänzungen von INT-14 für diese Klasse schon drin sind (208 ohne, 211 nach dem Mock von INT-25, 215 nach denen von INT-14); der Probe-Merge 3 hatte sie, die Kette der Gegenprüfung nicht.
+- Fehlende Beans in einem `@WebMvcTest` sind kein Fehler beim Übersetzen, erst beim Start des Kontexts.
+
+**KI-Einsatz:**
+- Wofür: Kopie des Backends aus der Kette der Gegenprüfung (`git archive`), `test-compile` vor und nach `, null`, die zwei Serien-`@WebMvcTest` ohne Punkt 3, `git merge-tree --write-tree --name-only` in zwei Ketten, Zeilen im Probe-Merge 4 nachgesehen, Umbenennen des Commits, Doku.
+- Selbst geprüft/angepasst: die Fehlermeldung von `javac` (`[208,34]`), die 19 Fehler am Kontext, die Konfliktlisten beider Ketten.
+
+**Getestet:** Kette (Kopie im Scratch): `test-compile` rot an `CalendarControllerTest.java:[208,34]`, mit `, null` allein grün; ohne Punkt 3 19 von 19 Serien-WebMvc-Tests mit Fehler am Kontext. Branch: `./mvnw -o -q test-compile` grün; `./mvnw -o test` 429 Tests, 0 Failures, alle 197 ohne Docker grün, die 232 in 23 Klassen mit Datenbank scheitern nur am fehlenden Docker; Prettier für `docs/serienbuchungen.md`. Keine Gegenprobe (kein Test neu oder geändert). Nicht getestet: Testcontainers mit PostgreSQL 16; Integrationstests in diesem Lauf (Zahlen aus dem Protokoll des Probe-Merge 4, eines anderen Laufs).
+
+**Nächste Schritte:**
+- INT-94 holt diesen Stand herein.
+- Beim Merge: wie in `docs/serienbuchungen.md` 8, Punkte 2, 3, 4 und 11.
