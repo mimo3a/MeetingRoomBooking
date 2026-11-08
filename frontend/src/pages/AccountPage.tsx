@@ -26,9 +26,14 @@ export function AccountPage() {
         title="Konto"
         context="Deine Angaben, dein Standort und dein Passwort"
         aside={
-          // Dasselbe Abmelden wie früher im Header: Token, Standort und Cache weg, dann /login
+          // Dasselbe Abmelden wie früher im Header: Token, Standort und Cache weg, dann /login.
+          // `wrap` und der Innenabstand höchstens 6,25 % der Breite (wie die Ränder der Sheets):
+          // Bei 320 px und 200 % Schrift war „Abmelden“ sonst 287 px breit und ragte 31 px über die
+          // Spalte (256 px) bis an den Rand des Bildschirms
           <Button
             variant="secondary"
+            wrap
+            className="px-[min(1.25rem,6.25vw)]!"
             leadingIcon={<LogOut className="size-5" aria-hidden />}
             onClick={logout}
           >

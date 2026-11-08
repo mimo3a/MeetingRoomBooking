@@ -137,8 +137,8 @@ export function UsersPage() {
   const toggle = useMutation({
     mutationFn: ({ user }: { user: AdminUser; cancelled: number | undefined }) =>
       setUserActive(user.id, !user.active),
-    // Erst wenn die Liste neu da ist, schließt die Rückfrage: Verschwindet die Zeile (Filter
-    // „Nur aktive“), geht der Fokus dann auf die Liste statt auf eine Schaltfläche, die gleich weg ist
+    // Erst wenn die Liste neu da ist, schließt die Rückfrage: Verschwindet die Zeile (Status
+    // „Aktiv“ im Filter), geht der Fokus dann auf die Liste statt auf eine Schaltfläche, die gleich weg ist
     onSuccess: async (saved, { cancelled }) => {
       await refreshUsers(queryClient);
       if (!saved.active) {
@@ -235,57 +235,72 @@ export function UsersPage() {
       }
     >
       <div className="flex flex-col gap-8 md:gap-10">
-        <form
-          role="search"
-          aria-label="Konten filtern"
-          onSubmit={(event) => event.preventDefault()}
-          className="grid gap-4 md:grid-cols-2 lg:grid-cols-[minmax(0,22rem)_minmax(0,12rem)_minmax(0,12rem)_auto] lg:items-start"
-        >
-          <TextField
-            label="Suche"
-            type="search"
-            hint="Teil von Name oder E-Mail-Adresse."
-            value={search.text}
-            autoComplete="off"
-            spellCheck={false}
-            onChange={(event) => change({ suche: event.target.value })}
-            className="md:col-span-2 lg:col-span-1"
-          />
-          <SelectField
-            label="Rolle"
-            value={search.role ? roleParam[search.role] : ''}
-            onChange={(event) => change({ rolle: event.target.value || null })}
+        {/*
+         * Filter untereinander, nebeneinander erst, wenn die Spalte breit genug ist (Container
+         * `filters`, in rem): Bei Standardschrift ist sie ab 768 px mindestens 45 rem breit, ab
+         * 1024 px 60 rem, also wie vorher zwei bzw. vier Spalten. Wächst nur die Schrift der Seite
+         * (die Media Queries sehen das nicht), blieben „Rolle“ und „Status“ sonst so schmal, dass sie
+         * ihren Text abschnitten. Eine Spalte heißt `grid-cols-1` (`minmax(0, 1fr)`): Mit der
+         * automatischen Spalte zog „Filter zurücksetzen“ bei 200 % Schrift alle Felder 20 px in den
+         * Seitenrand.
+         */}
+        <div className="@container/filters">
+          <form
+            role="search"
+            aria-label="Konten filtern"
+            onSubmit={(event) => event.preventDefault()}
+            className="grid grid-cols-1 gap-4 md:@min-[40rem]/filters:grid-cols-2 lg:@min-[58rem]/filters:grid-cols-[minmax(0,22rem)_minmax(0,12rem)_minmax(0,12rem)_auto] lg:@min-[58rem]/filters:items-start"
           >
-            <option value="">Alle Rollen</option>
-            {(['ADMIN', 'USER', 'STUDENT'] as Role[]).map((role) => (
-              <option key={role} value={roleParam[role]}>
-                {roleLabel[role]}
-              </option>
-            ))}
-          </SelectField>
-          <SelectField
-            label="Status"
-            value={search.active === undefined ? '' : search.active ? 'aktiv' : 'deaktiviert'}
-            onChange={(event) => change({ status: event.target.value || null })}
-          >
-            <option value="">Alle Konten</option>
-            <option value="aktiv">Nur aktive</option>
-            <option value="deaktiviert">Nur deaktivierte</option>
-          </SelectField>
-          {!isDefaultUserSearch(search) && (
-            <Button
-              variant="ghost"
-              wrap
-              className="self-start lg:mt-6.5"
-              onClick={() => {
-                change({ suche: null, rolle: null, status: null });
-                listHeading.current?.focus({ preventScroll: true });
-              }}
+            <TextField
+              label="Suche"
+              type="search"
+              hint="Teil von Name oder E-Mail-Adresse."
+              value={search.text}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(event) => change({ suche: event.target.value })}
+              className="md:@min-[40rem]/filters:col-span-2 lg:@min-[58rem]/filters:col-span-1"
+            />
+            <SelectField
+              label="Rolle"
+              value={search.role ? roleParam[search.role] : ''}
+              onChange={(event) => change({ rolle: event.target.value || null })}
             >
-              Filter zurücksetzen
-            </Button>
-          )}
-        </form>
+              <option value="">Alle Rollen</option>
+              {(['ADMIN', 'USER', 'STUDENT'] as Role[]).map((role) => (
+                <option key={role} value={roleParam[role]}>
+                  {roleLabel[role]}
+                </option>
+              ))}
+            </SelectField>
+            {/* Dieselben Wörter wie der Status in der Zeile; „Nur deaktivierte“ passte bei 320 px
+                und großer Schrift nicht ins Feld */}
+            <SelectField
+              label="Status"
+              value={search.active === undefined ? '' : search.active ? 'aktiv' : 'deaktiviert'}
+              onChange={(event) => change({ status: event.target.value || null })}
+            >
+              <option value="">Alle Konten</option>
+              <option value="aktiv">Aktiv</option>
+              <option value="deaktiviert">Deaktiviert</option>
+            </SelectField>
+            {!isDefaultUserSearch(search) && (
+              // Innenabstand wie die Ränder der Sheets höchstens 6,25 % der Breite: bei 320 px und
+              // 200 % Schrift passt „zurücksetzen“ sonst nicht zwischen die Innenabstände
+              <Button
+                variant="ghost"
+                wrap
+                className="self-start px-[min(1.25rem,6.25vw)]! lg:@min-[58rem]/filters:mt-6.5"
+                onClick={() => {
+                  change({ suche: null, rolle: null, status: null });
+                  listHeading.current?.focus({ preventScroll: true });
+                }}
+              >
+                Filter zurücksetzen
+              </Button>
+            )}
+          </form>
+        </div>
 
         <section aria-labelledby={userIds.listHeading}>
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-3">

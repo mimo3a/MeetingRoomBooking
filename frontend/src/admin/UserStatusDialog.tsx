@@ -20,6 +20,9 @@ interface UserStatusDialogProps {
   onCloseAutoFocus: (event: Event) => void;
 }
 
+/** Innenabstand der Aktionen, der am Handy nicht mit der Schrift wächst (siehe `actions`). */
+const ACTION_PADDING = 'px-[min(1.25rem,6.25vw)]!';
+
 function bookingWord(count: number): string {
   return count === 1
     ? '1 laufende oder kommende Buchung'
@@ -75,16 +78,26 @@ export function UserStatusDialog({
           : `${name} kann sich danach wieder mit dem bisherigen Passwort anmelden.`
       }
       onCloseAutoFocus={onCloseAutoFocus}
+      // Innenabstand der Schaltflächen höchstens 6,25 % der Fensterbreite (wie die Ränder): Bei
+      // 320 px und 200 % Schrift lief „Deaktivieren“ (187 px) sonst 21 px in den rechten
+      // Innenabstand und stand schief; ein einzelnes Wort bricht nicht um
       actions={
         deactivating ? (
           <>
             {/* Läuft das Deaktivieren, lässt es sich nicht mehr aufhalten */}
-            <Button variant="secondary" wrap disabled={pending} onClick={() => onOpenChange(false)}>
+            <Button
+              variant="secondary"
+              wrap
+              className={ACTION_PADDING}
+              disabled={pending}
+              onClick={() => onOpenChange(false)}
+            >
               Aktiv lassen
             </Button>
             <Button
               variant="danger"
               wrap
+              className={ACTION_PADDING}
               loading={pending}
               loadingLabel="Konto wird deaktiviert"
               onClick={() => onConfirm(count)}
@@ -95,11 +108,18 @@ export function UserStatusDialog({
         ) : (
           <>
             {/* Wie „Aktiv lassen“: die harmlose Aktion sagt, was bleibt */}
-            <Button variant="secondary" wrap disabled={pending} onClick={() => onOpenChange(false)}>
+            <Button
+              variant="secondary"
+              wrap
+              className={ACTION_PADDING}
+              disabled={pending}
+              onClick={() => onOpenChange(false)}
+            >
               Deaktiviert lassen
             </Button>
             <Button
               wrap
+              className={ACTION_PADDING}
               loading={pending}
               loadingLabel="Konto wird aktiviert"
               onClick={() => onConfirm(0)}

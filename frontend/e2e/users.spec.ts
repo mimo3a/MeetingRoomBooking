@@ -70,15 +70,26 @@ async function meStatus(request: APIRequestContext, token: string): Promise<numb
   return (await request.get('/api/v1/me', { headers: authHeaders(token) })).status();
 }
 
-/** Zeilen, über die der sichtbare Titel im Header am Handy läuft (vor der Uhr, beide nur fürs Auge). */
+/**
+ * Zeilen, über die der sichtbare Titel im Header am Handy läuft (vor der Uhr, beide nur fürs Auge).
+ * Gezählt über die Textknoten: Jedes Wort steht in einem eigenen Kasten, dessen Oberkante nicht die
+ * des Textes ist.
+ */
 async function headerTitleLines(page: Page): Promise<number> {
   return page
     .locator('header p[aria-hidden="true"]')
     .first()
     .evaluate((title) => {
-      const range = document.createRange();
-      range.selectNodeContents(title);
-      return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+      const tops = new Set<number>();
+      const texts = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+      while (texts.nextNode()) {
+        const range = document.createRange();
+        range.selectNodeContents(texts.currentNode);
+        for (const rect of range.getClientRects()) {
+          if (rect.width > 0.5) tops.add(Math.round(rect.top));
+        }
+      }
+      return tops.size;
     });
 }
 
@@ -519,6 +530,15 @@ interface LayoutProblems {
   scrolling: string[];
   /** Wörter, die über zwei Zeilen laufen, ohne Bindestrich; Werte aus Daten (`bdi`) zählen nicht. */
   brokenWords: string[];
+  /**
+   * Auswahlfelder, deren gewählter Text nicht ganz zu sehen ist: breiter als der Platz zwischen den
+   * Innenabständen (gemessen mit der Schrift des Felds) oder vom Pfeil überdeckt.
+   */
+  clippedSelects: string[];
+  /** Elemente, die in `main` rechts über die Spalte hinaus in den Seitenrand ragen. */
+  beyondColumn: string[];
+  /** Schaltflächen, deren Inhalt über ihren Innenabstand hinausläuft (liegt dann schief). */
+  overfullButtons: string[];
 }
 
 async function layoutProblems(page: Page, scope: string, ignore: string[] = []) {
@@ -530,6 +550,9 @@ async function layoutProblems(page: Page, scope: string, ignore: string[] = []) 
         outside: [],
         scrolling: [],
         brokenWords: [],
+        clippedSelects: [],
+        beyondColumn: [],
+        overfullButtons: [],
       };
       const root = document.querySelector(selector);
       if (!root) return { ...found, outside: [`${selector} fehlt`] };
@@ -554,6 +577,63 @@ async function layoutProblems(page: Page, scope: string, ignore: string[] = []) 
           element.scrollWidth > element.clientWidth + 1
         ) {
           found.scrolling.push(`${label(element)} ${element.scrollWidth} > ${element.clientWidth}`);
+        }
+      }
+      /** Inhaltsfläche eines Elements: ohne Rahmen und Innenabstand. */
+      const contentBox = (element: Element) => {
+        const box = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        return {
+          left: box.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft),
+          right: box.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight),
+        };
+      };
+      // Ein natives Auswahlfeld bricht nicht um, sein Text wird am Innenabstand abgeschnitten
+      const canvas = document.createElement('canvas').getContext('2d')!;
+      for (const select of root.querySelectorAll('select')) {
+        if (!shown(select)) continue;
+        const text = select.options[select.selectedIndex]?.text ?? '';
+        canvas.font = getComputedStyle(select).font;
+        const needed = canvas.measureText(text).width;
+        const room = contentBox(select);
+        if (needed > room.right - room.left + 0.5) {
+          found.clippedSelects.push(
+            `„${text}“ ${Math.round(needed)} px, Platz ${Math.round(room.right - room.left)} px`,
+          );
+        }
+        const chevron = select.parentElement?.querySelector('svg')?.getBoundingClientRect();
+        if (
+          chevron &&
+          (chevron.left < room.right - 0.5 || chevron.right > select.getBoundingClientRect().right)
+        ) {
+          found.clippedSelects.push(`Pfeil von „${text}“ liegt nicht im rechten Innenabstand`);
+        }
+      }
+      // Nur rechts: Links rückt die Unternavigation absichtlich in den Rand (`-ml-3`, ihr Text
+      // steht bündig mit dem Titel)
+      if (root.matches('main')) {
+        const column = contentBox(root);
+        for (const element of root.querySelectorAll('*')) {
+          if (!shown(element)) continue;
+          const box = element.getBoundingClientRect();
+          if (box.right > column.right + 0.5) {
+            found.beyondColumn.push(
+              `${label(element)} bis ${Math.round(box.right)}, Spalte bis ${Math.round(column.right)}`,
+            );
+          }
+        }
+      }
+      for (const button of root.querySelectorAll('button')) {
+        if (!shown(button)) continue;
+        const room = contentBox(button);
+        for (const child of button.children) {
+          if (!shown(child)) continue;
+          const box = child.getBoundingClientRect();
+          if (box.left < room.left - 0.5 || box.right > room.right + 0.5) {
+            found.overfullButtons.push(
+              `${label(button)} Inhalt ${Math.round(box.right - box.left)} px, Platz ${Math.round(room.right - room.left)} px`,
+            );
+          }
         }
       }
       const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -587,6 +667,9 @@ async function expectNoLayoutProblems(page: Page, scope: string, where: string, 
     outside: [],
     scrolling: [],
     brokenWords: [],
+    clippedSelects: [],
+    beyondColumn: [],
+    overfullButtons: [],
   });
 }
 
@@ -596,7 +679,16 @@ async function expectNoLayoutProblems(page: Page, scope: string, where: string, 
  * Wort um („bearbeiten“, „deaktivieren?“), weil die Ränder mit der Schrift wuchsen. Geprüft mit der
  * Schrift der Seite (`html { font-size }`) und mit der Schriftgröße des Browsers (Einstellung, hier
  * über die DevTools-Schnittstelle von Chrome); die Media Queries in rem sehen nur die zweite.
+ * Nacharbeit (08.11. abends): Die Auswahlfelder „Rolle“ und „Status“ schnitten ihren Text ab
+ * (bei 200 % „Mitarbeiten“, „Nur deaktiv“), „Filter zurücksetzen“ zog die Spalte 20 px in den
+ * Seitenrand, „Abmelden“ auf „Konto“ ragte 31 px über die Spalte; das sah keine der Prüfungen oben.
  */
+/** Werte der Filter auf „Nutzer“, wie sie im Auswahlfeld stehen. */
+const FILTER_OPTIONS = [
+  ['Rolle', ['Alle Rollen', 'Admin', 'Mitarbeitende', 'Studierende']],
+  ['Status', ['Alle Konten', 'Aktiv', 'Deaktiviert']],
+] as const;
+
 test.describe('Nutzer und Konto bei 320 px mit großer Schrift', () => {
   test.use({ viewport: { width: 320, height: 640 } });
 
@@ -636,6 +728,36 @@ test.describe('Nutzer und Konto bei 320 px mit großer Schrift', () => {
         const deactivate = page.getByRole('button', { name: 'Max Mitarbeiter deaktivieren' });
         await expect(deactivate).toBeVisible();
         await expectNoLayoutProblems(page, 'main', at('Liste'));
+
+        // Jeder Wert der Filter ganz zu sehen, von 320 bis 414 px; mit Filter steht dazu „Filter
+        // zurücksetzen“ in der Spalte
+        for (const [name, options] of FILTER_OPTIONS) {
+          const select = page.getByRole('combobox', { name, exact: true });
+          for (const option of options) {
+            const shown = await select.evaluate(
+              (field: HTMLSelectElement) => field.selectedOptions[0]?.text,
+            );
+            // Ein anderer Wert lädt die Liste neu; gemessen wird mit der neuen Liste
+            const loaded =
+              shown === option
+                ? Promise.resolve()
+                : page.waitForResponse((response) =>
+                    response.url().includes('/api/v1/admin/users?'),
+                  );
+            await select.selectOption({ label: option });
+            await loaded;
+            for (const width of [320, 375, 414]) {
+              await page.setViewportSize({ width, height: 640 });
+              await expectNoLayoutProblems(
+                page,
+                'main',
+                at(`Liste mit ${name} „${option}“ bei ${width} px`),
+              );
+            }
+          }
+          await select.selectOption({ index: 0 });
+        }
+        await page.setViewportSize({ width: 320, height: 640 });
 
         await page.getByRole('button', { name: 'Konto anlegen' }).click();
         const create = page.getByRole('dialog', { name: 'Konto anlegen' });

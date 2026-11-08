@@ -221,10 +221,8 @@ describe('UsersPage', () => {
       renderUsers();
       await screen.findByText('5 Konten');
 
-      await user.selectOptions(
-        screen.getByRole('combobox', { name: 'Status' }),
-        'Nur deaktivierte',
-      );
+      // Dieselben Wörter wie der Status in der Zeile (vorher „Nur deaktivierte“, zu breit am Handy)
+      await user.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'Deaktiviert');
       await waitFor(() => expect(names()).toEqual(['Inge Inaktiv']));
       expect(screen.getByTestId('location')).toHaveTextContent('status=deaktiviert');
 

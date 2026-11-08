@@ -91,7 +91,9 @@ export function UserRow({
       {/* Bei großer Schrift am Handy stehen die Schaltflächen untereinander, jede volle Breite;
           ihre Beschriftung bricht zwischen den Wörtern um, statt die Seite seitlich scrollen zu
           lassen (bei 320 px und 150 % Schrift vorher 101 px). `wrap-normal`: Das `wrap-anywhere`
-          der Zeile machte sie sonst schmal genug für eine Zeile, mit „Deaktivie|ren“ */}
+          der Zeile machte sie sonst schmal genug für eine Zeile, mit „Deaktivie|ren“. Innenabstand
+          höchstens 6,25 % der Fensterbreite (wie die Ränder der Sheets): Bei 320 px und 200 % lief
+          „Deaktivieren“ (187 px) sonst 13 px in den rechten Innenabstand und stand schief */}
       <div className="flex flex-wrap gap-2 wrap-normal md:col-start-2 md:row-span-2 md:row-start-1 lg:col-start-4 lg:row-span-1 lg:justify-end">
         <Button
           id={userIds.edit(user.id)}
@@ -99,7 +101,7 @@ export function UserRow({
           wrap
           aria-label={`${user.name} bearbeiten`}
           onClick={onEdit}
-          className="flex-1 md:flex-none"
+          className="flex-1 px-[min(1.25rem,6.25vw)]! md:flex-none"
         >
           Bearbeiten
         </Button>
@@ -111,7 +113,7 @@ export function UserRow({
               aria-label={`${user.name} deaktivieren`}
               wrap
               onClick={onToggleActive}
-              className="flex-1 md:w-32 md:flex-none"
+              className="flex-1 px-[min(1.25rem,6.25vw)]! md:w-32 md:flex-none"
             >
               Deaktivieren
             </Button>
@@ -122,7 +124,7 @@ export function UserRow({
               aria-label={`${user.name} aktivieren`}
               wrap
               onClick={onToggleActive}
-              className="flex-1 md:w-32 md:flex-none"
+              className="flex-1 px-[min(1.25rem,6.25vw)]! md:w-32 md:flex-none"
             >
               Aktivieren
             </Button>
