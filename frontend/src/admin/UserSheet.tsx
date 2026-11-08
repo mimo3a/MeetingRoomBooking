@@ -216,7 +216,7 @@ export function UserSheet({
                     key={option.value}
                     // Name und Beschreibung stehen direkt im label (ein Raster statt verschachtelter
                     // Spans): am Handy die Beschreibung unter dem Namen, ab 640 px daneben
-                    className="grid min-h-11 cursor-pointer grid-cols-[1.25rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5 border-t border-line py-3 sm:grid-cols-[1.25rem_8rem_minmax(0,1fr)]"
+                    className="grid min-h-11 cursor-pointer grid-cols-[1.25rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5 border-t border-line py-3 wrap-break-word hyphens-auto sm:grid-cols-[1.25rem_8rem_minmax(0,1fr)]"
                   >
                     <input
                       type="radio"
@@ -296,7 +296,7 @@ export function UserSheet({
                 </Button>
               }
             />
-            <Button variant="secondary" size="sm" className="self-start" onClick={suggest}>
+            <Button variant="secondary" size="sm" wrap className="self-start" onClick={suggest}>
               Passwort vorschlagen
             </Button>
             {/* Sagt einmal, dass der Vorschlag im Feld steht; das Feld liest ihn dann vor */}

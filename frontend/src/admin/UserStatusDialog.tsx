@@ -79,11 +79,12 @@ export function UserStatusDialog({
         deactivating ? (
           <>
             {/* Läuft das Deaktivieren, lässt es sich nicht mehr aufhalten */}
-            <Button variant="secondary" disabled={pending} onClick={() => onOpenChange(false)}>
+            <Button variant="secondary" wrap disabled={pending} onClick={() => onOpenChange(false)}>
               Aktiv lassen
             </Button>
             <Button
               variant="danger"
+              wrap
               loading={pending}
               loadingLabel="Konto wird deaktiviert"
               onClick={() => onConfirm(count)}
@@ -94,10 +95,11 @@ export function UserStatusDialog({
         ) : (
           <>
             {/* Wie „Aktiv lassen“: die harmlose Aktion sagt, was bleibt */}
-            <Button variant="secondary" disabled={pending} onClick={() => onOpenChange(false)}>
+            <Button variant="secondary" wrap disabled={pending} onClick={() => onOpenChange(false)}>
               Deaktiviert lassen
             </Button>
             <Button
+              wrap
               loading={pending}
               loadingLabel="Konto wird aktiviert"
               onClick={() => onConfirm(0)}

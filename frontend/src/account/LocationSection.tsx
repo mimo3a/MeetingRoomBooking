@@ -43,10 +43,11 @@ export function LocationSection() {
         frühestens {BOOKING_RULES.minLeadMinutesRemote} Minuten im Voraus. In dieser Simulation
         wählst du den Standort selbst; im Betrieb erkennt ihn das MCI-Intranet.
       </p>
-      {/* Bei 200 % Schrift am Handy bricht der Text um, statt über den Rand zu laufen */}
+      {/* Bei 200 % Schrift am Handy bricht der Text um, statt über den Rand zu laufen (`wrap`) */}
       <Button
         variant="secondary"
-        className="mt-4 h-auto! min-h-11 max-w-full py-2 whitespace-normal!"
+        wrap
+        className="mt-4"
         aria-describedby={valueId}
         onClick={() => setOpen(true)}
       >

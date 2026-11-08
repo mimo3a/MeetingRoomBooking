@@ -88,10 +88,15 @@ export function UserRow({
         </p>
       </div>
 
-      <div className="flex gap-2 md:col-start-2 md:row-span-2 md:row-start-1 lg:col-start-4 lg:row-span-1 lg:justify-end">
+      {/* Bei großer Schrift am Handy stehen die Schaltflächen untereinander, jede volle Breite;
+          ihre Beschriftung bricht zwischen den Wörtern um, statt die Seite seitlich scrollen zu
+          lassen (bei 320 px und 150 % Schrift vorher 101 px). `wrap-normal`: Das `wrap-anywhere`
+          der Zeile machte sie sonst schmal genug für eine Zeile, mit „Deaktivie|ren“ */}
+      <div className="flex flex-wrap gap-2 wrap-normal md:col-start-2 md:row-span-2 md:row-start-1 lg:col-start-4 lg:row-span-1 lg:justify-end">
         <Button
           id={userIds.edit(user.id)}
           variant="secondary"
+          wrap
           aria-label={`${user.name} bearbeiten`}
           onClick={onEdit}
           className="flex-1 md:flex-none"
@@ -104,6 +109,7 @@ export function UserRow({
               id={userIds.status(user.id)}
               variant="danger"
               aria-label={`${user.name} deaktivieren`}
+              wrap
               onClick={onToggleActive}
               className="flex-1 md:w-32 md:flex-none"
             >
@@ -114,6 +120,7 @@ export function UserRow({
               id={userIds.status(user.id)}
               variant="secondary"
               aria-label={`${user.name} aktivieren`}
+              wrap
               onClick={onToggleActive}
               className="flex-1 md:w-32 md:flex-none"
             >

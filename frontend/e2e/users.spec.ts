@@ -508,3 +508,180 @@ test.describe('Nutzerverwaltung und Konto: Barrierefreiheit (axe, WCAG 2.2 AA)',
     });
   });
 });
+
+/** Was bei großer Schrift nicht passieren darf, für die Seite und einen Bereich darin. */
+interface LayoutProblems {
+  /** Um so viele Pixel scrollt die Seite seitlich. */
+  page: number;
+  /** Elemente des Bereichs, die links oder rechts aus dem Bild ragen. */
+  outside: string[];
+  /** Elemente des Bereichs, die in sich seitlich scrollen (Eingabefelder ausgenommen). */
+  scrolling: string[];
+  /** Wörter, die über zwei Zeilen laufen, ohne Bindestrich; Werte aus Daten (`bdi`) zählen nicht. */
+  brokenWords: string[];
+}
+
+async function layoutProblems(page: Page, scope: string, ignore: string[] = []) {
+  return page.evaluate(
+    ([selector, ignored]) => {
+      const width = document.documentElement.clientWidth;
+      const found: LayoutProblems = {
+        page: document.documentElement.scrollWidth - width,
+        outside: [],
+        scrolling: [],
+        brokenWords: [],
+      };
+      const root = document.querySelector(selector);
+      if (!root) return { ...found, outside: [`${selector} fehlt`] };
+      const shown = (element: Element) => {
+        const box = element.getBoundingClientRect();
+        return box.width > 1 && box.height > 1 && getComputedStyle(element).visibility !== 'hidden';
+      };
+      const label = (element: Element) =>
+        `${element.tagName.toLowerCase()} „${(element.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 30)}“`;
+      for (const element of root.querySelectorAll('*')) {
+        if (!shown(element)) continue;
+        const box = element.getBoundingClientRect();
+        if (box.left < -0.5 || box.right > width + 0.5) {
+          found.outside.push(
+            `${label(element)} ${Math.round(box.left)} bis ${Math.round(box.right)}`,
+          );
+        }
+        const { overflowX } = getComputedStyle(element);
+        if (
+          element.tagName !== 'INPUT' &&
+          overflowX !== 'visible' &&
+          element.scrollWidth > element.clientWidth + 1
+        ) {
+          found.scrolling.push(`${label(element)} ${element.scrollWidth} > ${element.clientWidth}`);
+        }
+      }
+      const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      while (texts.nextNode()) {
+        const node = texts.currentNode as Text;
+        const parent = node.parentElement;
+        if (!parent || !shown(parent) || parent.closest('bdi')) continue;
+        for (const match of node.data.matchAll(/\S+/g)) {
+          // Am Bindestrich darf das Wort umbrechen („E-Mail-|Adresse“)
+          if (/-/.test(match[0]) || ignored.includes(match[0])) continue;
+          const range = document.createRange();
+          range.setStart(node, match.index);
+          range.setEnd(node, match.index + match[0].length);
+          const lines = new Set(
+            [...range.getClientRects()]
+              .filter((rect) => rect.width > 0.5)
+              .map((rect) => Math.round(rect.top)),
+          );
+          if (lines.size > 1) found.brokenWords.push(match[0]);
+        }
+      }
+      return found;
+    },
+    [scope, ignore] as const,
+  );
+}
+
+async function expectNoLayoutProblems(page: Page, scope: string, where: string, ignore?: string[]) {
+  expect(await layoutProblems(page, scope, ignore), where).toEqual({
+    page: 0,
+    outside: [],
+    scrolling: [],
+    brokenWords: [],
+  });
+}
+
+/*
+ * Bei 320 px mit 150 und 200 % Schrift scrollte „Nutzer“ seitlich (101 bzw. 241 px: „Deaktivieren“
+ * und „Konto anlegen“ brachen nicht um), im Formular und in der Rückfrage brachen Wörter mitten im
+ * Wort um („bearbeiten“, „deaktivieren?“), weil die Ränder mit der Schrift wuchsen. Geprüft mit der
+ * Schrift der Seite (`html { font-size }`) und mit der Schriftgröße des Browsers (Einstellung, hier
+ * über die DevTools-Schnittstelle von Chrome); die Media Queries in rem sehen nur die zweite.
+ */
+test.describe('Nutzer und Konto bei 320 px mit großer Schrift', () => {
+  test.use({ viewport: { width: 320, height: 640 } });
+
+  for (const how of ['Seite', 'Browser'] as const) {
+    for (const percent of [150, 200]) {
+      test(`${percent} % Schrift (${how}): nichts scrollt seitlich, kein Wort bricht mitten im Wort um`, async ({
+        page,
+        request,
+      }) => {
+        test.slow();
+        // Ein deaktiviertes Konto für die Rückfrage „aktivieren?“ (bleibt deaktiviert)
+        const inactive = await createAccount(request, 'STUDENT');
+        const token = await apiToken(request, seedUsers.admin);
+        const off = await request.post(`/api/v1/admin/users/${inactive.id}/deactivate`, {
+          headers: authHeaders(token),
+        });
+        expect(off.status(), 'Konto über die API deaktivieren').toBe(200);
+
+        if (how === 'Browser') {
+          const cdp = await page.context().newCDPSession(page);
+          await cdp.send('Page.setFontSizes', {
+            fontSizes: { standard: (16 * percent) / 100, fixed: Math.round((13 * percent) / 100) },
+          });
+        } else {
+          await page.addInitScript((size) => {
+            document.addEventListener('DOMContentLoaded', () => {
+              const style = document.createElement('style');
+              style.textContent = `html { font-size: ${size}% !important; }`;
+              document.head.append(style);
+            });
+          }, percent);
+        }
+        await signIn(page, seedUsers.admin);
+        const at = (what: string) => `${what} bei ${percent} % (${how})`;
+
+        await page.goto('/verwaltung/nutzer');
+        const deactivate = page.getByRole('button', { name: 'Max Mitarbeiter deaktivieren' });
+        await expect(deactivate).toBeVisible();
+        await expectNoLayoutProblems(page, 'main', at('Liste'));
+
+        await page.getByRole('button', { name: 'Konto anlegen' }).click();
+        const create = page.getByRole('dialog', { name: 'Konto anlegen' });
+        await waitUntilStill(create);
+        await create.getByRole('button', { name: 'Speichern' }).click();
+        await expect(create.getByRole('textbox', { name: 'Name' })).toBeFocused();
+        await expectNoLayoutProblems(page, '[role="dialog"]', at('Konto anlegen mit Fehlern'));
+        await create.getByRole('button', { name: 'Abbrechen' }).click();
+        await expect(create).toBeHidden();
+
+        await page.getByRole('button', { name: 'Lena Lehrende bearbeiten' }).click();
+        const edit = page.getByRole('dialog', { name: 'Konto bearbeiten' });
+        await waitUntilStill(edit);
+        await expectNoLayoutProblems(page, '[role="dialog"]', at('Konto bearbeiten'));
+        await edit.getByRole('button', { name: 'Abbrechen' }).click();
+        await expect(edit).toBeHidden();
+
+        await deactivate.click();
+        const ask = page.getByRole('alertdialog');
+        await expect(ask).toContainText(/Buchung/);
+        await waitUntilStill(ask);
+        await expectNoLayoutProblems(page, '[role="alertdialog"]', at('Rückfrage Deaktivieren'));
+        await ask.getByRole('button', { name: 'Aktiv lassen' }).click();
+        await expect(ask).toBeHidden();
+
+        await page.goto(`/verwaltung/nutzer?suche=${encodeURIComponent(inactive.email)}`);
+        await page.getByRole('button', { name: `${inactive.name} aktivieren` }).click();
+        await waitUntilStill(ask);
+        // Der Name steht im Titel als Wert aus den Daten
+        await expectNoLayoutProblems(
+          page,
+          '[role="alertdialog"]',
+          at('Rückfrage Aktivieren'),
+          inactive.name.split(' '),
+        );
+        await ask.getByRole('button', { name: 'Deaktiviert lassen' }).click();
+        await expect(ask).toBeHidden();
+
+        await page.goto('/konto');
+        await expect(
+          page.getByRole('heading', { level: 2, name: 'Passwort ändern' }),
+        ).toBeVisible();
+        await page.getByRole('button', { name: 'Passwort ändern' }).click();
+        await expect(page.getByLabel('Aktuelles Passwort', { exact: true })).toBeFocused();
+        await expectNoLayoutProblems(page, 'main', at('Konto mit Fehlern'));
+      });
+    }
+  }
+});

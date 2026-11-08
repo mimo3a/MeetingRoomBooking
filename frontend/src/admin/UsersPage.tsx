@@ -226,6 +226,7 @@ export function UsersPage() {
       aside={
         <Button
           id={userIds.create}
+          wrap
           leadingIcon={<Plus className="size-5" aria-hidden />}
           onClick={() => openSheet(undefined, userIds.create)}
         >
@@ -274,6 +275,7 @@ export function UsersPage() {
           {!isDefaultUserSearch(search) && (
             <Button
               variant="ghost"
+              wrap
               className="self-start lg:mt-6.5"
               onClick={() => {
                 change({ suche: null, rolle: null, status: null });
@@ -327,7 +329,7 @@ export function UsersPage() {
               title="Konten konnten nicht geladen werden"
               description={loadErrorText(users.error)}
               action={
-                <Button variant="secondary" onClick={() => users.refetch()}>
+                <Button variant="secondary" wrap onClick={() => users.refetch()}>
                   Erneut laden
                 </Button>
               }
@@ -346,7 +348,7 @@ export function UsersPage() {
               }
               action={
                 page.totalElements > 0 ? (
-                  <Button variant="secondary" onClick={() => goToPage(0)}>
+                  <Button variant="secondary" wrap onClick={() => goToPage(0)}>
                     Zur ersten Seite
                   </Button>
                 ) : undefined
@@ -375,6 +377,7 @@ export function UsersPage() {
             <nav aria-label="Seiten" className="flex flex-wrap items-center gap-x-4 gap-y-3 pt-4">
               <Button
                 variant="secondary"
+                wrap
                 disabled={page.page === 0}
                 onClick={() => goToPage(page.page - 1)}
               >
@@ -385,6 +388,7 @@ export function UsersPage() {
               </p>
               <Button
                 variant="secondary"
+                wrap
                 disabled={page.page + 1 >= page.totalPages}
                 onClick={() => goToPage(page.page + 1)}
               >

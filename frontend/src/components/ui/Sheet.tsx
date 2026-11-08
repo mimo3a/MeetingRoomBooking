@@ -116,6 +116,8 @@ export function Sheet({
                     // Farbe der Seite: ohne Rahmen war das Sheet nicht von ihr zu trennen (Bug INT-71)
                     'forced-colors:border',
                     'rounded-t-sheet pb-[var(--safe-bottom)] md:max-w-md md:rounded-sheet md:pb-0',
+                    // Bezug für die Schwelle des Titels im Kopf (bei großer Schrift am Handy)
+                    '@container/sheet',
                     className,
                   )}
                   initial={hidden}
@@ -141,10 +143,15 @@ export function Sheet({
                     </div>
                   )}
                   {/* Kopf und Fußzeile bewusst als `div`: `header` und `footer` wären in einem Dialog
-                      die Landmarken „banner“ und „contentinfo“ der Seite (Nacharbeit zu Bug INT-62) */}
-                  <div className="flex shrink-0 items-start justify-between gap-4 px-5 pt-3 pb-2 md:pt-5">
+                      die Landmarken „banner“ und „contentinfo“ der Seite (Nacharbeit zu Bug INT-62).
+                      Seitenränder höchstens 6,25 % der Fensterbreite (bei 320 px 20 px): Bei großer
+                      Schrift am Handy wüchsen sie sonst mit (200 %: 40 px) und nähmen dem Inhalt
+                      den Platz, Wörter brachen mitten im Wort um. Ist das Sheet schmaler als 13 rem
+                      (bei 320 px ab rund 155 % Schrift), steht der Titel in eigener Zeile unter
+                      „Schließen“ wie der Seitentitel im Header, sonst brach „Konto bearbeiten“ im Wort */}
+                  <div className="flex shrink-0 items-start justify-between gap-[min(1rem,5vw)] px-[min(1.25rem,6.25vw)] pt-3 pb-2 md:pt-5 @max-[13rem]/sheet:flex-wrap">
                     {/* Die Beschreibung trägt oft einen Namen (Raum, Gebäude): lange brechen um */}
-                    <div className="min-w-0 wrap-anywhere">
+                    <div className="min-w-0 wrap-anywhere hyphens-auto @max-[13rem]/sheet:order-last @max-[13rem]/sheet:basis-full">
                       {badge ? (
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                           <DialogPrimitive.Title className="schild text-2xl text-ink">
@@ -164,17 +171,17 @@ export function Sheet({
                       )}
                     </div>
                     <DialogPrimitive.Close
-                      className="pressable hit-44 -mt-1 -mr-2 grid size-10 shrink-0 place-items-center rounded-control text-ink-2 hover:bg-surface-2 hover:text-ink active:bg-surface-2 active:text-ink"
+                      className="pressable hit-44 -mt-1 -mr-2 grid size-10 shrink-0 @max-[13rem]/sheet:ml-auto place-items-center rounded-control text-ink-2 hover:bg-surface-2 hover:text-ink active:bg-surface-2 active:text-ink"
                       aria-label="Schließen"
                     >
                       <X className="size-5" aria-hidden />
                     </DialogPrimitive.Close>
                   </div>
-                  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-2 low:flex-none low:overflow-visible">
+                  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[min(1.25rem,6.25vw)] py-2 low:flex-none low:overflow-visible">
                     {children}
                   </div>
                   {footer && (
-                    <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-line px-5 py-4 sm:flex-row sm:justify-end">
+                    <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-line px-[min(1.25rem,6.25vw)] py-4 sm:flex-row sm:justify-end">
                       {footer}
                     </div>
                   )}
