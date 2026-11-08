@@ -5,12 +5,27 @@
  * `createBooking` in `server.cjs` (wirft mit den Meldungen des Backends) und die Auswahl der
  * Alternativvorschläge in `alternatives.cjs` (fragt nur, ob es ginge) dieselben Regeln prüfen
  * (INT-25, Prüfung C5). Wer eine Regel ändert, ändert sie hier; `alternatives.backend.test.mjs`
- * prüft die Auswahl gegen die Fälle des Backends.
+ * prüft die Auswahl gegen die Fälle des Backends. Die Serien in `series.cjs` (INT-94) prüfen jeden
+ * Termin mit denselben Funktionen, auch die Meldung zum Vorlauf (`leadMessage`).
  */
 
 const time = require('./time.cjs');
 
 const { MS_PER_MINUTE, MS_PER_DAY } = time;
+
+/** Uhrzeit und Tag in Wiener Zeit wie `LeadTime` (`HH:mm`, `EEEE, d. MMMM, HH:mm` mit de-AT). */
+const leadClock = new Intl.DateTimeFormat('de-AT', {
+  timeZone: 'Europe/Vienna',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+const leadDay = new Intl.DateTimeFormat('de-AT', {
+  timeZone: 'Europe/Vienna',
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+});
 
 /** Buchungen beginnen zur vollen Viertelstunde (`BookingService.GRID`). */
 const GRID_MS = 15 * MS_PER_MINUTE;
@@ -52,6 +67,31 @@ function leadMinutes(buildingId, walkMinutes, location, rules) {
 /** Der Vorlauf ist erfüllt: Beginn nicht vor jetzt plus `minutes` (auf die Millisekunde). */
 const leadAllows = (start, at, minutes) =>
   start.getTime() >= at.getTime() + minutes * MS_PER_MINUTE;
+
+/**
+ * Meldung zu einem zu frühen Beginn wie `LeadTime.message`: der früheste Beginn (jetzt plus
+ * `minutes`, auf die Viertelstunde aufgerundet) in Wiener Zeit, an einem anderen Tag als `start`
+ * mit dem Tag, dazu der Grund. `basis`: `walk` (im Netz des Gebäudes `buildingName`),
+ * `otherBuilding` oder `remote` (nicht im MCI-Netz).
+ */
+function leadMessage(at, start, minutes, basis, buildingName) {
+  const allowedFrom = at.getTime() + minutes * MS_PER_MINUTE;
+  const earliest = new Date(Math.ceil(allowedFrom / GRID_MS) * GRID_MS);
+  const when =
+    time.dayOf(earliest) === time.dayOf(start)
+      ? `ab ${leadClock.format(earliest)}`
+      : `ab ${leadDay.format(earliest)}, ${leadClock.format(earliest)}`;
+  // „1 Minute“, sonst „4 Minuten“ (`LeadTime.minutes`)
+  const count = minutes === 1 ? '1 Minute' : `${minutes} Minuten`;
+  if (basis === 'walk') {
+    return minutes > 0
+      ? `Im Netz von ${buildingName} frühestens ${when} buchbar (${count} Gehzeit).`
+      : `Im Netz von ${buildingName} frühestens ${when} buchbar.`;
+  }
+  return basis === 'otherBuilding'
+    ? `Aus dem Netz eines anderen Gebäudes frühestens ${when} buchbar (${count} Vorlauf).`
+    : `Nicht im MCI-Netz frühestens ${when} buchbar (${count} Vorlauf).`;
+}
 
 /** Students buchen nur Räume mit Student-Flag (`BookingRules.mayBook`). */
 const mayBook = (role, studentBookable) => role !== 'STUDENT' || studentBookable;
@@ -97,6 +137,7 @@ module.exports = {
   GRID_MS,
   clockText,
   leadAllows,
+  leadMessage,
   leadMinutes,
   maxConcurrent,
   mayBook,

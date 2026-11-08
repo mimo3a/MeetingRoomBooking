@@ -29,6 +29,11 @@ export const BOOKING_RULES = {
    * Wahl des MCI-Netzes (Standard, `booking/network.ts`)
    */
   minLeadMinutesRemote: 60,
+  /**
+   * `booking.series-max-weeks`: Eine Serie läuft höchstens so viele Wochen ab dem ersten Termin
+   * (INT-93, INT-94; der erste Tag zählt mit, `booking/series.ts`)
+   */
+  seriesMaxWeeks: 16,
 } as const;
 
 const MS_PER_MINUTE = 60_000;

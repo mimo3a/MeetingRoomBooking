@@ -48,8 +48,9 @@ const bySeats = (a, b) => a.seats - b.seats || byWalk(a, b);
  * `rooms` (Räume im Gebäude des Wunschraums mit `tagIds`, `open`/`close` am Tag der Wunschzeit als
  * `HH:MM[:SS]` oder `null`, `busy`), `own` (aktive Buchungen der Person), `tagNames` (Name je
  * Tag-ID). `limits` wie `RULES`. Liefert Zeitpunkte als `Date` und Räume mit ihren Angaben.
+ * `maxPerGroup` begrenzt jede Gruppe (Standard 3; die Termine einer Serie bekommen je 1, INT-94).
  */
-function selectAlternatives(input, limits) {
+function selectAlternatives(input, limits, { maxPerGroup = MAX_PER_GROUP } = {}) {
   const { now, role, location, wish, rooms, own, tagNames } = input;
   const wished = rooms.find((room) => room.id === wish.roomId);
   if (!wished) return { sameRoom: [], otherRooms: [], largerRooms: [] };
@@ -83,7 +84,7 @@ function selectAlternatives(input, limits) {
   const distance = (slot) => Math.abs(slot.start - wish.start);
   const picked = [];
   for (const slot of [...candidates].sort((a, b) => distance(a) - distance(b))) {
-    if (picked.length >= MAX_PER_GROUP) break;
+    if (picked.length >= maxPerGroup) break;
     if (picked.every((other) => !overlaps(other, slot))) picked.push(slot);
   }
   picked.sort((a, b) => a.start - b.start);
@@ -100,7 +101,7 @@ function selectAlternatives(input, limits) {
       .filter(kind)
       .filter((room) => bookable(room, wish))
       .sort(order)
-      .slice(0, MAX_PER_GROUP)
+      .slice(0, maxPerGroup)
       .map((room) => ({
         roomId: room.id,
         roomName: room.name,
@@ -197,6 +198,20 @@ function createAlternatives(ctx) {
     return json(selectAlternatives(input(user, room, start, end, location, now()), RULES));
   }
 
+  /**
+   * `alternatives` eines Termins in der Vorschau einer Serie (INT-94, docs/serienbuchungen.md 2.5):
+   * dieselbe Auswahl, aber höchstens 1 je Gruppe und ohne die 30 Tage (der Termin liegt im
+   * Serienfenster).
+   */
+  function forOccurrence(user, room, start, end, location) {
+    const limits = { ...RULES, maxAdvanceDays: Infinity };
+    return json(
+      selectAlternatives(input(user, room, start, end, location, now()), limits, {
+        maxPerGroup: 1,
+      }),
+    );
+  }
+
   /** `AlternativesQuery.parse`: der erste Fehler in der Reihenfolge roomId, start, end. */
   function readQuery(params) {
     const blank = (value) => value === null || value.trim() === '';
@@ -265,6 +280,7 @@ function createAlternatives(ctx) {
     routes: [['GET', /^\/api\/v1\/bookings\/alternatives$/, 'user', alternativesRoute]],
     withBody: [],
     forConflict,
+    forOccurrence,
   };
 }
 
