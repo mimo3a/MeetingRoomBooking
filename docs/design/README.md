@@ -262,10 +262,15 @@ nicht), deshalb gilt:
 - Schaltflächen mit langer Beschriftung bekommen `wrap` („Gebäude anlegen“, „Jetzt buchen“, „Zeit
   wählen“, „Zu meinen Buchungen“, „Vorherige Seite“/„Nächste Seite“, „Filter zurücksetzen“, „6 Räume
   anzeigen“, „Zu den Räumen“ auf der 404-Seite und auf „Kein Zugriff“, „Stockwerk anlegen“ und
-  „Raum anlegen“ in der Verwaltung, die Aktionen jeder Rückfrage). Bei 320 px und 200 % ragte
-  ohne `wrap` schon „Zeit wählen“ 6 px hinaus. Passt die Hauptaktion auch so nicht („Einchecken“
-  bei 200 %), bekommt sie unter 11 rem Breite weniger Innenabstand und die Schrift der mittleren
-  Größe.
+  „Raum anlegen“ in der Verwaltung, „Gebäude deaktivieren“, „Raum deaktivieren“, „Stockwerk
+  löschen“ und „Wieder aktivieren“ in ihren Sheets, die Aktionen jeder Rückfrage). Bei 320 px und
+  200 % ragte ohne `wrap` schon „Zeit wählen“ 6 px hinaus, „Gebäude deaktivieren“ 105 px. Passt die
+  Hauptaktion auch so nicht („Einchecken“ bei 200 %), bekommt sie unter 11 rem Breite weniger
+  Innenabstand und die Schrift der mittleren Größe.
+- Öffnungszeiten der Verwaltung: Tag und Haken stehen in einer Zeile mit `flex-wrap`; passt beides
+  nicht nebeneinander, rutscht der Haken unter den Tag. Im Raster mit `minmax(0,1fr)` für den Tag
+  lag der Tag sonst unter dem Haken („Donnerstag“ bei 320 px und 200 % 149 px, beim Raum mit „Wie
+  das Gebäude“ schon ab 125 %).
 - Formulare im Sheet: Ist das Sheet schmaler als 20 rem (`@max-[20rem]/sheet:`; bei 320 px, sobald
   die Schrift größer als 100 % ist), stehen Beginn und Ende untereinander und die vier Umschalter
   „Dauer“ in zwei Spalten statt vier. Ein Zeitfeld ist so breit, wie die Sprache des Browsers es
@@ -298,7 +303,9 @@ nicht), deshalb gilt:
   Schrift scrollt das Sheet als Ganzes (`low:`) und die Rückfrage in sich, das Ziel lag dann bis
   5 768 px außerhalb des Bildes. Eigene Fenster nutzen `Sheet` oder `Dialog`. Klebt in einem
   Scrollbereich etwas (Kopf, Fußzeile), gehört seine Höhe als `scroll-padding` an den Bereich; der
-  Hook zieht sie ab. Der Autofokus beim Öffnen scrollt nicht (offen, siehe Prüfprotokoll).
+  Hook zieht sie ab. Der Autofokus beim Öffnen scrollt nicht (offen, siehe Prüfprotokoll). Bei
+  Datums- und Zeitfeldern holt Chrome auch bei einem gewöhnlichen Tab nur das Segment ins Bild; dort
+  scrollt der Hook auch bei 100 % den Rest nach.
 - Baum der Verwaltung: Einrückungen höchstens 8,75 bzw. 6,25 % der Fensterbreite (bei 320 px 28 und
   20 px wie gezeichnet; bei 200 % sonst 56 und 40 px, Raumnamen brachen dann mitten im Wort), Plätze
   und Zugangsart einer Raumzeile brechen um (`max-w-full`).
@@ -319,7 +326,7 @@ nicht), deshalb gilt:
   Browser Deutsch trennen kann (laut Herstellern Safari, Firefox, Chrome unter Android und macOS;
   nicht geprüft), setzt `hyphens-auto` dort einen Trennstrich.
 
-Geprüft in `e2e/large-text.spec.ts` (320 px, Schrift des Browsers auf 150 und 200 %). Offen
+Geprüft in `e2e/large-text.spec.ts` (320 px, Schrift des Browsers auf 125 bis 200 %). Offen
 (TASKS.md, INT-46): der Titel im Header am Handy (kommt mit INT-14; bis dahin verdeckt der Kopf
 mit Schrift der Seite bei 200 % den Inhalt) und die Höhe von Sheets bei 175 und 200 % auf kleinen
 Handys: Bei 320 × 640 px und 200 % sind Kopf (408 px) und Fußzeile (257 px) von „Raum buchen“

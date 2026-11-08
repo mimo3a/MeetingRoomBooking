@@ -2740,3 +2740,36 @@ und Installation als PWA in einem echten Browser.
 - Julian: Autofokus der Rückfragen entscheiden (beim Öffnen scrollen oder Aktionen kleben lassen).
 - Nach den Merges: Gerätepanel und Ereignislog (INT-38), Statistik (INT-40) wie unter „Offen“.
 - Screenreader-Prüfung nach der Checkliste, danach PR.
+
+---
+
+## 2026-11-08 · Julian · INT-46 (vierte Gegenprüfung: Verwaltung bei großer Schrift, Test „Raum buchen“)
+
+**Dauer:** ca. 3 h · **Branch:** aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit (auf 4dda9e9) · **Commits/PR:** 0170ed8, 94d58dc und „Part of INT-46: Doku nach der vierten Gegenprüfung“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Befunde einer Gegenprüfung des Schritts „Fokus beim Umlauf“ abarbeiten: jeden auf 4dda9e9 und im Merge aller offenen Branches nachstellen, echte Mängel klein beheben, Doku berichtigen, Punkte für später in TASKS.md festhalten.
+
+**Gemacht:**
+- Nachgestellt und behoben: Gefahr-Schaltflächen in den Sheets der Verwaltung ohne `wrap` („Gebäude deaktivieren“ bei 320 px und 200 % 105 px über dem Sheet, „Raum deaktivieren“ 58 px, „Stockwerk löschen“ 55 px, dazu „Wieder aktivieren“ 41 px); jetzt `wrap` in `BuildingSheet`, `RoomSheet`, `FloorSheet`.
+- Nachgestellt und behoben: In den Öffnungszeiten lag der Tag unter dem Haken (Gebäude ab 150 %, Raum mit „Wie das Gebäude“ ab 125 %); `OpeningHoursField` mit `flex-wrap`, ab `sm:` das Raster wie bisher. Bei 100 % 74 Bilder Pixel für Pixel wie vorher.
+- `large-text.spec.ts`: „Raum buchen“ war unzuverlässig (zwei Größen in einer Seite unter der Uhr von Playwright, im Merge dazu die Belegung nach dem Umlauf); jetzt ein Test je Größe, ohne Escape am Ende, mit Warten auf die Belegung. Neu ein Test für „Gebäude bearbeiten“ und „Raum bearbeiten“ bei 125 und 200 %.
+- Doku berichtigt: Aussage „jeder Tab-Stopp ganz im Bild“, „bei 100 % unverändert“ (auch der Kommentar in `useRevealFocus.ts`), Gerätepanel, Konto und Ereignislog. Merge-Schritte notiert: `PushSettings` braucht `wrap` (INT-34), „Neuen Link erstellen?“ (INT-41) braucht `sm:flex-wrap` in `ui/Dialog.tsx`.
+- Für später in TASKS.md: Testlücke ohne INT-29, nachwachsender Inhalt nach dem Scrollen des Hooks, Fokusrahmen gedrückter Umschalter im Kontrastmodus, Abbruchbedingung in `revealInside`.
+
+**Entscheidungen:**
+- `ui/Dialog.tsx` bleibt zeilengleich mit INT-14; die Lösung für die Rückfrage aus INT-41 steht als Vorschlag in TASKS.md statt als Änderung hier (sonst ein neuer Konflikt beim Merge). In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Der Ersatz braucht für `calendar.spec.ts` (INT-41) `FAKE_API_APP_URL` auf die Adresse von Vite, wie `launch.cjs` es setzt; ein eigener Starter ohne sie macht den Test rot.
+- Unter der Uhr von Playwright hängen Sheets nach Escape eher, wenn dieselbe Seite eine zweite Größe lädt; Tests mit `page.clock` besser je Größe trennen.
+
+**KI-Einsatz:**
+- Wofür: Nachstellen mit Messskripten (Sheets der Verwaltung, Umlauf, Gerätepanel), Ursache der unzuverlässigen Tests, Umsetzung, Tests mit Gegenprobe, Bildvergleich bei 100 %, Probe-Merge, Doku.
+- Selbst geprüft/angepasst: jede Gegenprobe rot gesehen; die neue Ursache im Merge (Belegung nach dem Umlauf) erst gefunden, als der geteilte Test im Merge 3 von 60 Mal rot war.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (1656 grün in 122 Dateien), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Dateien unter `frontend/`; E2E voll zweimal je 63 von 64 (rot nur INT-32, allein grün), im Merge 134 von 134; Messungen wie in TASKS.md. Nicht getestet: E2E für „Stockwerk löschen“ und „Wieder aktivieren“ (nur gemessen), Screenreader, echte Handys, Safari, Firefox, Compose mit echtem Backend.
+
+**Nächste Schritte:**
+- Beim Merge: `PushSettings` mit `wrap` (INT-34), `sm:flex-wrap` für die Aktionen in `ui/Dialog.tsx` (INT-41/INT-14), wie in TASKS.md.
+- Julian: Autofokus der Rückfragen entscheiden; Screenreader-Prüfung nach der Checkliste, danach PR.

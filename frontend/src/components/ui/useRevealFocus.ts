@@ -15,8 +15,10 @@ import { useEffect, type RefObject } from 'react';
  * Scrollbereichs darin, so wenig wie nötig (wie `block: 'nearest'`), mit dem Fokusrahmen und ohne
  * `scroll-padding` des Bereichs. Die Seite dahinter scrollt nie mit. Unverändert bleiben: der
  * Autofokus beim Öffnen und jeder Fokus, der von außen kommt (Rückgabe aus einem Sheet darüber),
- * Fokus nach Maus oder Finger und alles, was schon ganz zu sehen ist; ein gewöhnlicher Tab scrollt
- * also wie vorher nur durch den Browser.
+ * Fokus nach Maus oder Finger und alles, was schon ganz zu sehen ist. Bei einem gewöhnlichen Tab
+ * scrollt meist schon der Browser weit genug; nur bei Datums- und Zeitfeldern holt Chrome lediglich
+ * das Segment (Stunde, Tag) ins Bild, das Feld bleibt am Rand angeschnitten, und der Hook scrollt
+ * den Rest nach (bei 320 × 568 px und 100 % „Ende“ in „Raum buchen“ nach Umschalt+Tab 10 px).
  *
  * `contentRef` ist dasselbe Element wie bei `useFocusReturn` (`Dialog.Content`).
  */
@@ -79,7 +81,8 @@ function showIn(scroller: HTMLElement, element: HTMLElement) {
     (parseFloat(style.scrollPaddingBottom) || 0);
   const box = element.getBoundingClientRect();
   // Ganz zu sehen: nichts tun, auch wenn der Fokusrahmen am Rand angeschnitten ist. So weit scrollt
-  // auch der Browser bei einem gewöhnlichen Tab; der bleibt damit Pixel für Pixel wie vorher
+  // auch der Browser bei einem gewöhnlichen Tab; wo er das Element ganz zeigt, bleibt es damit
+  // Pixel für Pixel wie vorher (nicht bei Datums- und Zeitfeldern, siehe oben)
   if (box.top >= top - 1 && box.bottom <= bottom + 1) return;
   // Muss gescrollt werden, kommt der Fokusrahmen (3 px, 2 px Abstand) mit ins Bild
   const own = getComputedStyle(element);
