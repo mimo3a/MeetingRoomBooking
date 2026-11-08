@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { ReactNode } from 'react';
 import { Scrim } from '@/components/ui/Scrim';
 import { useFocusReturn } from '@/components/ui/useFocusReturn';
+import { useRevealFocus } from '@/components/ui/useRevealFocus';
 import { cn } from '@/lib/cn';
 
 export interface DialogProps {
@@ -44,6 +45,8 @@ export function Dialog({
   const { contentRef, onCloseAutoFocus: returnFocusOnClose } = useFocusReturn(open, (event) =>
     onCloseAutoFocus?.(event),
   );
+  // Fokus beim Umlauf der Fokusfalle ins Bild holen, wenn der Dialog in sich scrollt (WCAG 2.4.11)
+  useRevealFocus(open, contentRef);
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
@@ -51,7 +54,9 @@ export function Dialog({
         {open && (
           <DialogPrimitive.Portal forceMount>
             <Scrim />
-            <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
+            {/* Ränder höchstens 5 bzw. 6,25 % der Fensterbreite: Bei großer Schrift am Handy
+                wüchsen sie sonst mit (200 %: 32 und 40 px) und ließen dem Text bei 320 px 176 px */}
+            <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-[min(1rem,5vw)]">
               <DialogPrimitive.Content
                 ref={contentRef}
                 asChild
@@ -67,7 +72,10 @@ export function Dialog({
                     // Höher als der Bildschirm (Zoom, Querformat): der Dialog scrollt in sich.
                     // Lange Namen ohne Leerzeichen („Stockwerk „…“ löschen?“) brechen um, statt
                     // seitlich abgeschnitten zu werden (`wrap-anywhere` erbt jeder Text darin).
-                    'pointer-events-auto max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto overscroll-contain rounded-sheet bg-surface p-5 text-ink shadow-float outline-none wrap-anywhere',
+                    // Wörter trennt der Browser vorher, wo er Deutsch kann (`hyphens-auto`, lang de).
+                    'pointer-events-auto max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto overscroll-contain rounded-sheet bg-surface p-[min(1.25rem,6.25vw)] text-ink shadow-float outline-none wrap-anywhere hyphens-auto',
+                    // Bezug für die Größe des Titels (bei großer Schrift am Handy)
+                    '@container/dialog',
                     // Im Kontrastmodus ohne Schatten: der Rahmen trennt den Dialog vom Sheet oder
                     // der Seite darunter (Bug INT-71)
                     'forced-colors:border',
@@ -78,7 +86,12 @@ export function Dialog({
                   exit={{ ...hidden, transition: { duration: 0.14, ease: [0.23, 1, 0.32, 1] } }}
                   transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
                 >
-                  <DialogPrimitive.Title className="text-xl font-semibold">
+                  {/* Ist der Dialog schmaler als 10 rem (bei 320 px ab rund 156 % Schrift, bei 375 px
+                      ab 182 %), steht der Titel eine Stufe kleiner: „deaktivieren?“ brauchte bei 200 %
+                      in `text-xl` 290 px, Platz war 248 px. Das längste feste Wort der Titel braucht
+                      in `text-xl` 9,06 rem (`text-lg` 7,41 rem); mit 9 rem als Schwelle brach es knapp
+                      darüber („deaktivieren|?“ bei 200 % und 372 bis 373 px) */}
+                  <DialogPrimitive.Title className="text-xl font-semibold @max-[10rem]/dialog:text-lg">
                     {title}
                   </DialogPrimitive.Title>
                   {description && (
@@ -87,7 +100,8 @@ export function Dialog({
                     </DialogPrimitive.Description>
                   )}
                   {children && <div className="mt-4">{children}</div>}
-                  <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                  {/* Beschriftungen mit `wrap` brechen zwischen den Wörtern um, nicht irgendwo */}
+                  <div className="mt-6 flex flex-col-reverse gap-2 wrap-normal sm:flex-row sm:justify-end">
                     {actions}
                   </div>
                 </motion.div>

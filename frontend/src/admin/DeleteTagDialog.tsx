@@ -48,12 +48,14 @@ export function DeleteTagDialog({
       onCloseAutoFocus={onCloseAutoFocus}
       actions={
         <>
-          {/* Läuft das Löschen, lässt es sich nicht mehr aufhalten */}
-          <Button variant="ghost" disabled={pending} onClick={() => onOpenChange(false)}>
+          {/* Läuft das Löschen, lässt es sich nicht mehr aufhalten. `wrap` wie alle Aktionen in
+              Dialogen: bei großer Schrift Zeilen statt Text über dem Rand (INT-46) */}
+          <Button variant="ghost" wrap disabled={pending} onClick={() => onOpenChange(false)}>
             Behalten
           </Button>
           <Button
             variant="danger"
+            wrap
             loading={pending}
             loadingLabel="Tag wird gelöscht"
             onClick={onConfirm}

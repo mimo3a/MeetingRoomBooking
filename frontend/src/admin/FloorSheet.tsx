@@ -235,8 +235,10 @@ export function FloorSheet({
           }}
           actions={
             <>
+              {/* `wrap` wie alle Aktionen in Dialogen (große Schrift, INT-46) */}
               <Button
                 variant="ghost"
+                wrap
                 disabled={remove.isPending}
                 onClick={() => setConfirmOpen(false)}
               >
@@ -244,6 +246,7 @@ export function FloorSheet({
               </Button>
               <Button
                 variant="danger"
+                wrap
                 loading={remove.isPending}
                 loadingLabel="Stockwerk wird gelöscht"
                 onClick={() => {

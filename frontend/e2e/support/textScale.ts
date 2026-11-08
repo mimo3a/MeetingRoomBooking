@@ -143,6 +143,33 @@ export async function contentWiderThanBox(locator: Locator): Promise<string[]> {
 }
 
 /**
+ * Schaltflächen, deren Beschriftung in den Innenabstand ragt: Sie steht dann schief oder läuft über
+ * den Rand, auch wenn `contentWiderThanBox` nichts merkt (der Text bleibt im Innenabstand). Gemessen
+ * wird der Text samt Zeichen gegen den Inhaltsbereich (Rahmen und Innenabstand abgezogen).
+ */
+export async function labelsInPadding(locator: Locator): Promise<string[]> {
+  return locator.evaluateAll((elements) =>
+    elements.flatMap((element) => {
+      const box = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      const left = box.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
+      const right = box.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight);
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const rects = [...range.getClientRects()].filter((rect) => rect.width > 0);
+      if (rects.length === 0) return [];
+      const over = Math.max(
+        left - Math.min(...rects.map((rect) => rect.left)),
+        Math.max(...rects.map((rect) => rect.right)) - right,
+      );
+      return over > 1
+        ? [`„${(element.textContent ?? '').trim()}“ ${Math.round(over)} px im Innenabstand`]
+        : [];
+    }),
+  );
+}
+
+/**
  * Was an einem Dialog oder Sheet seitlich übersteht. `sidewaysScroll` sieht das nicht: Der Dialog
  * liegt mit fester Position über der Seite, das Dokument wird davon nicht breiter. Gemeldet wird der
  * Dialog selbst, wenn er über das Fenster ragt, jeder Bereich darin, der seitlich scrollt (auch der

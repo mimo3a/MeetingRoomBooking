@@ -2,10 +2,12 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { bookRoom, myBookings, roomIdFor } from './support/api';
 import { apiToken, authHeaders, signIn } from './support/auth';
 import { pinClockToNextWeekday, weekdayAt } from './support/clock';
+import { expectFocusVisible } from './support/focus';
 import { seedRoom, seedUsers } from './support/seed';
 import {
   contentWiderThanBox,
   fieldsNarrowerThanContent,
+  labelsInPadding,
   overflowInDialog,
   rootFontSize,
   setTextScale,
@@ -68,6 +70,45 @@ test.describe('Große Schrift am Handy (320 px)', () => {
     );
     expect(wrapped, `${where}: Namen in mehr als einer Zeile`).toBeGreaterThan(0);
     expect(await wordsBrokenMidWord(tabs), `${where}: Tab-Leiste mitten im Wort`).toEqual([]);
+  }
+
+  /**
+   * Tab rundherum in einem offenen Sheet oder Dialog, beginnend beim ersten Bedienelement (`first`,
+   * hat den Fokus): Umschalt+Tab (Umlauf auf das letzte), Tab (Umlauf zurück auf das erste), dann
+   * vorwärts, bis der Fokus wieder auf `first` steht. Nach jedem Schritt liegt das fokussierte
+   * Element im Fenster und im sichtbaren Teil jedes Scrollbereichs, und nichts liegt darüber
+   * (`expectFocusVisible`). Das Fenster scrollt im nächsten Frame nach dem Fokuswechsel, darum mit
+   * kurzem Warten. Liefert die Zahl der Tab-Stopps.
+   */
+  async function tabAround(page: Page, first: Locator, where: string): Promise<number> {
+    await expect(first).toBeFocused();
+    const inView = (step: string) =>
+      expect(async () => expectFocusVisible(page), `${where}, ${step}`).toPass({
+        timeout: 2_000,
+      });
+    await page.keyboard.press('Shift+Tab');
+    await expect(first).not.toBeFocused();
+    await inView('Umschalt+Tab vom ersten Bedienelement');
+    await page.keyboard.press('Tab');
+    await expect(first).toBeFocused();
+    await inView('Tab vom letzten Bedienelement');
+    for (let stop = 1; stop <= 40; stop += 1) {
+      await page.keyboard.press('Tab');
+      await inView(`Tab ${stop}`);
+      if (await first.evaluate((element) => element === document.activeElement)) return stop;
+    }
+    throw new Error(`${where}: nach 40 Tabs nicht wieder beim ersten Bedienelement`);
+  }
+
+  /** Vorbedingung: Das Fenster scrollt in sich (sonst kann der Umlauf nichts verdecken). */
+  async function scrollsInside(dialog: Locator): Promise<boolean> {
+    return dialog.evaluate((root) =>
+      [root, ...root.querySelectorAll('*')].some(
+        (element) =>
+          /auto|scroll/.test(getComputedStyle(element).overflowY) &&
+          element.scrollHeight > element.clientHeight + 1,
+      ),
+    );
   }
 
   for (const scale of [150, 200]) {
@@ -135,6 +176,25 @@ test.describe('Große Schrift am Handy (320 px)', () => {
           'Verwaltung, „Gebäude anlegen“',
         );
         await expectTabLabelsBreakAtSyllables(page, 'Verwaltung');
+        // Ein Gebäude aufgeklappt: Vorher ragten „Stockwerk anlegen“ (150 %: 47 px), „Raum
+        // anlegen“ sowie Plätze und Zugangsart der Raumzeilen über den Rand (200 %: 169 px), und
+        // Raumnamen des Seeds brachen in der mitwachsenden Einrückung um („Besprechun|g“, 200 %)
+        const toggle = page
+          .getByRole('heading', { level: 2, name: /^MCI I\b/ })
+          .getByRole('button');
+        if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+        await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+        const tree = page.locator(`[id="${await toggle.getAttribute('aria-controls')}"]`);
+        const addButtons = tree.getByRole('button', {
+          name: /^(Stockwerk|Raum) anlegen in MCI I\b/,
+        });
+        await expect(addButtons.first()).toBeVisible();
+        await expectNoSidewaysScroll(page, 'Verwaltung, MCI I aufgeklappt');
+        await expectWholeLabels(addButtons, 'Verwaltung, „Stockwerk anlegen“ und „Raum anlegen“');
+        await expectWholeLabels(
+          tree.getByRole('button', { name: /, bearbeiten$/ }),
+          'Verwaltung, Raumzeilen',
+        );
       } finally {
         const token = await apiToken(page.request, seedUsers.admin);
         await page.request.delete(`/api/v1/bookings/${booking.id}`, {
@@ -420,6 +480,22 @@ test.describe('Große Schrift am Handy (320 px)', () => {
       );
       await expectWholeLabels(cards.getByRole('link', { name: 'Zum Raum' }), 'Aktuell, „Zum Raum“');
       await expectWholeLabels(cards.getByText('Der Raum ist offen zugänglich.'), 'Aktuell, Zugang');
+
+      // Rückfrage „Jetzt auschecken?“: Vorher ragte „Weiter nutzen“ bei 200 % 40 px und
+      // „Auschecken“ 9 px in den rechten Innenabstand (mit den Rändern des Dialogs aus INT-14;
+      // ohne sie 72 und 41 px über die Schaltfläche), bei 175 % „Weiter nutzen“ 4 px
+      await cards.getByRole('button', { name: /auschecken$/ }).click();
+      const confirm = page.getByRole('alertdialog', { name: 'Jetzt auschecken?' });
+      await expect(confirm.getByRole('button', { name: 'Weiter nutzen' })).toBeFocused();
+      for (const scale of [200, 175]) {
+        await setTextScale(page, scale);
+        const actions = confirm.getByRole('button');
+        await expect(actions).toHaveCount(2);
+        expect(await labelsInPadding(actions), `Jetzt auschecken?, ${scale} %`).toEqual([]);
+        await expectWholeLabels(actions, `Jetzt auschecken?, ${scale} %`);
+      }
+      await page.keyboard.press('Escape');
+      await expect(confirm).toBeHidden();
     } finally {
       for (const id of ids) {
         await page.request.delete(`/api/v1/bookings/${id}`, { headers: authHeaders(token) });
@@ -563,6 +639,87 @@ test.describe('Große Schrift am Handy (320 px)', () => {
       ).toEqual([]);
       await page.keyboard.press('Escape');
       await expect(sheet).toBeHidden();
+    }
+  });
+
+  test('„Raum buchen“ bei 150 und 200 %: Tab läuft im Kreis, der Fokus bleibt im Bild', async ({
+    page,
+  }) => {
+    // WCAG 2.4.7 und 2.4.11. Die Fokusfalle von Radix setzt den Fokus beim Umlauf ohne zu scrollen
+    // (`preventScroll`). Mit INT-29 scrollt bei großer Schrift das ganze Sheet (`low:`, höchstens
+    // 30 rem Höhe); im Merge lag dann bei 320 × 640 px und 150 % nach Umschalt+Tab von „Schließen“
+    // „Buchen“ 1 381 px unter dem Bild und nach Tab vom letzten Element „Schließen“ 1 386 px
+    // darüber (200 %: 2 545 und 2 573 px; bei 320 × 900 px und 200 % 2 311 und 2 313 px). 200 %
+    // bei 900 px Höhe: Bei 640 px sind auf diesem Stand ohne INT-29 Kopf und Fußzeile höher als das
+    // Sheet; 900 px liegen bei 200 % ebenfalls unter `low:` (960 px)
+    await pinClockToNextWeekday(page);
+    await signIn(page, seedUsers.user);
+    const roomId = await roomIdFor(page.request, seedUsers.user, dialogRoom.name);
+    for (const [scale, height] of [
+      [150, 640],
+      [200, 900],
+    ] as const) {
+      await page.setViewportSize({ width: 320, height });
+      await setTextScale(page, scale);
+      await page.goto(`/raeume/${roomId}`);
+      const bookNow = page.getByRole('button', { name: 'Jetzt buchen' });
+      await expect(bookNow).toBeVisible();
+      expect(await rootFontSize(page)).toBe((16 * scale) / 100);
+      await bookNow.click();
+      const sheet = page.getByRole('dialog', { name: 'Raum buchen' });
+      const close = sheet.getByRole('button', { name: 'Schließen' });
+      await expect(sheet.getByRole('button', { name: 'Buchen', exact: true })).toBeVisible();
+      expect(await scrollsInside(sheet), `Raum buchen scrollt bei ${scale} %`).toBe(true);
+      const stops = await tabAround(page, close, `Raum buchen, 320 × ${height} px, ${scale} %`);
+      expect(stops, 'Tab-Stopps im Sheet').toBeGreaterThan(8);
+      await page.keyboard.press('Escape');
+      await expect(sheet).toBeHidden();
+    }
+  });
+
+  test('„Buchung stornieren?“ bei 200 %: Tab läuft im Kreis, der Fokus bleibt im Bild, Beschriftungen in ihren Schaltflächen', async ({
+    page,
+  }) => {
+    // Der Dialog ist bei 320 × 640 px und 200 % höher als der Bildschirm und scrollt in sich. Vorher
+    // lag nach Umschalt+Tab von „Behalten“ „Stornieren“ 96 px unter dem Bild (mit den Rändern des
+    // Dialogs aus INT-14; ohne sie 436 px). Nicht geprüft: der Fokus gleich nach dem Öffnen, er
+    // liegt auf „Behalten“ unter dem Bild (der Autofokus scrollt nicht, wie vorher; offen, TASKS.md)
+    const roomId = await roomIdFor(page.request, seedUsers.admin, listRoom.name);
+    const booking = await bookRoom(
+      page.request,
+      seedUsers.admin,
+      roomId,
+      weekdayAt(4, 9),
+      weekdayAt(4, 10),
+    );
+    try {
+      await pinClockToNextWeekday(page);
+      await signIn(page, seedUsers.admin);
+      await setTextScale(page, 200);
+      await page.goto('/buchungen?ansicht=kommend');
+      const row = page
+        .getByRole('tabpanel')
+        .getByRole('listitem')
+        .filter({ hasText: listRoom.name })
+        .filter({ hasText: '09:00 bis' });
+      await expect(row).toContainText('Reserviert');
+      expect(await rootFontSize(page)).toBe(32);
+      await row.getByRole('button', { name: /stornieren$/ }).click();
+      const confirm = page.getByRole('alertdialog', { name: 'Buchung stornieren?' });
+      const keep = confirm.getByRole('button', { name: 'Behalten' });
+      await expect(keep).toBeFocused();
+      expect(await scrollsInside(confirm), 'Buchung stornieren? scrollt bei 200 %').toBe(true);
+      await tabAround(page, keep, 'Buchung stornieren?, 200 %');
+      const actions = confirm.getByRole('button');
+      expect(await labelsInPadding(actions), 'Buchung stornieren?, 200 %').toEqual([]);
+      await expectWholeLabels(actions, 'Buchung stornieren?, 200 %');
+      await page.keyboard.press('Escape');
+      await expect(confirm).toBeHidden();
+    } finally {
+      const token = await apiToken(page.request, seedUsers.admin);
+      await page.request.delete(`/api/v1/bookings/${booking.id}`, {
+        headers: authHeaders(token),
+      });
     }
   });
 });
