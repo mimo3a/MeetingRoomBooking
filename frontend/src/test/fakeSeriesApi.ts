@@ -407,7 +407,9 @@ export function createFakeSeriesApi({ bookingApi }: { bookingApi: FakeBookingApi
       });
     }
     const room = roomOf(request.roomId);
-    if (!room || !room.active) return problem(404, `Raum ${request.roomId} existiert nicht.`);
+    if (!room || !room.active) {
+      return problem(404, `Raum ${request.roomId} existiert nicht.`, { title: 'Not Found' });
+    }
     return { request, location, plan: result.plan, room };
   }
 
@@ -593,16 +595,20 @@ export function createFakeSeriesApi({ bookingApi }: { bookingApi: FakeBookingApi
     }
     const id = Number(match[1]);
     const series = bookingApi.series.find((candidate) => candidate.id === id);
-    if (!series) return problem(404, `Serie ${id} existiert nicht.`);
+    if (!series) return problem(404, `Serie ${id} existiert nicht.`, { title: 'Not Found' });
     const mine = series.userId === user.id || user.role === 'ADMIN';
     if (method === 'GET') {
       if (!mine) {
-        return problem(403, 'Nur die buchende Person und die Verwaltung sehen diese Serie.');
+        return problem(403, 'Nur die buchende Person und die Verwaltung sehen diese Serie.', {
+          title: 'Forbidden',
+        });
       }
       return json(200, seriesResponse(series, now));
     }
     if (method === 'DELETE') {
-      if (!mine) return problem(403, 'Nur eigene Serien können storniert werden.');
+      if (!mine) {
+        return problem(403, 'Nur eigene Serien können storniert werden.', { title: 'Forbidden' });
+      }
       return cancel(series, from, now);
     }
     return json(405, {});

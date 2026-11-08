@@ -213,6 +213,53 @@ test.describe('Serienbuchung', () => {
     );
   });
 
+  test('Scheitert die Terminliste, hilft „Erneut prüfen“ mit der Tastatur weiter', async ({
+    page,
+  }) => {
+    const { isoDay } = await pinClockToNextWeekday(page);
+    const roomId = await roomIdFor(page.request, seedUsers.user, seriesRoom.name);
+    // Die Vorschau scheitert, bis `fail` aus ist; gebucht wird nichts
+    let fail = true;
+    await page.route('**/api/v1/booking-series/preview', (route) =>
+      fail
+        ? route.fulfill({
+            status: 503,
+            contentType: 'application/problem+json',
+            body: JSON.stringify({
+              type: 'about:blank',
+              title: 'Service Unavailable',
+              status: 503,
+            }),
+          })
+        : route.continue(),
+    );
+    await signIn(page, seedUsers.user);
+    const sheet = await openBookingDialog(page, roomId);
+    await sheet.getByLabel('Datum', { exact: true }).fill(isoDay);
+    await sheet.getByLabel('Beginn', { exact: true }).fill('16:00');
+    await sheet.getByLabel('Ende', { exact: true }).fill('16:30');
+    await sheet.getByRole('button', { name: 'Jede Woche' }).click();
+    await sheet.getByLabel('Bis', { exact: true }).fill(viennaIsoDay(viennaDayAt(isoDay, 14, 16)));
+
+    const retry = sheet.getByRole('button', { name: 'Erneut prüfen' });
+    await expect(retry).toBeVisible();
+    // Eine höfliche Live-Region für alles, keine Warnung mit `role="alert"`
+    await expect(sheet.getByRole('alert')).toHaveCount(0);
+    await expect(sheet.getByRole('status').first()).toHaveText(
+      /^Die Termine lassen sich gerade nicht prüfen\./,
+    );
+    await waitUntilStill(sheet);
+    await expectNoAxeViolations(page, 'Buchungsdialog, Terminliste gescheitert');
+
+    // Mit der Tastatur: der Fokus landet auf „Termine“, nicht am Anfang des Dialogs
+    fail = false;
+    await retry.focus();
+    await page.keyboard.press('Enter');
+    await expect(sheet.getByRole('list', { name: 'Termine' }).getByRole('listitem')).toHaveCount(3);
+    await expect(sheet.getByRole('heading', { level: 3, name: 'Termine' })).toBeFocused();
+    await expect(sheet.getByRole('status').first()).toHaveText(/^Vorschau der Serie: 3 Termine/);
+  });
+
   test('„Diesen und alle folgenden“ storniert zwei von drei Terminen, nur mit der Tastatur', async ({
     page,
   }) => {

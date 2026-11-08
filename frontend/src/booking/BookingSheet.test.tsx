@@ -1440,11 +1440,13 @@ describe('BookingSheet', () => {
   });
 
   describe('Serie (INT-94)', () => {
-    // `as`: Nach INT-14 hat `AuthContextValue` auch `updateSession`; dieser Test braucht es nicht,
-    // und so kompiliert die Hilfe vor und nach dem Merge (Prüfung F2-F3)
     function auth(role: Role): AuthContextValue {
       const person = users[role];
+      // Nach INT-14 verlangt `AuthContextValue` auch `updateSession`. Aus einem Spread meldet
+      // TypeScript keine überzähligen Eigenschaften: So kompiliert die Hilfe vor und nach dem Merge
+      const fromInt14 = { updateSession: () => {} };
       return {
+        ...fromInt14,
         status: 'authenticated',
         user: person,
         sessionEnd: null,
@@ -1452,7 +1454,7 @@ describe('BookingSheet', () => {
         logout: () => {},
         retry: () => {},
         hasRole: (...roles: Role[]) => roles.includes(role),
-      } as AuthContextValue;
+      };
     }
 
     /** Der Dialog mit angemeldeter Person: die Rolle entscheidet über „Wiederholen“. */
