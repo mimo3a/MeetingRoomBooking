@@ -2712,3 +2712,42 @@ und Installation als PWA in einem echten Browser.
 - Backend (INT-93) und Frontend (INT-94) parallel nach `docs/serienbuchungen.md`, Abschnitte 5 bis 7; beide prüfen die gemeinsamen Fälle.
 - Team: Annahmen in TASKS.md und die Fragen in CLAUDE.md „Offene Fragen“ bestätigen.
 - Merge: V9 erst nach INT-41 (V7) und INT-14 (V8).
+
+---
+
+## 2026-11-08 · Julian · INT-94 (Frontend Serienbuchungen: Dialog, Terminliste, Meine Buchungen, Ersatz-Backends)
+
+**Dauer:** ca. 4 h · **Branch:** aj8725/int-94-frontend-serienbuchung-im-buchungsdialog-mit (auf dem Entwurf ace6330 von INT-93) · **Commits/PR:** vier „Part of INT-94“, lokal, noch nicht gepusht, kein PR (Backend INT-93 entsteht parallel)
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** INT-94 nach dem Entwurf in `docs/serienbuchungen.md` (Abschnitte 6 und 7) umsetzen: „Wiederholen“ im Buchungsdialog nur für Mitarbeitende und Admins, Terminliste mit Zeichen und Wort je Termin, Buchen der freien Termine mit Ergebnis in einer Live-Region, Schild „Serie“ und Stornieren „Diesen und alle folgenden“ unter „Meine Buchungen“, beide Ersatz-Backends mit Drift-Test, Vitest und E2E mit axe.
+
+**Gemacht:**
+- API und Rechnen: `api/series.ts`, Felder in `api/bookings.ts`, `booking/series.ts` (Plan mit Wiener Wanduhr, Enddatum, Prüfung mit den Sätzen des Servers, Wörter und Ansagen), `BOOKING_RULES.seriesMaxWeeks`.
+- Dialog: `SeriesFields`, `SeriesPreview`, `SeriesDone`; Serienmodus in `BookingForm` (Liste statt Vorschau und „Andere Möglichkeiten“, entprellt, Live-Region, Fehler nach 6.3, Standortwechsel), `BookingSheet` (Rolle aus `AuthContext`, „3 Termine buchen“, Doppelklick-Sperre, „Serie gebucht“).
+- Meine Buchungen: `SeriesBadge`/`SeriesLine`/`SeriesRuleNotice`, `MyBookingItems`, `MyBookingsPage`, Wahl im `BookingActionDialog`, `useBookingActions` mit `DELETE /booking-series/{id}?from=`.
+- Ersatz-Backends: `e2e/fake-api/series.cjs` (eingehängt neben INT-25 in `server.cjs`), `leadMessage` in `booking-rules.cjs`, `forOccurrence` in `alternatives.cjs`; `src/test/fakeSeriesApi.ts`, kleine Exporte und Felder in `fakeApi.ts`.
+- Tests: Drift-Test `series.backend.test.mjs` (17 gemeinsame Fälle gegen beide Ersatz-Backends und den Plan des Dialogs), `series.test.ts`, `api/series.test.ts`, Blöcke in `BookingSheet.test.tsx` und `MyBookingsPage.test.tsx`, `rules.backend.test.mjs` erweitert; E2E `e2e/series.spec.ts` (6 Tests mit axe).
+- Doku: TASKS.md (INT-94), `docs/design/README.md`, `docs/manual/nutzer.md`, README.
+
+**Entscheidungen:**
+- Umgesetzt wie im Entwurf; die Annahmen (1) bis (9) stehen weiter in TASKS.md. Neu bei der Umsetzung und ebenfalls im Review zu bestätigen: (10) bis (16) in TASKS.md (Rolle aus `AuthContext`, Hinweise des ersten Tages entfallen im Serienmodus, kurzer Tag in der Liste, „Nicht gebucht“ als `h3`, Ansage nach Standortwechsel, Toast „Termin storniert“, Satz unter „Bestätigen“). In CLAUDE.md eingetragen: nein (keine neue Frage über die vom Entwurf hinaus).
+
+**Probleme / Erkenntnisse:**
+- „Di., 1. Dez.“ endet mit einem Punkt: Ein Satz, der mit einem Tag endet, bekam „Dez..“. `sentence()` setzt den Punkt nur, wenn er fehlt.
+- Die Fokussprünge nach einer 409 fanden „Termine“ zuerst nicht (Ziel `series` fehlte im Effekt des Formulars); der Vitest-Test fand es.
+- Der Standort-Dialog schließt erst nach seiner Animation; bis dahin hat die Vorschau für den neuen Standort oft schon geantwortet. Die Ansage nimmt deshalb die neuen Zahlen gleich mit, sonst löst das nächste Ergebnis sie ab.
+- Bei 320 px und 200 % Schrift ragte „3 Termine buchen“ über den Rand (Schaltflächen sind einzeilig); im Serienmodus bricht die Beschriftung jetzt um (`h-auto!`, `whitespace-normal!`).
+- Das Manual hat auf dem Stand vor INT-94 genau 20 Seiten; jede Zeile im Kapitel für Studierende schiebt eine 21. Seite an. Der Satz für Studierende steht deshalb im Abschnitt in `nutzer.md`.
+- Die Uhr im Browser steht im E2E auf dem nächsten Werktag, der Server rechnet mit der echten Uhr: Serien beginnen deshalb am Werktag der Uhr abends (20:00, 21:00), nie am Tag danach (könnte Samstag sein, dann Öffnungszeit) und nie vor 09:50 (im Browser schon vorbei).
+
+**KI-Einsatz:**
+- Wofür: Code lesen, Umsetzung, Ersatz-Backends, Tests und Gegenproben (Skript außerhalb des Repos), Sichtprüfung per Playwright (1280 px, 320 px mit 100/150/200 % Schrift) mit Auswertung der Bilder, `git merge-tree` gegen die offenen Branches, Doku.
+- Selbst geprüft/angepasst: Bilder der Sichtprüfung angesehen (daraus der doppelte Punkt und der Umbruch der Hauptaktion), Seitenzahl des Manuals.
+
+**Getestet:** Frontend lint, `tsc -b`, Prettier (geänderte Code-Dateien; die Doku-Dateien scheitern an Prettier schon auf dem Stand vorher, nicht umformatiert), build, `check:contrast`. `npm test` 2032 Tests (vorher 1846): ein voller Lauf ganz grün, zwei weitere unter Last mit je einem roten Fokus-Test ohne Bezug zu INT-94 (`App.test.tsx`, `Dialog.test.tsx`), beide einzeln je dreimal grün. `npm run e2e:fake` 69 Tests (6 neu): 68 bzw. 67 grün; rot „Einchecken mit Countdown …“ (bekannt) und einmal a11y „Alle Buchungen mit Rückfrage“ (Überschrift nach 10 s nicht da), einzeln grün; `series.spec.ts` mit `my-bookings.spec.ts` einzeln 9 von 9. Gegenproben: 33 in Vitest rot (eine erst nach einem schärferen Test), 5 im E2E rot. Drift-Test: 17 gemeinsame Fälle gegen beide Ersatz-Backends und den Plan des Dialogs grün. `npm run manual:pdf`: 20 Seiten (mit dem Satz in `studierende.md` wären es 21). `git merge-tree --write-tree` gegen alle zehn Branches: keine neuen Konfliktbereiche gegenüber ace6330. Sichtprüfung per Playwright gegen dev:fake (1280 px, 320 px mit 100/150/200 % Schrift; Bilder angesehen). Nicht getestet: gegen das echte Backend (INT-93 entsteht parallel), Docker-Stack, Screenreader, echte Handys, Safari/iOS, Firefox, Kontrastmodus im Browser für die neuen Teile.
+
+**Nächste Schritte:**
+- Gegen das Backend von INT-93 laufen lassen, sobald es steht (Vitest-Ersatz und `series.cjs` folgen dem Vertrag; `series.spec.ts` gegen Compose).
+- Team: Annahmen (1) bis (16) in TASKS.md bestätigen; nach #44 `SERIES_CANCELLED` in `NotificationKind`.
+- Merge: nach INT-93 (V9 erst nach V7/V8); `server.cjs`, `fakeApi.ts`, `docs/design/README.md`, README, TASKS.md wie notiert von Hand zusammenführen.
