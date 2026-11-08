@@ -512,7 +512,7 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   soll (c) die Tags verlangen; 400 der Vorschau nur bei unmöglicher Wunschzeit; „Zurück zu …“ nach dem Raumwechsel
   (Vorschlag der KI, umgesetzt in INT-25, siehe „Getroffene Entscheidungen“).
 - Im Team (INT-93/INT-94, Entwurf von Julian mit KI vom 08.11.2026, ADR-020, Einzelheiten in
-  `docs/serienbuchungen.md`; Backend so umgesetzt in INT-93, Oberfläche folgt mit INT-94): (1) Datenmodell bestätigen: Tabelle `booking_series` als Plan
+  `docs/serienbuchungen.md`; Backend so umgesetzt in INT-93, Oberfläche in INT-94): (1) Datenmodell bestätigen: Tabelle `booking_series` als Plan
   (Raum, Person, Rhythmus, erster Termin, Dauer, `until_date`, Status `ACTIVE`/`CANCELLED`/`AUTO_CANCELLED`,
   `ended_at`), jeder gebuchte Termin eine normale Buchung mit `booking.series_id`, keine Zeile für übersprungene
   Termine, `user_id` in jedem Status anonymisierbar (in der Prüfung am 08.11. ohne Constraint „aktive Serie braucht

@@ -776,10 +776,18 @@ Neue Dateien statt großer Änderungen in viel geänderten Dateien (`BookingDone
 - Am Handy (ab 320 px) Tag und Zeit in einer Zeile, Status darunter; bei 200 % Schrift bricht alles
   um, nichts scrollt seitlich. Im Kontrastmodus tragen Zeichen und Wort die Bedeutung.
 - Lädt: „Termine werden geprüft“ und Platzhalter in der Form der Zeilen. Fehler:
-  `Notice` „Die Termine lassen sich gerade nicht prüfen. {loadErrorText}“ mit „Erneut prüfen“.
+  `Notice` „Die Termine lassen sich gerade nicht prüfen. {loadErrorText}“ mit „Erneut prüfen“,
+  ohne `role="alert"`; den Satz sagt die höfliche Region des Formulars (unten). Ohne Liste läuft
+  nach einem Fehler kein Abruf im Takt (sonst verschwände der Hinweis samt Fokus alle 15 s und
+  käme neu); neu geprüft wird mit „Erneut prüfen“ oder einer Eingabe. „Erneut prüfen“ setzt den
+  Fokus vorher auf die Überschrift „Termine“, weil der Hinweis beim neuen Versuch verschwindet.
+  Eine 400 der Vorschau mit Feld (`until`, `start`, `end`, etwa „Der erste Termin liegt in der
+  Vergangenheit.“, wenn die Uhr des Geräts nachgeht) steht am Feld wie ein Fehler, den der Dialog
+  selbst erkennt; die Liste fällt dann weg (ergänzt in der Prüfung von INT-94 am 08.11.).
 - Live-Region: Die eine höfliche Region des Formulars (`liveText`) sagt im Serienmodus statt der
   Vorschau des einen Termins einmal je neuem Ergebnis „Vorschau der Serie: 16 Termine, 14 frei,
-  1 belegt, 1 nicht möglich.“ (nicht bei jedem gleichen Neuladen).
+  1 belegt, 1 nicht möglich.“ (nicht bei jedem gleichen Neuladen), einen Fehler als „Die Termine
+  lassen sich gerade nicht prüfen. {loadErrorText}“, eine 400 mit Feld als „{Feld}: {Text}“.
 - Tastatur: Tab erreicht „Wiederholen“, „Bis“, danach wie bisher Standort und die Fußzeile; die
   Liste ist Text in Lesereihenfolge (Screenreader: Überschrift „Termine“, Liste mit n Einträgen).
   Kriterium 2 heißt hier: alles mit der Tastatur erreichbar und vollständig vorgelesen.
@@ -788,7 +796,11 @@ Neue Dateien statt großer Änderungen in viel geänderten Dateien (`BookingDone
 
 - Die Hauptaktion heißt im Serienmodus „{n} Termine buchen“ (n = frei; „1 Termin buchen“),
   `loadingLabel` „Termine werden gebucht“. Ohne geladene Vorschau „Termine buchen“, ein Klick sagt
-  „Die Termine werden noch geprüft.“; mit 0 freien „Kein Termin ist frei. Wähle eine andere Zeit
+  „Die Termine werden noch geprüft.“, bis das nächste Ergebnis der Liste die Ansage ablöst; ist die
+  Liste gescheitert, „Die Termine lassen sich gerade nicht prüfen. Mit „Erneut prüfen“ versuchst du
+  es noch einmal.“ mit Fokus auf „Termine“ (bei einer 400 mit Feld der Satz des Feldes und der
+  Fokus dorthin). Mit 0 freien heißt die Hauptaktion ebenfalls „Termine buchen“ (nicht „0 Termine
+  buchen“), ein Klick sagt „Kein Termin ist frei. Wähle eine andere Zeit
   oder einen anderen Raum.“ Sperre gegen Doppelklick wie in `BookingSheet` (`sending`). Keine
   zweite Rückfrage: Die Liste ist die Bestätigung (drei Schritte Raum → Zeit → Bestätigen).
 - Erfolg: Das Sheet zeigt `booking/SeriesDone.tsx` (statt `BookingDone`, das fünf andere Branches
@@ -803,7 +815,8 @@ Neue Dateien statt großer Änderungen in viel geänderten Dateien (`BookingDone
 - Fehler: 400 an das Feld (`until` an „Bis“) mit „Buchen hat nicht geklappt. Bis: …“; 403 und 404
   als `Notice` mit dem Text des Servers bzw. dem Satz von `BookingForm`; 409 `SERIES_NOTHING_FREE`:
   Liste aus `occurrences` übernehmen (Cache der Vorschau), „Buchen hat nicht geklappt: Kein Termin
-  der Serie ist mehr frei.“, Fokus auf die Überschrift „Termine“; keine Antwort oder 5xx: „Ob die
+  der Serie ist mehr frei.“ (auch sichtbar als `Notice`), Fokus auf die Überschrift „Termine“;
+  keine Antwort oder 5xx: „Ob die
   Serie angelegt ist, ist offen. Sieh unter „Meine Buchungen“ nach, bevor du es noch einmal
   versuchst.“ (kein automatisches Nachsehen wie bei `bookRoom`; Vorschlag).
 
@@ -815,7 +828,9 @@ Neue Dateien statt großer Änderungen in viel geänderten Dateien (`BookingDone
   `MetaLine` (die ändert kein anderer Branch), in `CurrentBookingCard` unter Gebäude und Gehzeit.
 - Jeder Termin einer automatisch stornierten Serie (`series.status = AUTO_CANCELLED`, in jedem
   Status des Termins) sagt in der Zeile der Serie zusätzlich „Serie storniert: zweimal kein
-  Check-in“. Geändert in der Prüfung von INT-93 am 08.11. (vorher nur bei Termin `CANCELLED`): Die
+  Check-in“, als eigener Absatz unter der Zeile (sonst liest der Screenreader „… Termin 4 von 4
+  Serie storniert …“ in einem Zug). Geändert in der Prüfung von INT-93 am 08.11. (vorher nur bei
+  Termin `CANCELLED`): Die
   API sagt nicht, welcher Termin das Auto-Storno storniert hat und welchen die Person oder die
   Verwaltung vorher (ein vorher von Hand stornierter sähe gleich aus). Der Satz beschreibt deshalb
   die Serie, nicht den Grund für den einzelnen Termin. Eine Markierung je Termin im Backend wäre
@@ -827,7 +842,8 @@ Neue Dateien statt großer Änderungen in viel geänderten Dateien (`BookingDone
   INT-41).
 - Stornieren eines Serientermins: `BookingActionDialog` mit Wahl (`Radio` in `fieldset`, `legend`
   „Was stornierst du?“), Titel „Termin stornieren?“, Beschreibung wie bisher
-  (`bookingSummary`) und „Er gehört zu einer Serie.“:
+  (`bookingSummary`) und „Der Termin gehört zu einer Serie.“ (in der Prüfung von INT-94 am 08.11.
+  statt „Er gehört …“, das sich wie der Raum las):
   - **Nur diesen Termin** (vorgewählt), Hinweis „Die anderen Termine der Serie bleiben.“ →
     `DELETE /bookings/{id}`;
   - **Diesen und alle folgenden**, Hinweis „{k} Termine, der letzte am {Tag}.“ →
