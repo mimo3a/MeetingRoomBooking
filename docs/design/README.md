@@ -329,14 +329,14 @@ Icon ein eigenes `strokeWidth` gibt (etwa 3 für einen Haken), behält es.
 
 | Ordner | Inhalt |
 |---|---|
-| `api/` | Aufrufe und Typen der REST-API (`client.ts`: Token, Fehler als `ApiError`, Zeitlimit 20 s; `bookings.ts`: Buchungen mit Abfrage-Schlüsseln und Neuladen nach Änderungen; `series.ts`: Serienbuchungen mit dem Schlüssel der Vorschau, INT-94) |
+| `api/` | Aufrufe und Typen der REST-API (`client.ts`: Token, Fehler als `ApiError`, Zeitlimit 20 s; `bookings.ts`: Buchungen mit Abfrage-Schlüsseln und Neuladen nach Änderungen) |
 | `auth/` | Anmeldung, `AuthContext`, `RequireAuth` |
 | `components/ui/` | Bausteine aus dieser Tabelle (Button, Felder, Sheet, Dialog, StatusBadge, DayTrack …) |
 | `components/` | Rahmen der App: `Layout`, `PageTitle`, `Brand`, `Clock`, `TabBar`, `SubNav`, `ErrorBoundary`, `JoinedValues` |
 | `lib/` | Zeit (`zone.ts`, `time.ts`), Hooks (`useMinuteClock`, `useMediaQuery`, `useLatestSearchParams`), `loadError.ts` |
 | `rooms/` | Raumliste und Raumseite: Filter, Zeilen, Status, Öffnungszeiten, Angaben |
 | `timeline/` | Zeitplan (Raster und Liste), Rechnen in `slots.ts`, `roomNow.ts` |
-| `booking/` | Buchungsdialog (`BookingSheet`, `BookingForm`, `BookingAlternatives`, `BookingDone`), Regeln und Vorschau ohne React (`rules.ts` mit dem Spiegel von `booking.*`, `preview.ts`, `alternatives.ts` mit den Vorschlägen des Servers und dem Rückfall, `drafts.ts`), Standort für die Netzwerk-Regel (`network.ts`, Dialog `LocationSheet`, Schaltfläche im Header mit der Frage beim Start `LocationControl`); dazu „Meine Buchungen“ (Fläche und Zeilen, Zutritt, Status, Rückfrage zum Stornieren und Auschecken) und Rechnen mit Status und Phasen (`bookingState.ts`); Serien (INT-94): `SeriesFields`, `SeriesPreview`, `SeriesDone`, `SeriesBadge`, Rechnen ohne React in `series.ts` (Plan wie das Backend, Enddatum, Wörter und Ansagen) |
+| `booking/` | Buchungsdialog (`BookingSheet`, `BookingForm`, `BookingAlternatives`, `BookingDone`), Regeln und Vorschau ohne React (`rules.ts` mit dem Spiegel von `booking.*`, `preview.ts`, `alternatives.ts` mit den Vorschlägen des Servers und dem Rückfall, `drafts.ts`), Standort für die Netzwerk-Regel (`network.ts`, Dialog `LocationSheet`, Schaltfläche im Header mit der Frage beim Start `LocationControl`); dazu „Meine Buchungen“ (Fläche und Zeilen, Zutritt, Status, Rückfrage zum Stornieren und Auschecken) und Rechnen mit Status und Phasen (`bookingState.ts`); Serien (INT-94): `SeriesFields`, `SeriesPreview`, `SeriesDone`, `SeriesBadge`, Rechnen ohne React in `series.ts` (Plan wie das Backend, Enddatum, Wörter und Ansagen), Aufrufe in `api/series.ts` |
 | `display/` | Rechnen der Türanzeige |
 | `admin/` | Verwaltung (Baum, Formulare, Tags, „Alle Buchungen“ mit Filtern in der Adresse) |
 | `pages/` | Seiten der Routen |

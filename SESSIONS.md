@@ -2717,7 +2717,7 @@ und Installation als PWA in einem echten Browser.
 
 ## 2026-11-08 · Julian · INT-94 (Frontend Serienbuchungen: Dialog, Terminliste, Meine Buchungen, Ersatz-Backends)
 
-**Dauer:** ca. 4 h · **Branch:** aj8725/int-94-frontend-serienbuchung-im-buchungsdialog-mit (auf dem Entwurf ace6330 von INT-93) · **Commits/PR:** vier „Part of INT-94“, lokal, noch nicht gepusht, kein PR (Backend INT-93 entsteht parallel)
+**Dauer:** ca. 4 h · **Branch:** aj8725/int-94-frontend-serienbuchung-im-buchungsdialog-mit (auf dem Entwurf ace6330 von INT-93) · **Commits/PR:** fünf „Part of INT-94“, lokal, noch nicht gepusht, kein PR (Backend INT-93 entsteht parallel)
 **KI:** Claude Code (Opus 5.5)
 
 **Ziel:** INT-94 nach dem Entwurf in `docs/serienbuchungen.md` (Abschnitte 6 und 7) umsetzen: „Wiederholen“ im Buchungsdialog nur für Mitarbeitende und Admins, Terminliste mit Zeichen und Wort je Termin, Buchen der freien Termine mit Ergebnis in einer Live-Region, Schild „Serie“ und Stornieren „Diesen und alle folgenden“ unter „Meine Buchungen“, beide Ersatz-Backends mit Drift-Test, Vitest und E2E mit axe.
@@ -2738,6 +2738,7 @@ und Installation als PWA in einem echten Browser.
 - Die Fokussprünge nach einer 409 fanden „Termine“ zuerst nicht (Ziel `series` fehlte im Effekt des Formulars); der Vitest-Test fand es.
 - Der Standort-Dialog schließt erst nach seiner Animation; bis dahin hat die Vorschau für den neuen Standort oft schon geantwortet. Die Ansage nimmt deshalb die neuen Zahlen gleich mit, sonst löst das nächste Ergebnis sie ab.
 - Bei 320 px und 200 % Schrift ragte „3 Termine buchen“ über den Rand (Schaltflächen sind einzeilig); im Serienmodus bricht die Beschriftung jetzt um (`h-auto!`, `whitespace-normal!`).
+- `git merge-tree` fand nach dem Doku-Commit einen neuen Konfliktbereich mit INT-14 in `docs/design/README.md` („Wo liegt was“: die Zeile `api/` liegt direkt über der Zeile `auth/`, die INT-14 ändert). Die Zeile `api/` bleibt deshalb wie auf `main`, `api/series.ts` steht in der Zeile `booking/` (fünfter Commit).
 - Das Manual hat auf dem Stand vor INT-94 genau 20 Seiten; jede Zeile im Kapitel für Studierende schiebt eine 21. Seite an. Der Satz für Studierende steht deshalb im Abschnitt in `nutzer.md`.
 - Die Uhr im Browser steht im E2E auf dem nächsten Werktag, der Server rechnet mit der echten Uhr: Serien beginnen deshalb am Werktag der Uhr abends (20:00, 21:00), nie am Tag danach (könnte Samstag sein, dann Öffnungszeit) und nie vor 09:50 (im Browser schon vorbei).
 
