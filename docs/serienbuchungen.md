@@ -933,15 +933,26 @@ Freigabe beim Buchen), und Push.
    bräche V8 beim nächsten Start ab.
 2. ADR-018 (INT-41) und ADR-019 (INT-14) stehen auf deren Branches; die Zeile von ADR-020 in
    `docs/adr/README.md` gibt beim Merge einen kleinen Konflikt (alle drei hängen an ADR-017 an):
-   Reihenfolge 018, 019, 020. Im Probe-Merge (Punkt 12) der einzige Textkonflikt von INT-93.
+   Reihenfolge 018, 019, 020. Im Probe-Merge (Punkt 12) der einzige Textkonflikt von INT-93 (in
+   der Kette aller Branches dazu `CLAUDE.md`, Punkt 13). Danach den Absatz „ADR-020
+   (Serienbuchungen, INT-93/INT-94) ist ein Entwurf …“ unter der Tabelle kürzen: Die Sätze ab „Die
+   Nummern 018 und 019 sind schon vergeben, aber auf anderen Branches“ bis „… kommt dann unter
+   ihre.“ stimmen nach dem Merge nicht mehr und fallen weg, der erste Satz bleibt. Git meldet dort
+   keinen Konflikt, der Absatz kommt unverändert mit.
 3. Nach INT-14: `@WebMvcTest(BookingSeriesController.class)` braucht `AccountTokenValidator` im
    `@Import` und `@MockitoBean AccountLookup` wie `BookingControllerLocationTest` dort. Das gilt
    für `BookingSeriesControllerTest` und `BookingSeriesApiDocsTest`; ohne beides scheitern im
    Probe-Merge alle 12 bzw. 7 Tests am Kontext („No qualifying bean of type
    'AccountTokenValidator'“), mit beidem sind sie grün.
-4. Nach #44 (INT-34): `SERIES_CANCELLED` in `NotificationKind` von `api/notifications.ts` (und im
-   Vitest-Ersatz `fakeNotificationApi.ts`, falls er Arten aufzählt); die Glocke zeigt Titel und Text
-   vom Server.
+4. Nach #44 (INT-34): `SERIES_CANCELLED` in `NotificationKind` von `api/notifications.ts` und in
+   der Liste `KINDS` des Ersatz-Backends `e2e/fake-api/push.cjs` (sonst lehnt die Steuerung
+   `POST /__fake/notifications` die Art mit 400 ab); im Kommentar oben in `push.cjs` steht, welche
+   Arten der Ersatz nicht selbst erzeugt, dort `SERIES_CANCELLED` dazuschreiben (er hat kein
+   Auto-Storno). Sonst zählt niemand Arten auf (nachgesehen in bc566e2 und 18bad9b):
+   `fakeNotificationApi.ts` nicht, und die Glocke zeigt Titel und Text vom Server. Ein Test, der
+   `NotificationKind.java` mit der Union in `api/notifications.ts` und mit `KINDS` vergleicht (wie
+   `series.backend.test.mjs` die Fälle), geht erst auf `main` nach dem Merge, weil es beide Dateien
+   auf INT-93 und INT-94 nicht gibt (Vorschlag, nicht umgesetzt).
 5. INT-41: Der Kalenderexport zeigt jeden Termin als eigene Buchung (kein `RRULE`), stornierte
    Termine wie andere stornierte. Nichts zu ändern.
 6. INT-36: Der Toast „PIN … an Tür-System übergeben“ hängt an `BookingDone`; nach einer Serie
@@ -984,7 +995,8 @@ Freigabe beim Buchen), und Push.
     Swagger jetzt als `SeriesProblem` beschrieben.
 11. Nach INT-41 (kommt vor INT-93 auf `main`) kompiliert das Backend nicht mehr, obwohl
     `git merge-tree` keinen Konflikt meldet (es sieht nur Text): `CalendarControllerTest.java` von
-    INT-41 ruft im Test `icsMappingsDoNotTakeOverTheJsonEndpoints` (um Zeile 208)
+    INT-41 ruft im Test `icsMappingsDoNotTakeOverTheJsonEndpoints` (um Zeile 208, nach allen
+    Branches davor um Zeile 215, Punkt 13)
     `new MyBookingResponse(…)` mit 12 Argumenten auf, INT-93 hängt als 13. Komponente `series` an.
     Dort nach `new MyBookingResponse.Access(AccessType.DIGITAL, null, null)` noch `, null`
     anhängen. Gilt genauso für INT-94 (enthält INT-93).
@@ -1001,6 +1013,21 @@ Freigabe beim Buchen), und Push.
     `BookingSeriesIntegrationTest` (17 und die Nachstellung von Punkt 8),
     `SeriesAutoCancelIntegrationTest` (8), `SchemaIntegrationTest` (16), `UserAdminIntegrationTest`
     (11, INT-14) und `NotificationIntegrationTest` (18). Die Merges von INT-41 und INT-14 auf
-    INT-25 haben eigene Konflikte (`server.cjs`, README, `docs/design/README.md`,
-    `docs/manual/README.md`, `useDebouncedValue.ts`, `BookingControllerLocationTest`); in der Probe
-    nur grob zusammengeführt, das Frontend dort nicht geprüft.
+    INT-25 haben eigene Konflikte (am 08.11. in Runde 8 mit `git merge-tree --write-tree`
+    nachgezählt): INT-41 nur `server.cjs`; INT-14 danach README, `BookingControllerLocationTest`,
+    `docs/adr/README.md` (die Zeilen von ADR-018 und ADR-019, beide unter ADR-017: beide behalten,
+    018 vor 019), `docs/design/README.md`, `docs/manual/README.md`, `server.cjs` und
+    `useDebouncedValue.ts`; in der Probe nur grob zusammengeführt, das Frontend dort nicht geprüft.
+13. Kette aller Branches der Liste (08.11., Runde 8, im Scratch mit `git merge-tree --write-tree`
+    und `git commit-tree`, nicht gebaut): Ausgangspunkt ist der Probe-Merge 3 eines anderen Laufs
+    bis INT-46 (1ec23a5, mit dessen Integrationsfixes), darauf die neueren Stände von INT-36
+    (4e32d5e, Konflikt nur in `SESSIONS.md`) und INT-46 (88128c7, `BookingForm.tsx` so aufgelöst,
+    wie es dessen TASKS.md beschreibt), dann INT-93 (2804175, Baum wie der Abschluss davor):
+    Konflikte nur in `docs/adr/README.md` (Punkt 2) und `CLAUDE.md` („Offene Fragen“: INT-91 und
+    INT-93 hängen beide unten an, beide behalten, Punkt 9); `SESSIONS.md` hat `merge=union`.
+    `test-compile` braucht dort Punkt 11 (im Probe-Merge 3 an `CalendarControllerTest.java:215`)
+    und Punkt 3. Im Probe-Merge 3 (Baum mit INT-93 6e2258a, Code bis auf eine Javadoc gleich) liefen
+    laut dessen Protokoll alle 27 Klassen mit Datenbank gegen eine eigene PostgreSQL 17 (nicht
+    Testcontainers mit 16), Flyway V1 bis V9 der Reihe nach; `BookingSeriesIntegrationTest` 17,
+    `SeriesAutoCancelIntegrationTest` 8 und `SchemaIntegrationTest` 16 grün, rot nur ein Test in
+    `DoorSimulatorIntegrationTest` (INT-36, nicht von hier).
