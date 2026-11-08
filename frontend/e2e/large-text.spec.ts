@@ -5,6 +5,8 @@ import { pinClockToNextWeekday, weekdayAt } from './support/clock';
 import { seedRoom, seedUsers } from './support/seed';
 import {
   contentWiderThanBox,
+  fieldsNarrowerThanContent,
+  overflowInDialog,
   rootFontSize,
   setTextScale,
   sidewaysScroll,
@@ -18,13 +20,18 @@ import {
  * Verwaltung 107 px („Gebäude anlegen“), „Buchung bestätigt“ 93 px (Raumseite dahinter und „Zu
  * meinen Buchungen“); in „Meine Buchungen“ blieben dem Status 19 px, „Reserviert“ brach Buchstabe
  * für Buchstabe um, und die Namen der Tab-Leiste brachen ab 110 % mitten im Wort um
- * („Buchunge|n“). Als Admin: vier Einträge in der Tab-Leiste, die engste Lage.
+ * („Buchunge|n“). Als Admin: vier Einträge in der Tab-Leiste, die engste Lage. In der Gegenprüfung
+ * dazu gefunden: die Umschalter „Dauer“ im Sheet „Raum buchen“ (200 %: „120 Min“ 33 px breiter als
+ * sein Rahmen), „Vorherige Seite“ in „Alle Buchungen“ mit zwei Seiten (18 px seitlich) und „Zu den
+ * Räumen“ auf der 404-Seite und auf „Kein Zugriff“ (je 23 px).
  */
 
 /** Raum für die Buchung in „Meine Buchungen“ (offen, Schlüsselbox; kein anderer Test bucht ihn). */
 const listRoom = seedRoom('IV-0.01 Altbau Salon');
 /** Raum für „Jetzt buchen“ bis zur Bestätigung (Schlüsselbox: Code groß, Abholhinweis). */
 const dialogRoom = seedRoom('IV-1.02 Besprechung');
+/** Raum für 21 Buchungen, damit „Alle Buchungen“ zwei Seiten hat (kein anderer Test bucht ihn). */
+const pagedRoom = seedRoom('II-1.07 Seminar');
 
 test.describe('Große Schrift am Handy (320 px)', () => {
   test.use({ viewport: { width: 320, height: 640 } });
@@ -163,17 +170,66 @@ test.describe('Große Schrift am Handy (320 px)', () => {
       );
 
       await bookNow.click();
-      await page
-        .getByRole('dialog', { name: 'Raum buchen' })
-        .getByRole('button', { name: 'Buchen', exact: true })
-        .click();
+      const sheet = page.getByRole('dialog', { name: 'Raum buchen' });
+      const durations = sheet.getByRole('group', { name: 'Dauer' }).getByRole('button');
+      await expect(durations).toHaveCount(4);
+      // Inhalt des Sheets: Vorher standen die vier Umschalter „Dauer“ immer nebeneinander und waren
+      // schmaler als ihre Beschriftung (200 %: „120 Min“ +33 px, 150 %: +15 px), die Wörter liefen
+      // ineinander; Beginn und Ende standen in zwei Spalten und schnitten die Minuten ab (200 %:
+      // 128 px breit, „11:30“ braucht rund 200 px). Jetzt zwei Spalten bzw. untereinander, wenn das
+      // Sheet schmaler als 20 rem ist
+      const times = sheet.locator('input[type="time"]');
+      await expect(times).toHaveCount(2);
+      for (const scale of [200, 150]) {
+        await setTextScale(page, scale);
+        expect(await rootFontSize(page)).toBe((16 * scale) / 100);
+        await expectWholeLabels(
+          sheet.getByRole('button'),
+          `Raum buchen, Schaltflächen bei ${scale} %`,
+        );
+        expect(
+          await overflowInDialog(sheet),
+          `Raum buchen, breiter als das Sheet bei ${scale} %`,
+        ).toEqual([]);
+        expect(
+          await fieldsNarrowerThanContent(times),
+          `Raum buchen, Beginn und Ende bei ${scale} %`,
+        ).toEqual([]);
+      }
+      await setTextScale(page, 200);
+      // Bis der Zugang aus GET /bookings/me da ist, steht an seiner Stelle ein Platzhalter (10 rem
+      // breit, bei 200 % 320 px: ragte 20 px über das Sheet, nur in manchen Läufen zu sehen). Der
+      // Test hält die Antwort an, bis er den Dialog in diesem Zustand gemessen hat
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      const myBookingsRequest = (url: URL) => url.pathname === '/api/v1/bookings/me';
+      await page.route(myBookingsRequest, async (route) => {
+        await held;
+        await route.continue();
+      });
+      await sheet.getByRole('button', { name: 'Buchen', exact: true }).click();
       const done = page.getByRole('dialog', { name: 'Buchung bestätigt' });
       await expect(done.getByRole('button', { name: 'Fertig' })).toBeFocused();
+      const keyboxCode = done.getByText(/^Code der Schlüsselbox/);
+      await expect(keyboxCode).toHaveCount(0);
+      expect(
+        await overflowInDialog(done),
+        'Buchung bestätigt, solange der Zugang lädt (200 %)',
+      ).toEqual([]);
+      release();
+      await expect(keyboxCode).toBeVisible();
+      await page.unroute(myBookingsRequest);
 
       for (const scale of [200, 150]) {
         await setTextScale(page, scale);
         expect(await rootFontSize(page)).toBe((16 * scale) / 100);
         await expectNoSidewaysScroll(page, `Buchung bestätigt, ${scale} %`);
+        // Der Dialog liegt mit fester Position über der Seite: Was an ihm übersteht, macht das
+        // Dokument nicht breiter und fällt der Prüfung oben nicht auf
+        expect(
+          await overflowInDialog(done),
+          `Buchung bestätigt, über den Dialog hinaus bei ${scale} %`,
+        ).toEqual([]);
         const toList = done.getByRole('link', { name: 'Zu meinen Buchungen' });
         const fits = await toList.evaluate((link) => {
           const box = link.getBoundingClientRect();
@@ -353,6 +409,141 @@ test.describe('Große Schrift am Handy (320 px)', () => {
       for (const id of ids) {
         await page.request.delete(`/api/v1/bookings/${id}`, { headers: authHeaders(token) });
       }
+    }
+  });
+
+  test('Alle Buchungen mit zwei Seiten bei 150 und 200 %: „Vorherige Seite“ und „Nächste Seite“ ganz zu sehen', async ({
+    page,
+  }) => {
+    // Vorher ragte „Vorherige Seite“ bei 200 % 18 px über den Rand, die Seite scrollte seitlich;
+    // mit Raumfilter dazu „Filter zurücksetzen“ (31 px, Text 64 px breiter als die Schaltfläche).
+    // Dafür 21 Buchungen des Admins (eine Seite hat 20) zu je 30 Minuten ab 07:00, an einem Werktag
+    // mindestens acht Tage voraus: Die übrigen Tests buchen höchstens sechs Tage voraus, das Limit
+    // von zwei gleichzeitigen Buchungen je Konto bleibt also frei. Am Ende storniert
+    await pinClockToNextWeekday(page);
+    await signIn(page, seedUsers.admin);
+    const roomId = await roomIdFor(page.request, seedUsers.admin, pagedRoom.name);
+    const token = await apiToken(page.request, seedUsers.admin);
+    const first = weekdayAt(8, 7);
+    const slot = 30 * 60_000;
+    // Reste eines abgebrochenen Laufs gegen eine bleibende Datenbank zuerst stornieren
+    for (const old of await myBookings(page.request, seedUsers.admin)) {
+      if (
+        old.roomId === roomId &&
+        old.status === 'RESERVED' &&
+        Date.parse(old.start) >= first.getTime()
+      ) {
+        await page.request.delete(`/api/v1/bookings/${old.id}`, { headers: authHeaders(token) });
+      }
+    }
+    const ids: number[] = [];
+    try {
+      for (let index = 0; index < 21; index += 1) {
+        const start = new Date(first.getTime() + index * slot);
+        const response = await page.request.post('/api/v1/bookings', {
+          headers: authHeaders(token),
+          data: {
+            roomId,
+            start: start.toISOString(),
+            end: new Date(start.getTime() + slot).toISOString(),
+          },
+        });
+        expect(response.status(), `Buchung ${index + 1} von 21 über die API`).toBe(201);
+        ids.push(((await response.json()) as { id: number }).id);
+      }
+
+      for (const scale of [150, 200]) {
+        await setTextScale(page, scale);
+        await page.goto(`/verwaltung/buchungen?raum=${roomId}`);
+        const pager = page.getByRole('navigation', { name: 'Seiten' });
+        await expect(pager).toContainText('Seite 1 von 2');
+        expect(await rootFontSize(page)).toBe((16 * scale) / 100);
+        await expectNoSidewaysScroll(page, `Alle Buchungen, Seite 1, ${scale} %`);
+        await expectWholeLabels(
+          pager.getByRole('button'),
+          `Alle Buchungen, Blättern auf Seite 1 bei ${scale} %`,
+        );
+        await expectWholeLabels(
+          page.getByRole('button', { name: 'Filter zurücksetzen' }),
+          `Alle Buchungen, „Filter zurücksetzen“ bei ${scale} %`,
+        );
+
+        await pager.getByRole('button', { name: 'Nächste Seite' }).click();
+        await expect(pager).toContainText('Seite 2 von 2');
+        await expectNoSidewaysScroll(page, `Alle Buchungen, Seite 2, ${scale} %`);
+        await expectWholeLabels(
+          pager.getByRole('button'),
+          `Alle Buchungen, Blättern auf Seite 2 bei ${scale} %`,
+        );
+      }
+    } finally {
+      for (const id of ids) {
+        await page.request.delete(`/api/v1/bookings/${id}`, { headers: authHeaders(token) });
+      }
+    }
+  });
+
+  test('404 und „Kein Zugriff“ bei 150 und 200 %: „Zu den Räumen“ ganz zu sehen', async ({
+    page,
+  }) => {
+    // Vorher ragte „Zu den Räumen“ bei 200 % 23 px über den Rand. Als Studentin, die bekommt in der
+    // Verwaltung „Kein Zugriff“. Nicht geprüft: der Titel im Header („Nicht gefunden“ bricht hier ab
+    // 150 % mitten im Wort um); den Header baut INT-14 um (im Probe-Merge kein Umbruch im Wort)
+    await signIn(page, seedUsers.student);
+    for (const scale of [150, 200]) {
+      await setTextScale(page, scale);
+      for (const [path, where] of [
+        ['/gibt-es-nicht', '404'],
+        ['/verwaltung', 'Kein Zugriff'],
+      ] as const) {
+        await page.goto(path);
+        const main = page.getByRole('main');
+        const toRooms = main.getByRole('link', { name: 'Zu den Räumen' });
+        await expect(toRooms).toBeVisible();
+        expect(await rootFontSize(page)).toBe((16 * scale) / 100);
+        await expectNoSidewaysScroll(page, `${where}, ${scale} %`);
+        await expectWholeLabels(toRooms, `${where}, „Zu den Räumen“ bei ${scale} %`);
+        expect(await wordsBrokenMidWord(main), `${where}, Inhalt bei ${scale} %`).toEqual([]);
+      }
+    }
+  });
+
+  test('Räume mit Filter bei 150 und 200 %: „Filter zurücksetzen“ und das Filter-Sheet ganz zu sehen', async ({
+    page,
+  }) => {
+    // Vorher bei 200 %: Ohne Treffer ragte „Filter zurücksetzen“ 72 px über den Rand; im Filter-Sheet
+    // waren „6 Räume anzeigen“ (30 px) und „Filter zurücksetzen“ (3 px) breiter als ihr Rahmen, und
+    // das Datumsfeld ragte 16 px über das Sheet (ein fieldset ist mindestens so breit wie sein Inhalt)
+    await pinClockToNextWeekday(page);
+    await signIn(page, seedUsers.user);
+    for (const scale of [150, 200]) {
+      await setTextScale(page, scale);
+
+      await page.goto('/?plaetze=500');
+      const main = page.getByRole('main');
+      await expect(main.getByRole('heading', { name: 'Keine Räume gefunden' })).toBeVisible();
+      expect(await rootFontSize(page)).toBe((16 * scale) / 100);
+      await expectNoSidewaysScroll(page, `Räume ohne Treffer, ${scale} %`);
+      await expectWholeLabels(
+        main.getByRole('button', { name: 'Filter zurücksetzen' }),
+        `Räume ohne Treffer, „Filter zurücksetzen“ bei ${scale} %`,
+      );
+
+      await page.goto('/?plaetze=10');
+      await expect(page.getByRole('article').first()).toBeVisible();
+      await page.getByRole('button', { name: /^Filter/ }).click();
+      const sheet = page.getByRole('dialog', { name: 'Filter' });
+      await expect(sheet.getByRole('button', { name: 'Filter zurücksetzen' })).toBeVisible();
+      await expectWholeLabels(
+        sheet.getByRole('button'),
+        `Filter-Sheet, Schaltflächen bei ${scale} %`,
+      );
+      expect(
+        await overflowInDialog(sheet),
+        `Filter-Sheet, breiter als das Sheet bei ${scale} %`,
+      ).toEqual([]);
+      await page.keyboard.press('Escape');
+      await expect(sheet).toBeHidden();
     }
   });
 });

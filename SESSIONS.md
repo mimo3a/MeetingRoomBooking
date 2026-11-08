@@ -2570,13 +2570,13 @@ und Installation als PWA in einem echten Browser.
 
 **Gemacht:**
 - Messskripte (Playwright, Chrome 156, außerhalb des Repos) gegen den Ersatz der API (Port 8721, Uhr ab Montag 09.11., 09:50) und Vite (Port 5721): 320/360/375/390/414 px, Schrift 100 bis 200 % auf zwei Wegen (`html { font-size }` und `Page.setFontSizes`), alle Seiten des Frontends auf `main` dieses Stands, dazu „Aktuell“ mit laufender und eingecheckter Buchung, Tags mit eigenem Tag, Raumliste nach Schluss; je Wort und Zeichen, in welcher Zeile es steht. Dabei mehr gefunden als bekannt war (Belegung ab 120 %, Raumseite, Tags, Alle Buchungen, „Aktuell“, Raumliste nach Schluss schon bei 100 %).
-- Tab-Leiste mit weichen Trennstrichen an den Silben (`components/tabLabel.ts`, vorgelesen ohne), Umschalter und Schaltflächenreihen mit `flex-wrap`, Zeilen mit Spalten über Container Queries in rem (Raumzeile, Gebäude der Liste, Buchungszeilen, Alle Buchungen, Fläche „Aktuell“, Angaben der Raumseite), Schaltflächen mit `wrap`, `Surface lg` und Sheets mit Innenabstand höchstens 6,25 % der Breite, Text neben Icons (`Notice`, Zugang) darunter, wenn daneben keine 8 em bleiben. Einzelheiten in TASKS.md und `docs/design/README.md` („Große Schrift am Handy“).
+- Tab-Leiste mit weichen Trennstrichen an den Silben (`components/tabLabel.ts`, vorgelesen ohne), Umschalter und Schaltflächenreihen mit `flex-wrap`, Zeilen mit Spalten über Container Queries in rem (Raumzeile, Gebäude der Liste, Buchungszeilen, Alle Buchungen, Fläche „Aktuell“, Angaben der Raumseite), Schaltflächen mit `wrap`, `Surface lg` sowie Kopf und Fußzeile der Sheets mit Innenabstand höchstens 6,25 % der Breite (berichtigt: der Inhalt der Sheets noch nicht, siehe Eintrag „Nacharbeit nach der Gegenprüfung“), Text neben Icons (`Notice`, Zugang) darunter, wenn daneben keine 8 em bleiben. Einzelheiten in TASKS.md und `docs/design/README.md` („Große Schrift am Handy“).
 - Zeilengleich übernommen, damit die Merges ohne Konflikt gehen: `Button` mit `wrap` und seine Tests aus INT-41, `SubNav` und die Zeilen des Sheet-Kopfs aus INT-14 (INT-14 hatte in dieser Nacht dieselben Stellen angefasst; meine eigene Lösung für den Sheet-Kopf kollidierte damit und ist ersetzt).
 - Tests: neu `e2e/large-text.spec.ts` (5) mit `e2e/support/textScale.ts`, neu `components/tabLabel.test.ts`, `App.test.tsx` (Tab-Leiste) angepasst, weil sie absichtlich anders rendert.
 - Doku: `docs/wcag-pruefung.md` (Abschnitt „Große Schrift am Handy“ mit Befunden vorher und nachher, Zeilen 1.4.4 und 1.4.10), `docs/design/README.md`, TASKS.md bei INT-46.
 
 **Entscheidungen:**
-- Keine Entscheidung im Team nötig. Annahmen der KI, im Review bestätigen (TASKS.md INT-46, „Achtung: Annahmen der KI“): Wörter aus Daten, die länger als ihre Zeile sind, brechen weiter irgendwo um; Schwellen aus dem Seed gemessen; „Einchecken“ eine Stufe kleiner bei großer Schrift in schmaler Fläche; Innenabstände von `Surface lg` und Sheets wachsen am Handy nicht mit; kein eigenes Bug-Issue in Linear. In CLAUDE.md eingetragen: nein.
+- Keine Entscheidung im Team nötig. Annahmen der KI, im Review bestätigen (TASKS.md INT-46, „Achtung: Annahmen der KI“): Wörter aus Daten, die länger als ihre Zeile sind, brechen weiter irgendwo um; Schwellen aus dem Seed gemessen; „Einchecken“ eine Stufe kleiner bei großer Schrift in schmaler Fläche; Innenabstände von `Surface lg` sowie Kopf und Fußzeile der Sheets wachsen am Handy nicht mit (berichtigt: der Inhalt der Sheets wuchs noch mit); kein eigenes Bug-Issue in Linear. In CLAUDE.md eingetragen: nein.
 
 **Probleme / Erkenntnisse:**
 - Chrome unter Windows trennt Deutsch nicht, auch Chrome 156 nicht; `hyphens-auto` hilft dort nichts. Weiche Trennstriche wirken in jedem Browser, landen aber in Chrome im vorgelesenen Namen; deshalb sichtbar `aria-hidden` und vorgelesen `sr-only` wie bei `PageTitle`.
@@ -2589,9 +2589,46 @@ und Installation als PWA in einem echten Browser.
 - Wofür: Messskripte und Auswertung, Umsetzung, E2E- und Vitest-Tests mit Gegenproben, Bildvergleich bei 100 %, Prüfung der Merges mit `git merge-tree`, Doku.
 - Selbst geprüft/angepasst: Jede Behebung einzeln zurückgebaut (Test rot) und wiederhergestellt; eine Behebung ohne Wirkung (Spalte der Raumseite) wieder entfernt; Bilder bei 320 px angesehen.
 
-**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (1646 grün), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Dateien, `npm run e2e:fake` (57 grün). Messung nachher ohne seitliches Scrollen und ohne Umbruch mitten in Wörtern der App; bei 100 % (320 bis 1280 px) Pixel für Pixel gleich wie vorher bis auf die Tür-PINs. `git merge-tree` gegen alle offenen Branches ohne Konflikt. Nicht getestet: echte Handys, Safari und Firefox, Screenreader, Chrome unter Android mit seiner eigenen Textgröße, Seiten der offenen Branches nach dem Merge, echtes Backend und Docker.
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (1646 grün), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Dateien, `npm run e2e:fake` (57 grün). Messung nachher in den gemessenen Ansichten ohne seitliches Scrollen und ohne Umbruch mitten in Wörtern der App (berichtigt nach der Gegenprüfung: nicht gemessen waren Filter, die zweite Seite von „Alle Buchungen“, 404 und „Kein Zugriff“, und im Sheet „Raum buchen“ waren die Umschalter „Dauer“ ab 125 % schmaler als ihre Beschriftung; siehe Eintrag „Nacharbeit nach der Gegenprüfung“); bei 100 % (320 bis 1280 px) Pixel für Pixel gleich wie vorher bis auf die Tür-PINs. `git merge-tree` gegen die damals genannten offenen Branches ohne Konflikt (INT-93 und INT-94 waren nicht dabei; gegen den späteren Stand von INT-94, 9a2a623, hat schon 1ec23a5 einen Konflikt in `BookingSheet.tsx`). Nicht getestet: echte Handys, Safari und Firefox, Screenreader, Chrome unter Android mit seiner eigenen Textgröße, Seiten der offenen Branches nach dem Merge, echtes Backend und Docker.
 
 **Nächste Schritte:**
 - Julian: Diff gegenlesen, besonders die Schwellen und die übernommenen Zeilen aus INT-41 und INT-14; Annahmen in TASKS.md bestätigen.
 - Nach den Merges: Statistik (INT-40) und Türsystem-Simulator (INT-36) bei 320 px und 150 % beheben, Titel im Header (INT-14) und Höhe von Sheets bei 200 % (INT-29, `low:`) neu messen, `e2e/large-text.spec.ts` laufen lassen.
 - Screenreader-Prüfung nach der Checkliste (offen seit 16.10.), danach PR.
+
+---
+
+## 2026-11-08 · Julian · INT-46 (Zoom-Teil: Nacharbeit nach der Gegenprüfung)
+
+**Dauer:** ca. 4 h · **Branch:** aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit (auf 1ec23a5) · **Commits/PR:** „Part of INT-46: Große Schrift am Handy, Nacharbeit: Raum buchen, Blättern, Filter, 404“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Befunde einer unabhängigen Gegenprüfung von 1ec23a5 nachstellen und beheben: Umschalter „Dauer“ im Sheet „Raum buchen“ schmaler als ihre Beschriftung, „Vorherige Seite“ in „Alle Buchungen“ mit zwei Seiten und „Zu den Räumen“ auf der 404-Seite über dem Rand, Innenabstand des Sheet-Inhalts anders als Kopf und Fußzeile; Tests dafür; überzogene Aussagen in Prüfprotokoll, TASKS.md und SESSIONS.md berichtigen; Konflikte mit den offenen Branches auflisten.
+
+**Gemacht:**
+- Alle vier Befunde auf 1ec23a5 nachgestellt (Zahlen in TASKS.md und `docs/wcag-pruefung.md`, „Nacharbeit nach der Gegenprüfung“). Beim Nachmessen mehr gefunden: Beginn und Ende im Sheet „Raum buchen“ schnitten die Minuten ab, „Kein Zugriff“ wie die 404-Seite, „Filter zurücksetzen“ an drei Stellen und „6 Räume anzeigen“, das Datumsfeld im Filter-Sheet, der Platzhalter des Zugangs in „Buchung bestätigt“.
+- Behoben: Formulare im Sheet unter 20 rem (Beginn/Ende untereinander, „Dauer“ in zwei Spalten), Inhalt der Sheets mit demselben Innenabstand wie Kopf und Fußzeile (Zeile zeilengleich wie INT-14), `wrap` an den Schaltflächen, fieldset mit `min-w-0`, `Skeleton` mit `max-w-full`.
+- Tests: `e2e/large-text.spec.ts` von 5 auf 8 Tests (Alle Buchungen mit zwei Seiten und Raumfilter, 404 und „Kein Zugriff“, Räume mit Filter), „Buchung bestätigt“ erweitert um das Sheet „Raum buchen“ und eine Prüfung am Dialog selbst, auch während der Zugang lädt; neue Helfer `overflowInDialog` und `fieldsNarrowerThanContent`.
+- Messung nachher: 760 Messungen (320 bis 414 px, 100 bis 200 %, beide Wege, 19 Ansichten) am gebauten Stand, Bildvergleich bei 100 % (85 Bilder) gegen 1ec23a5; Probe-Merges mit INT-14 und mit der Kette INT-29 → INT-46 → INT-93 → INT-94 in einem Klon außerhalb des Repos.
+- Doku: berichtigt „keine Schaltfläche ist breiter als ihr Rahmen“, „in allen Messungen“, „Alle Buchungen 0 px“, „Sheets wachsen nicht mehr mit“, „Raum buchen“ als behoben, „Buchen“ auch bei 360 × 640 px (23 px); neu der Abschnitt „Nacharbeit nach der Gegenprüfung“ im Prüfprotokoll, Regeln in `docs/design/README.md`, Konflikte mit Lösung in TASKS.md („Achtung (08.11., Merge, Nacharbeit)“).
+
+**Entscheidungen:**
+- Keine Entscheidung im Team nötig. Annahmen der KI, im Review bestätigen (TASKS.md INT-46, „Achtung: Annahmen der KI … Nacharbeit“): Schwelle 20 rem, Zeile des Sheet-Inhalts zeilengleich mit INT-14 samt `low:`-Klassen, `Skeleton` überall mit `max-w-full`. Offen für Julian: ein eigenes Auswahlfeld, weil `select` bei großer Schrift den Text abschneidet. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Ein Dialog liegt mit fester Position über der Seite; was an ihm übersteht, sieht das seitliche Scrollen des Dokuments nicht. Gemessen werden muss am Dialog selbst (Elemente, Text, Bereiche, die seitlich scrollen).
+- Ein Zeitfeld schneidet seinen Inhalt ab, ohne dass `scrollWidth` etwas merkt; nur der Vergleich mit einer Kopie mit `width: auto` zeigt es. Das Format kommt von der Sprache des Browsers (Chrome ohne Fenster: englisch, „11:30 AM“).
+- Der Konflikt in `BookingForm.tsx` mit INT-29/INT-25/INT-14/INT-93/INT-94 lässt sich nicht vermeiden: INT-29 rückt das ganze Formular ein. Die Lösung (zwei Zeilen wieder setzen) steht in TASKS.md.
+- Ein Probe-Merge mit Vite aus einem Ordner, dessen `node_modules` nur verlinkt ist, lädt die Schrift nicht (Vite liefert Dateien außerhalb des Ordners nicht aus); die Ersatzschrift ist breiter und machte zwei Tests falsch rot. Gegen den gebauten Stand gemessen, waren sie grün.
+- Ein Messlauf ging zuerst an Port 5735/8735, der einem anderen Agenten gehörte (mein Server konnte dort nicht starten); dabei landeten Testbuchungen und ein Tag in dessen Ersatz der API, der danach beendet war. Die Zahlen daraus sind verworfen, gemessen wurde danach nur noch auf den zugeteilten Ports 5732/8732 mit Abbruch, wenn sie belegt sind.
+
+**KI-Einsatz:**
+- Wofür: Nachstellen der Befunde, Messskripte und Auswertung, Umsetzung, E2E-Tests mit Gegenproben, Bildvergleich, Probe-Merges, Doku.
+- Selbst geprüft/angepasst: jede Behebung einzeln zurückgebaut (13 Gegenproben, alle rot) und wiederhergestellt; Bilder bei 320 px angesehen (Raum buchen, Filter-Sheet, Datumsfelder deutsch und englisch, 404).
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (1646 grün), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Dateien, `npm run manual:pdf` (19 Seiten), `npm run e2e:fake` (60 Tests, 59 grün, rot nur der bekannt unzuverlässige INT-32-Test), Backend `test-compile`. Nicht getestet: echte Handys, Safari und Firefox, Screenreader, die neuen E2E-Tests gegen Docker Compose, der Merge in der geplanten Reihenfolge als Ganzes.
+
+**Nächste Schritte:**
+- Julian: Diff gegenlesen, Annahmen bestätigen, über ein eigenes Auswahlfeld entscheiden.
+- Beim Merge nach INT-14: `BookingForm.tsx` wie in TASKS.md auflösen, „Erinnerungen aktivieren“ (INT-34) `wrap` geben, `e2e/large-text.spec.ts` laufen lassen; nach INT-94 den Konflikt in `BookingSheet.tsx` (beides behalten).
+- Screenreader-Prüfung nach der Checkliste, danach PR.

@@ -145,7 +145,7 @@ export function Sheet({
                       <X className="size-5" aria-hidden />
                     </DialogPrimitive.Close>
                   </div>
-                  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-2">
+                  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[min(1.25rem,6.25vw)] py-2 low:flex-none low:overflow-visible">
                     {children}
                   </div>
                   {footer && (

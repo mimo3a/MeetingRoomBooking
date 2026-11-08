@@ -328,8 +328,10 @@ export function RoomsPage() {
       }
     />
   );
+  // `wrap` hier und bei den übrigen Schaltflächen der Filter: Bei 320 px und 200 % Schrift ragten
+  // „Filter zurücksetzen“ und „6 Räume anzeigen“ sonst über ihren Rahmen oder den Rand (INT-46)
   const resetButton = activeCount > 0 && (
-    <Button variant="ghost" size="sm" onClick={resetFilters}>
+    <Button variant="ghost" size="sm" wrap onClick={resetFilters}>
       Filter zurücksetzen
     </Button>
   );
@@ -549,7 +551,7 @@ export function RoomsPage() {
               }
               action={
                 activeCount > 0 && (
-                  <Button variant="secondary" onClick={resetFilters}>
+                  <Button variant="secondary" wrap onClick={resetFilters}>
                     Filter zurücksetzen
                   </Button>
                 )
@@ -590,6 +592,7 @@ export function RoomsPage() {
               {/* Solange ein neuer Filter lädt, keine alte Zahl: sonst stand „26 Räume anzeigen“ da,
                   und es kam ein Raum */}
               <Button
+                wrap
                 aria-busy={rooms.isPlaceholderData || undefined}
                 onClick={() => setSheetOpen(false)}
               >

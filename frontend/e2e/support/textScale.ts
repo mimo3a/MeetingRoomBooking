@@ -141,3 +141,89 @@ export async function contentWiderThanBox(locator: Locator): Promise<string[]> {
       ),
   );
 }
+
+/**
+ * Was an einem Dialog oder Sheet seitlich übersteht. `sidewaysScroll` sieht das nicht: Der Dialog
+ * liegt mit fester Position über der Seite, das Dokument wird davon nicht breiter. Gemeldet wird der
+ * Dialog selbst, wenn er über das Fenster ragt, jeder Bereich darin, der seitlich scrollt (auch der
+ * Dialog), jedes sichtbare Element und jeder Text, der links oder rechts über den Dialog hinausragt
+ * (Text auch dann, wenn sein Element im Dialog bleibt und er nur über dessen Rahmen hinausläuft).
+ */
+export async function overflowInDialog(dialog: Locator): Promise<string[]> {
+  return dialog.evaluate((root) => {
+    const describe = (element: Element) =>
+      `${element.tagName.toLowerCase()} „${(element.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 40)}“`;
+    const found: string[] = [];
+    const box = root.getBoundingClientRect();
+    const width = document.documentElement.clientWidth;
+    const beyondDialog = (rect: DOMRect) => Math.max(rect.right - box.right, box.left - rect.left);
+    if (box.left < -0.5 || box.right > width + 0.5) {
+      found.push(
+        `${describe(root)} liegt bei ${Math.round(box.left)} bis ${Math.round(box.right)} px`,
+      );
+    }
+    for (const element of [root, ...root.querySelectorAll('*')]) {
+      const { overflowX } = getComputedStyle(element);
+      const scrolls = overflowX === 'auto' || overflowX === 'scroll';
+      if (scrolls && element.scrollWidth > element.clientWidth + 1) {
+        found.push(`${describe(element)} scrollt +${element.scrollWidth - element.clientWidth} px`);
+      }
+      if (element === root) continue;
+      const inner = element.getBoundingClientRect();
+      if (inner.width === 0) continue;
+      const beyond = beyondDialog(inner);
+      if (beyond > 0.5) found.push(`${describe(element)} +${Math.round(beyond)} px`);
+    }
+    // Text nur für Screenreader (`sr-only`: abgeschnitten, 1 px breit) läuft unsichtbar weiter
+    const invisible = (element: Element | null) => {
+      for (let node = element; node && node !== root; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        if (style.display === 'none' || style.visibility === 'hidden') return true;
+        if (style.position === 'absolute' && style.clip !== 'auto' && style.clip !== '') {
+          return true;
+        }
+        if (style.clipPath !== 'none') return true;
+      }
+      return false;
+    };
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.textContent?.trim() || invisible(node.parentElement)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const rect of range.getClientRects()) {
+        const beyond = beyondDialog(rect);
+        if (rect.width > 0 && beyond > 0.5) {
+          found.push(`Text „${node.textContent.trim().slice(0, 40)}“ +${Math.round(beyond)} px`);
+          break;
+        }
+      }
+    }
+    return found.slice(0, 10);
+  });
+}
+
+/**
+ * Eingabefelder, die schmaler sind als ihr Inhalt: Ein Zeitfeld schneidet dann die Minuten ab
+ * („11:3“), ohne dass `scrollWidth` etwas merkt. Verglichen wird mit einer Kopie mit `width: auto`
+ * (wie in time-fields.spec.ts); das Format und damit die Breite kommen von der Sprache des Browsers.
+ */
+export async function fieldsNarrowerThanContent(locator: Locator): Promise<string[]> {
+  return locator.evaluateAll((fields) =>
+    (fields as HTMLInputElement[]).flatMap((field) => {
+      const clone = field.cloneNode() as HTMLInputElement;
+      clone.style.width = 'auto';
+      clone.style.minWidth = '0';
+      clone.style.position = 'absolute';
+      clone.style.visibility = 'hidden';
+      field.parentElement!.append(clone);
+      const natural = clone.getBoundingClientRect().width;
+      clone.remove();
+      const width = field.getBoundingClientRect().width;
+      const label = field.labels?.[0]?.textContent?.trim() ?? field.getAttribute('type');
+      return width + 0.5 < natural
+        ? [`„${label}“ ${Math.round(width)} px breit, Inhalt braucht ${Math.round(natural)} px`]
+        : [];
+    }),
+  );
+}

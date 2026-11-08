@@ -100,13 +100,58 @@ Vorher (a80279c), jeweils bei 320 px, sofern nicht anders genannt:
 | Alle Buchungen | 200 %: 37 px (Raumauswahl gab der Spalte die Breite), „Reserviert“ wie in Meine Buchungen |
 | Buchung bestätigt | 175 %: 42 px, 200 %: 93 px (Raumseite dahinter, „Zu meinen Buchungen“ abgeschnitten), Titel „Buch\|ung bestä\|tigt“; bei 320 × 640 px und 200 % war „Buchen“ im Sheet „Raum buchen“ nicht erreichbar (Titel und Beschreibung neben „Schließen“ füllten die Höhe) |
 
-Nachher: In allen Messungen scrollt keine Seite und kein Dialog seitlich, nichts ragt über den
-rechten Rand, keine Schaltfläche ist breiter als ihr Rahmen, und Wörter der App brechen nur zwischen Wörtern
-oder an einer Silbe mit Trennstrich („Bu-chun-gen“). Was sich geändert hat, steht in
+Nachher (Stand 1ec23a5; berichtigt nach der Gegenprüfung): In den oben genannten Ansichten
+scrollte keine Seite seitlich, nichts ragte über den rechten Rand, und Wörter der App brachen nur
+zwischen Wörtern oder an einer Silbe mit Trennstrich („Bu-chun-gen“). Hier stand vorher „in allen
+Messungen … kein Dialog … keine Schaltfläche ist breiter als ihr Rahmen“. Das stimmte nicht: Im
+Sheet „Raum buchen“ waren die Umschalter „Dauer“ ab 125 % schmaler als ihre Beschriftung, und nicht
+gemessen waren Filter, die zweite Seite von „Alle Buchungen“, die 404-Seite und „Kein Zugriff“
+(siehe „Nacharbeit nach der Gegenprüfung“). Was sich geändert hat, steht in
 [design/README.md](design/README.md) unter „Große Schrift am Handy“. Tab-Leiste bei 320 px: 64, 96
 und 145 px hoch bei 100, 150 und 200 % (bei 200 % wie vorher). Bei 100 % sind alle Ansichten bei 320, 375,
 768, 1024 und 1280 px (neun Seiten und das Sheet „Raum buchen“) Pixel für Pixel gleich wie vorher,
 bis auf die zufälligen Tür-PINs.
+
+#### Nacharbeit nach der Gegenprüfung (08.11.2026)
+
+Eine unabhängige Gegenprüfung des Stands 1ec23a5 fand vier Lücken. Alle sind hier nachgestellt
+(Chrome 156, Ersatz der API mit Uhr ab Montag 09.11.2026, 09:50), beim Nachmessen kamen weitere
+dazu. Vorher (1ec23a5), Schrift der Seite und des Browsers mit denselben Zahlen:
+
+| Ansicht | Befund vorher | Behebung |
+|---|---|---|
+| „Raum buchen“, Umschalter „Dauer“ | immer vier nebeneinander, schmaler als ihre Beschriftung: 320 px „120 Min“ +6 px bei 125 %, +15 px bei 150 %, +33 px bei 200 %; 360 px +10 und +28 px; 414 px +3 und +21 px; bei 200 % liefen die Wörter ineinander | Raster mit vier, im Sheet unter 20 rem zwei Spalten |
+| „Raum buchen“, Beginn und Ende | zwei Spalten, schmaler als das Zeitfeld (Minuten abgeschnitten): mit deutscher Oberfläche von Chrome bei 150 % (320 und 360 px) und bei 200 % auf allen Breiten (108 bis 155 px, nötig 184 px), mit englischer schon ab 110 % bei 320 px | im Sheet unter 20 rem untereinander |
+| Sheets, Inhalt | Innenabstand 25, 30 und 40 px bei 125, 150 und 200 % (320 px), Titel und Fußzeile 20 px | Inhalt wie Kopf und Fußzeile höchstens 6,25 % der Breite |
+| „Alle Buchungen“ mit zwei Seiten | 320 px, 200 %: „Vorherige Seite“ 18 px über dem Rand | `wrap` an beiden Schaltflächen |
+| „Alle Buchungen“ mit Raumfilter | 320 px, 200 %: „Filter zurücksetzen“ 31 px über dem Rand (Text 64 px breiter als die Schaltfläche), 360 und 375 px Text 24 und 9 px breiter | `wrap` |
+| 404-Seite und „Kein Zugriff“ | 320 px, 200 %: „Zu den Räumen“ 23 px über dem Rand | `wrap` |
+| Räume ohne Treffer | „Filter zurücksetzen“ bei 200 %: 72 px (320 px), 32 px (360), 17 px (375), 2 px (390) über dem Rand | `wrap` |
+| Filter-Sheet mit aktivem Filter | 320 px, 200 %: „6 Räume anzeigen“ 30 px und „Filter zurücksetzen“ 3 px breiter als ihr Rahmen; das Datumsfeld ragte bei 320 und 360 px über das Sheet (englische Oberfläche; deutsche bei 320 px 16 px) | `wrap`; fieldset mit `min-w-0` |
+| „Buchung bestätigt“, solange der Zugang lädt | 320 px, 200 %: Platzhalter (`Skeleton`, 10 rem) 20 px über dem Sheet; im E2E-Lauf nur in manchen Läufen zu sehen | `Skeleton` mit `max-w-full` |
+
+„Nicht gefunden“ und „Kein Zugriff“, die mitten im Wort umbrachen (404 ab 125 % mit Schrift der
+Seite, ab 150 % mit Schrift des Browsers), sind der Titel im Header; der kommt mit INT-14 (siehe
+„Offen“).
+
+Gemessen nachher (Stand der Nacharbeit, gebaut mit `vite build`, Chrome 156 ohne Fenster mit seiner
+Standardsprache Englisch): 320, 360, 375, 390 und 414 px, Schrift 100, 125, 150 und 200 % auf beiden
+Wegen, je Kombination 19 Ansichten, zusammen 760 Messungen: Räume (Liste, ohne Treffer, Belegung),
+Raumseite, Meine Buchungen (Kommend, Aktuell mit laufender und eingecheckter Buchung, Vergangen),
+Verwaltung, Tags (mit eigenem Tag), Alle Buchungen (Seite 1 und 2 von 2, mit Raumfilter), Statistik,
+404, „Kein Zugriff“ (als Studentin), Filter-Sheet mit aktivem Filter, Sheet „Raum buchen“ bei 640
+und 900 px Höhe, „Buchung bestätigt“. Gemessen: seitliches Scrollen der Seite, Elemente über dem
+rechten Rand, Schaltflächen, Links und Überschriften breiter als ihr Rahmen, in Dialogen jedes
+Element und jeder Text, der über den Dialog hinausragt, und Bereiche, die seitlich scrollen,
+Datums- und Zeitfelder schmaler als ihr Inhalt, Auswahlfelder, deren gewählter Text nicht
+hineinpasst, Wörter mitten im Wort umgebrochen. Ergebnis: Keine Seite scrollt seitlich, nichts ragt
+über den rechten Rand, keine Schaltfläche, kein Link und keine Überschrift ist breiter als ihr
+Rahmen, in den drei Sheets ragt nichts über den Dialog, Titel, Inhalt und Fußzeile des Sheets
+beginnen bei 320 px bei allen Größen 20 px vom Rand, Beginn und Ende sind nie schmaler als ihr
+Inhalt. Beginn und Ende zusätzlich mit deutscher Oberfläche (`--lang=de-AT`) bei 200 % und 320, 360
+und 375 px: 280 bis 328 px breit, nötig 184 px. Bei 100 % sind 85 Bilder (17 Ansichten bei 320, 375,
+768, 1024 und 1280 px, Daten frisch, Uhr fest) Pixel für Pixel gleich wie auf 1ec23a5, bis auf die
+zufälligen Tür-PINs in „Aktuell“.
 
 Offen (bewusst, oder nicht in diesem Branch):
 
@@ -117,22 +162,45 @@ Offen (bewusst, oder nicht in diesem Branch):
   ein Trennstrich erscheint nur, wo der Browser Deutsch trennt (nicht in Chrome unter Windows).
 - Titel im Header am Handy: bricht mit Schrift der Seite ab 110 % mitten im Wort um („Verwaltun|g“,
   bei 200 % Buchstabe für Buchstabe), mit Schrift des Browsers ab 140 % (dort blendet die Media
-  Query in rem die Uhr aus). Den Header baut INT-14 um (eigene Zeile für den Titel unter
-  19,25 rem); hier nicht angefasst, um den Merge nicht zu stören. Nach dem Merge von INT-14 neu
-  messen.
+  Query in rem die Uhr aus); ebenso „Nicht gefunden“ (404) und „Kein Zugriff“. Den Header baut
+  INT-14 um (eigene Zeile für den Titel unter 19,25 rem); hier nicht angefasst, um den Merge nicht
+  zu stören. In einem Probe-Merge mit INT-14 (18bad9b, gebaut) brachen „Nicht gefunden“ und „Kein
+  Zugriff“ bei 320 bis 414 px und 100 bis 200 % (beide Wege) nicht mehr mitten im Wort um; die
+  übrigen Titel dort nicht gemessen. Nach dem Merge von INT-14 neu messen.
 - Höhe von Sheets bei 200 % auf kleinen Handys: Bei 320 × 640 px sind Kopf (408 px) und Fußzeile
   (257 px) von „Raum buchen“ zusammen höher als das Sheet (576 px); „Buchen“ ragt unten 21 px
-  hinaus (bei 568 px Höhe fast ganz), der Inhalt dazwischen hat 32 px. Vorher war es nicht
-  besser (Playwright konnte „Buchen“ nicht klicken). INT-29 lässt bei wenig Höhe das ganze Sheet
-  scrollen (`low:`, Media Query, greift also nur, wenn der Browser die Schrift vergrößert); nach dem
-  Merge neu messen.
+  hinaus, bei 360 × 640 px 23 px (gemessen nach der Nacharbeit, mit Schrift der Seite und des
+  Browsers gleich; bei 375 bis 414 px × 640 px ganz zu sehen; bei 568 px Höhe fast ganz, vorher
+  gemessen). Vorher war es nicht besser (Playwright konnte „Buchen“ nicht klicken). INT-29 lässt
+  bei wenig Höhe das ganze Sheet scrollen (`low:`, Media Query, greift also nur, wenn der Browser
+  die Schrift vergrößert, nicht bei Schrift der Seite); nach dem Merge neu messen.
+- Auswahlfelder (`select`) können nicht umbrechen; bei großer Schrift ist der gewählte Text
+  abgeschnitten (gemessen nach der Nacharbeit): „Nicht im MCI-Netz“ im Sheet „Raum buchen“ bei
+  320 px ab 150 % und bei 200 % auf allen Breiten (Platz 174 bis 256 px, nötig 273 px), „Alle
+  Gebäude“ im Filter-Sheet (320 px, 200 %), „Alle Räume“ und Raumnamen in „Alle Buchungen“ (bis
+  390 px bei 200 %). Die Liste beim Öffnen zeigt den ganzen Text. Das Feld „MCI-Netz“ ersetzt INT-29
+  durch den Standort-Dialog; für die übrigen bräuchte es ein eigenes Auswahlfeld (Entscheidung
+  Julian).
+- Datumsfelder sind bei 200 % schmaler als ihr Inhalt, wenn die Spalte nicht reicht: „Von“ und „Bis“
+  in „Alle Buchungen“ (320 px: 256 px breit, nötig mit deutscher Oberfläche von Chrome 316 px, mit
+  englischer 325 px; 360 und 375 px: 296 und 311 px). Mit deutscher Oberfläche ist das Datum ganz zu
+  sehen (das Kalender-Zeichen stößt an), mit englischer wird die Jahreszahl angeschnitten, ebenso im
+  Filter-Sheet (320 und 360 px) und knapp im Sheet „Raum buchen“ (320 px: 280 von 289 px).
+- Überschrift „Buchungen“ in „Alle Buchungen“: bei 320 px und 200 % 267 px breit, die Spalte 256 px;
+  sie ragt 11 px in den Seitenrand, ohne dass die Seite seitlich scrollt (gemessen im Ersatz-Lauf
+  mit Vite).
 - Seiten offener Branches, bei 320 px und 150 % mit seitlichem Scrollen gemessen: Statistik (INT-40,
   160 px) und Türsystem-Simulator (INT-36, 32 px). Den Eintrag „Türsystem-Simulator“ der
   Unternavigation (+34 px bei 200 %) behebt schon dieser Stand: nachgestellt mit dem Eintrag in
   `AdminSection`, scrollte die Verwaltung bei 200 % mit `whitespace-nowrap` 34 px, jetzt 0 px. Nach
   den Merges messen und beheben.
+- „Erinnerungen aktivieren“ (INT-34, `PushOffer` in „Buchung bestätigt“; INT-14 enthält INT-34): Im
+  Probe-Merge mit INT-14 ragt die Schaltfläche bei 320 px und 200 % 138 px über das Sheet,
+  `e2e/large-text.spec.ts` wird dort rot. Beim Merge `wrap` geben.
 
-Regressionstest: `frontend/e2e/large-text.spec.ts` (320 px, Schrift des Browsers 150 und 200 %).
+Regressionstest: `frontend/e2e/large-text.spec.ts` (320 px, Schrift des Browsers 150 und 200 %;
+seit der Nacharbeit 8 Tests, dazu Alle Buchungen mit zwei Seiten und Raumfilter, 404 und „Kein
+Zugriff“, Räume mit Filter, das Sheet „Raum buchen“ und eine Prüfung am Dialog selbst).
 
 ## Ergebnis in Kürze
 
@@ -154,7 +222,11 @@ Regressionstest: `frontend/e2e/large-text.spec.ts` (320 px, Schrift des Browsers
 - Offen: Screenreader (NVDA, VoiceOver), echte Geräte, echtes Kontrastdesign unter Windows.
 - Große Schrift am Handy (08.11.2026, siehe den Abschnitt oben): seitliches Scrollen, abgeschnittene
   Schaltflächen und Umbrüche mitten im Wort bei 320 bis 414 px und 110 bis 200 % Schrift behoben,
-  ohne eigene Bug-Issues (Teil von INT-46); Regressionstest `frontend/e2e/large-text.spec.ts`.
+  in zwei Schritten (die Gegenprüfung fand im ersten Lücken: Sheet „Raum buchen“, Filter, zweite
+  Seite von „Alle Buchungen“, 404 und „Kein Zugriff“), ohne eigene Bug-Issues (Teil von INT-46);
+  Regressionstest `frontend/e2e/large-text.spec.ts`. Offen: Titel im Header (INT-14), Höhe von
+  Sheets auf kleinen Handys (INT-29), abgeschnittener Text in Auswahlfeldern, Datumsfelder mit
+  englischer Oberfläche von Chrome.
 
 ## Prüfprotokoll
 
@@ -178,11 +250,11 @@ gefunden, Türanzeige.
 | 1.4.3 Kontrast (Minimum) (AA) | alle | bestanden: `npm run check:contrast` ([tokens.md](design/tokens.md)), axe ohne Befund | – |
 | 1.4.4 Textgröße (AA) | Räume (Filterspalte am Desktop) | Mangel → behoben: bei 200 % im Full-HD-Fenster (960 × 475) lagen „Sitzplätze mindestens“, Ausstattung und „Nur barrierefreie Räume“ dauerhaft unter dem Fensterrand | [INT-67](https://linear.app/integratives-gesamtprojekt/issue/INT-67) |
 | 1.4.4 Textgröße (AA) | übrige Seiten | bestanden bei 200 % (640 und 960 px breit) | – |
-| 1.4.4 Textgröße (AA) | Handy 320 bis 414 px, Schrift 110 bis 200 %: Tab-Leiste, Räume, Raumseite, Meine Buchungen (auch „Aktuell“), Verwaltung, Tags, Alle Buchungen, „Raum buchen“ und „Buchung bestätigt“ | Mangel → behoben (08.11.2026, „Große Schrift am Handy“): Schaltflächen abgeschnitten („Auschecken“, „Zum Raum“, „Zu meinen Buchungen“), Wörter der App mitten im Wort umgebrochen (Tab-Leiste ab 110 %, „Reserviert“ ab 125 %, „Haupteingang“ ab 110 %, „Buchung bestätigt“). Offen: Titel im Header (INT-14), Höhe des Sheets „Raum buchen“ bei 200 % auf kleinen Handys (INT-29), Wörter aus Daten länger als die Zeile | INT-46 (kein eigenes Bug-Issue) |
+| 1.4.4 Textgröße (AA) | Handy 320 bis 414 px, Schrift 110 bis 200 %: Tab-Leiste, Räume, Raumseite, Meine Buchungen (auch „Aktuell“), Verwaltung, Tags, Alle Buchungen, „Raum buchen“ und „Buchung bestätigt“, 404, „Kein Zugriff“, Filter-Sheet | Mangel → behoben (08.11.2026, „Große Schrift am Handy“): Schaltflächen abgeschnitten („Auschecken“, „Zum Raum“, „Zu meinen Buchungen“), Wörter der App mitten im Wort umgebrochen (Tab-Leiste ab 110 %, „Reserviert“ ab 125 %, „Haupteingang“ ab 110 %, „Buchung bestätigt“). Berichtigt: „Raum buchen“ war im ersten Schritt nicht behoben (Umschalter „Dauer“ ab 125 % schmaler als ihre Beschriftung, Beginn und Ende schnitten die Minuten ab); behoben erst in der Nacharbeit, ebenso „Filter zurücksetzen“, „6 Räume anzeigen“, „Vorherige Seite“ und „Zu den Räumen“. Offen: Titel im Header (INT-14), Höhe des Sheets „Raum buchen“ bei 200 % auf kleinen Handys (320 und 360 × 640 px, INT-29), Text in Auswahlfeldern abgeschnitten, Datumsfelder mit englischer Oberfläche von Chrome, Wörter aus Daten länger als die Zeile | INT-46 (kein eigenes Bug-Issue) |
 | 1.4.5 Bilder von Text (AA) | alle | bestanden (keine; die Marke ist Text) | – |
 | 1.4.10 Umfließen (AA) | Räume (Filterspalte), Verwaltung (Öffnungszeiten) | Mangel → behoben (Gegenprüfung): Mit englischer Oberfläche von Chrome („07:00 AM“) schnitten die Zeitfelder „AM“/„PM“ ab, bei jeder Breite (aus 22:00 wurde „10:00 P“); mit deutscher Oberfläche passten sie | [INT-74](https://linear.app/integratives-gesamtprojekt/issue/INT-74) |
 | 1.4.10 Umfließen (AA) | alle | bestanden: bei 320 px scrollt keine Seite seitlich, nichts ragt über den Rand, kein Text abgeschnitten. Ausnahme: das Raster des Zeitplans scrollt in sich (zweidimensionale Darstellung, von 1.4.10 ausgenommen); die Ansicht „Liste“ daneben ist die gleichwertige Alternative | – |
-| 1.4.10 Umfließen (AA) | Handy 320 bis 414 px mit vergrößerter Schrift: Räume, Belegung, Raumseite, Meine Buchungen („Aktuell“), Verwaltung, Tags, Alle Buchungen, „Buchung bestätigt“ | Mangel → behoben (08.11.2026, „Große Schrift am Handy“): bei 320 px seitliches Scrollen, Belegung ab 120 % (150 %: 93 px), Tags mit eigenem Tag 150 %: 80 px, bei 200 % Räume 102 px, Verwaltung 107 px, „Buchung bestätigt“ 93 px, Raumseite 93 px, „Aktuell“ 51 px, Alle Buchungen 37 px. Nachher in allen Messungen 0 px. Offen nach den Merges: Statistik (INT-40) und Türsystem-Simulator (INT-36) | INT-46 (kein eigenes Bug-Issue) |
+| 1.4.10 Umfließen (AA) | Handy 320 bis 414 px mit vergrößerter Schrift: Räume, Belegung, Raumseite, Meine Buchungen („Aktuell“), Verwaltung, Tags, Alle Buchungen, „Buchung bestätigt“ | Mangel → behoben (08.11.2026, „Große Schrift am Handy“): bei 320 px seitliches Scrollen, Belegung ab 120 % (150 %: 93 px), Tags mit eigenem Tag 150 %: 80 px, bei 200 % Räume 102 px, Verwaltung 107 px, „Buchung bestätigt“ 93 px, Raumseite 93 px, „Aktuell“ 51 px, Alle Buchungen 37 px. Nachher in den Ansichten der ersten Messung 0 px (berichtigt: dort stand „in allen Messungen“; mit zwei Seiten scrollte „Alle Buchungen“ 18 px, mit Raumfilter 31 px, Räume ohne Treffer 72 px, 404 und „Kein Zugriff“ 23 px, alles bei 320 px und 200 %, behoben in der Nacharbeit; danach in 760 Messungen 0 px). Offen nach den Merges: Statistik (INT-40) und Türsystem-Simulator (INT-36) | INT-46 (kein eigenes Bug-Issue) |
 | 1.4.11 Nicht-Text-Kontrast (AA) | alle | bestanden: Rahmen der Bedienelemente 3,13:1, Fokusrahmen ≥ 8,58:1, Statuszeichen ≥ 5,02:1 | – |
 | 1.4.12 Textabstände (AA) | alle | bestanden: bei 1280, 640 und 320 px nichts abgeschnitten oder überlappend | – |
 | 1.4.13 Inhalt bei Hover oder Fokus (AA) | Raster | bestanden: nur der `title` des Browsers, keine eigenen Einblendungen | – |
