@@ -2609,3 +2609,29 @@ und Installation als PWA in einem echten Browser.
 - Beim Mergen: INT-41 vor INT-14; nach INT-25 und INT-14 `CalendarControllerTest` wie in TASKS.md „Achtung (Merge)“ ergänzen.
 - Im Review: Annahmen (1) bis (18) aus TASKS.md bestätigen, ADR-018 annehmen oder ändern, die drei neuen Offenen Fragen in CLAUDE.md klären; `CalendarIntegrationTest` mit Docker laufen lassen.
 - Nach dem Merge von INT-40: `saveCalendarFile` und `stats/saveFile.ts` zusammenlegen.
+
+---
+
+## 2026-11-08 · Julian · INT-41 (Rückfrage „Neuen Link erstellen?“ passt in den Dialog)
+
+**Dauer:** ca. 0,5 h · **Branch:** aj8725/int-41-ics-kalenderexport-fur-buchungen (auf 4000ee5) · **Commits/PR:** „Part of INT-41: Rückfrage „Neuen Link erstellen?“ …“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Ein Befund aus der Gegenprüfung von INT-46 im Probe-Merge aller Branches: In „Neuen Link erstellen?“ ragte „Alten Link behalten“ ab `sm:` links aus dem Dialog. Auf diesem Branch allein nachstellen und beheben.
+
+**Gemacht:**
+- Nachgestellt auf 4000ee5 (Chrome im Browser der Desktop-App gegen `dev:fake`, Lena, 1280 × 800 px, 100 %): Dialog 448 bis 832 px, „Alten Link behalten“ ab 426 px, also 22 px links hinaus. Ursache: Ab `sm:` stehen beide Aktionen nebeneinander, die Schaltflächen sind `shrink-0` und zusammen breiter als `max-w-sm`.
+- Die Aktion heißt jetzt „Behalten“ wie in „Kalender-Abo beenden?“ (`CalendarSubscription.tsx`); Vitest-Test, E2E, Manual (`nutzer.md`), Design-README und Screenreader-Checkliste nachgezogen.
+- Neu in `e2e/calendar.spec.ts`: `expectButtonsInside` prüft, dass jede Schaltfläche der Rückfrage ganz im Dialog liegt.
+
+**Entscheidungen:**
+- Beschriftung statt Umbruch in `ui/Dialog.tsx` (`sm:flex-wrap`): Die Zeile ändern INT-14 und INT-46 ebenfalls, eine Änderung hier gäbe beim Merge einen Konflikt. „Behalten“ ist so konkret wie die zweite Rückfrage derselben Seite. In CLAUDE.md eingetragen: nein.
+
+**KI-Einsatz:**
+- Wofür: Nachmessen im Browser, Ursache, Änderung, Test mit Gegenprobe, Doku.
+- Selbst geprüft/angepasst: Gegenprobe mit der alten Beschriftung gesehen (E2E rot: 425,8 statt mindestens 447,5 px).
+
+**Getestet:** Prettier und lint auf den geänderten Dateien, `npx tsc -b`, `npm test` 1706 grün (beide Zeitzonen), `npm run e2e:fake -- e2e/calendar.spec.ts` 3 von 3, `npm run manual:pdf` 20 Seiten.
+
+**Nächste Schritte:**
+- Julian: Kriterium 3 nach der Checkliste in TASKS.md, danach `Fixes INT-41`, PR.

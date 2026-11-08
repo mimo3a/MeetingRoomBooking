@@ -62,7 +62,9 @@ const dialogs: Record<
     description:
       'Der bisherige Link gilt dann sofort nicht mehr. Kalender, in denen er steht, bekommen keine Buchungen mehr; dort trägst du den neuen Link ein.',
     confirm: 'Neuen Link erstellen',
-    keep: 'Alten Link behalten',
+    // „Behalten“ wie bei „Abo beenden?“: „Alten Link behalten“ und „Neuen Link erstellen“ passten
+    // ab `sm:` nebeneinander nicht in den Dialog (bei 1280 px ragte der erste 22 px links hinaus)
+    keep: 'Behalten',
     variant: 'primary',
   },
   revoke: {

@@ -287,7 +287,7 @@ describe('CalendarSubscription', () => {
     const dialog = await screen.findByRole('alertdialog', { name: 'Neuen Link erstellen?' });
     expect(dialog).toHaveAccessibleDescription(/Der bisherige Link gilt dann sofort nicht mehr/);
     await waitFor(() =>
-      expect(within(dialog).getByRole('button', { name: 'Alten Link behalten' })).toHaveFocus(),
+      expect(within(dialog).getByRole('button', { name: 'Behalten' })).toHaveFocus(),
     );
     await events.keyboard('{Escape}');
     await waitFor(() => expect(renew).toHaveFocus());

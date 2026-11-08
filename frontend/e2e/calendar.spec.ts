@@ -242,7 +242,10 @@ test.describe('Kalenderexport', () => {
       await renew.click();
       const renewDialog = page.getByRole('alertdialog', { name: 'Neuen Link erstellen?' });
       await waitUntilStill(renewDialog);
-      await expect(renewDialog.getByRole('button', { name: 'Alten Link behalten' })).toBeFocused();
+      await expect(renewDialog.getByRole('button', { name: 'Behalten' })).toBeFocused();
+      // Beide Schaltflächen liegen im Dialog (ab `sm:` nebeneinander; „Alten Link behalten“ ragte
+      // bei 1280 px 22 px links hinaus)
+      await expectButtonsInside(renewDialog);
       await expectNoAxeViolations(page, 'Meine Buchungen, Neuen Link erstellen?');
       await renewDialog.getByRole('button', { name: 'Neuen Link erstellen' }).click();
       await expect(renewDialog).toBeHidden();
@@ -316,3 +319,18 @@ test.describe('Kalenderexport', () => {
     }
   });
 });
+
+/** Jede Schaltfläche im Dialog liegt ganz in seinem Rahmen (nichts ragt seitlich hinaus). */
+async function expectButtonsInside(dialog: Locator): Promise<void> {
+  const frame = await dialog.boundingBox();
+  expect(frame, 'Rahmen des Dialogs').not.toBeNull();
+  for (const button of await dialog.getByRole('button').all()) {
+    const box = await button.boundingBox();
+    const name = (await button.textContent())?.trim() ?? '';
+    expect(box, name).not.toBeNull();
+    expect(box!.x, `${name}: links im Dialog`).toBeGreaterThanOrEqual(frame!.x - 0.5);
+    expect(box!.x + box!.width, `${name}: rechts im Dialog`).toBeLessThanOrEqual(
+      frame!.x + frame!.width + 0.5,
+    );
+  }
+}

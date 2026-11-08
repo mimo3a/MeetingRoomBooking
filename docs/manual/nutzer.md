@@ -243,7 +243,7 @@ in deinem Kalender.
 
 Gib den Link nicht weiter. Wer ihn kennt, sieht deine Buchungen. Ist er in falsche Hände geraten,
 tippe auf **Neuen Link erstellen** und bestätige. Der alte Link gilt dann sofort nicht mehr; trag
-den neuen in deinem Kalender ein. Willst du doch keinen neuen, tippe auf **Alten Link behalten**.
+den neuen in deinem Kalender ein. Willst du doch keinen neuen, tippe auf **Behalten**.
 Willst du kein Abo mehr, tippe auf **Abo beenden**.
 
 ## Erinnerungen aktivieren (Push)
