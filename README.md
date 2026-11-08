@@ -281,7 +281,9 @@ APP_PUBLIC_URL=https://raumbuchung.example.org   # Standard http://localhost:517
 ```
 
 - Die Adresse muss von dort erreichbar sein, wo der Kalender abholt. Google Kalender und Outlook im Web holen das
-  Abo von ihren Servern ab: nur mit einer Adresse aus dem Internet (HTTPS, etwa per Tunnel). Apple Kalender und
+  Abo von ihren Servern ab: nur mit einer Adresse aus dem Internet (HTTPS, etwa per Tunnel; mit dem Ersatz-Backend
+  `npm run dev:fake` zeigt der Tunnel auf den Port des Ersatzes, nicht auf Vite, das fremde Hostnamen mit 403
+  ablehnt, siehe Checkliste in TASKS.md INT-41). Apple Kalender und
   Outlook holen es vom Gerät: `localhost` geht nur am selben Rechner; für ein iPhone oder iPad die Adresse des
   Rechners im WLAN (z. B. `http://192.168.0.10:5173`). Die UID der Termine hängt nicht an dieser Adresse.
 - Gespeichert ist nur ein Hash des Schlüssels im Link (`calendar_feed`, V7). Der Schlüssel steht in der Adresse:
