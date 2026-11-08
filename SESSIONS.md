@@ -2600,7 +2600,7 @@ und Installation als PWA in einem echten Browser.
 
 ## 2026-11-08 · Julian · INT-46 (Zoom-Teil: Nacharbeit nach der Gegenprüfung)
 
-**Dauer:** ca. 4 h · **Branch:** aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit (auf 1ec23a5) · **Commits/PR:** „Part of INT-46: Große Schrift am Handy, Nacharbeit: Raum buchen, Blättern, Filter, 404“, noch kein PR
+**Dauer:** ca. 4 h · **Branch:** aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit (auf 1ec23a5) · **Commits/PR:** „Part of INT-46: Große Schrift am Handy, Nacharbeit: Raum buchen, Blättern, Filter, 404“ (b589e03), „Part of INT-46: Merge-Notiz auf die neuen Stände von INT-93 und INT-94“ (88128c7; nachgetragen nach der zweiten Gegenprüfung), noch kein PR
 **KI:** Claude Code (Opus 5.5)
 
 **Ziel:** Die Befunde einer unabhängigen Gegenprüfung von 1ec23a5 nachstellen und beheben: Umschalter „Dauer“ im Sheet „Raum buchen“ schmaler als ihre Beschriftung, „Vorherige Seite“ in „Alle Buchungen“ mit zwei Seiten und „Zu den Räumen“ auf der 404-Seite über dem Rand, Innenabstand des Sheet-Inhalts anders als Kopf und Fußzeile; Tests dafür; überzogene Aussagen in Prüfprotokoll, TASKS.md und SESSIONS.md berichtigen; Konflikte mit den offenen Branches auflisten.
@@ -2626,9 +2626,44 @@ und Installation als PWA in einem echten Browser.
 - Wofür: Nachstellen der Befunde, Messskripte und Auswertung, Umsetzung, E2E-Tests mit Gegenproben, Bildvergleich, Probe-Merges, Doku.
 - Selbst geprüft/angepasst: jede Behebung einzeln zurückgebaut (13 Gegenproben, alle rot) und wiederhergestellt; Bilder bei 320 px angesehen (Raum buchen, Filter-Sheet, Datumsfelder deutsch und englisch, 404).
 
-**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (1646 grün), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Dateien, `npm run manual:pdf` (19 Seiten), `npm run e2e:fake` (60 Tests, 59 grün, rot nur der bekannt unzuverlässige INT-32-Test), Backend `test-compile`. Nicht getestet: echte Handys, Safari und Firefox, Screenreader, die neuen E2E-Tests gegen Docker Compose, der Merge in der geplanten Reihenfolge als Ganzes.
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (1646 grün), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Dateien, `npm run manual:pdf` (19 Seiten), `npm run e2e:fake` (60 Tests, 59 grün, rot nur der bekannt unzuverlässige INT-32-Test; berichtigt nach der zweiten Gegenprüfung: dort nicht wiederholbar, siehe nächster Eintrag), Backend `test-compile`. Nicht getestet: echte Handys, Safari und Firefox, Screenreader, die neuen E2E-Tests gegen Docker Compose, der Merge in der geplanten Reihenfolge als Ganzes.
 
 **Nächste Schritte:**
 - Julian: Diff gegenlesen, Annahmen bestätigen, über ein eigenes Auswahlfeld entscheiden.
 - Beim Merge nach INT-14: `BookingForm.tsx` wie in TASKS.md auflösen, „Erinnerungen aktivieren“ (INT-34) `wrap` geben, `e2e/large-text.spec.ts` laufen lassen; nach INT-94 den Konflikt in `BookingSheet.tsx` (beides behalten).
+- Screenreader-Prüfung nach der Checkliste, danach PR.
+
+---
+
+## 2026-11-08 · Julian · INT-46 (Zoom-Teil: zweite Gegenprüfung und Probe-Merges)
+
+**Dauer:** ca. 3 h · **Branch:** aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit (auf 88128c7) · **Commits/PR:** „Part of INT-46: Zugang der Schlüsselbox bei großer Schrift, large-text.spec robuster“ (a813bd4), „Part of INT-46: Zugang auf der Raumseite, flex-wrap wieder gesetzt“ (76a4672), „Part of INT-46: large-text.spec, zwei Seiten auch gegen eine bleibende Datenbank“ (e4506c8), „Part of INT-46: Doku nach der zweiten Gegenprüfung“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Befunde einer zweiten unabhängigen Gegenprüfung (Stand 88128c7) und die Notizen aus Probe-Merge 3 aller Branches nachstellen, echte Mängel beheben, falsche begründet ablehnen, Merge-Notizen ergänzen.
+
+**Gemacht:**
+- Behoben: Zugang auf der Raumseite eines Raums mit Schlüsselbox (Text unter dem Zeichen, wenn daneben keine 8 em bleiben; vorher „Schlüsselbo|x.“ bei 320 px und 200 %). Dazu in `e2e/large-text.spec.ts`: „Buchung bestätigt“ prüft diesen Zugang, „Räume mit Filter“ ohne feste Uhr (mit `page.clock` zog sich das Schließen des Sheets bis über das Zeitlimit), „Aktuell“ zählt nur die Karten (mit INT-38 hat die eingecheckte Karte eigene Listeneinträge, wie Integrationsfix 97aca7b), „zwei Seiten“ verlangt mindestens zwei Seiten statt genau zwei (stornierte Buchungen früherer Läufe bleiben in der Liste).
+- Abgelehnt mit Grund: „h2 „Buchungen“ +9 px“ (nur mit der Ersatzschrift, gemessen mit und ohne Webschrift), Raumcode am Bindestrich (erlaubt).
+- Gemessen: Kopf und „Raum buchen“ bei 200 % auf diesem Stand allein, auf a80279c (Kopf gleich) und im Probe-Merge mit INT-14; Statistik mit INT-40; Simulator und Gerätepanel mit INT-36 und INT-38; Zeitfelder mit englischer und deutscher Oberfläche im Probe-Merge mit INT-14. Zahlen in TASKS.md und `docs/wcag-pruefung.md` („Zweite Gegenprüfung“).
+- Doku berichtigt: „bei 568 px fast ganz“ und „bei 375 bis 414 px ganz zu sehen“ (galt nur für „Buchen“), „Kopf mit INT-14 184 px“ (184 bis 236 px), alte Zahlen zu Statistik und Simulator, die Aussage „60 Tests, 59 grün“, der fehlende Commit 88128c7 im Eintrag davor. Merge-Notizen: Gerätepanel (INT-38), Notiz von INT-36 zu „32 px“ erledigt.
+
+**Entscheidungen:**
+- Keine Entscheidung im Team nötig. Annahmen der KI, im Review bestätigen (TASKS.md INT-46, „Achtung: Annahmen der KI … zweite Gegenprüfung“): Schrift der Seite bleibt Prüfweg (mit ihr bleibt „Raum buchen“ auf kleinen Handys auch nach INT-29 teils unerreichbar), „Räume mit Filter“ ohne feste Uhr, Raumcode darf am Bindestrich umbrechen. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- `page.clock.setFixedTime` lässt auch die Animationen von `motion` auf der Ersatzuhr von Playwright laufen; das Schließen eines Sheets dauerte damit ein Vielfaches und unter Last über 10 s. Tests, die nicht am Wochentag hängen, brauchen keine feste Uhr.
+- Eine Gegenprobe mit zwei Änderungen an derselben Datei hat die Sicherung der halb geänderten Datei zurückgeschrieben; so fehlte `flex-wrap` im ersten Commit. Gefunden hat es erst der Probe-Merge mit INT-14 (rot). Seitdem sichert das Skript jede Datei nur einmal.
+- Die Liste „Alle Buchungen“ zeigt stornierte Buchungen; Tests, die dort Seiten zählen, dürfen keine feste Zahl erwarten, wenn die Datenbank zwischen den Läufen bleibt.
+- Auf den Ports 5732/8732 liefen bei Beginn verwaiste Server der vorigen Runde (Eltern-Prozesse beendet); beendet, danach eigene Server gestartet.
+
+**KI-Einsatz:**
+- Wofür: Nachstellen der Befunde, Messskripte, Behebung, Gegenproben, Probe-Merges, Doku.
+- Selbst geprüft/angepasst: Bilder des Zugangs bei 320 px und 200 % angesehen; jede Gegenprobe rot bzw. wie erwartet grün; den eigenen Fehler (fehlendes `flex-wrap`) im Probe-Merge gefunden und behoben.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (1646 grün), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Dateien unter `frontend/`, `npm run manual:pdf` (19 Seiten), `npm run e2e:fake` zweimal (60 von 60, dann 59 von 60, rot nur der INT-32-Test), Backend `test-compile`; Probe-Merges mit INT-14, mit INT-36 und INT-38 und mit INT-40 gebaut und gemessen, `large-text.spec.ts` mit INT-14 und mit INT-36/INT-38 grün. Nicht getestet: Simulator nach einem Check-in, der Merge in der geplanten Reihenfolge als Ganzes, Compose mit echtem Backend, echte Handys, Safari, Firefox, Screenreader.
+
+**Nächste Schritte:**
+- Julian: Diff gegenlesen, Annahmen bestätigen.
+- Nach den Merges: Statistik (INT-40) und Gerätepanel (INT-38) beheben, Kopf und „Raum buchen“ am gemergten Stand neu messen, `e2e/large-text.spec.ts` laufen lassen.
 - Screenreader-Prüfung nach der Checkliste, danach PR.

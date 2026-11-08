@@ -255,8 +255,10 @@ nicht), deshalb gilt:
   (je eine Zeile, 15 rem), Angaben der Raumseite (eine Spalte, 17 rem). Am Handy ist der Status
   einer Raumzeile höchstens 8 rem breit (`fit-content`): Nach Schluss nahm „öffnet morgen um 07:00“
   sonst so viel Platz, dass schon bei Standardschrift „Besprechun|g“ umbrach.
-- Text neben einem Icon (`Notice`, Zugang in der Fläche „Aktuell“) ist mindestens 8 em breit, sonst
-  steht er unter dem Icon über die volle Breite.
+- Text neben einem Icon (`Notice`, Zugang in der Fläche „Aktuell“ und auf der Raumseite) ist
+  mindestens 8 em breit (`flex-wrap` an der Zeile, `flex-[1_1_8em]` am Text), sonst steht er unter
+  dem Icon über die volle Breite. Auf der Raumseite brach ohne das „Schlüsselbo|x.“ bei 320 px und
+  200 %.
 - Schaltflächen mit langer Beschriftung bekommen `wrap` („Gebäude anlegen“, „Jetzt buchen“, „Zeit
   wählen“, „Zu meinen Buchungen“, „Vorherige Seite“/„Nächste Seite“, „Filter zurücksetzen“, „6 Räume
   anzeigen“, „Zu den Räumen“ auf der 404-Seite und auf „Kein Zugriff“). Bei 320 px und 200 % ragte
@@ -294,17 +296,21 @@ nicht), deshalb gilt:
   den Namen auf.
 - Wörter aus Daten (Namen von Räumen und Gebäuden, Adressen, E-Mail, Tags, Abholhinweis), die
   länger als ihre ganze Zeile sind, brechen weiter mit `wrap-anywhere` irgendwo um, etwa
-  „Universitätsstraße“ in der Verwaltung ab 175 % oder „Besprechung“ in der Fläche „Aktuell“ bei
-  200 %. Wo der Browser Deutsch trennen kann (laut Herstellern Safari, Firefox, Chrome unter
-  Android und macOS; nicht geprüft), setzt `hyphens-auto` dort einen Trennstrich.
+  „Universitätsstraße“ in der Verwaltung ab 175 % oder „Besprechung“ in der Fläche „Aktuell“ und im
+  Titel der Raumseite bei 200 %. Ein Raumcode darf am Bindestrich umbrechen („IV-|1.02“). Wo der
+  Browser Deutsch trennen kann (laut Herstellern Safari, Firefox, Chrome unter Android und macOS;
+  nicht geprüft), setzt `hyphens-auto` dort einen Trennstrich.
 
 Geprüft in `e2e/large-text.spec.ts` (320 px, Schrift des Browsers auf 150 und 200 %). Offen
-(TASKS.md, INT-46): der Titel im Header am Handy (kommt mit INT-14) und die Höhe von Sheets bei
-200 % auf kleinen Handys: Bei 320 × 640 px sind Kopf (408 px) und Fußzeile (257 px) von „Raum
-buchen“ zusammen höher als das Sheet (576 px), „Buchen“ ragt unten 21 px hinaus (360 × 640 px:
-23 px), bei 568 px Höhe fast ganz. INT-29 lässt bei wenig Höhe das ganze Sheet scrollen (`low:`);
-danach neu messen. Auswahlfelder (`select`) brechen nicht um, ihr gewählter Text ist bei 200 %
-abgeschnitten („Nicht im MCI-Netz“, „Alle Räume“); ein eigenes Auswahlfeld wäre die Lösung.
+(TASKS.md, INT-46): der Titel im Header am Handy (kommt mit INT-14; bis dahin verdeckt der Kopf
+mit Schrift der Seite bei 200 % den Inhalt) und die Höhe von Sheets bei 200 % auf kleinen Handys:
+Bei 320 × 640 px sind Kopf (408 px) und Fußzeile (257 px) von „Raum buchen“ zusammen höher als das
+Sheet (576 px), „Buchen“ ragt unten 21 px hinaus (360 × 640 px: 23 px), „Abbrechen“ auf allen
+Breiten, bei 568 px Höhe und 320 oder 360 px auch die Felder. INT-29 lässt bei wenig Höhe das ganze
+Sheet scrollen (`low:`, nur mit Schrift des Browsers; im Probe-Merge mit INT-14 dann alles
+erreichbar); danach neu messen. Auswahlfelder (`select`) brechen nicht um, ihr gewählter Text ist
+bei 200 % abgeschnitten („Nicht im MCI-Netz“, „Alle Räume“); ein eigenes Auswahlfeld wäre die
+Lösung.
 
 ## Komponenten
 
