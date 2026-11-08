@@ -15,7 +15,8 @@ import { useEffect, type RefObject } from 'react';
  * Scrollbereichs darin, so wenig wie nötig (wie `block: 'nearest'`), mit dem Fokusrahmen und ohne
  * `scroll-padding` des Bereichs. Die Seite dahinter scrollt nie mit. Unverändert bleiben: der
  * Autofokus beim Öffnen und jeder Fokus, der von außen kommt (Rückgabe aus einem Sheet darüber),
- * Fokus nach Maus oder Finger und alles, was schon ganz zu sehen ist.
+ * Fokus nach Maus oder Finger und alles, was schon ganz zu sehen ist; ein gewöhnlicher Tab scrollt
+ * also wie vorher nur durch den Browser.
  *
  * `contentRef` ist dasselbe Element wie bei `useFocusReturn` (`Dialog.Content`).
  */
@@ -77,7 +78,10 @@ function showIn(scroller: HTMLElement, element: HTMLElement) {
     scroller.clientHeight -
     (parseFloat(style.scrollPaddingBottom) || 0);
   const box = element.getBoundingClientRect();
-  // Der Fokusrahmen liegt außen um das Element (3 px, 2 px Abstand) und soll mit ins Bild
+  // Ganz zu sehen: nichts tun, auch wenn der Fokusrahmen am Rand angeschnitten ist. So weit scrollt
+  // auch der Browser bei einem gewöhnlichen Tab; der bleibt damit Pixel für Pixel wie vorher
+  if (box.top >= top - 1 && box.bottom <= bottom + 1) return;
+  // Muss gescrollt werden, kommt der Fokusrahmen (3 px, 2 px Abstand) mit ins Bild
   const own = getComputedStyle(element);
   const ring =
     own.outlineStyle === 'none'

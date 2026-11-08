@@ -118,6 +118,30 @@ describe('useRevealFocus', () => {
     expect(fenster.scrollTop).toBe(740);
   });
 
+  it('nimmt den Fokusrahmen mit, wenn es scrollen muss, scrollt aber nicht für ihn allein', async () => {
+    const unten = screen.getByRole('button', { name: 'Unten' });
+    Object.assign(unten.style, {
+      outlineStyle: 'solid',
+      outlineWidth: '3px',
+      outlineOffset: '2px',
+    });
+    const oben = screen.getByRole('button', { name: 'Oben' });
+    oben.focus();
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+    unten.focus({ preventScroll: true });
+    await frames();
+    // Unterkante 940 px plus 5 px Rahmen an den unteren Rand
+    expect(fenster.scrollTop).toBe(745);
+    // Ganz zu sehen, nur der Rahmen angeschnitten (wie nach dem Scrollen des Browsers bei Tab):
+    // bleibt, wie es ist
+    fenster.scrollTop = 742;
+    oben.focus({ preventScroll: true });
+    fireEvent.keyDown(document, { key: 'Tab' });
+    unten.focus({ preventScroll: true });
+    await frames();
+    expect(fenster.scrollTop).toBe(742);
+  });
+
   it('scrollt nicht, was schon ganz zu sehen ist', async () => {
     fenster.scrollTop = 750;
     const unten = screen.getByRole('button', { name: 'Unten' });
