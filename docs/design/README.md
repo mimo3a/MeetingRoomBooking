@@ -403,7 +403,12 @@ stehen in `docs/serienbuchungen.md`; die Bausteine in der Tabelle oben (`SeriesF
 - **Liste:** entprellt wie die Alternativen (300 ms), neu alle 15 s; eine Abfrage für eine Zeit, die
   nicht mehr gilt, bricht ab. Scheitert die Liste, ruht der Takt, bis jemand „Erneut prüfen“ drückt
   oder etwas ändert (sonst verschwände der Hinweis samt Fokus alle 15 s); eine 400 mit Feld steht
-  am Feld statt in der Liste. Die eine höfliche Live-Region des Formulars sagt je neuem Ergebnis
+  am Feld statt in der Liste. Ein Fehler des Servers an „Bis“ (Vorschau oder Anlegen) steht dort
+  allein, ohne den eigenen Hinweis „16 Termine, … Höchstens 16 Wochen …“: Im Betrieb kann die Grenze
+  des Servers kleiner sein, zwei Sätze am Feld widersprächen sich. Raumcodes in „Stattdessen frei“
+  sind ein eigenes Element mit `whitespace-nowrap` (Code und Name wie überall über
+  `splitRoomName`), damit der Browser nie am Bindestrich trennt („IV-“ / „0.01 Altbau Salon“).
+  Die eine höfliche Live-Region des Formulars sagt je neuem Ergebnis
   einmal „Vorschau der Serie: 16 Termine, 14 frei, 1 belegt, 1 nicht möglich.“; nach einem Wechsel
   des Standorts erst „Standort übernommen: …“ und die neuen Zahlen im selben Satz oder, wenn sie noch
   fehlen, „Die Termine werden neu geprüft.“, bis das neue Ergebnis die Ansage ablöst.

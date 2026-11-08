@@ -231,6 +231,32 @@ describe('api/series (INT-94)', () => {
     expect(result.series.endedAt).toBe('2026-11-09T08:51:00Z');
   });
 
+  it('Ersatz wie das Backend: unlesbarer Body oder Parameter ist 400 mit dem Titel „Bad Request“', async () => {
+    const headers = {
+      Authorization: `Bearer token-${users.USER.id}`,
+      'Content-Type': 'application/json',
+    };
+    const body = JSON.stringify({ ...REQUEST, rhythm: 'MONTHLY' });
+    const responses = await Promise.all([
+      fetch('/api/v1/booking-series/preview', { method: 'POST', headers, body: '{"roomId": ' }),
+      fetch('/api/v1/booking-series', { method: 'POST', headers, body }),
+      fetch('/api/v1/booking-series/abc', { headers }),
+      fetch('/api/v1/booking-series/1?from=gestern', { method: 'DELETE', headers }),
+    ]);
+    const problems = await Promise.all(
+      responses.map(async (response) => {
+        const problem = (await response.json()) as { title?: string; detail: string };
+        return [response.status, problem.title, problem.detail];
+      }),
+    );
+    expect(problems).toEqual([
+      [400, 'Bad Request', 'Failed to read request'],
+      [400, 'Bad Request', 'Failed to read request'],
+      [400, 'Bad Request', "Failed to convert 'id' with value: 'abc'"],
+      [400, 'Bad Request', 'Failed to convert parameter'],
+    ]);
+  });
+
   it('seriesNothingFree erkennt nur die 409 SERIES_NOTHING_FREE mit Terminen', () => {
     const occurrences = [
       { number: 1, start: 'a', end: 'b', status: 'TAKEN', reason: 'ROOM_TAKEN', message: 'm' },

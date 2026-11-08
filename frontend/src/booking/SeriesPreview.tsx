@@ -8,7 +8,7 @@ import { Notice } from '@/components/ui/Notice';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { StatusGlyph } from '@/components/ui/StatusBadge';
 import { loadErrorText } from '@/lib/loadError';
-import { timeRange } from '@/timeline/labels';
+import { splitRoomName, timeRange } from '@/timeline/labels';
 
 const tagList = new Intl.ListFormat('de', { style: 'long', type: 'conjunction' });
 
@@ -38,26 +38,54 @@ function OccurrenceStatus({ status }: { status: SeriesOccurrencePreview['status'
   );
 }
 
+/** Ein Vorschlag im Satz „Stattdessen frei“: Raum (fehlt bei „hier“) und der Text danach. */
+interface OfferPart {
+  key: string;
+  roomName?: string;
+  text: string;
+}
+
 /**
  * Vorschläge des Servers zu einem Termin als Satz (docs/serienbuchungen.md 6.2): „Stattdessen frei:
  * 11:00 bis 12:00 hier · I-0.15 Projektraum zur selben Zeit · I-0.20 Seminarraum (größer, ohne
  * Whiteboard)“. Nur Text, nicht wählbar: Die Vorschläge gehören nicht zur Serie; wer einen will,
- * bucht ihn einzeln. `null` ohne Vorschlag.
+ * bucht ihn einzeln. Leer ohne Vorschlag.
  */
-function offerParts(alternatives: BookingAlternatives | undefined): string[] {
+function offerParts(alternatives: BookingAlternatives | undefined): OfferPart[] {
   if (!alternatives) return [];
-  const parts: string[] = [];
+  const parts: OfferPart[] = [];
   const time = alternatives.sameRoom[0];
-  if (time) parts.push(`${timeRange(new Date(time.start), new Date(time.end))} hier`);
+  if (time) {
+    parts.push({
+      key: 'time',
+      text: `${timeRange(new Date(time.start), new Date(time.end))} hier`,
+    });
+  }
   const other = alternatives.otherRooms[0];
-  if (other) parts.push(`${other.roomName} zur selben Zeit`);
+  if (other) parts.push({ key: 'other', roomName: other.roomName, text: ' zur selben Zeit' });
   const larger = alternatives.largerRooms[0];
   if (larger) {
     const missing =
       larger.missingTags.length > 0 ? `, ohne ${tagList.format(larger.missingTags)}` : '';
-    parts.push(`${larger.roomName} (größer${missing})`);
+    parts.push({ key: 'larger', roomName: larger.roomName, text: ` (größer${missing})` });
   }
   return parts;
+}
+
+/**
+ * Raum im Satz: Code und Name wie überall getrennt (`splitRoomName`), der Code als eigenes Element,
+ * das nicht umbricht. Sonst trennt der Browser am Bindestrich („IV-“ am Zeilenende, „0.01 Altbau
+ * Salon“ in der nächsten Zeile, gemessen bei 1280 px).
+ */
+function RoomInSentence({ name }: { name: string }) {
+  const { code, label } = splitRoomName(name);
+  if (!code) return <>{name}</>;
+  return (
+    <>
+      <span className="whitespace-nowrap">{code}</span>
+      {label && ` ${label}`}
+    </>
+  );
 }
 
 /** Ein Termin: Tag und Zeit, Status, darunter bei belegt und nicht möglich Grund und Vorschläge. */
@@ -82,9 +110,12 @@ function OccurrenceRow({ occurrence, now }: { occurrence: SeriesOccurrencePrevie
         <p className="tnum text-meta text-ink-2">
           Stattdessen frei:{' '}
           {offer.map((part, index) => (
-            <span key={part}>
+            <span key={part.key}>
               {index > 0 && ' · '}
-              <bdi>{part}</bdi>
+              <bdi>
+                {part.roomName && <RoomInSentence name={part.roomName} />}
+                {part.text}
+              </bdi>
             </span>
           ))}
         </p>

@@ -750,7 +750,11 @@ Neue Dateien statt großer Änderungen in viel geänderten Dateien (`BookingDone
   Person das Datum des ersten Termins, rückt „Bis“ mit, solange sie es nicht selbst geändert hat.
   Hinweis am Feld (`aria-describedby`): „16 Termine, dienstags 10:00 bis 11:00. Höchstens 16 Wochen
   ab dem ersten Termin.“ bzw. „8 Termine, jeden zweiten Dienstag 10:00 bis 11:00. …“. Fehler am
-  Feld mit den Texten aus 2.3 (aus der 400 oder schon im Dialog geprüft, gleicher Wortlaut).
+  Feld mit den Texten aus 2.3 (aus der 400 oder schon im Dialog geprüft, gleicher Wortlaut). Kommt
+  der Fehler an „Bis“ vom Server (Vorschau oder Anlegen), fällt der Hinweis weg und nur sein Satz
+  steht am Feld: Der Server kann andere Grenzen haben (`BOOKING_SERIES_MAX_WEEKS` 12 statt 16), und
+  „Höchstens 16 Wochen …“ neben „höchstens 12 Wochen …“ widerspräche sich (Abschluss von INT-94,
+  08.11.).
 - Darunter in `ink-2`: „Checkst du an zwei Terminen hintereinander nicht ein, storniert die App die
   übrigen Termine der Serie.“
 - Mit „Wiederholen“ ersetzt die Terminliste die Vorschau des einen Termins (Zeile „Deine Auswahl …
@@ -772,7 +776,9 @@ Neue Dateien statt großer Änderungen in viel geänderten Dateien (`BookingDone
   „Frei“ (Ring, `text-free`), „Belegt“ (gefüllt, `text-occupied`), „Nicht möglich“ (Zeichen `Ban`
   aus lucide, `ink-2`, halbfett). Darunter bei Belegt und Nicht möglich `message` vom Server und,
   wenn es Vorschläge gibt, „Stattdessen frei: 11:00 bis 12:00 hier · I-0.15 Projektraum zur selben
-  Zeit · I-0.20 Seminarraum (größer, ohne Whiteboard)“; nur als Text, nicht wählbar (2.5).
+  Zeit · I-0.20 Seminarraum (größer, ohne Whiteboard)“; nur als Text, nicht wählbar (2.5). Der
+  Raumcode darin ist ein eigenes Element ohne Umbruch (`whitespace-nowrap`), sonst trennt der
+  Browser am Bindestrich („IV-“ am Zeilenende, gemessen bei 1280 px).
 - Am Handy (ab 320 px) Tag und Zeit in einer Zeile, Status darunter; bei 200 % Schrift bricht alles
   um, nichts scrollt seitlich. Im Kontrastmodus tragen Zeichen und Wort die Bedeutung.
 - Lädt: „Termine werden geprüft“ und Platzhalter in der Form der Zeilen. Fehler:

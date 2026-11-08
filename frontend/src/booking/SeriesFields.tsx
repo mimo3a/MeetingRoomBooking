@@ -39,7 +39,8 @@ export function SeriesFields({
   /** Tag des zweiten Termins und spätestes Enddatum (`JJJJ-MM-TT`). */
   min?: string;
   max?: string;
-  hint: string;
+  /** Fehlt, wenn der Server einen Fehler an „Bis“ meldet: Dann steht nur sein Satz am Feld. */
+  hint?: string;
   error?: string;
 }) {
   const labelId = useId();

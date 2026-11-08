@@ -532,6 +532,15 @@ export function BookingForm({
     seriesRequest && !seriesPreview && seriesFailedNow
       ? previewFieldProblem(seriesQuery.error)
       : null;
+  // Fehler des Servers an „Bis“ (Vorschau oder Anlegen). Dann steht nur sein Satz am Feld, ohne den
+  // eigenen Hinweis: Der rechnet mit den Regeln der App und widerspräche sonst, wenn der Server
+  // andere hat („Höchstens 16 Wochen …“ neben „höchstens 12 Wochen“, `BOOKING_SERIES_MAX_WEEKS`)
+  const serverUntilError =
+    submitError?.field === 'until'
+      ? submitError.text
+      : seriesFieldProblem?.field === 'until'
+        ? seriesFieldProblem.message
+        : undefined;
   const seriesState: SeriesPreviewState = seriesPreview
     ? { kind: 'ready', occurrences: seriesPreview.occurrences }
     : seriesFailedNow
@@ -1134,17 +1143,14 @@ export function BookingForm({
               min={rhythm && times.start ? earliestUntil(times.start, rhythm) : undefined}
               max={times.start ? latestUntil(times.start) : undefined}
               hint={
-                rhythm && times.start && times.end
-                  ? untilHint({ start: times.start, end: times.end, rhythm, until })
-                  : `Höchstens ${BOOKING_RULES.seriesMaxWeeks} Wochen ab dem ersten Termin.`
+                serverUntilError
+                  ? undefined
+                  : rhythm && times.start && times.end
+                    ? untilHint({ start: times.start, end: times.end, rhythm, until })
+                    : `Höchstens ${BOOKING_RULES.seriesMaxWeeks} Wochen ab dem ersten Termin.`
               }
               error={
-                submitError?.field === 'until'
-                  ? submitError.text
-                  : (untilError ??
-                    (seriesFieldProblem?.field === 'until'
-                      ? seriesFieldProblem.message
-                      : undefined))
+                submitError?.field === 'until' ? submitError.text : (untilError ?? serverUntilError)
               }
             />
           )}

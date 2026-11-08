@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { API_TIMEOUT_MS } from '@/api/client';
+import type { SeriesPreview } from '@/api/series';
 import { tokenStore } from '@/auth/tokenStore';
 import type { Role } from '@/auth/types';
 import { AuthContext, type AuthContextValue } from '@/auth/useAuth';
@@ -1813,9 +1814,8 @@ describe('BookingSheet', () => {
 
       await actor.click(await dialog.findByRole('button', { name: '4 Termine buchen' }));
       await waitFor(() => expect(dialog.getByLabelText('Bis')).toHaveFocus());
-      expect(dialog.getByLabelText('Bis')).toHaveAccessibleDescription(
-        new RegExp(`Höchstens 16 Wochen ab dem ersten Termin\\. ${message}$`),
-      );
+      // Nur der Satz des Servers, ohne den eigenen Hinweis („4 Termine …“ widerspräche ihm)
+      expect(dialog.getByLabelText('Bis')).toHaveAccessibleDescription(message);
       expect(announced()).toBe(`Buchen hat nicht geklappt. Bis: ${message}`);
     });
 
@@ -2070,6 +2070,77 @@ describe('BookingSheet', () => {
       expect(dialog.getByLabelText('Bis')).toHaveAccessibleDescription(
         /Eine Serie läuft höchstens 8 Wochen ab dem ersten Termin\.$/,
       );
+    });
+
+    it('nennt bei einer anderen Grenze des Servers an „Bis“ nur dessen Satz, nicht „Höchstens 16 Wochen“', async () => {
+      // Im Betrieb kann `BOOKING_SERIES_MAX_WEEKS` kleiner sein als die 16 Wochen der App
+      const message =
+        'Eine Serie läuft höchstens 12 Wochen ab dem ersten Termin, also bis spätestens Dienstag, 5. Jänner 2027.';
+      installPreview((request, real) => {
+        const { until } = JSON.parse(String(request.init?.body)) as { until: string };
+        return until > '2027-01-05'
+          ? json(400, {
+              title: 'Ungültige Eingabe',
+              detail: 'Die Eingaben sind ungültig.',
+              errors: { until: message },
+            })
+          : real();
+      });
+      const actor = user();
+      renderAs('USER');
+      const dialog = await openDialog();
+      // „Bis“ steht dann auf dem 27. Jänner, nach der Grenze des Servers
+      await actor.click(dialog.getByRole('button', { name: 'Jede Woche' }));
+
+      await waitFor(() => expect(announced()).toBe(`Bis: ${message}`));
+      const until = dialog.getByLabelText('Bis');
+      expect(until).toHaveAccessibleDescription(message);
+      expect(dialog.queryByText(/Höchstens 16 Wochen/)).not.toBeInTheDocument();
+
+      // Innerhalb der Grenze des Servers wieder der Hinweis mit der Zahl
+      fireEvent.change(until, { target: { value: '2027-01-05' } });
+      await dialog.findByRole('list', { name: 'Termine' });
+      expect(until).toHaveAccessibleDescription(
+        '12 Termine, mittwochs 11:00 bis 12:00. Höchstens 16 Wochen ab dem ersten Termin.',
+      );
+    });
+
+    it('trennt Raumcodes in „Stattdessen frei“ nie am Bindestrich', async () => {
+      occupy();
+      const room = (roomId: number, roomName: string, missingTags: string[] = []) => ({
+        roomId,
+        roomName,
+        buildingName: 'MCI IV',
+        seats: 10,
+        walkMinutes: 4,
+        missingTags,
+        start: '2026-10-28T10:00:00Z',
+        end: '2026-10-28T11:00:00Z',
+      });
+      installPreview(async (_request, real) => {
+        const body = (await (await real())!.json()) as SeriesPreview;
+        const taken = body.occurrences.find((occurrence) => occurrence.status === 'TAKEN')!;
+        taken.alternatives = {
+          sameRoom: [],
+          otherRooms: [room(14, 'IV-1.06 Projektraum')],
+          largerRooms: [room(15, 'IV-0.01 Altbau Salon', ['Whiteboard'])],
+        };
+        return json(200, body);
+      });
+      const actor = user();
+      renderAs('USER');
+      const dialog = await openDialog();
+      const list = await weekly(actor, dialog);
+
+      // Der belegte Termin (28. Oktober) steht vor dem am Limit
+      const [offer] = await within(list).findAllByText(/^Stattdessen frei/);
+      expect(offer!).toHaveTextContent(
+        'Stattdessen frei: IV-1.06 Projektraum zur selben Zeit · IV-0.01 Altbau Salon (größer, ohne Whiteboard)',
+      );
+      // Der Code ist ein eigenes Element ohne Umbruch, der Name bricht wie Text
+      for (const code of ['IV-1.06', 'IV-0.01']) {
+        expect(within(offer!).getByText(code)).toHaveClass('whitespace-nowrap');
+      }
     });
 
     it('ist mit der Tastatur erreichbar: Dauer, Wiederholen, Bis, dann der Standort', async () => {

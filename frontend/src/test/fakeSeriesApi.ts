@@ -91,6 +91,11 @@ const isActiveAt = (booking: FakeBooking, now: Date) => booking.end > now && hol
 const iso = (date: Date) => date.toISOString().replace('.000Z', 'Z');
 /** Ohne Bruchteile wie `createdAt` und `endedAt` im Backend (`truncatedTo(SECONDS)`). */
 const seconds = (date: Date) => new Date(Math.floor(date.getTime() / 1000) * 1000);
+/**
+ * Unlesbarer Body oder Parameter: Spring schreibt in `ProblemDetail` ohne eigenen Titel den des
+ * Status, also „Bad Request“ (wie `server.cjs` für jede 400 ohne Titel).
+ */
+const badRequest = (detail: string) => problem(400, detail, { title: 'Bad Request' });
 
 type RequestCheck = { error: { field: string; message: string } } | { plan: PlannedOccurrence[] };
 
@@ -351,13 +356,13 @@ export function createFakeSeriesApi({ bookingApi }: { bookingApi: FakeBookingApi
   function readRequest(
     init: RequestInit | undefined,
   ): Response | { roomId: number; start: Date; end: Date; rhythm: SeriesRhythm; until: string } {
+    const unreadable = () => badRequest('Failed to read request');
     let body: Record<string, unknown>;
     try {
       body = JSON.parse(String(init?.body ?? '')) as Record<string, unknown>;
     } catch {
-      return problem(400, 'Failed to read request');
+      return unreadable();
     }
-    const unreadable = () => problem(400, 'Failed to read request');
     const instant = (value: unknown) => {
       if (value == null) return null;
       const time = typeof value === 'string' ? Date.parse(value) : NaN;
@@ -589,9 +594,9 @@ export function createFakeSeriesApi({ bookingApi }: { bookingApi: FakeBookingApi
     // `from` liest Spring vor dem Aufruf: unlesbar ist 400 vor 404
     const rawFrom = url.searchParams.get('from');
     const from = rawFrom === null || rawFrom === '' ? null : new Date(rawFrom);
-    if (from && Number.isNaN(from.getTime())) return problem(400, 'Failed to convert parameter');
+    if (from && Number.isNaN(from.getTime())) return badRequest('Failed to convert parameter');
     if (!/^\d+$/.test(match[1]!)) {
-      return problem(400, `Failed to convert 'id' with value: '${match[1]}'`);
+      return badRequest(`Failed to convert 'id' with value: '${match[1]}'`);
     }
     const id = Number(match[1]);
     const series = bookingApi.series.find((candidate) => candidate.id === id);
