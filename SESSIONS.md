@@ -2699,3 +2699,37 @@ und Installation als PWA in einem echten Browser.
 - Team: Schalter-Name bestätigen, dann `Fixes INT-36`.
 - Nach dem Merge von INT-38: `DeviceEventTable` am Handy (Kasten oder Stapeln), dann mit `large-text.spec.ts` (INT-46) messen.
 - Nach dem Merge von INT-14: Raumauswahl bei großer Schrift neu messen.
+
+---
+
+## 2026-11-08 · Julian · INT-36 (Gegenprüfung vor dem PR: Ursache und Zahlen bei großer Schrift, Merge-Hinweise)
+
+**Dauer:** ca. 2 h · **Branch:** aj8725/int-36-tursystem-simulator-im-admin-bereich-und-pin-ubergabe-pop-up · **Commits/PR:** Part of INT-36 (Gegenprüfung: Doku und Kommentare), PR #42
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die übrigen Befunde der unabhängigen Prüfung zu INT-36 und die Notizen aus Probe-Merge 4 nachstellen und erledigen, bevor der PR kommt; nur Doku, Kommentare und Merge-Hinweise, keine neue Arbeit.
+
+**Gemacht:**
+- Mit geprüfter Schrift der App (Noto Sans Variable, eigene Kopien mit `npm ci --offline`) nachgemessen: f3ee029, dda7cef, dieser Stand, dieser Stand ohne das Raster, Probe-Merge 4 (2f539c7). Im Browser umgestellt, was die Spalte breit macht, und mit blockierter Schrift gegengeprüft.
+- Berichtigung zu den beiden Einträgen vom 08.11. darüber (die bleiben, wie sie sind): Nicht die Raumauswahl, sondern „An Tür eingeben“ ohne Umbruch gab der Spalte die Breite. Mit der Schrift der App scrollte f3ee029 bei 150 % 32 px (leeres Log), 43 px (ein abgelehnter PIN) und 88 px (nach dem Check-in), nicht 18, 25 und 67 px; dda7cef bei 200 % 66 px, nicht 48 px. Die Gegenprobe „ohne Raster rot“ gilt nur für dda7cef (32 px, nicht 18); seit `wrap` bleibt der Test ohne das Raster grün. Die Beschriftung ragte bei 150 % 26 px aus der Schaltfläche, nicht 25 (so misst der Test). Die alten Zahlen kamen aus einer Ersatzschrift.
+- `admin/DoorSimulatorPage.tsx` und `e2e/door-simulator.spec.ts`: nur Kommentare berichtigt.
+- TASKS.md (INT-36): Einträge vom 08.11. berichtigt; Messung bei 200 % nach dem Check-in ergänzt (224 px, auch „Gebäude & Räume“ der Unternavigation); Hashes im Merge-Hinweis zu `wrap` (339ab07 und f60555c statt be355ca und e5f5af3); „Achtung (Merge, INT-46)“ erledigt; Raumauswahl und `DeviceEventTable` am Probe-Merge 4 nachgetragen; neue Einträge Erledigt, Getestet, Nicht getestet (Gegenprüfung); „Offen“ um die späteren Punkte ergänzt.
+
+**Entscheidungen:**
+- Alte Einträge in SESSIONS.md nicht geändert (Regel der Datei), die Berichtigung steht hier. In TASKS.md direkt berichtigt und als „berichtigt“ markiert. In CLAUDE.md eingetragen: nein (keine Entscheidung zu Architektur, API oder Scope).
+- Kein Verhalten geändert: Die Befunde betrafen nur Doku. Die späteren Punkte (Prüfung der Schrift im E2E-Test, `DeviceEventTable` nach INT-38, 200 % vor INT-46, Annahme (2), Schalter-Name) stehen in TASKS.md unter „Offen“.
+
+**Probleme / Erkenntnisse:**
+- Mit blockierter Schrift ergab die Messung genau die alten Zahlen (18, 25, 67 und 48 px, dazu 137 px am Probe-Merge mit INT-38 und 4 px an „Ereignislog“). Ohne `document.fonts.check` sind gemessene Breiten nicht vergleichbar.
+- Eine Auswahl mit `w-full` gibt einer Spalte `auto` keine Mindestbreite vor; eine Beschriftung, die nicht umbricht, schon.
+
+**KI-Einsatz:**
+- Wofür: Messskripte (Playwright, Schrift geprüft), Eingriffe per CSS im Browser zur Ursache, Gegenprobe mit blockierter Schrift, Integrationstest am Probe-Merge 4, Zählung der Konfliktstellen mit `git merge-tree`, Doku.
+- Selbst geprüft/angepasst: Zahlen mit Schrift des Browsers und der Seite gleich; Konfliktstellen je Datei vor und nach der Änderung gezählt.
+
+**Getestet:** Messungen siehe TASKS.md „Getestet (08.11., Gegenprüfung)“. E2E-Test „Große Schrift am Handy“ gegen die Seite von f3ee029 rot („Received: 32“), auf diesem Stand ohne das Raster grün. Probe-Merge 4: `DoorSimulatorIntegrationTest` 4 und `DoorSimulatorSwitchedOffIntegrationTest` 1 grün gegen PostgreSQL 17.11 lokal (nicht Testcontainers mit PostgreSQL 16 wie in der CI). Nach der Änderung: Prettier, `npm run lint`, `npx tsc -b`, `npm test` (1672 grün), `npm run build`, `npm run check:contrast`, E2E 52 von 54 (rot der bekannte INT-32-Test und einmal `connect EADDRINUSE` beim Anmelden, beide allein grün), `npm run manual:pdf` (19 Seiten). Nicht getestet: Testcontainers mit PostgreSQL 16, Backend dieses Branches (nicht geändert), echte Handys, Safari, Firefox, Screenreader.
+
+**Nächste Schritte:**
+- Team: Schalter-Name bestätigen, dann `Fixes INT-36`; Annahmen vom 08.11. im Review.
+- Push auf PR #42 (Julian).
+- Nach dem Merge von INT-38 und INT-46: `DeviceEventTable` am Handy, dann mit `large-text.spec.ts` messen.

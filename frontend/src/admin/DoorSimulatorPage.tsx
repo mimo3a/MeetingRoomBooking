@@ -181,8 +181,9 @@ export function DoorSimulatorPage() {
         )}
 
         {roomId !== undefined && (
-          // Am Handy eine Spalte, nie breiter als die Seite: Die Raumauswahl gab sonst bei großer
-          // Schrift mit ihrem längsten Raumnamen die Breite vor (320 px, 150 %: 18 px seitlich)
+          // Am Handy eine Spalte, nie breiter als die Seite: Sonst gibt bei großer Schrift „An Tür
+          // eingeben“ die Breite vor (ohne `wrap` 320 px und 150 %: 32 px seitlich; mit `wrap` bei
+          // 200 % noch das Wort „eingeben“ samt Innenabständen)
           <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start lg:gap-10">
             <Surface padding="lg">
               <section aria-labelledby={doorHeadingId} className="flex flex-col gap-4">
@@ -227,7 +228,7 @@ export function DoorSimulatorPage() {
                     error={pinMessage}
                   />
                   {/* `wrap`: Bei großer Schrift am Handy bricht die Beschriftung um, statt aus der
-                      Schaltfläche und über den Rand zu ragen (320 px und 150 %: 25 px hinaus) */}
+                      Schaltfläche und über den Rand zu ragen (320 px und 150 %: 26 px hinaus) */}
                   <Button
                     type="submit"
                     size="lg"

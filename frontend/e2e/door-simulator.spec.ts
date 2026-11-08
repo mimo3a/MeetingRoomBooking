@@ -191,7 +191,8 @@ test.describe('Türsystem-Simulator', () => {
   }) => {
     // Ein Raum, an dessen Tür kein Test etwas eingibt: Das Log ist leer. Die Tabelle des Logs ist
     // bei 150 % noch zu breit (TASKS.md INT-36, sie kommt mit INT-38 neu); hier geht es um die
-    // Fläche „An der Tür“, deren Raumauswahl die Spalte vorher breiter machte als die Seite (18 px)
+    // Fläche „An der Tür“, deren „An Tür eingeben“ ohne Umbruch die Spalte vorher breiter machte als
+    // die Seite (32 px)
     const quietRoom = seedRoom('I-1.04 Meeting');
     const context = await browser.newContext({ viewport: { width: 320, height: 640 } });
     const admin = await signedInPage(context, seedUsers.admin);
@@ -214,7 +215,7 @@ test.describe('Türsystem-Simulator', () => {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(sideways, 'seitliches Scrollen der Seite in px').toBe(0);
-    // „An Tür eingeben“ bricht um (`wrap`); vorher ragte die Beschriftung 25 px aus der
+    // „An Tür eingeben“ bricht um (`wrap`); vorher ragte die Beschriftung 26 px aus der
     // Schaltfläche, ohne dass die Seite scrollte (die Prüfung oben sah es nicht)
     const enter = panel.getByRole('button', { name: 'An Tür eingeben' });
     await expect(enter).toBeVisible();
