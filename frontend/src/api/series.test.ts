@@ -253,7 +253,8 @@ describe('api/series (INT-94)', () => {
       [400, 'Bad Request', 'Failed to read request'],
       [400, 'Bad Request', 'Failed to read request'],
       [400, 'Bad Request', "Failed to convert 'id' with value: 'abc'"],
-      [400, 'Bad Request', 'Failed to convert parameter'],
+      // Text wie das Backend (Spring, gemessen am 08.11.) und `series.cjs`
+      [400, 'Bad Request', "Failed to convert 'from' with value: 'gestern'"],
     ]);
   });
 

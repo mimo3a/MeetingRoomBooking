@@ -2851,13 +2851,13 @@ und Installation als PWA in einem echten Browser.
 
 ## 2026-11-08 · Julian · INT-94 (Abschluss: INT-93 hereingeholt, „Bis“, Raumcode, große Schrift, Merge-Hinweise)
 
-**Dauer:** ca. 2 h · **Branch:** aj8725/int-94-frontend-serienbuchung-im-buchungsdialog-mit · **Commits/PR:** „Part of INT-94: INT-93-Abschluss hereingeholt (Merge-Hinweise, Javadoc)“ (Merge von be355ca), „Fixes INT-94: Nacharbeit („Bis“ bei Fehler des Servers, Raumcode ohne Umbruch, Titel im Vitest-Ersatz, Merge-Hinweise)“; die Commits der Nacharbeit heißen seit dem Umbenennen „Part of INT-94: …“ (Merge d274139, 106ebcc, f4fac09, 9a2a623), damit „Fixes INT-94“ nur im letzten steht; lokal, noch nicht gepusht, kein PR
+**Dauer:** ca. 2 h · **Branch:** aj8725/int-94-frontend-serienbuchung-im-buchungsdialog-mit · **Commits/PR:** „Part of INT-94: INT-93-Abschluss hereingeholt (Merge-Hinweise, Javadoc)“ (Merge von be355ca, seit dem Umbenennen 2804175; der Merge heißt jetzt 470faf9, der letzte Commit „Part of INT-94: Nacharbeit (…)“ 3ca8fe1), „Fixes INT-94: Nacharbeit („Bis“ bei Fehler des Servers, Raumcode ohne Umbruch, Titel im Vitest-Ersatz, Merge-Hinweise)“; die Commits der Nacharbeit heißen seit dem Umbenennen „Part of INT-94: …“ (Merge d274139, 106ebcc, f4fac09, 9a2a623), damit „Fixes INT-94“ nur im letzten steht; lokal, noch nicht gepusht, kein PR
 **KI:** Claude Code (Opus 5.5)
 
 **Ziel:** INT-94 abschließen: den Abschluss von INT-93 hereinholen, die Restbefunde beheben (Titel im Vitest-Ersatz, widersprüchliche Sätze an „Bis“, Raumcode am Bindestrich getrennt), 320 px mit 200 % Schrift mit der echten Browser-Schrift messen, Merge-Hinweise prüfen.
 
 **Gemacht:**
-- INT-93 be355ca mit `git merge --no-ff` hereingeholt (Konflikt nur in der Statuszeile von INT-94, die von hier bleibt); Hash 06d59a5 → 6e2258a in TASKS.md und SESSIONS.md; `---` vor dem Eintrag von INT-93 (er hing nach dem ersten Merge ohne Trennlinie am Eintrag von INT-94).
+- INT-93 be355ca (seit dem Umbenennen 2804175) mit `git merge --no-ff` hereingeholt (Konflikt nur in der Statuszeile von INT-94, die von hier bleibt); Hash 06d59a5 → 6e2258a in TASKS.md und SESSIONS.md; `---` vor dem Eintrag von INT-93 (er hing nach dem ersten Merge ohne Trennlinie am Eintrag von INT-94).
 - `fakeSeriesApi.ts`: 400 „Failed to read request“ (und die zwei „Failed to convert …“) mit `title` „Bad Request“ wie Spring und `server.cjs`.
 - `BookingForm`/`SeriesFields`: Ein Fehler des Servers an „Bis“ steht allein am Feld, ohne den eigenen Hinweis „16 Termine, … Höchstens 16 Wochen …“.
 - `SeriesPreview`: Raumcode in „Stattdessen frei“ als eigenes Element mit `whitespace-nowrap` (`RoomInSentence`, `splitRoomName`).
@@ -2884,6 +2884,9 @@ und Installation als PWA in einem echten Browser.
 - Review von INT-93 und INT-94, Annahmen (1) bis (24) bestätigen.
 - INT-46: Fokus beim Umlauf im `Sheet` unter `low:` sichtbar machen (TASKS.md INT-94, „Achtung (für INT-46)“).
 - Merge: INT-93 vor INT-94; Konflikt mit INT-46 in `BookingSheet.tsx` (beides behalten); nach #44 `SERIES_CANCELLED` in `NotificationKind`.
+
+---
+
 ## 2026-11-08 · Julian · INT-93 (Gegenprüfung: Merge-Hinweise zu ADR-Index, push.cjs und der Kette aller Branches)
 
 **Dauer:** ca. 1 h · **Branch:** aj8725/int-93-backend-serienbuchungen-wochentlich14-tagig · **Commits/PR:** „Fixes INT-93: Merge-Hinweise aus der Gegenprüfung (ADR-Index, push.cjs, Kette aller Branches)“; der Abschluss davor heißt seit dem Umbenennen „Part of INT-93: Merge-Hinweise und Javadoc nachgezogen“ (2804175, vorher be355ca, Baum unverändert), damit „Fixes INT-93“ nur im letzten Commit steht; lokal, noch nicht gepusht, kein PR
@@ -2912,3 +2915,41 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - INT-94 holt diesen Stand herein.
 - Beim Merge: ADR-Index 018, 019, 020 und den Absatz darunter kürzen; nach #44 `SERIES_CANCELLED` in `NotificationKind` und `KINDS`.
+
+---
+
+## 2026-11-08 · Julian · INT-94 (Gegenprüfung: Vitest-Ersatz, Grenze an „Bis“, Manual im Merge, Kette aller Branches)
+
+**Dauer:** ca. 2 h · **Branch:** aj8725/int-94-frontend-serienbuchung-im-buchungsdialog-mit · **Commits/PR:** „Part of INT-94: INT-93-Gegenprüfung hereingeholt (…)“ (Merge von 339ab07), „Fixes INT-94: Gegenprüfung (Text im Vitest-Ersatz, bekannte Grenze an „Bis“, Manual und Kette aller Branches)“; vorher umbenannt, Bäume gleich: der Abschluss von INT-94 e5f5af3 → 3ca8fe1 und der von INT-93 be355ca → 2804175 (beide „Part of“), der Merge 167c898 → 470faf9, damit „Fixes INT-93“ und „Fixes INT-94“ je nur im letzten Commit stehen; lokal, noch nicht gepusht, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Restbefunde der Gegenprüfung und des Probe-Merge 3 zu INT-94 nachstellen, die echten beheben, die übrigen begründen und die Merge-Hinweise auf die Kette aller Branches bringen.
+
+**Gemacht:**
+- Commits umbenannt (`git filter-branch --msg-filter` über dac3e78..HEAD), INT-93 auf 2804175 gesetzt, dort die Gegenprüfung 339ab07, hier hereingeholt; `---` vor dem Eintrag von INT-93 in SESSIONS.md wieder gesetzt, Hashes nachgezogen.
+- `fakeSeriesApi.ts`: unlesbares `from` bei `DELETE /booking-series/{id}` mit dem Text des Backends „Failed to convert 'from' with value: 'gestern'“ (Hilfe `unconvertible`); der Test „Ersatz wie das Backend: unlesbarer Body oder Parameter …“ erwartet ihn.
+- „Bis“ bei einer anderen Grenze des Servers: bekannte Grenze in `docs/serienbuchungen.md` 6.1, Frage (9) in CLAUDE.md, Kommentar im Test, der innerhalb der 12 Wochen „16 Wochen“ erwartet.
+- Manual im zusammengeführten Stand gemessen: 22 Seiten, ohne den Abschnitt zu Serien 21; Frage (10) in CLAUDE.md, Zahlen in TASKS.md.
+- Tab-Umlauf im Sheet auch mit 150 % Browser-Schrift gemessen, Notiz für INT-46 ergänzt.
+- Merge-Hinweise: Kette aller Branches (README, Gestaltungs-README, `BookingSheet.tsx`), `KINDS` in `push.cjs`, `wrap` schon mit INT-36; `docs/serienbuchungen.md` 8, Punkt 14.
+
+**Entscheidungen:**
+- Manual nicht gekürzt, obwohl eine Kurzfassung in zwei Zeilen den zusammengeführten Stand bei 21 Seiten hielte: Das Seitenbudget ist eine Frage ans Team (INT-53), und ohne INT-94 liegt der Stand auch über 20. In CLAUDE.md eingetragen: als Frage (10).
+- „Bis“ nicht umgebaut: Die Grenze vom Server zu holen ändert die API. In CLAUDE.md eingetragen: als Frage (9).
+- Fokus beim Umlauf im Sheet nicht geändert (gehört zu `Sheet`, INT-46).
+
+**Probleme / Erkenntnisse:**
+- Paarweise mit `git merge-tree` sieht man die Konflikte von INT-94 nur vermischt mit denen der Basis INT-25; erst in der Kette zeigt sich, welche bei diesem Merge bleiben (drei, alle in Doku und `BookingSheet.tsx`).
+- `Button.tsx` mit `wrap` ist in INT-36 (4e32d5e), INT-41 und INT-14 byte-gleich; damit kommt `wrap` schon mit #42.
+- Die Ports 8733 und 5733 waren wieder von einem anderen Lauf belegt; Ersatz und Vite liefen auf 18733 und 15733 (fremde Prozesse nicht angefasst), danach beendet.
+
+**KI-Einsatz:**
+- Wofür: Umbenennen der Commits und Merge, eine Probe im Scratch für den Text des Backends (`BookingSeriesControllerTest` mit Ausgabe des Bodys), Gegenproben per Skript, Playwright gegen `dev:fake` (Tab-Umlauf mit 150 und 200 % Browser-Schrift), Manual des zusammengeführten Stands mit einer Kopie von `manual-pdf.mjs` (Seiten, Höhe des Abschnitts, Leerraum am Ende von „Für alle“, Kurzfassung), Kette aller Branches im Scratch mit `git merge-tree`, Doku.
+- Selbst geprüft/angepasst: die Konfliktstellen der Kette als Text, die Auflösung im Probe-Merge 3 für README und Gestaltungs-README, die Zahlen des Tab-Umlaufs gegen die der Gegenprüfung.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` 2054 grün (130 Dateien, beide Zonen), `npm run build`, `npm run check:contrast`, Prettier (geänderte Code-Dateien und `docs/serienbuchungen.md`), `npm run e2e:fake` 70 Tests, 69 grün, rot nur „Einchecken mit Countdown …“ (bekannt instabil, INT-32), `npm run manual:pdf` 20 Seiten, Backend `./mvnw -o -q test-compile` grün. Gegenproben: 3 Mutationen im Vitest-Ersatz, alle rot. Text des Backends für `from=gestern` in einer WebMvc-Probe gemessen. Tab-Umlauf: mit 150 % „Schließen“ 3 763 bzw. 3 835 px über dem Bild (320 × 640 bzw. 320 × 568), mit 200 % 6 424 bzw. 6 496 px; axe ohne Verstöße. Manual des zusammengeführten Stands: 22 Seiten, ohne den Abschnitt 21, mit Kurzfassung 21. `git merge-tree` gegen alle Branches der Liste: je Datei dieselben Konfliktbereiche wie auf 3ca8fe1; in der Kette drei Konflikte. Nicht getestet: „Bis“ gegen ein Backend mit 12 Wochen (nur im Vitest-Test), `series.spec.ts` gegen das echte Backend, die Kette gebaut, Screenreader, echte Handys, Safari/iOS, Firefox.
+
+**Nächste Schritte:**
+- Team: Fragen (9) und (10) in CLAUDE.md (Grenze an „Bis“, Manual).
+- INT-46: Fokus beim Umlauf im `Sheet` unter `low:` sichtbar machen, schon ab 150 %.
+- Merge: INT-93 vor INT-94; die drei Konflikte der Kette wie in TASKS.md „Achtung (Merge, Gegenprüfung)“; nach #44 `SERIES_CANCELLED` in `NotificationKind` und `KINDS`.

@@ -2097,7 +2097,9 @@ describe('BookingSheet', () => {
       expect(until).toHaveAccessibleDescription(message);
       expect(dialog.queryByText(/Höchstens 16 Wochen/)).not.toBeInTheDocument();
 
-      // Innerhalb der Grenze des Servers wieder der Hinweis mit der Zahl
+      // Innerhalb der Grenze des Servers wieder der eigene Hinweis. Er nennt die 16 Wochen der App,
+      // weil die API die Grenze nicht liefert: bekannte Grenze, docs/serienbuchungen.md 6.1 und
+      // CLAUDE.md „Offene Fragen“ (INT-93/INT-94, Frage 9)
       fireEvent.change(until, { target: { value: '2027-01-05' } });
       await dialog.findByRole('list', { name: 'Termine' });
       expect(until).toHaveAccessibleDescription(

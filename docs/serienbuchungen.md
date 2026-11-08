@@ -755,6 +755,16 @@ Neue Dateien statt großer Änderungen in viel geänderten Dateien (`BookingDone
   steht am Feld: Der Server kann andere Grenzen haben (`BOOKING_SERIES_MAX_WEEKS` 12 statt 16), und
   „Höchstens 16 Wochen …“ neben „höchstens 12 Wochen …“ widerspräche sich (Abschluss von INT-94,
   08.11.).
+- Bekannte Grenze (Gegenprüfung, 08.11.): Die Oberfläche kennt nur 16 Wochen
+  (`BOOKING_RULES.seriesMaxWeeks` in `booking/rules.ts`, ein Spiegel wie die anderen Regeln dort;
+  die API liefert die Grenze nicht). Steht `BOOKING_SERIES_MAX_WEEKS` auf weniger, etwa 12, ist
+  „Bis“ bei jeder neuen Serie mit dem Tag nach 16 Wochen vorbelegt, und die Terminliste beginnt mit
+  dem Fehler des Servers an „Bis“. Wählt man dann einen Tag innerhalb der 12 Wochen, steht wieder der
+  eigene Hinweis „… Höchstens 16 Wochen ab dem ersten Termin.“ am Feld, für diesen Server falsch.
+  Nachgestellt in `BookingSheet.test.tsx` („nennt bei einer anderen Grenze des Servers …“, Vorschau
+  mit „höchstens 12 Wochen“); gegen das echte Backend mit 12 Wochen hat es die Gegenprüfung
+  gemessen. Ob der Wert von 16 abweichen darf oder die API die Grenze liefern soll, klärt das Team
+  (CLAUDE.md „Offene Fragen“, INT-93/INT-94, Frage 9).
 - Darunter in `ink-2`: „Checkst du an zwei Terminen hintereinander nicht ein, storniert die App die
   übrigen Termine der Serie.“
 - Mit „Wiederholen“ ersetzt die Terminliste die Vorschau des einen Termins (Zeile „Deine Auswahl …
@@ -1053,3 +1063,12 @@ Freigabe beim Buchen), und Push.
     Testcontainers mit 16), Flyway V1 bis V9 der Reihe nach; `BookingSeriesIntegrationTest` 17,
     `SeriesAutoCancelIntegrationTest` 8 und `SchemaIntegrationTest` 16 grün, rot nur ein Test in
     `DoorSimulatorIntegrationTest` (INT-36, nicht von hier).
+14. INT-94 in derselben Kette (08.11., Gegenprüfung von INT-94, nach INT-93 339ab07): drei
+    Textkonflikte, bei INT-93 keiner davon. `README.md`, Absatz „Was er kann“ zum Ersatz-Backend:
+    die Fassung von `main` nehmen (Türsystem-Simulator und Geräte seit INT-36/INT-38, Statistik seit
+    INT-40) und den Satz zu den Serien nach „… Anlegen und Vorschläge nutzen dieselben)“ einsetzen;
+    „Den Türsystem-Simulator hat er nicht“ fällt weg. `docs/design/README.md`: die Stand-Absätze in
+    Datumsfolge, die drei von INT-14 vor dem von INT-94. `BookingSheet.tsx` mit INT-46: `wrap` mit
+    Kommentar von dort und `to` von hier behalten. Das Manual hat im zusammengeführten Stand 22
+    Seiten, ohne den Abschnitt zu Serien 21 (CLAUDE.md „Offene Fragen“, INT-93/INT-94, Frage 10).
+    Einzelheiten in TASKS.md bei INT-94, „Achtung (Merge, Gegenprüfung)“.

@@ -96,6 +96,9 @@ const seconds = (date: Date) => new Date(Math.floor(date.getTime() / 1000) * 100
  * Status, also „Bad Request“ (wie `server.cjs` für jede 400 ohne Titel).
  */
 const badRequest = (detail: string) => problem(400, detail, { title: 'Bad Request' });
+/** Parameter, den Spring nicht umwandeln kann (`TypeMismatchException`), wie `typeMismatch` in `server.cjs`. */
+const unconvertible = (name: string, value: string) =>
+  badRequest(`Failed to convert '${name}' with value: '${value}'`);
 
 type RequestCheck = { error: { field: string; message: string } } | { plan: PlannedOccurrence[] };
 
@@ -594,10 +597,8 @@ export function createFakeSeriesApi({ bookingApi }: { bookingApi: FakeBookingApi
     // `from` liest Spring vor dem Aufruf: unlesbar ist 400 vor 404
     const rawFrom = url.searchParams.get('from');
     const from = rawFrom === null || rawFrom === '' ? null : new Date(rawFrom);
-    if (from && Number.isNaN(from.getTime())) return badRequest('Failed to convert parameter');
-    if (!/^\d+$/.test(match[1]!)) {
-      return badRequest(`Failed to convert 'id' with value: '${match[1]}'`);
-    }
+    if (from && Number.isNaN(from.getTime())) return unconvertible('from', rawFrom!);
+    if (!/^\d+$/.test(match[1]!)) return unconvertible('id', match[1]!);
     const id = Number(match[1]);
     const series = bookingApi.series.find((candidate) => candidate.id === id);
     if (!series) return problem(404, `Serie ${id} existiert nicht.`, { title: 'Not Found' });
