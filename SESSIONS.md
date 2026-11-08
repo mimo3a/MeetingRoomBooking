@@ -2884,3 +2884,31 @@ und Installation als PWA in einem echten Browser.
 - Review von INT-93 und INT-94, Annahmen (1) bis (24) bestätigen.
 - INT-46: Fokus beim Umlauf im `Sheet` unter `low:` sichtbar machen (TASKS.md INT-94, „Achtung (für INT-46)“).
 - Merge: INT-93 vor INT-94; Konflikt mit INT-46 in `BookingSheet.tsx` (beides behalten); nach #44 `SERIES_CANCELLED` in `NotificationKind`.
+## 2026-11-08 · Julian · INT-93 (Gegenprüfung: Merge-Hinweise zu ADR-Index, push.cjs und der Kette aller Branches)
+
+**Dauer:** ca. 1 h · **Branch:** aj8725/int-93-backend-serienbuchungen-wochentlich14-tagig · **Commits/PR:** „Fixes INT-93: Merge-Hinweise aus der Gegenprüfung (ADR-Index, push.cjs, Kette aller Branches)“; der Abschluss davor heißt seit dem Umbenennen „Part of INT-93: Merge-Hinweise und Javadoc nachgezogen“ (2804175, vorher be355ca, Baum unverändert), damit „Fixes INT-93“ nur im letzten Commit steht; lokal, noch nicht gepusht, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Restbefunde der Gegenprüfung und des Probe-Merge 3 zu INT-93 nachstellen und in die Merge-Hinweise bringen: fehlender Konflikt in `docs/adr/README.md` in Punkt 12, veralteter Absatz zu ADR-020 nach dem Merge, `SERIES_CANCELLED` in `push.cjs`, `CalendarControllerTest`.
+
+**Gemacht:**
+- `docs/serienbuchungen.md` 8: Punkt 2 (Absatz zu ADR-020 nach dem Merge kürzen), Punkt 4 (`KINDS` in `push.cjs`, Kommentar dort, Vorschlag Drift-Test nach dem Merge), Punkt 11 (Zeile 215 nach allen Branches), Punkt 12 (Konflikte je Merge, mit `docs/adr/README.md`), Punkt 13 neu (Kette aller Branches).
+- TASKS.md INT-93: Gegenprüfung (Erledigt, Getestet, Nicht getestet), „Offen“ mit dem neuen letzten Commit, „Achtung (Merge, Gegenprüfung)“ (e) bis (h).
+
+**Entscheidungen:**
+- Kein Drift-Test für die Arten der Benachrichtigungen auf diesem Branch: `api/notifications.ts` und `push.cjs` gibt es hier nicht, ein Test ohne sie prüfte nichts. Steht als Vorschlag für nach dem Merge in Punkt 4. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Der Absatz zu ADR-020 unter dem Index wird nach dem Merge falsch, ohne dass Git dort einen Konflikt meldet; nur die Tabellenzeilen kollidieren.
+- `git merge-tree` in einem bare Clone liest `.gitattributes` nicht und meldet deshalb `SESSIONS.md` als Konflikt, obwohl `merge=union` gilt.
+- `CalendarControllerTest` (12 statt 13 Argumente) und die WebMvc-Tests stehen seit dem Abschluss in Punkt 3 und 11; der Probe-Merge 3 hatte dafür eigene Integrationsfixes (87a8dc2, 94e9f1d).
+
+**KI-Einsatz:**
+- Wofür: Probe-Merges im Scratch (bare `git clone --shared`, `git merge-tree --write-tree`, `git commit-tree`, ein kleines Skript zum Auflösen nach Regeln), Suche nach Aufzählungen von `NotificationKind` in #44 und INT-14, Lesen des Protokolls von Probe-Merge 3, Doku.
+- Selbst geprüft/angepasst: jede Konfliktstelle als Text angesehen (ADR-Zeilen, „Offene Fragen“, `BookingForm.tsx` von INT-46), die Zeilennummer in `CalendarControllerTest` am Integrationsfix des Probe-Merge 3.
+
+**Getestet:** Backend `./mvnw -o -q test-compile` grün; `./mvnw -o test` 429 Tests, 0 Failures, alle 197 ohne Docker grün, die 232 in 23 Klassen mit Datenbank scheitern nur am fehlenden Docker. Mit `git merge-tree`: INT-25 + INT-41 Konflikt nur `server.cjs`, darauf INT-14 sieben Dateien mit `docs/adr/README.md`; Kette aller Branches bis INT-46 88128c7, dann INT-93: nur `docs/adr/README.md` und `CLAUDE.md`. Keine Gegenprobe (kein Test neu oder geändert). Nicht getestet: Testcontainers mit PostgreSQL 16, die Kette gebaut oder mit Tests (die Integrationstests auf PostgreSQL 17 stammen aus dem Protokoll von Probe-Merge 3, einem anderen Lauf).
+
+**Nächste Schritte:**
+- INT-94 holt diesen Stand herein.
+- Beim Merge: ADR-Index 018, 019, 020 und den Absatz darunter kürzen; nach #44 `SERIES_CANCELLED` in `NotificationKind` und `KINDS`.
