@@ -2703,3 +2703,40 @@ und Installation als PWA in einem echten Browser.
 - Julian: Doku gegenlesen; beim Merge von INT-94 den Hinweis auf das Auto-Storno und `large-text.spec.ts` „Kommend“ wie in TASKS.md.
 - Vor dem PR: Hashes, die auf keinem Branch liegen, ersetzen (TASKS.md, „Offen (08.11., dritte Gegenprüfung)“).
 - Screenreader-Prüfung nach der Checkliste, danach PR.
+
+---
+
+## 2026-11-08 · Julian · INT-46 (Fokus beim Umlauf und Rest der Zoom-Prüfung)
+
+**Dauer:** ca. 4 h · **Branch:** aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit (auf 87778e3) · **Commits/PR:** dfe37e3, 1925906, 6b84459, 1c163fc und „Part of INT-46: Doku zum Fokus beim Umlauf und zum Rest der Zoom-Prüfung“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die restlichen Befunde zu Zoom und Tastatur aus INT-46: Fokus beim Umlauf in Sheets und Rückfragen bei großer Schrift (WCAG 2.4.7, 2.4.11, gemeldet von INT-94), Beschriftungen in Rückfragen, die bisher nicht gemessenen Seiten; jeweils zuerst auf diesem Branch allein und im Merge aller offenen Branches nachstellen.
+
+**Gemacht:**
+- Nachgestellt im Merge (Probe-Merge aller offenen Tips in der geplanten Reihenfolge, nur lokal, eigener Worktree mit `npm ci`) und auf 87778e3: Die Fokusfalle von Radix setzt den Fokus beim Umlauf mit `preventScroll`. Im Merge, wo bei großer Schrift das ganze Sheet scrollt (`low:`, INT-29), lag das Ziel in allen sieben Sheets 200 bis 4 344 px außerhalb des Bildes, mit „Jede Woche“ bis 5 768 px; in Rückfragen bis 1 232 px, bei 100 % und 320 × 568 px 34 px. Auf diesem Branch allein waren nur die Rückfragen betroffen.
+- Neu `ui/useRevealFocus.ts`, eingebunden in `Sheet` und `Dialog`: scrollt ein Element, das per Tastatur aus dem Fenster selbst den Fokus bekommt und nicht ganz zu sehen ist, im nächsten Frame in jeden Scrollbereich des Fensters. Autofokus beim Öffnen, Maus und Finger und ein gewöhnlicher Tab bleiben wie vorher; die erste Fassung scrollte bei 100 % 5 px weiter als der Browser (Fokusrahmen), behoben in 1925906.
+- Rückfragen: `BookingActionDialog` mit `wrap` und kleinerem Innenabstand wie `UserStatusDialog` (INT-14), `DeleteTagDialog` und die Rückfrage in `FloorSheet` mit `wrap`, `ui/Dialog.tsx` mit den Zeilen von INT-14.
+- Verwaltung mit aufgeklapptem Gebäude scrollte bei 320 px seitlich (150 %: 47 px, 200 %: 169 px): `admin/FacilityTree.tsx` mit begrenzter Einrückung, `wrap` an „Stockwerk anlegen“ und „Raum anlegen“, „Stock-werk“ mit weichem Trennstrich (Name über `sr-only`, nachdem axe das `aria-label` daneben meldete, 6b84459), Plätze und Zugangsart umbrechend.
+- Tags, Konto, Ereignislog und „Aktuell“ im Merge gemessen; was zu INT-38 und INT-40 gehört, steht mit Zahlen unter „Offen (08.11., Fokus beim Umlauf, nach den Merges)“.
+- Tests: `useRevealFocus.test.tsx` (5), `large-text.spec.ts` von 8 auf 10 Tests und zwei erweitert; im vollen Lauf war die neue Prüfung der Raumzeilen einmal rot, weil `admin-room.spec.ts` gleichzeitig einen eigenen Raum anlegt, jetzt nur die Räume des Seeds (1c163fc).
+- Doku: TASKS.md (INT-46), `docs/wcag-pruefung.md` (Abschnitt „Fokus beim Umlauf und Rest der Zoom-Prüfung“, Zeilen 1.4.4, 1.4.10, 2.4.7, 2.4.11, „Offen“, „Ergebnis in Kürze“), `docs/design/README.md` („Große Schrift am Handy“).
+
+**Entscheidungen:**
+- Der Autofokus beim Öffnen bleibt wie bisher (so verlangt); dass er in Rückfragen bei großer Schrift unter dem Bild liegt, ist als offene Entscheidung für Julian notiert. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Mit Schrift des Browsers greift `low:` schon ab 150 % auf 640 px hohen Handys (30 rem sind 720 px); erst damit liegen Kopf und Fußzeile im Scrollbereich, und der Umlauf führt ins Unsichtbare. Auf dem Branch allein war davon nichts zu sehen.
+- `npm run e2e:fake` nimmt freie Ports vom System; gelaufen ist dasselbe mit Vite und Ersatz auf festen Ports des eigenen Blocks. „Einchecken mit Countdown“ (INT-32) ist auch auf 87778e3 allein unzuverlässig (4 von 6). `users.spec.ts` (INT-14) wird gegen einen Ersatz ohne Neustart rot.
+- Bilder als ganze Seite mit vergrößerter Schrift des Browsers taugen nicht: Playwright misst dafür die Seite neu, die Schrift stimmt dann nicht. Gemessen wurde im Fenster.
+
+**KI-Einsatz:**
+- Wofür: Nachstellen, Messskripte (Tab rundherum in 14 Fenstern, Schaltflächen, Seiten), Umsetzung, Tests mit Gegenprobe, Bildvergleich bei 100 %, Probe-Merge, Doku.
+- Selbst geprüft/angepasst: jede Gegenprobe rot gesehen; die eigene Änderung bei 100 % mit und ohne Hook verglichen und danach zurückgenommen, was sich änderte; den eigenen Fehler (axe, `aria-label` mit Trennstrich) im vollen Lauf gefunden und behoben.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (1656 grün in 122 Dateien), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Dateien unter `frontend/`; E2E voll zweimal (62 von 62, dann 61 von 62, rot nur INT-32), im Merge 132 von 132; Messungen wie in TASKS.md. Nicht getestet: Screenreader, echte Handys, Safari, Firefox, Compose mit echtem Backend.
+
+**Nächste Schritte:**
+- Julian: Autofokus der Rückfragen entscheiden (beim Öffnen scrollen oder Aktionen kleben lassen).
+- Nach den Merges: Gerätepanel und Ereignislog (INT-38), Statistik (INT-40) wie unter „Offen“.
+- Screenreader-Prüfung nach der Checkliste, danach PR.

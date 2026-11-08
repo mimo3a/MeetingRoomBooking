@@ -261,7 +261,8 @@ nicht), deshalb gilt:
   200 %.
 - Schaltflächen mit langer Beschriftung bekommen `wrap` („Gebäude anlegen“, „Jetzt buchen“, „Zeit
   wählen“, „Zu meinen Buchungen“, „Vorherige Seite“/„Nächste Seite“, „Filter zurücksetzen“, „6 Räume
-  anzeigen“, „Zu den Räumen“ auf der 404-Seite und auf „Kein Zugriff“). Bei 320 px und 200 % ragte
+  anzeigen“, „Zu den Räumen“ auf der 404-Seite und auf „Kein Zugriff“, „Stockwerk anlegen“ und
+  „Raum anlegen“ in der Verwaltung, die Aktionen jeder Rückfrage). Bei 320 px und 200 % ragte
   ohne `wrap` schon „Zeit wählen“ 6 px hinaus. Passt die Hauptaktion auch so nicht („Einchecken“
   bei 200 %), bekommt sie unter 11 rem Breite weniger Innenabstand und die Schrift der mittleren
   Größe.
@@ -286,6 +287,21 @@ nicht), deshalb gilt:
   gemergt ist, steht „Schließen“ dann unter dem Titel, danach darüber. Die Zeile des Inhalts trägt
   deshalb auch schon `low:flex-none low:overflow-visible` aus INT-29; die Variante `low` gibt es
   erst mit INT-29, bis dahin erzeugen die zwei Klassen nichts.
+- `Dialog` (Rückfrage): Ränder höchstens 5 bzw. 6,25 % der Fensterbreite, Titel und Aktionen
+  zeilengleich aus INT-14. Passt ein einzelnes Wort einer Aktion samt Innenabstand nicht in die
+  Schaltfläche („Auschecken“ bei 320 px und 200 %: 175 px Text, 166 px Platz), bekommt sie
+  `px-[min(1.25rem,6.25vw)]!` wie in `UserStatusDialog` (INT-14); bei 100 % sind das 20 px wie
+  `px-5`.
+- Fokus beim Umlauf: `Sheet` und `Dialog` holen ein Element, das per Tastatur den Fokus bekommt und
+  nicht ganz zu sehen ist, ins Bild (`ui/useRevealFocus`). Die Fokusfalle von Radix setzt den Fokus
+  beim Umlauf (Tab vom letzten, Umschalt+Tab vom ersten Bedienelement) ohne zu scrollen; bei großer
+  Schrift scrollt das Sheet als Ganzes (`low:`) und die Rückfrage in sich, das Ziel lag dann bis
+  5 768 px außerhalb des Bildes. Eigene Fenster nutzen `Sheet` oder `Dialog`. Klebt in einem
+  Scrollbereich etwas (Kopf, Fußzeile), gehört seine Höhe als `scroll-padding` an den Bereich; der
+  Hook zieht sie ab. Der Autofokus beim Öffnen scrollt nicht (offen, siehe Prüfprotokoll).
+- Baum der Verwaltung: Einrückungen höchstens 8,75 bzw. 6,25 % der Fensterbreite (bei 320 px 28 und
+  20 px wie gezeichnet; bei 200 % sonst 56 und 40 px, Raumnamen brachen dann mitten im Wort), Plätze
+  und Zugangsart einer Raumzeile brechen um (`max-w-full`).
 - Ein Wort der App, das bei 320 px und 200 % allein nicht in seine Zeile passt, bekommt weiche
   Trennstriche (U+00AD) an den Silben: die Namen der Tab-Leiste und „Öffnungs-zeiten“ auf der
   Raumseite. Die Silben der Tab-Leiste stehen in `components/tabLabel.ts`, je Silbe höchstens vier
@@ -293,7 +309,9 @@ nicht), deshalb gilt:
   Tab-Leiste braucht dort seine Silben (`tabLabel.test.ts` prüft das). Die Namen haben dafür nur
   2 px Innenabstand je Seite. Sichtbar steht die Form mit Trennstrichen (`aria-hidden`), vorgelesen
   wird der Name ohne (`sr-only`), wie bei `PageTitle` mit `heading`: Chrome nähme U+00AD sonst in
-  den Namen auf.
+  den Namen auf. Ebenso „Stock-werk anlegen“ in der Verwaltung (Name „Stockwerk anlegen in …“ in
+  `sr-only`): Ein `aria-label` neben dem sichtbaren Text mit Trennstrich geht nicht, axe meldet dann,
+  dass der sichtbare Text nicht im Namen steht (`label-content-name-mismatch`).
 - Wörter aus Daten (Namen von Räumen und Gebäuden, Adressen, E-Mail, Tags, Abholhinweis), die
   länger als ihre ganze Zeile sind, brechen weiter mit `wrap-anywhere` irgendwo um, etwa
   „Universitätsstraße“ in der Verwaltung ab 175 % oder „Besprechung“ in der Fläche „Aktuell“ und im

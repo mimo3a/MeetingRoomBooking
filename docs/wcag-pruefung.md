@@ -188,6 +188,30 @@ Inhalt eines Sheets).
 | Titel im Header auf der Raumseite fehlte in einer Aussage („nur noch Wörter aus Daten“) | 320 px, 200 %: „Rau\|m“ (Schrift des Browsers), „R\|a\|u\|m“ (Schrift der Seite) | Doku berichtigt (TASKS.md); der Titel im Header ist unten unter „Offen“ (INT-14) |
 | Hinweis auf das Auto-Storno in „Kommend“ (Probe-Merge 4, INT-94) | Probe-Merge mit INT-94: „hintereinande\|r“ bei 320 px und 200 %, beide Wege (Wort 211 px, Text 200 px); mit weichem Trennstrich kein Umbruch im Wort | nicht in diesem Branch: Merge-Notiz in TASKS.md (INT-46) |
 
+#### Fokus beim Umlauf und Rest der Zoom-Prüfung (08.11.2026)
+
+Gemessen im Merge aller 13 offenen Branches (Probe-Merge ihrer Tips in der geplanten Reihenfolge
+mit den Commits dieser Runde, nur lokal) und auf diesem Branch allein, Chrome 156, Schrift des Browsers (wo
+genannt auch der Seite), Ersatz der API mit Uhr ab Montag 09.11.2026, 09:50, vor jeder Messung
+Noto Sans geprüft. Gemessen wurde nach jedem Tab, ob das fokussierte Element im Fenster und im
+sichtbaren Teil jedes Vorfahren liegt, der seinen Inhalt abschneidet, und ob in seiner Mitte etwas
+anderes darüber liegt.
+
+| Befund | Vorher | Behebung | Nachher |
+|---|---|---|---|
+| Umlauf der Fokusfalle in Sheets (WCAG 2.4.7, 2.4.11): Radix setzt den Fokus beim Umlauf mit `preventScroll`; im Merge scrollt bei großer Schrift das ganze Sheet (`low:`, INT-29) | 320 × 640 und 320 × 568 px, 150 und 200 %, sieben Sheets (Raum buchen, Filter, Gebäude anlegen, Raum bearbeiten, Konto bearbeiten, Standort, Benachrichtigungen nur bei 200 %): nach Umschalt+Tab von „Schließen“ das letzte Bedienelement 200 bis 4 309 px unter dem Bild, nach Tab vom letzten „Schließen“ 336 bis 4 344 px darüber; „Raum buchen“ mit „Jede Woche“ bis 5 707 und 5 768 px. Auf diesem Branch allein zu sehen (Kopf und Fußzeile liegen dort außerhalb des Scrollbereichs) | `ui/useRevealFocus` in `Sheet` und `Dialog`: Kommt der Fokus per Tastatur von einem anderen Element im Fenster und ist er nicht ganz zu sehen, scrollt er im nächsten Frame in jeden Scrollbereich im Fenster (wie `block: 'nearest'`, mit Fokusrahmen, abzüglich `scroll-padding`); die Seite dahinter scrollt nicht | 56 Messungen (14 Fenster × 2 Höhen × 2 Größen): jeder Tab-Stopp ganz im Bild; „Raum buchen“ mit „Jede Woche“ 27 von 27 |
+| Umlauf in Rückfragen (Dialog höher als der Bildschirm) | 21 von 28 Fällen (7 Rückfragen, Größen wie oben) ganz oder teils außerhalb, bis 1 232 px darunter („Deaktivieren“, 320 × 568 px, 200 %); bei 100 % und 320 × 568 px „Aktiv lassen“ 34 px verdeckt. Auf diesem Branch allein „Stornieren“ 436 px darunter (vor den Rändern aus INT-14) | wie oben | alle Tab-Stopps im Bild; offen nur der Autofokus beim Öffnen (siehe unten) |
+| Beschriftungen in Rückfragen | „Jetzt auschecken?“, 320 px: „Weiter nutzen“ 40 px und „Auschecken“ 9 px im rechten Innenabstand bei 200 %, 4 px bei 175 %; 360 px, 200 %: 9 px. Auf diesem Branch allein (ohne die Ränder des Dialogs aus INT-14) dazu „Stornieren“ 21 px über der Schaltfläche, „Behalten“ und „Löschen“ in „Tag löschen?“ 37 und 27 px im Innenabstand | Aktionen mit `wrap`, in `BookingActionDialog` Innenabstand höchstens 6,25 % der Breite wie `UserStatusDialog` (INT-14); Ränder des Dialogs zeilengleich aus INT-14 | 7 Rückfragen × 320 bis 414 px × 175 und 200 %, bei 320 px auch mit Schrift der Seite (84): nichts im Innenabstand, nichts breiter als der Rahmen |
+| Verwaltung mit aufgeklapptem Gebäude (bisher nicht gemessen) | 320 px: 47 px seitlich bei 150 % („Stockwerk anlegen“), 169 px bei 200 % („Raum anlegen“, Plätze und Zugangsart der Raumzeilen), „Besprechun\|g“ in der mitwachsenden Einrückung; 360 px 7, 68, 129 px (150, 175, 200 %), 414 px 14 und 75 px (175, 200 %) | Einrückungen höchstens 8,75 bzw. 6,25 % der Breite, `wrap` an „Stockwerk anlegen“ (mit weichem Trennstrich) und „Raum anlegen“, Plätze und Zugangsart umbrechend | 0 px bei 320 bis 414 px und 125 bis 200 %, nur noch Adressen (Daten) umgebrochen |
+| Tags mit eigenem und langem Tag, Konto, Ereignislog (bisher nicht gemessen) | ohne Befund der App: Tag-Namen und E-Mail brechen als Wörter aus Daten; im Ereignislog scrollt nur die Tabelle in sich (siehe unten) | – | – |
+
+Bei 100 % (im Merge mit und ohne `useRevealFocus`, 14 Fenster bei 320 × 568, 375 × 667 und
+1280 × 800 px): Scrollposition nach jedem Tab-Stopp in 41 von 42 Läufen gleich; anders nur
+„Konto deaktivieren?“ bei 320 × 568 px, wo „Aktiv lassen“ nach dem Umlauf jetzt ganz zu sehen ist.
+Ein Klick auf ein halb verdecktes Feld scrollt mit und ohne Hook nicht; der Autofokus beim Öffnen ist
+überall gleich. 25 Bilder (fünf Ansichten bei 320, 375, 768, 1024 und 1280 px) Pixel für Pixel wie
+vorher, bis auf eine Ecke, die auch zwischen zwei Läufen des alten Stands abweicht.
+
 Offen (bewusst, oder nicht in diesem Branch):
 
 - Wörter aus Daten, die länger als ihre ganze Zeile sind: Adressen in der Verwaltung („Universitätsstraße“
@@ -270,11 +294,25 @@ Offen (bewusst, oder nicht in diesem Branch):
   Probe-Merge mit INT-14 ragt die Schaltfläche bei 320 px und 200 % 138 px über das Sheet,
   `e2e/large-text.spec.ts` wird dort rot. Beim Merge `wrap` geben (im Probe-Merge mit 41649fd so
   gesetzt: `large-text.spec.ts` 8 von 8 grün).
+- Autofokus in Rückfragen bei großer Schrift (08.11., Fokus beim Umlauf): Beim Öffnen steht der
+  Fokus wie bisher auf der harmlosen Aktion, und die liegt in einer Rückfrage, die höher als der
+  Bildschirm ist, unter dem Bild (im Merge bei 200 % in allen sieben, bei 150 % in vier, z. B.
+  „Behalten“ 200 px bei 320 × 640 px, „Aktiv lassen“ 1 264 px; bei 100 % und 320 × 568 px „Aktiv
+  lassen“ 34 px). Der erste Tab holt den Fokus ins Bild. Entscheidung Julian: auch beim Öffnen
+  scrollen (die Frage rückt dann aus dem Bild) oder die Aktionen am unteren Rand kleben lassen.
+- Ereignislog (`DeviceEventTable`, INT-38, im Merge): Die Seite scrollt bei 320 px nicht seitlich,
+  die Tabelle in sich 192, 448 und 704 px bei 100, 150 und 200 % (erlaubt für Tabellen). Gerätepanel
+  im Merge wie oben („Lü|ft|un|g“ bei 150 %); Statistik wie oben, dazu Wörter der App mitten im
+  Wort („Öffnungszei|t“ ab 150 %, bei 200 % „Auslastun|g“, „Buchunge|n“).
 
 Regressionstest: `frontend/e2e/large-text.spec.ts` (320 px, Schrift des Browsers 150 und 200 %;
 seit der Nacharbeit 8 Tests, dazu Alle Buchungen mit zwei Seiten und Raumfilter, 404 und „Kein
 Zugriff“, Räume mit Filter, das Sheet „Raum buchen“ und eine Prüfung am Dialog selbst; seit der
-zweiten Gegenprüfung prüft „Buchung bestätigt“ auch den Zugang auf der Raumseite der Schlüsselbox).
+zweiten Gegenprüfung prüft „Buchung bestätigt“ auch den Zugang auf der Raumseite der Schlüsselbox;
+seit dem Fokus beim Umlauf 10 Tests: Tab rundherum in „Raum buchen“ (320 × 640 px bei 150 %,
+320 × 900 px bei 200 %) und in „Buchung stornieren?“ (320 × 640 px, 200 %), dazu „Jetzt
+auschecken?“ und die Verwaltung mit aufgeklapptem Gebäude). Der Hook selbst hat Vitest-Tests in
+`frontend/src/components/ui/useRevealFocus.test.tsx`.
 
 ## Ergebnis in Kürze
 
@@ -303,6 +341,12 @@ zweiten Gegenprüfung prüft „Buchung bestätigt“ auch den Zugang auf der Ra
   mit Schrift der Seite bei 200 % den Inhalt), Höhe von Sheets auf kleinen Handys (INT-29, nur mit
   Schrift des Browsers), abgeschnittener Text in Auswahlfeldern, Datumsfelder mit englischer
   Oberfläche von Chrome, nach den Merges Statistik (INT-40) und Gerätepanel (INT-38).
+- Fokus beim Umlauf (08.11.2026, Abschnitt „Fokus beim Umlauf und Rest der Zoom-Prüfung“): In
+  Sheets und Rückfragen, die in sich scrollen, lag der Fokus nach Tab vom letzten bzw. Umschalt+Tab
+  vom ersten Bedienelement außerhalb des Bildes (im Merge bis 5 768 px); behoben in `Sheet` und
+  `Dialog` (`ui/useRevealFocus`), dazu Beschriftungen in Rückfragen und die Verwaltung mit
+  aufgeklapptem Gebäude. Offen: Autofokus der Rückfragen beim Öffnen bei großer Schrift
+  (Entscheidung Julian).
 
 ## Prüfprotokoll
 
@@ -326,11 +370,11 @@ gefunden, Türanzeige.
 | 1.4.3 Kontrast (Minimum) (AA) | alle | bestanden: `npm run check:contrast` ([tokens.md](design/tokens.md)), axe ohne Befund | – |
 | 1.4.4 Textgröße (AA) | Räume (Filterspalte am Desktop) | Mangel → behoben: bei 200 % im Full-HD-Fenster (960 × 475) lagen „Sitzplätze mindestens“, Ausstattung und „Nur barrierefreie Räume“ dauerhaft unter dem Fensterrand | [INT-67](https://linear.app/integratives-gesamtprojekt/issue/INT-67) |
 | 1.4.4 Textgröße (AA) | übrige Seiten | bestanden bei 200 % (640 und 960 px breit) | – |
-| 1.4.4 Textgröße (AA) | Handy 320 bis 414 px, Schrift 110 bis 200 %: Tab-Leiste, Räume, Raumseite, Meine Buchungen (auch „Aktuell“), Verwaltung, Tags, Alle Buchungen, „Raum buchen“ und „Buchung bestätigt“, 404, „Kein Zugriff“, Filter-Sheet | Mangel → behoben (08.11.2026, „Große Schrift am Handy“): Schaltflächen abgeschnitten („Auschecken“, „Zum Raum“, „Zu meinen Buchungen“), Wörter der App mitten im Wort umgebrochen (Tab-Leiste ab 110 %, „Reserviert“ ab 125 %, „Haupteingang“ ab 110 %, „Buchung bestätigt“). Berichtigt: „Raum buchen“ war im ersten Schritt nicht behoben (Umschalter „Dauer“ ab 125 % schmaler als ihre Beschriftung, Beginn und Ende schnitten die Minuten ab); behoben erst in der Nacharbeit, ebenso „Filter zurücksetzen“, „6 Räume anzeigen“, „Vorherige Seite“ und „Zu den Räumen“; in der zweiten Gegenprüfung der Zugang der Schlüsselbox auf der Raumseite („Schlüsselbo\|x.“, 320 px, 200 %). Offen: Titel im Header (INT-14; mit Schrift der Seite verdeckt der Kopf bei 200 % bis dahin den Inhalt), Höhe des Sheets „Raum buchen“ bei 175 und 200 % auf kleinen Handys (200 %, 640 und 568 px Höhe: Inhalt nur 32 px hoch, die Felder auf allen Breiten zum größten Teil verdeckt, „Abbrechen“ unter dem Rand, „Buchen“ bei 320 und 360 px; 175 %, 640 px Höhe: Felder bis 390 px Breite teils verdeckt; INT-29, nur mit Schrift des Browsers), Text in Auswahlfeldern abgeschnitten, Datumsfelder mit englischer Oberfläche von Chrome, Wörter aus Daten länger als die Zeile | INT-46 (kein eigenes Bug-Issue) |
+| 1.4.4 Textgröße (AA) | Handy 320 bis 414 px, Schrift 110 bis 200 %: Tab-Leiste, Räume, Raumseite, Meine Buchungen (auch „Aktuell“), Verwaltung, Tags, Alle Buchungen, „Raum buchen“ und „Buchung bestätigt“, 404, „Kein Zugriff“, Filter-Sheet | Mangel → behoben (08.11.2026, „Große Schrift am Handy“): Schaltflächen abgeschnitten („Auschecken“, „Zum Raum“, „Zu meinen Buchungen“), Wörter der App mitten im Wort umgebrochen (Tab-Leiste ab 110 %, „Reserviert“ ab 125 %, „Haupteingang“ ab 110 %, „Buchung bestätigt“). Berichtigt: „Raum buchen“ war im ersten Schritt nicht behoben (Umschalter „Dauer“ ab 125 % schmaler als ihre Beschriftung, Beginn und Ende schnitten die Minuten ab); behoben erst in der Nacharbeit, ebenso „Filter zurücksetzen“, „6 Räume anzeigen“, „Vorherige Seite“ und „Zu den Räumen“; in der zweiten Gegenprüfung der Zugang der Schlüsselbox auf der Raumseite („Schlüsselbo\|x.“, 320 px, 200 %). Im Schritt „Fokus beim Umlauf“ (08.11.): „Weiter nutzen“ und „Auschecken“ in „Jetzt auschecken?“ (bei 320 px und 200 % 40 und 9 px im Innenabstand), Raumnamen in der Verwaltung mit aufgeklapptem Gebäude („Besprechun\|g“). Offen: Titel im Header (INT-14; mit Schrift der Seite verdeckt der Kopf bei 200 % bis dahin den Inhalt), Höhe des Sheets „Raum buchen“ bei 175 und 200 % auf kleinen Handys (200 %, 640 und 568 px Höhe: Inhalt nur 32 px hoch, die Felder auf allen Breiten zum größten Teil verdeckt, „Abbrechen“ unter dem Rand, „Buchen“ bei 320 und 360 px; 175 %, 640 px Höhe: Felder bis 390 px Breite teils verdeckt; INT-29, nur mit Schrift des Browsers), Text in Auswahlfeldern abgeschnitten, Datumsfelder mit englischer Oberfläche von Chrome, Wörter aus Daten länger als die Zeile | INT-46 (kein eigenes Bug-Issue) |
 | 1.4.5 Bilder von Text (AA) | alle | bestanden (keine; die Marke ist Text) | – |
 | 1.4.10 Umfließen (AA) | Räume (Filterspalte), Verwaltung (Öffnungszeiten) | Mangel → behoben (Gegenprüfung): Mit englischer Oberfläche von Chrome („07:00 AM“) schnitten die Zeitfelder „AM“/„PM“ ab, bei jeder Breite (aus 22:00 wurde „10:00 P“); mit deutscher Oberfläche passten sie | [INT-74](https://linear.app/integratives-gesamtprojekt/issue/INT-74) |
 | 1.4.10 Umfließen (AA) | alle | bestanden: bei 320 px scrollt keine Seite seitlich, nichts ragt über den Rand, kein Text abgeschnitten. Ausnahme: das Raster des Zeitplans scrollt in sich (zweidimensionale Darstellung, von 1.4.10 ausgenommen); die Ansicht „Liste“ daneben ist die gleichwertige Alternative | – |
-| 1.4.10 Umfließen (AA) | Handy 320 bis 414 px mit vergrößerter Schrift: Räume, Belegung, Raumseite, Meine Buchungen („Aktuell“), Verwaltung, Tags, Alle Buchungen, „Buchung bestätigt“ | Mangel → behoben (08.11.2026, „Große Schrift am Handy“): bei 320 px seitliches Scrollen, Belegung ab 120 % (150 %: 93 px), Tags mit eigenem Tag 150 %: 80 px, bei 200 % Räume 102 px, Verwaltung 107 px, „Buchung bestätigt“ 93 px, Raumseite 93 px, „Aktuell“ 51 px, Alle Buchungen 37 px. Nachher in den Ansichten der ersten Messung 0 px (berichtigt: dort stand „in allen Messungen“; mit zwei Seiten scrollte „Alle Buchungen“ 18 px, mit Raumfilter 31 px, Räume ohne Treffer 72 px, 404 und „Kein Zugriff“ 23 px, alles bei 320 px und 200 %, behoben in der Nacharbeit; danach in 760 Messungen 0 px). Offen nach den Merges: Statistik (INT-40; im Probe-Merge bei 320 px 160 px bei 150 %, 320 px bei 200 %) und Türsystem-Simulator nach einem Check-in (`DeviceEventTable` aus INT-38) | INT-46 (kein eigenes Bug-Issue) |
+| 1.4.10 Umfließen (AA) | Handy 320 bis 414 px mit vergrößerter Schrift: Räume, Belegung, Raumseite, Meine Buchungen („Aktuell“), Verwaltung, Tags, Alle Buchungen, „Buchung bestätigt“ | Mangel → behoben (08.11.2026, „Große Schrift am Handy“): bei 320 px seitliches Scrollen, Belegung ab 120 % (150 %: 93 px), Tags mit eigenem Tag 150 %: 80 px, bei 200 % Räume 102 px, Verwaltung 107 px, „Buchung bestätigt“ 93 px, Raumseite 93 px, „Aktuell“ 51 px, Alle Buchungen 37 px. Nachher in den Ansichten der ersten Messung 0 px (berichtigt: dort stand „in allen Messungen“; mit zwei Seiten scrollte „Alle Buchungen“ 18 px, mit Raumfilter 31 px, Räume ohne Treffer 72 px, 404 und „Kein Zugriff“ 23 px, alles bei 320 px und 200 %, behoben in der Nacharbeit; danach in 760 Messungen 0 px). Verwaltung mit aufgeklapptem Gebäude (nicht in der ersten Messung): 47 px bei 150 %, 169 px bei 200 %, behoben im Schritt „Fokus beim Umlauf“ (08.11.). Offen nach den Merges: Statistik (INT-40; im Probe-Merge bei 320 px 160 px bei 150 %, 320 px bei 200 %) und Türsystem-Simulator nach einem Check-in (`DeviceEventTable` aus INT-38) | INT-46 (kein eigenes Bug-Issue) |
 | 1.4.11 Nicht-Text-Kontrast (AA) | alle | bestanden: Rahmen der Bedienelemente 3,13:1, Fokusrahmen ≥ 8,58:1, Statuszeichen ≥ 5,02:1 | – |
 | 1.4.12 Textabstände (AA) | alle | bestanden: bei 1280, 640 und 320 px nichts abgeschnitten oder überlappend | – |
 | 1.4.13 Inhalt bei Hover oder Fokus (AA) | Raster | bestanden: nur der `title` des Browsers, keine eigenen Einblendungen | – |
@@ -354,8 +398,10 @@ gefunden, Türanzeige.
 | 2.4.6 Überschriften und Beschriftungen (AA) | alle | bestanden | – |
 | 2.4.7 Fokus sichtbar (AA) | Raumformular, Gebäudeformular, Filter-Sheet, Filterspalte | Mangel → behoben: fokussierte Kästchen und Filter lagen unsichtbar unter Fußzeile oder Fensterrand | [INT-67](https://linear.app/integratives-gesamtprojekt/issue/INT-67) |
 | 2.4.7 Fokus sichtbar (AA) | alle Seiten mit Toast | Mangel → behoben: nach dem Toast Fokus ohne Rahmen, Alt+T ohne sichtbaren Fokus | [INT-70](https://linear.app/integratives-gesamtprojekt/issue/INT-70) |
+| 2.4.7 Fokus sichtbar (AA) | Sheets und Rückfragen bei großer Schrift (Handy 320 × 640 und 320 × 568 px, Schrift des Browsers 150 und 200 %), Umlauf der Fokusfalle (Tab vom letzten, Umschalt+Tab vom ersten Bedienelement) | Mangel → behoben (08.11.2026, „Fokus beim Umlauf“): Radix setzt den Fokus beim Umlauf ohne zu scrollen; mit dem Sheet, das bei großer Schrift ganz scrollt (INT-29), lag der fokussierte Rahmen im Merge 200 bis 4 344 px außerhalb des Bildes (mit „Jede Woche“ bis 5 768 px), in Rückfragen bis 1 232 px; behoben mit `ui/useRevealFocus` in `Sheet` und `Dialog`, nachher in 56 Messungen jeder Tab-Stopp ganz im Bild. Offen: Autofokus der Rückfragen beim Öffnen (siehe „Offen“) | INT-46 (kein eigenes Bug-Issue) |
 | 2.4.7 Fokus sichtbar (AA) | übrige | bestanden: jeder Tab-Stopp mit dem 3-px-Rahmen (Raumkarten um die ganze Karte, Kästchen um die Beschriftung, Rasterzelle, Header und Tab-Leiste nach innen) | – |
 | 2.4.11 Fokus nicht verdeckt (Minimum) (AA) | Raumformular (Desktop und Handy), Filter-Sheet, Filterspalte bei Zoom | Mangel → behoben | [INT-67](https://linear.app/integratives-gesamtprojekt/issue/INT-67) |
+| 2.4.11 Fokus nicht verdeckt (Minimum) (AA) | Sheets und Rückfragen bei großer Schrift, Umlauf der Fokusfalle (wie 2.4.7) | Mangel → behoben (08.11.2026, „Fokus beim Umlauf“): das Ziel des Umlaufs ganz verdeckt (Sheets im Merge, Rückfragen auch auf diesem Branch allein), bei 100 % und 320 × 568 px „Aktiv lassen“ in „Konto deaktivieren?“ 34 px. Kopf und Fußzeile der Sheets kleben nicht (ohne `low:` außerhalb des Scrollbereichs, mit `low:` scrollen sie mit), der Hook zieht nur ein `scroll-padding` des Scrollbereichs ab. Offen: Autofokus der Rückfragen beim Öffnen | INT-46 (kein eigenes Bug-Issue) |
 | 2.4.11 Fokus nicht verdeckt (Minimum) (AA) | übrige | bestanden: Header und Tab-Leiste verdecken kein fokussiertes Element (`scroll-padding`), das Raster scrollt die Zelle neben die klebenden Zeilenköpfe | – |
 | 2.5.1 Zeigergesten (A) | Sheets am Handy | bestanden: Wischen schließt, „Schließen“, „Abbrechen“ und Escape ebenso | – |
 | 2.5.2 Zeigerabbruch (A) | alle | bestanden: ausgelöst wird beim Loslassen; das Drücken ist nur optisch | – |
