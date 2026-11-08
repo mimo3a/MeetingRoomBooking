@@ -214,6 +214,8 @@ describe('Wörter und Sätze', () => {
     expect(bookButtonLabel(3)).toBe('3 Termine buchen');
     expect(bookButtonLabel(1)).toBe('1 Termin buchen');
     expect(bookButtonLabel(null)).toBe('Termine buchen');
+    // Kein freier Termin: nicht „0 Termine buchen“, ein Klick sagt, dass keiner frei ist
+    expect(bookButtonLabel(0)).toBe('Termine buchen');
     expect(occurrencesText(0)).toBe('0 Termine');
     expect(seriesPosition({ rhythm: 'WEEKLY', number: 3, count: 16 })).toBe(
       'jede Woche, Termin 3 von 16',

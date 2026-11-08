@@ -24,21 +24,29 @@ export function SeriesBadge({ className }: { className?: string }) {
 
 /**
  * Zeile zu einem Termin einer Serie unter „Meine Buchungen“: Schild, Rhythmus und Stelle im Plan
- * („jede Woche, Termin 3 von 16“); hat der Freigabe-Job die Serie nach zwei verpassten Check-ins
- * storniert, sagt ein Satz, warum dieser Termin storniert ist. Ohne Serie nichts.
+ * („jede Woche, Termin 3 von 16“). Hat der Freigabe-Job die Serie nach zwei verpassten Check-ins
+ * storniert, sagt ein eigener Absatz darunter „Serie storniert: zweimal kein Check-in“, bei jedem
+ * Termin der Serie (docs/serienbuchungen.md 6.4): Die API sagt nicht, welchen Termin das Auto-Storno
+ * storniert hat, der Satz beschreibt die Serie. Ein eigener Absatz, damit der Screenreader nicht
+ * „Termin 4 von 4 Serie storniert“ in einem Zug liest. Ohne Serie nichts.
  */
 export function SeriesLine({ booking, className }: { booking: MyBooking; className?: string }) {
   const { series } = booking;
   if (!series) return null;
   return (
-    <p
-      className={cn('flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-ink-2', className)}
-    >
-      <SeriesBadge /> <span className="tnum">{seriesPosition(series)}</span>
-      {series.status === 'AUTO_CANCELLED' && booking.status === 'CANCELLED' && (
-        <span className="basis-full">Serie storniert: zweimal kein Check-in</span>
+    <>
+      <p
+        className={cn(
+          'flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-ink-2',
+          className,
+        )}
+      >
+        <SeriesBadge /> <span className="tnum">{seriesPosition(series)}</span>
+      </p>
+      {series.status === 'AUTO_CANCELLED' && (
+        <p className="mt-1 text-meta text-ink-2">Serie storniert: zweimal kein Check-in</p>
       )}
-    </p>
+    </>
   );
 }
 

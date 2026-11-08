@@ -265,9 +265,13 @@ export function previewAnnouncement(occurrences: readonly SeriesOccurrencePrevie
   return `Vorschau der Serie: ${occurrencesText(occurrences.length)}, ${countParts(occurrences)}.`;
 }
 
-/** Hauptaktion im Serienmodus: „3 Termine buchen“, „1 Termin buchen“; ohne Vorschau „Termine buchen“. */
+/**
+ * Hauptaktion im Serienmodus: „3 Termine buchen“, „1 Termin buchen“; ohne Vorschau und ohne freien
+ * Termin „Termine buchen“ (nicht „0 Termine buchen“: die Schaltfläche sagt, was man tun kann; ein
+ * Klick sagt dann, dass keiner frei ist).
+ */
 export function bookButtonLabel(free: number | null): string {
-  return free === null ? 'Termine buchen' : `${occurrencesText(free)} buchen`;
+  return free === null || free === 0 ? 'Termine buchen' : `${occurrencesText(free)} buchen`;
 }
 
 /** Was Zeit und Rhythmus einer Serie sind: „dienstags 10:00 bis 11:00“. */

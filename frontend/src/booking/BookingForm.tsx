@@ -277,6 +277,20 @@ const SERIES_UNSURE =
   'Ob die Serie angelegt ist, ist offen. Sieh unter „Meine Buchungen“ nach, bevor du es noch einmal versuchst.';
 
 /**
+ * Fehler der Terminliste, der an ein Feld gehört: 400 mit `errors` an `until`, `start` oder `end`
+ * und dem Satz des Servers (docs/serienbuchungen.md 2.3). Sonst `null`, dann zeigt die Liste „Die
+ * Termine lassen sich gerade nicht prüfen.“ mit „Erneut prüfen“.
+ */
+function previewFieldProblem(
+  error: unknown,
+): { field: 'until' | 'start' | 'end'; message: string } | null {
+  if (!(error instanceof ApiError) || error.status !== 400) return null;
+  const fields = fieldErrors(error);
+  const field = (['until', 'start', 'end'] as const).find((name) => fields?.[name]);
+  return field && fields?.[field] ? { field, message: fields[field] } : null;
+}
+
+/**
  * Formular des Buchungsdialogs in drei Teilen: Raum (steht fest, gewählt vor dem Öffnen), Zeit
  * (Datum, Beginn, Dauer als Schnellwahl oder Ende, dazu der simulierte Standort mit dem Vorlauf und
  * „Ändern“, das den Standort-Dialog öffnet, INT-29) mit Vorschau, und Bestätigen (was danach gilt;
@@ -502,13 +516,25 @@ export function BookingForm({
     queryFn: ({ signal }) => previewSeries(seriesRequest!, { signal }),
     enabled: seriesRequest !== null && settledSeriesKey === seriesKey,
     staleTime: POLL_INTERVAL_MS,
-    refetchInterval: POLL_INTERVAL_MS,
+    // Ohne Liste nach einem Fehler kein Abruf im Takt: Jeder neue Versuch ließe den Hinweis mit
+    // „Erneut prüfen“ verschwinden (Fokus weg) und sagte den Fehler noch einmal an. Neu geprüft wird
+    // mit „Erneut prüfen“ oder einer anderen Eingabe; mit Liste läuft der Takt weiter
+    refetchInterval: (query) =>
+      query.state.status === 'error' && query.state.data === undefined ? false : POLL_INTERVAL_MS,
   });
   const seriesPreview = seriesRequest ? seriesQuery.data : undefined;
   const seriesFree = seriesPreview ? occurrenceCounts(seriesPreview.occurrences).free : null;
+  const seriesFailedNow = seriesQuery.isError && settledSeriesKey === seriesKey;
+  // Eine 400 der Vorschau mit Feld gehört ans Feld wie ein Formfehler, nicht in „lassen sich nicht
+  // prüfen“: etwa „Der erste Termin liegt in der Vergangenheit.“, wenn die Uhr des Geräts nachgeht,
+  // oder andere Grenzen im Betrieb (`BOOKING_SERIES_MAX_WEEKS`)
+  const seriesFieldProblem =
+    seriesRequest && !seriesPreview && seriesFailedNow
+      ? previewFieldProblem(seriesQuery.error)
+      : null;
   const seriesState: SeriesPreviewState = seriesPreview
     ? { kind: 'ready', occurrences: seriesPreview.occurrences }
-    : seriesQuery.isError && settledSeriesKey === seriesKey
+    : seriesFailedNow
       ? { kind: 'error', error: seriesQuery.error }
       : { kind: 'loading' };
 
@@ -731,6 +757,8 @@ export function BookingForm({
         until: request.until,
         occurrences,
       });
+      // Wie jeder Fehler nach dem Absenden auch sichtbar (`Notice` unter der Liste)
+      setSubmitError({ text: 'Kein Termin der Serie ist mehr frei.' });
       say('Buchen hat nicht geklappt: Kein Termin der Serie ist mehr frei.');
       focus('series');
       return;
@@ -784,8 +812,24 @@ export function BookingForm({
       focus('until');
       return;
     }
+    if (seriesFieldProblem) {
+      say(`${fieldLabels[seriesFieldProblem.field]}: ${seriesFieldProblem.message}`);
+      focus(seriesFieldProblem.field);
+      return;
+    }
+    if (!seriesPreview && seriesState.kind === 'error') {
+      say(
+        'Die Termine lassen sich gerade nicht prüfen. Mit „Erneut prüfen“ versuchst du es noch einmal.',
+      );
+      focus('series');
+      return;
+    }
     if (!seriesPreview) {
-      say('Die Termine werden noch geprüft.');
+      // Das nächste Ergebnis der Liste (Liste oder Fehler) löst diese Ansage ab (`noticeHolds`)
+      say(
+        'Die Termine werden noch geprüft.',
+        Math.max(seriesQuery.dataUpdatedAt, seriesQuery.errorUpdatedAt),
+      );
       return;
     }
     if (seriesFree === 0) {
@@ -841,7 +885,11 @@ export function BookingForm({
   }
 
   // In der Serie gelten am ersten Termin nur die Formfehler (Vorlauf und Öffnungszeit sagt die Liste)
-  const formProblem = seriesMode ? firstProblem : result.kind === 'problem' ? result : null;
+  const formProblem = seriesMode
+    ? (firstProblem ?? (seriesFieldProblem?.field !== 'until' ? seriesFieldProblem : null))
+    : result.kind === 'problem'
+      ? result
+      : null;
   const fieldError = (field: BookingField) =>
     submitError?.field === field
       ? submitError.text
@@ -950,12 +998,21 @@ export function BookingForm({
       ? `${fieldLabels[firstProblem.field]}: ${firstProblem.message}`
       : untilError
         ? `Bis: ${untilError}`
-        : seriesPreview
-          ? previewAnnouncement(seriesPreview.occurrences)
-          : '';
+        : seriesFieldProblem
+          ? `${fieldLabels[seriesFieldProblem.field]}: ${seriesFieldProblem.message}`
+          : seriesPreview
+            ? previewAnnouncement(seriesPreview.occurrences)
+            : seriesState.kind === 'error'
+              ? `Die Termine lassen sich gerade nicht prüfen. ${loadErrorText(seriesState.error)}`
+              : '';
+  // Eine Ansage mit `after` gilt, bis die Terminliste danach ein Ergebnis hat (Liste oder Fehler)
   const noticeHolds =
     notice !== null &&
-    !(seriesMode && notice.after !== undefined && seriesQuery.dataUpdatedAt > notice.after);
+    !(
+      seriesMode &&
+      notice.after !== undefined &&
+      Math.max(seriesQuery.dataUpdatedAt, seriesQuery.errorUpdatedAt) > notice.after
+    );
   const liveText =
     pendingOffer !== null || introWaits
       ? ''
@@ -1081,7 +1138,14 @@ export function BookingForm({
                   ? untilHint({ start: times.start, end: times.end, rhythm, until })
                   : `Höchstens ${BOOKING_RULES.seriesMaxWeeks} Wochen ab dem ersten Termin.`
               }
-              error={submitError?.field === 'until' ? submitError.text : (untilError ?? undefined)}
+              error={
+                submitError?.field === 'until'
+                  ? submitError.text
+                  : (untilError ??
+                    (seriesFieldProblem?.field === 'until'
+                      ? seriesFieldProblem.message
+                      : undefined))
+              }
             />
           )}
           {/* Standort für die Netzwerk-Regel (INT-29): ohne Wahl „Nicht im MCI-Netz“ mit dem längeren
@@ -1120,12 +1184,17 @@ export function BookingForm({
         </fieldset>
 
         {/* Serie: die Terminliste des Servers statt der Vorschau des einen Termins */}
-        {seriesMode && seriesRequest && (
+        {seriesMode && seriesRequest && !seriesFieldProblem && (
           <SeriesPreview
             ref={seriesRef}
             state={seriesState}
             now={now}
-            onRetry={() => void seriesQuery.refetch()}
+            onRetry={() => {
+              // Der Hinweis mit „Erneut prüfen“ verschwindet beim neuen Versuch: Der Fokus geht
+              // vorher auf die Überschrift „Termine“, nicht an den Anfang des Dialogs
+              seriesRef.current?.focus();
+              void seriesQuery.refetch();
+            }}
           />
         )}
 

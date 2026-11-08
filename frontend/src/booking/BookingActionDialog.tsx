@@ -56,7 +56,7 @@ const FINAL = 'Das lässt sich nicht rückgängig machen.';
 function description({ action, booking }: BookingRequest, now: Date): string {
   const summary = bookingSummary(booking, now);
   if (action === 'cancel' && booking.following) {
-    return `${summary}. Er gehört zu einer Serie. ${FINAL}`;
+    return `${summary}. Der Termin gehört zu einer Serie. ${FINAL}`;
   }
   if (action === 'checkout') {
     const key =

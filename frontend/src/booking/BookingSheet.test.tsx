@@ -1440,6 +1440,8 @@ describe('BookingSheet', () => {
   });
 
   describe('Serie (INT-94)', () => {
+    // `as`: Nach INT-14 hat `AuthContextValue` auch `updateSession`; dieser Test braucht es nicht,
+    // und so kompiliert die Hilfe vor und nach dem Merge (Prüfung F2-F3)
     function auth(role: Role): AuthContextValue {
       const person = users[role];
       return {
@@ -1450,7 +1452,7 @@ describe('BookingSheet', () => {
         logout: () => {},
         retry: () => {},
         hasRole: (...roles: Role[]) => roles.includes(role),
-      };
+      } as AuthContextValue;
     }
 
     /** Der Dialog mit angemeldeter Person: die Rolle entscheidet über „Wiederholen“. */
@@ -1845,12 +1847,18 @@ describe('BookingSheet', () => {
       await waitFor(() => expect(heading).toHaveFocus());
       expect(announced()).toBe('Buchen hat nicht geklappt: Kein Termin der Serie ist mehr frei.');
       expect(await dialog.findByText('4 Termine: 4 belegt.')).toBeInTheDocument();
-      expect(dialog.getByRole('button', { name: '0 Termine buchen' })).toBeInTheDocument();
+      // Auch sichtbar, nicht nur in der Live-Region (Regel des Sheets: Fehler nach dem Absenden
+      // zusätzlich als `Notice` oder am Feld)
+      expect(
+        dialog.getByText('Buchen hat nicht geklappt. Kein Termin der Serie ist mehr frei.'),
+      ).toBeInTheDocument();
+      // Ohne freien Termin heißt die Hauptaktion „Termine buchen“, nicht „0 Termine buchen“
+      expect(dialog.getByRole('button', { name: 'Termine buchen' })).toBeInTheDocument();
       expect(screen.queryByRole('dialog', { name: 'Serie gebucht' })).not.toBeInTheDocument();
       expect(store.series).toHaveLength(0);
 
       // Mit keinem freien Termin sendet ein weiterer Klick nichts
-      await actor.click(dialog.getByRole('button', { name: '0 Termine buchen' }));
+      await actor.click(dialog.getByRole('button', { name: 'Termine buchen' }));
       expect(announced()).toBe(
         'Kein Termin ist frei. Wähle eine andere Zeit oder einen anderen Raum.',
       );
@@ -1913,6 +1921,153 @@ describe('BookingSheet', () => {
       fireEvent.click(book);
       expect(await screen.findByRole('dialog', { name: 'Serie gebucht' })).toBeInTheDocument();
       expect(seriesPosts()).toHaveLength(1);
+    });
+
+    /** Wie `installSeries`, aber `preview` beantwortet die Vorschau (sonst der Ersatz). */
+    function installPreview(
+      preview: (
+        request: { url: URL; init?: RequestInit; headers: Headers },
+        real: () => Response | undefined | Promise<Response | undefined>,
+      ) => Response | undefined | Promise<Response | undefined>,
+    ) {
+      const series = createFakeSeriesApi({ bookingApi: store });
+      fetchMock = installFakeApi({
+        bookings: store.handle,
+        series: (request) =>
+          request.url.pathname.endsWith('/booking-series/preview')
+            ? preview(request, () => series.handle(request))
+            : series.handle(request),
+      });
+    }
+
+    function previewCalls() {
+      return fetchMock.mock.calls.filter(([input]) =>
+        String(input).endsWith('/booking-series/preview'),
+      );
+    }
+
+    /** „Jede Woche“ bis zum Enddatum, ohne auf die Liste zu warten. */
+    async function weeklyUntil(actor: UserEvent, dialog: Dialog, until = '2026-11-04') {
+      await actor.click(dialog.getByRole('button', { name: 'Jede Woche' }));
+      fireEvent.change(dialog.getByLabelText('Bis'), { target: { value: until } });
+    }
+
+    const PREVIEW_ERROR =
+      'Die Termine lassen sich gerade nicht prüfen. Der Server hat einen Fehler gemeldet. Versuch es gleich noch einmal.';
+
+    it('nach einem Fehler der Liste: kein Abruf im Takt, Fehler einmal höflich, „Erneut prüfen“ setzt den Fokus auf „Termine“', async () => {
+      let fail = true;
+      installPreview((_request, real) => (fail ? json(503, { status: 503 }) : real()));
+      const actor = user();
+      renderAs('USER');
+      const dialog = await openDialog();
+      await weeklyUntil(actor, dialog);
+
+      const retry = await dialog.findByRole('button', { name: 'Erneut prüfen' });
+      // Eine Live-Region für alles (Regel des Sheets), keine Warnung mit `role="alert"`
+      expect(dialog.queryByRole('alert')).not.toBeInTheDocument();
+      await waitFor(() => expect(announced()).toBe(PREVIEW_ERROR));
+      const calls = previewCalls().length;
+
+      // 15 s ohne Eingabe: kein neuer Abruf, der Hinweis bleibt und behält den Fokus
+      retry.focus();
+      await act(() => vi.advanceTimersByTimeAsync(15_500));
+      expect(previewCalls()).toHaveLength(calls);
+      expect(dialog.getByRole('button', { name: 'Erneut prüfen' })).toHaveFocus();
+
+      // Scheitert auch der neue Versuch, steht der Fokus auf „Termine“, Tab führt zu „Erneut prüfen“
+      const heading = dialog.getByRole('heading', { level: 3, name: 'Termine' });
+      await actor.keyboard('{Enter}');
+      await waitFor(() => expect(heading).toHaveFocus());
+      await actor.tab();
+      expect(await dialog.findByRole('button', { name: 'Erneut prüfen' })).toHaveFocus();
+      expect(previewCalls()).toHaveLength(calls + 1);
+
+      // Klappt er, bleibt der Fokus auf „Termine“, und die Liste wird angesagt
+      fail = false;
+      await actor.keyboard('{Enter}');
+      expect(await dialog.findByRole('list', { name: 'Termine' })).toBeInTheDocument();
+      expect(heading).toHaveFocus();
+      await waitFor(() => expect(announced()).toMatch(/^Vorschau der Serie: 4 Termine/));
+    });
+
+    it('„Termine buchen“ nach einem Fehler der Liste sagt, wie es weitergeht, nicht „werden noch geprüft“', async () => {
+      installPreview(() => json(503, { status: 503 }));
+      const actor = user();
+      renderAs('USER');
+      const dialog = await openDialog();
+      await weeklyUntil(actor, dialog);
+      await dialog.findByRole('button', { name: 'Erneut prüfen' });
+
+      await actor.click(dialog.getByRole('button', { name: 'Termine buchen' }));
+      expect(announced()).toBe(
+        'Die Termine lassen sich gerade nicht prüfen. Mit „Erneut prüfen“ versuchst du es noch einmal.',
+      );
+      await waitFor(() =>
+        expect(dialog.getByRole('heading', { level: 3, name: 'Termine' })).toHaveFocus(),
+      );
+      expect(seriesPosts()).toHaveLength(0);
+    });
+
+    it('sagt nach „Die Termine werden noch geprüft.“ das Ergebnis der Liste an, auch einen Fehler', async () => {
+      // Bis 21. Oktober scheitert die Liste, sonst antwortet der Ersatz
+      installPreview((request, real) =>
+        String(request.init?.body).includes('"until":"2026-10-21"')
+          ? json(503, { status: 503 })
+          : real(),
+      );
+      const actor = user();
+      renderAs('USER');
+      const dialog = await openDialog();
+      await weekly(actor, dialog);
+
+      // Neues Enddatum und sofort Enter, noch in der Entprellung (300 ms)
+      fireEvent.change(dialog.getByLabelText('Bis'), { target: { value: '2026-10-28' } });
+      await actor.click(dialog.getByRole('button', { name: 'Termine buchen' }));
+      expect(announced()).toBe('Die Termine werden noch geprüft.');
+      await waitFor(() => expect(announced()).toMatch(/^Vorschau der Serie: 3 Termine/));
+
+      fireEvent.change(dialog.getByLabelText('Bis'), { target: { value: '2026-10-21' } });
+      await actor.click(dialog.getByRole('button', { name: 'Termine buchen' }));
+      expect(announced()).toBe('Die Termine werden noch geprüft.');
+      await waitFor(() => expect(announced()).toBe(PREVIEW_ERROR));
+      expect(seriesPosts()).toHaveLength(0);
+    });
+
+    it('zeigt eine 400 der Liste mit Feld am Feld statt „lassen sich nicht prüfen“, auch beim Buchen', async () => {
+      let errors: Record<string, string> = {
+        start: 'Der erste Termin liegt in der Vergangenheit.',
+      };
+      installPreview(() =>
+        json(400, { title: 'Ungültige Eingabe', detail: 'Die Eingaben sind ungültig.', errors }),
+      );
+      const actor = user();
+      renderAs('USER');
+      const dialog = await openDialog();
+      await weeklyUntil(actor, dialog);
+
+      await waitFor(() =>
+        expect(announced()).toBe('Beginn: Der erste Termin liegt in der Vergangenheit.'),
+      );
+      expect(dialog.getByLabelText('Beginn')).toHaveAccessibleDescription(
+        /Der erste Termin liegt in der Vergangenheit\.$/,
+      );
+      expect(dialog.queryByRole('button', { name: 'Erneut prüfen' })).not.toBeInTheDocument();
+      expect(dialog.queryByText(/lassen sich gerade nicht prüfen/)).not.toBeInTheDocument();
+
+      await actor.click(dialog.getByRole('button', { name: 'Termine buchen' }));
+      await waitFor(() => expect(dialog.getByLabelText('Beginn')).toHaveFocus());
+      expect(seriesPosts()).toHaveLength(0);
+
+      // Ein Fehler an `until` (etwa eine andere Grenze im Betrieb) steht an „Bis“
+      errors = { until: 'Eine Serie läuft höchstens 8 Wochen ab dem ersten Termin.' };
+      fireEvent.change(dialog.getByLabelText('Bis'), { target: { value: '2026-10-28' } });
+      await waitFor(() =>
+        expect(announced()).toBe('Bis: Eine Serie läuft höchstens 8 Wochen ab dem ersten Termin.'),
+      );
+      expect(dialog.getByLabelText('Bis')).toHaveAccessibleDescription(
+        /Eine Serie läuft höchstens 8 Wochen ab dem ersten Termin\.$/,
+      );
     });
 
     it('ist mit der Tastatur erreichbar: Dauer, Wiederholen, Bis, dann der Standort', async () => {

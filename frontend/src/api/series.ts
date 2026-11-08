@@ -131,10 +131,14 @@ export interface BookingSeriesRef {
   status: SeriesStatus;
 }
 
-/** 409 beim Anlegen, wenn kein Termin mehr frei ist (`SeriesConflictProblem`). */
+/**
+ * 409 beim Anlegen (`SeriesConflictProblem`): `SERIES_NOTHING_FREE`, wenn kein Termin mehr frei ist,
+ * mit allen Terminen; `ROOM_TAKEN` nur, wenn trotz der Sperren eine andere Buchung dazwischenkam
+ * (ohne `occurrences`, nichts gespeichert).
+ */
 export interface SeriesConflictProblem extends Problem {
-  code?: 'SERIES_NOTHING_FREE';
-  /** Alle Termine wie in der Vorschau, ohne `alternatives`. */
+  code?: 'SERIES_NOTHING_FREE' | 'ROOM_TAKEN';
+  /** Nur bei `SERIES_NOTHING_FREE`: alle Termine wie in der Vorschau, ohne `alternatives`. */
   occurrences?: SeriesOccurrencePreview[];
 }
 

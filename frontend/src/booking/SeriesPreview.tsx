@@ -104,8 +104,9 @@ export type SeriesPreviewState =
  * „Termine“ (`h3`, per Skript fokussierbar: nach einer 409 springt der Fokus hierher), ein Satz mit
  * den Zahlen und eine geordnete Liste, je Termin Tag, Zeit und Status mit Zeichen und Wort, darunter
  * Grund und Vorschläge des Servers als Text. Kein eigener Scrollbereich: das Sheet scrollt als
- * Ganzes. Vorgelesen wird die Liste in Lesereihenfolge; die Zahlen sagt die Live-Region des
- * Formulars einmal je neuem Ergebnis.
+ * Ganzes. Vorgelesen wird die Liste in Lesereihenfolge; die Zahlen (und einen Fehler) sagt die
+ * Live-Region des Formulars einmal je neuem Ergebnis. „Erneut prüfen“ setzt den Fokus vorher auf die
+ * Überschrift, weil der Hinweis beim neuen Versuch verschwindet.
  */
 export const SeriesPreview = forwardRef<
   HTMLHeadingElement,
@@ -134,8 +135,9 @@ export const SeriesPreview = forwardRef<
           </ul>
         </>
       )}
+      {/* Ohne Rolle: Den Fehler sagt die eine höfliche Live-Region des Formulars, einmal */}
       {state.kind === 'error' && (
-        <Notice variant="danger" role="alert">
+        <Notice variant="danger">
           Die Termine lassen sich gerade nicht prüfen. {loadErrorText(state.error)}{' '}
           <Button variant="secondary" size="sm" className="mt-2" onClick={onRetry}>
             Erneut prüfen

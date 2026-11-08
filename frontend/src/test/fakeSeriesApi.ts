@@ -89,13 +89,15 @@ const holding = (booking: FakeBooking, now: Date) =>
 const isActiveAt = (booking: FakeBooking, now: Date) => booking.end > now && holding(booking, now);
 /** Jackson schreibt `Instant` ohne Millisekunden, wenn es keine gibt. */
 const iso = (date: Date) => date.toISOString().replace('.000Z', 'Z');
+/** Ohne Bruchteile wie `createdAt` und `endedAt` im Backend (`truncatedTo(SECONDS)`). */
+const seconds = (date: Date) => new Date(Math.floor(date.getTime() / 1000) * 1000);
 
 type RequestCheck = { error: { field: string; message: string } } | { plan: PlannedOccurrence[] };
 
 /**
- * Schritte 3 bis 8 der Prüfung (`SeriesRules`): Form des ersten Termins, nicht vergangen,
- * höchstens 30 Tage voraus (nur der erste), Enddatum nicht davor, nicht nach dem spätesten (erster
- * Tag + 7 × Wochen − 1), mindestens zwei Termine.
+ * Schritte 3 bis 8 der Prüfung (`SeriesRules`): Form des ersten Termins, Ende auf einer vollen
+ * Minute (nur Serien), nicht vergangen, höchstens 30 Tage voraus (nur der erste), Enddatum nicht
+ * davor, nicht nach dem spätesten (erster Tag + 7 × Wochen − 1), mindestens zwei Termine.
  */
 function checkRequest(
   {
@@ -109,6 +111,10 @@ function checkRequest(
 ): RequestCheck {
   const shape = timesViolation(start, end, start, { ...rules, maxAdvanceDays: Infinity });
   if (shape) return { error: shape };
+  // Die Serie speichert die Dauer in Minuten (`duration_minutes`); `POST /bookings` prüft das nicht
+  if (end.getTime() % MS_PER_MINUTE !== 0) {
+    return { error: { field: 'end', message: 'Ende muss auf einer vollen Minute liegen.' } };
+  }
   if (start < now) {
     return { error: { field: 'start', message: 'Der erste Termin liegt in der Vergangenheit.' } };
   }
@@ -484,7 +490,7 @@ export function createFakeSeriesApi({ bookingApi }: { bookingApi: FakeBookingApi
       durationMinutes: Math.round((plan[0]!.end.getTime() - plan[0]!.start.getTime()) / 60_000),
       untilDate: request.until,
       status: 'ACTIVE',
-      createdAt: now,
+      createdAt: seconds(now),
       endedAt: null,
     };
     const results: Evaluated[] = [];
@@ -536,7 +542,10 @@ export function createFakeSeriesApi({ bookingApi }: { bookingApi: FakeBookingApi
     });
   }
 
-  /** Stornieren ab `from` (ohne alle aktiven); danach ohne aktiven Termin `CANCELLED`. */
+  /**
+   * Stornieren ab `from` (ohne alle aktiven); danach ohne aktiven Termin `CANCELLED`, aber nur eine
+   * laufende Serie (eine automatisch stornierte bleibt `AUTO_CANCELLED`, wie im Backend).
+   */
   function cancel(series: FakeSeries, from: Date | null, now: Date) {
     const cancelled = bookingApi.bookings
       .filter(
@@ -550,9 +559,9 @@ export function createFakeSeriesApi({ bookingApi }: { bookingApi: FakeBookingApi
     const left = bookingApi.bookings.some(
       (booking) => booking.seriesId === series.id && isActiveAt(booking, now),
     );
-    if (cancelled.length > 0 && !left) {
+    if (series.status === 'ACTIVE' && cancelled.length > 0 && !left) {
       series.status = 'CANCELLED';
-      series.endedAt = now;
+      series.endedAt = seconds(now);
     }
     return json(200, {
       cancelledBookingIds: cancelled.map((booking) => booking.id),

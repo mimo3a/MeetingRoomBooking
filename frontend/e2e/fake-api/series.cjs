@@ -42,6 +42,8 @@ const longDate = new Intl.DateTimeFormat('de-AT', {
 });
 
 const overlaps = (a, b) => a.start < b.end && b.start < a.end;
+/** Ohne Bruchteile wie `createdAt` und `endedAt` im Backend (`truncatedTo(SECONDS)`). */
+const seconds = (date) => new Date(Math.floor(date.getTime() / 1000) * 1000);
 
 /**
  * Plan wie `SeriesPlan` (docs/serienbuchungen.md 2.2): Termin k am Wiener Kalendertag
@@ -69,11 +71,16 @@ function latestUntil(start, limits) {
 }
 
 /**
- * Schritte 3 bis 8 der Prüfung (ohne Datenbank, `SeriesRules`): Form des ersten Termins, nicht
- * vergangen, höchstens 30 Tage voraus (nur der erste), Enddatum nicht davor und nicht nach dem
- * spätesten, mindestens zwei Termine. Liefert `{ error: { field, message } }` oder `{ plan }`.
+ * Schritte 3 bis 8 der Prüfung (ohne Datenbank, `SeriesRules`): Form des ersten Termins, Ende auf
+ * einer vollen Minute (nur Serien), nicht vergangen, höchstens 30 Tage voraus (nur der erste),
+ * Enddatum nicht davor und nicht nach dem spätesten, mindestens zwei Termine. Liefert
+ * `{ error: { field, message } }` oder `{ plan }`. `subMillis`/`endSubMillis`: Bruchteile unter
+ * einer Millisekunde, die `Date` nicht hält (`parseInstant`).
  */
-function checkRequest({ now, start, end, rhythm, until, subMillis = false }, limits) {
+function checkRequest(
+  { now, start, end, rhythm, until, subMillis = false, endSubMillis = false },
+  limits,
+) {
   const shape = rules.timesViolation(
     start,
     end,
@@ -82,6 +89,10 @@ function checkRequest({ now, start, end, rhythm, until, subMillis = false }, lim
     subMillis,
   );
   if (shape) return { error: shape };
+  // Die Serie speichert die Dauer in Minuten (`duration_minutes`); `POST /bookings` prüft das nicht
+  if (end.getTime() % MS_PER_MINUTE !== 0 || endSubMillis) {
+    return { error: { field: 'end', message: 'Ende muss auf einer vollen Minute liegen.' } };
+  }
   if (start < now) {
     return { error: { field: 'start', message: 'Der erste Termin liegt in der Vergangenheit.' } };
   }
@@ -249,6 +260,7 @@ function createSeries(ctx) {
         rhythm: request.rhythm,
         until: request.until,
         subMillis: request.start.subMillis,
+        endSubMillis: request.end.subMillis,
       },
       RULES,
     );
@@ -378,7 +390,7 @@ function createSeries(ctx) {
       durationMinutes: Math.round((plan[0].end - plan[0].start) / MS_PER_MINUTE),
       untilDate: request.until,
       status: 'ACTIVE',
-      createdAt: at,
+      createdAt: seconds(at),
       endedAt: null,
     };
     const results = [];
@@ -468,9 +480,14 @@ function createSeries(ctx) {
       .filter((b) => isActiveAt(b, at) && (from === null || b.start >= from))
       .sort((a, b) => a.start - b.start);
     for (const booking of cancelled) booking.status = 'CANCELLED';
-    if (cancelled.length > 0 && !ofSeries(series).some((b) => isActiveAt(b, at))) {
+    // Nur eine laufende Serie wird `CANCELLED`; eine automatisch stornierte bleibt es (Backend)
+    if (
+      series.status === 'ACTIVE' &&
+      cancelled.length > 0 &&
+      !ofSeries(series).some((b) => isActiveAt(b, at))
+    ) {
       series.status = 'CANCELLED';
-      series.endedAt = at;
+      series.endedAt = seconds(at);
     }
     return ok({
       cancelledBookingIds: cancelled.map((b) => b.id),

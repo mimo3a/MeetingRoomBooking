@@ -60,7 +60,7 @@ function shape(result) {
 
 describe('Serienbuchungen wie im Backend (INT-93, INT-94)', () => {
   it('hat Fälle für jede Regel', () => {
-    expect(document.cases.length).toBeGreaterThanOrEqual(17);
+    expect(document.cases.length).toBeGreaterThanOrEqual(18);
     const reasons = new Set(
       document.cases.flatMap((test) =>
         (test.expected.occurrences ?? []).map((occurrence) => occurrence.reason),

@@ -651,7 +651,7 @@ describe('MyBookingsPage', () => {
       expect(screen.queryByText('Serie')).not.toBeInTheDocument();
     });
 
-    it('sagt bei automatisch stornierten Terminen, warum', async () => {
+    it('sagt bei jedem Termin einer automatisch stornierten Serie, warum, in einem eigenen Absatz', async () => {
       const store = seriesStore('AUTO_CANCELLED');
       for (const booking of store.bookings.slice(1)) booking.status = 'CANCELLED';
       renderPage({ path: '/buchungen?ansicht=vergangen', store });
@@ -661,7 +661,19 @@ describe('MyBookingsPage', () => {
       for (const row of rows) {
         expect(row).toHaveTextContent('Storniert');
         expect(row).toHaveTextContent('Serie storniert: zweimal kein Check-in');
+        // Eigener Absatz: Vorgelesen wird nicht „Termin 4 von 4 Serie storniert“ in einem Zug
+        expect(within(row).getByText('Serie storniert: zweimal kein Check-in').tagName).toBe('P');
+        expect(
+          within(row)
+            .getByText(/^jede Woche, Termin/)
+            .closest('p'),
+        ).not.toHaveTextContent('Serie storniert');
       }
+
+      // Auch der Termin, der beim Auto-Storno schon lief und nicht storniert ist: Der Satz
+      // beschreibt die Serie, die API sagt nicht, welchen Termin das Auto-Storno storniert hat
+      await user().click(screen.getByRole('tab', { name: 'Aktuell 1' }));
+      expect(await itemOf('I-1.04')).toHaveTextContent('Serie storniert: zweimal kein Check-in');
     });
 
     it('fragt bei einem Serientermin, was storniert wird; „Nur diesen Termin“ storniert einen', async () => {
@@ -676,7 +688,7 @@ describe('MyBookingsPage', () => {
       );
       const dialog = await screen.findByRole('alertdialog', { name: 'Termin stornieren?' });
       expect(dialog).toHaveAccessibleDescription(
-        'I-1.04 Meeting am Mi., 21. Okt. von 10:30 bis 11:30. Er gehört zu einer Serie. Das lässt sich nicht rückgängig machen.',
+        'I-1.04 Meeting am Mi., 21. Okt. von 10:30 bis 11:30. Der Termin gehört zu einer Serie. Das lässt sich nicht rückgängig machen.',
       );
       const choice = within(dialog).getByRole('group', { name: 'Was stornierst du?' });
       const one = within(choice).getByRole('radio', { name: 'Nur diesen Termin' });

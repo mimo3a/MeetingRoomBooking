@@ -208,6 +208,29 @@ describe('api/series (INT-94)', () => {
     expect((await cancelSeries(created.series.id)).cancelledBookingIds).toEqual([]);
   });
 
+  it('Ersatz wie das Backend: Zeitpunkte der Serie ohne Bruchteile, automatisch storniert bleibt', async () => {
+    vi.setSystemTime(new Date(NOW.getTime() + 123));
+    const created = await createSeries(REQUEST);
+    expect(created.series.createdAt).toBe('2026-11-09T08:50:00Z');
+
+    // Wie nach dem Auto-Storno (den es im Ersatz nicht gibt): Stornieren ändert den Status nicht mehr
+    const stored = store.series.find((entry) => entry.id === created.series.id)!;
+    stored.status = 'AUTO_CANCELLED';
+    stored.endedAt = NOW;
+    const result = await cancelSeries(created.series.id);
+    expect(result.cancelledBookingIds).toHaveLength(4);
+    expect(result.series.status).toBe('AUTO_CANCELLED');
+    expect(result.series.remaining).toBe(0);
+  });
+
+  it('Ersatz wie das Backend: Stornieren setzt endedAt ohne Bruchteile', async () => {
+    const created = await createSeries(REQUEST);
+    vi.setSystemTime(new Date(NOW.getTime() + 60_456));
+    const result = await cancelSeries(created.series.id);
+    expect(result.series.status).toBe('CANCELLED');
+    expect(result.series.endedAt).toBe('2026-11-09T08:51:00Z');
+  });
+
   it('seriesNothingFree erkennt nur die 409 SERIES_NOTHING_FREE mit Terminen', () => {
     const occurrences = [
       { number: 1, start: 'a', end: 'b', status: 'TAKEN', reason: 'ROOM_TAKEN', message: 'm' },
