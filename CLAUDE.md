@@ -503,9 +503,11 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   gleichzeitig, überschreibt der zweite Name, E-Mail und Rolle des ersten (den Status nicht mehr,
   der geht nur über `POST …/deactivate` und `…/activate`). Optimistische Sperre (`@Version`, 409
   „inzwischen geändert“) für alle Formulare der Verwaltung einführen? (2) Die Unternavigation der
-  Verwaltung bricht mit „Nutzer“ am Handy auf jeder Breite in zwei Zeilen um, mit INT-36 kommt ein
-  fünfter Eintrag: am Handy waagrecht scrollbar machen (ein Tab-Stopp je Link, aktuelle Seite ins
-  Bild) oder kürzere Namen? (3) ~~Header am Handy: Von 320 bis 359 px fehlt jetzt die Uhrzeit, damit
+  Verwaltung bricht mit „Nutzer“ am Handy auf jeder Breite in zwei Zeilen um. Nach #42 und #43
+  (INT-36, INT-38) hat sie sechs Einträge (Gebäude & Räume, Tags, Alle Buchungen,
+  Türsystem-Simulator, Ereignislog, Nutzer), im Probe-Merge gemessen 4 Zeilen bei 320 px, 2 bei
+  375 px, eine erst ab 768 px: am Handy waagrecht scrollbar machen (ein Tab-Stopp je Link, aktuelle
+  Seite ins Bild) oder kürzere Namen? (3) ~~Header am Handy: Von 320 bis 359 px fehlt jetzt die Uhrzeit, damit
   der Titel neben „Konto“ und „Abmelden“ nicht im Wort umbricht; mit Standort (INT-29) und Glocke
   (INT-34) reicht der Platz auch darüber nicht mehr.~~ Vorschlag umgesetzt (KI, 07.11.2026, Julian hat
   ihn in Auftrag gegeben), Team bestätigt im Review: Rechts im Header stehen Standort (ab 768 px),
@@ -530,6 +532,10 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   (gemessene Höhe `--header-block` für `scroll-padding-top` und Toasts). (2) Am Handy zeigt außer
   „Konto“ und dem Buchungsdialog nichts den Standort; der Standort-Dialog sagt jetzt, wo man ihn
   später ändert. Reicht das, oder soll am Handy ein sichtbares Zeichen den Standort zeigen?
+- Im Team (INT-53, Seitenbudget des Manuals, 08.11.): Mit allen offenen Branches hat das PDF 21
+  Seiten (Grenze 20, Vorgabe INT-53), obwohl INT-14 gekürzt und das Layout knapper gesetzt ist; nach
+  dem Freeze ersetzen fünf bis sechs Bilder die Platzhalter. Bilder kleiner (`MM_PER_PX`), weniger
+  oder kleinere Ausschnitte, Texte kürzen oder die Grenze anheben? Zahlen in TASKS.md bei INT-53.
 - Im Team (Julian, Josef): Standort-Header `X-Simulated-Location` bei ungültigem oder leerem Wert 400 statt
   stiller Rückfall, Feld `networkBuildingId` als Rückfall bis zum Entfernen, Header an jeder Anfrage (Vorschlag
   der KI, umgesetzt in INT-29, siehe „Getroffene Entscheidungen“).

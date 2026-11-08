@@ -181,9 +181,16 @@ Minuten bucht, sieht die Erinnerung in der Glocke. Steuerung: `POST /__fake/noti
 anlegen) und `GET /__fake/push/subscriptions`. Im Entwicklungsserver gibt es keinen Service Worker;
 Push selbst prüft `npm run e2e:pwa` gegen den Build (Abschnitt „E2E-Tests“).
 
+Nutzerverwaltung und Passwort (INT-14, `users.cjs`): Konten unter `/api/v1/admin/users` mit Suche,
+Filtern und Seiten, Anlegen, Ändern, Deaktivieren (storniert die aktiven Buchungen der Person) und
+Aktivieren, dazu `POST /api/v1/me/password`, mit denselben Prüfungen, Schutzregeln und Meldungen wie
+das Backend. Jedes Konto hat sein eigenes Passwort; ein Token trägt Rolle, Passwortstand (`pwv`) und
+Sitzungsstand (`sv`) und gilt wie im Backend nicht mehr, sobald das Konto deaktiviert ist oder sich
+Rolle, Passwort oder Sitzungsstand geändert haben.
+
 Der Ersatz ersetzt das Backend nicht. Quelle der Wahrheit bleibt `backend/`: Wer dort eine Regel,
-ein DTO oder eine Meldung ändert, zieht sie in `frontend/e2e/fake-api/server.cjs` nach (Demo-Daten
-in `seed.cjs`). Vor dem Merge laufen die E2E-Tests weiterhin auch gegen Docker Compose (`npm run e2e`).
+ein DTO oder eine Meldung ändert, zieht sie in `frontend/e2e/fake-api/server.cjs` bzw. im Modul dazu
+nach (`push.cjs`, `users.cjs`; Demo-Daten in `seed.cjs`). Vor dem Merge laufen die E2E-Tests weiterhin auch gegen Docker Compose (`npm run e2e`).
 
 ## E2E-Tests (Playwright mit axe-core)
 

@@ -370,6 +370,10 @@ class FacilityIntegrationTest {
                 }
             }
         }
+        // Die Token-Prüfung (INT-14, ADR-019) liest das Konto beim ersten Aufruf je 30 s (`AccountLookup`); die
+        // Konten entstehen in jedem Test neu. Einmal vorher anfragen, damit unten nur die Abfragen der Listen zählen
+        assertThat(call(HttpMethod.GET, "/api/v1/me", admin, null).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(call(HttpMethod.GET, "/api/v1/me", user, null).getStatusCode()).isEqualTo(HttpStatus.OK);
         Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
         statistics.setStatisticsEnabled(true);
 
