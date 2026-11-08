@@ -168,6 +168,16 @@ test.describe('Große Schrift am Handy (320 px)', () => {
         panel.getByRole('button', { name: /^(Jetzt buchen|Zeit wählen)$/ }),
         'Raumseite, „Jetzt buchen“ und „Zeit wählen“ bei 200 %',
       );
+      // Zugang der Schlüsselbox (Text der App, nicht aus Daten): Neben dem Zeichen blieben bei
+      // 200 % 6 em, „Schlüsselbo|x.“ brach mitten im Wort um; jetzt steht der Text darunter
+      const accessText = page
+        .getByRole('group', { name: 'Zugang' })
+        .getByText(/den Code der Schlüsselbox\./);
+      await expect(accessText).toBeVisible();
+      expect(
+        await wordsBrokenMidWord(accessText),
+        'Raumseite, Zugang der Schlüsselbox bei 200 %',
+      ).toEqual([]);
 
       await bookNow.click();
       const sheet = page.getByRole('dialog', { name: 'Raum buchen' });
@@ -393,7 +403,12 @@ test.describe('Große Schrift am Handy (320 px)', () => {
       await signIn(page, seedUsers.admin);
       await setTextScale(page, 200);
       await page.goto('/buchungen?ansicht=aktuell');
-      const cards = page.getByRole('tabpanel').getByRole('listitem');
+      // Nur die Karten zählen: Das Gerätepanel (INT-38) in der eingecheckten Karte hat eigene
+      // Listeneinträge (Tür, Licht, Lüftung); jede Karte in „Aktuell“ hat „Zum Raum“
+      const cards = page
+        .getByRole('tabpanel')
+        .getByRole('listitem')
+        .filter({ has: page.getByRole('link', { name: 'Zum Raum' }) });
       await expect(cards).toHaveCount(2);
       expect(await rootFontSize(page)).toBe(32);
       await expectNoSidewaysScroll(page, 'Aktuell, 200 %');
@@ -513,8 +528,10 @@ test.describe('Große Schrift am Handy (320 px)', () => {
   }) => {
     // Vorher bei 200 %: Ohne Treffer ragte „Filter zurücksetzen“ 72 px über den Rand; im Filter-Sheet
     // waren „6 Räume anzeigen“ (30 px) und „Filter zurücksetzen“ (3 px) breiter als ihr Rahmen, und
-    // das Datumsfeld ragte 16 px über das Sheet (ein fieldset ist mindestens so breit wie sein Inhalt)
-    await pinClockToNextWeekday(page);
+    // das Datumsfeld ragte 16 px über das Sheet (ein fieldset ist mindestens so breit wie sein Inhalt).
+    // Ohne feste Uhr: Nichts hier hängt am Wochentag (Datumsfeld leer, keine Öffnungszeit), und mit
+    // `page.clock` laufen die Animationen des Sheets auf der Ersatzuhr von Playwright und ziehen
+    // sich (Schließen 1,4 bis 2,9 statt 0,9 s; in einem vollen Lauf nach 10 s noch offen, rot)
     await signIn(page, seedUsers.user);
     for (const scale of [150, 200]) {
       await setTextScale(page, scale);

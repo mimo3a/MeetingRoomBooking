@@ -173,9 +173,11 @@ export function RoomInfo({
       </h2>
       <div className="grid content-start gap-x-10 gap-y-8 md:grid-cols-2 lg:grid-cols-3">
         <InfoSection title="Zugang">
+          {/* Neben dem Zeichen mindestens 8 em Text; sonst (große Schrift am Handy) steht der Text
+              darunter über die volle Breite, statt dass „Schlüsselbox.“ mitten im Wort umbricht */}
           <div className="flex items-start gap-3">
             <AccessIcon className="mt-0.5 size-5 shrink-0 text-ink-2" aria-hidden />
-            <div className="flex min-w-0 flex-col gap-1">
+            <div className="flex min-w-0 flex-[1_1_8em] flex-col gap-1">
               <p className="font-semibold">{access.title}</p>
               <p className="max-w-prose text-ink-2">{access.text}</p>
               {room.keyPickupInfo && (
