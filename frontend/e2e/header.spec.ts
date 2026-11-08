@@ -4,6 +4,7 @@ import { apiToken, authHeaders, signIn, signOut } from './support/auth';
 import { expectNoAxeViolations } from './support/axe';
 import { pinClockToNextWeekday } from './support/clock';
 import { expectFocusVisible, focusedName } from './support/focus';
+import { expectAppFont } from './support/fonts';
 import { bookingRoom, seedUsers, type SeedUser } from './support/seed';
 
 /*
@@ -104,11 +105,15 @@ async function headerLayout(page: Page): Promise<HeaderLayout> {
   });
 }
 
-/** Öffnet eine Seite und wartet, bis Header und Hauptüberschrift stehen. */
+/**
+ * Öffnet eine Seite und wartet, bis Header, Hauptüberschrift und die Schrift der App stehen (mit
+ * der Systemschrift ist der Titel breiter: bei 360 px „Buchun|gen“).
+ */
 async function open(page: Page, path: string) {
   await page.goto(path);
   await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
   await expect(page.getByRole('banner').getByRole('link', { name: /^Konto/ })).toBeVisible();
+  await expectAppFont(page);
 }
 
 /** Am Handy bei Standardschrift steht der Titel in derselben Zeile wie Glocke und Konto. */
@@ -286,7 +291,7 @@ async function titleProblems(page: Page): Promise<TitleProblems> {
 }
 
 /*
- * Titel im Header am Handy bei vergrößerter Schrift (INT-14, Nacharbeit 08.11. abends): Auf jeder
+ * Titel im Header am Handy bei vergrößerter Schrift (INT-14, Nacharbeit 08.11. morgens): Auf jeder
  * Seite, die Admins und Mitarbeitende erreichen, bricht er bei 320 bis 414 px und 100 bis 200 %
  * Schrift (der Seite und des Browsers) nur zwischen Wörtern oder an einer Silbe mit Strich um
  * (`components/headerTitle.ts`), an einer Silbe nur, wenn das Wort allein nicht in die Zeile passt,

@@ -532,10 +532,11 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   (gemessene Höhe `--header-block` für `scroll-padding-top` und Toasts). (2) Am Handy zeigt außer
   „Konto“ und dem Buchungsdialog nichts den Standort; der Standort-Dialog sagt jetzt, wo man ihn
   später ändert. Reicht das, oder soll am Handy ein sichtbares Zeichen den Standort zeigen?
-- Im Team (INT-53, Seitenbudget des Manuals, 08.11.): Mit allen offenen Branches hat das PDF 21
-  Seiten (Grenze 20, Vorgabe INT-53), obwohl INT-14 gekürzt und das Layout knapper gesetzt ist; nach
-  dem Freeze ersetzen fünf bis sechs Bilder die Platzhalter. Bilder kleiner (`MM_PER_PX`), weniger
-  oder kleinere Ausschnitte, Texte kürzen oder die Grenze anheben? Zahlen in TASKS.md bei INT-53.
+- Im Team (INT-53, Seitenbudget des Manuals, 08.11.): Mit allen offenen Branches hat das PDF 22
+  Seiten (dritter Probe-Merge am 08.11., mit INT-94; Grenze 20, Vorgabe INT-53), obwohl INT-14
+  gekürzt und das Layout knapper gesetzt ist; nach dem Freeze ersetzen fünf bis sechs Bilder die
+  Platzhalter. Bilder kleiner (`MM_PER_PX`), weniger oder kleinere Ausschnitte, Texte kürzen oder
+  die Grenze anheben? Zahlen in TASKS.md bei INT-53.
 - Im Team (Julian, Josef): Standort-Header `X-Simulated-Location` bei ungültigem oder leerem Wert 400 statt
   stiller Rückfall, Feld `networkBuildingId` als Rückfall bis zum Entfernen, Header an jeder Anfrage (Vorschlag
   der KI, umgesetzt in INT-29, siehe „Getroffene Entscheidungen“).

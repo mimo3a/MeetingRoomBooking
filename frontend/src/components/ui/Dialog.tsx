@@ -83,10 +83,12 @@ export function Dialog({
                   exit={{ ...hidden, transition: { duration: 0.14, ease: [0.23, 1, 0.32, 1] } }}
                   transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
                 >
-                  {/* Ist der Dialog schmaler als 9 rem (bei 320 px ab rund 175 % Schrift), steht der
-                      Titel eine Stufe kleiner: „deaktivieren?“ brauchte bei 200 % in `text-xl` 290 px,
-                      Platz war 248 px */}
-                  <DialogPrimitive.Title className="text-xl font-semibold @max-[9rem]/dialog:text-lg">
+                  {/* Ist der Dialog schmaler als 10 rem (bei 320 px ab rund 156 % Schrift, bei 375 px
+                      ab 182 %), steht der Titel eine Stufe kleiner: „deaktivieren?“ brauchte bei 200 %
+                      in `text-xl` 290 px, Platz war 248 px. Das längste feste Wort der Titel braucht
+                      in `text-xl` 9,06 rem (`text-lg` 7,41 rem); mit 9 rem als Schwelle brach es knapp
+                      darüber („deaktivieren|?“ bei 200 % und 372 bis 373 px) */}
+                  <DialogPrimitive.Title className="text-xl font-semibold @max-[10rem]/dialog:text-lg">
                     {title}
                   </DialogPrimitive.Title>
                   {description && (

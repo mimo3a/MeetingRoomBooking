@@ -86,7 +86,7 @@ mit „Abmelden“ und „Standort“ gibt es nicht.
    zu sehen ist (etwa „eine Reservierung um 10 Uhr“); welche Buchungen im Bild stehen, hängt aber
    vom Tag der Aufnahme ab. Die Texte deshalb mit den neuen Bildern abgleichen.
 4. PDF erzeugen, Seitenzahl prüfen (die neuen Bilder brauchen Platz; Stand 08.11.: 20 von 20
-   Seiten mit INT-14, 21 im Probe-Merge aller offenen Branches, Zahlen und Möglichkeiten in
-   `TASKS.md` bei INT-53).
+   Seiten mit INT-14, 22 im dritten Probe-Merge aller offenen Branches (mit INT-94), Zahlen und
+   Möglichkeiten in `TASKS.md` bei INT-53).
 
 <!-- pdf:an -->

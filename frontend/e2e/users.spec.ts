@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext, type Browser, type Page } from '@
 import { apiToken, authHeaders, signIn, signInWithForm } from './support/auth';
 import { expectNoAxeViolations, waitUntilStill } from './support/axe';
 import { expectFocusVisible } from './support/focus';
+import { expectAppFont } from './support/fonts';
 import { seedUsers, type SeedUser } from './support/seed';
 
 /*
@@ -76,6 +77,7 @@ async function meStatus(request: APIRequestContext, token: string): Promise<numb
  * des Textes ist.
  */
 async function headerTitleLines(page: Page): Promise<number> {
+  await expectAppFont(page);
   return page
     .locator('header p[aria-hidden="true"]')
     .first()
@@ -662,6 +664,8 @@ async function layoutProblems(page: Page, scope: string, ignore: string[] = []) 
 }
 
 async function expectNoLayoutProblems(page: Page, scope: string, where: string, ignore?: string[]) {
+  // Mit der Systemschrift statt der Schrift der App wären die Breiten andere
+  await expectAppFont(page);
   expect(await layoutProblems(page, scope, ignore), where).toEqual({
     page: 0,
     outside: [],
@@ -679,7 +683,7 @@ async function expectNoLayoutProblems(page: Page, scope: string, where: string, 
  * Wort um („bearbeiten“, „deaktivieren?“), weil die Ränder mit der Schrift wuchsen. Geprüft mit der
  * Schrift der Seite (`html { font-size }`) und mit der Schriftgröße des Browsers (Einstellung, hier
  * über die DevTools-Schnittstelle von Chrome); die Media Queries in rem sehen nur die zweite.
- * Nacharbeit (08.11. abends): Die Auswahlfelder „Rolle“ und „Status“ schnitten ihren Text ab
+ * Nacharbeit (08.11. morgens): Die Auswahlfelder „Rolle“ und „Status“ schnitten ihren Text ab
  * (bei 200 % „Mitarbeiten“, „Nur deaktiv“), „Filter zurücksetzen“ zog die Spalte 20 px in den
  * Seitenrand, „Abmelden“ auf „Konto“ ragte 31 px über die Spalte; das sah keine der Prüfungen oben.
  */
@@ -805,5 +809,110 @@ test.describe('Nutzer und Konto bei 320 px mit großer Schrift', () => {
         await expectNoLayoutProblems(page, 'main', at('Konto mit Fehlern'));
       });
     }
+  }
+});
+
+/*
+ * Rückfrage „deaktivieren?“ bei großer Schrift auf jeder Breite (Prüfung der Runde 8, 08.11.): Der
+ * Titel eines Dialogs stand unter 9 rem Breite eine Stufe kleiner, „deaktivieren?“ braucht in
+ * `text-xl` aber 9,06 rem. Knapp über der Schwelle brach es deshalb in zwei Zeilen
+ * („deaktivieren|?“): bei 200 % bei 372 und 373 px, im Kontrastmodus (Rahmen des Dialogs) bei 375
+ * und 376 px, ebenso in Bändern von 1 bis 3 px bei 170 bis 195 %. Die Prüfung oben misst die
+ * Rückfrage nur bei 320 px, hier jede Breite von 320 bis 430 px. Geprüft mit der Schrift der
+ * Seite; die Schwelle ist eine Container Query in rem und sieht beide Wege.
+ */
+test.describe('Rückfrage „deaktivieren?“ bei großer Schrift von 320 bis 430 px', () => {
+  for (const forcedColors of ['none', 'active'] as const) {
+    test(`kein Wort bricht mitten im Wort um (Kontrastmodus ${forcedColors === 'active' ? 'an' : 'aus'})`, async ({
+      page,
+    }) => {
+      test.slow();
+      await page.setViewportSize({ width: 320, height: 640 });
+      await page.emulateMedia({ forcedColors });
+      await signIn(page, seedUsers.admin);
+      await page.goto('/verwaltung/nutzer');
+      await page.getByRole('button', { name: 'Max Mitarbeiter deaktivieren' }).click();
+      const ask = page.getByRole('alertdialog');
+      await expect(ask).toContainText(/Buchung/);
+      await waitUntilStill(ask);
+      await expectAppFont(page);
+      // Schrift der Seite: ein eigenes `style`, dessen Inhalt je Größe wechselt
+      await page.evaluate(() => {
+        const style = document.createElement('style');
+        style.id = 'font-scale';
+        document.head.append(style);
+      });
+      const found: string[] = [];
+      for (const percent of [170, 175, 180, 190, 195, 200]) {
+        await page.evaluate((size) => {
+          document.getElementById('font-scale')!.textContent =
+            `html { font-size: ${size}% !important; }`;
+        }, percent);
+        for (let width = 320; width <= 430; width += 1) {
+          await page.setViewportSize({ width, height: 640 });
+          const problems = await layoutProblems(page, '[role="alertdialog"]');
+          const bad = Object.entries(problems).filter(([, value]) =>
+            Array.isArray(value) ? value.length > 0 : value !== 0,
+          );
+          if (bad.length > 0) {
+            found.push(`${percent} %, ${width} px: ${JSON.stringify(Object.fromEntries(bad))}`);
+          }
+        }
+      }
+      expect(found, 'Rückfrage „deaktivieren?“ bei 170 bis 200 % Schrift').toEqual([]);
+    });
+  }
+});
+
+/*
+ * Die Filter auf „Nutzer“ stehen in einer Spalte `grid-cols-1` (`minmax(0, 1fr)`): Ist ein Eintrag
+ * breiter als die Spalte, ragt nur er hinaus, die Felder bleiben in ihr. Mit der automatischen
+ * Spalte zog „Filter zurücksetzen“ bei 200 % alle Felder 20 px in den Seitenrand (Nacharbeit 08.11.
+ * morgens); seit sein Innenabstand nicht mehr mitwächst, passt er bis 200 %, und die Prüfungen oben
+ * sehen die Spalte nicht mehr. Deshalb bei 250 % (über der Vorgabe): Dort braucht die Schaltfläche
+ * mehr Platz, als die Spalte hat.
+ */
+test('Filter auf „Nutzer“ bei 320 px und 250 % Schrift: ein zu breiter Eintrag zieht die Felder nicht mit', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => {
+      const style = document.createElement('style');
+      style.textContent = 'html { font-size: 250% !important; }';
+      document.head.append(style);
+    });
+  });
+  await signIn(page, seedUsers.admin);
+  await page.goto('/verwaltung/nutzer?rolle=mitarbeitende');
+  await expect(page.getByRole('button', { name: 'Filter zurücksetzen' })).toBeVisible();
+  await expectAppFont(page);
+  const layout = await page.getByRole('search', { name: 'Konten filtern' }).evaluate((form) => {
+    const main = form.closest('main')!;
+    const reset = [...form.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('zurücksetzen'),
+    )!;
+    return {
+      columnRight:
+        main.getBoundingClientRect().right - parseFloat(getComputedStyle(main).paddingRight),
+      column: form.clientWidth,
+      resetNeeds: reset.scrollWidth,
+      fields: [...form.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input, select')].map(
+        (field) => ({
+          name: field.labels?.[0]?.textContent ?? field.name,
+          right: field.getBoundingClientRect().right,
+        }),
+      ),
+    };
+  });
+  // Ohne das prüfte der Test nichts: Die Schaltfläche ist bei 250 % breiter als die Spalte
+  expect(layout.resetNeeds, '„Filter zurücksetzen“ braucht mehr als die Spalte').toBeGreaterThan(
+    layout.column,
+  );
+  expect(layout.fields).toHaveLength(3);
+  for (const field of layout.fields) {
+    expect(field.right, `Feld „${field.name}“ in der Spalte`).toBeLessThanOrEqual(
+      layout.columnRight + 0.5,
+    );
   }
 });
