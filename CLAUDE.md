@@ -506,6 +506,17 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   Raum mit mehr Plätzen, der nicht unter (b) steht, Tags egal, mit den fehlenden Tags (`missingTags`, neues Feld), oder
   soll (c) die Tags verlangen; 400 der Vorschau nur bei unmöglicher Wunschzeit; „Zurück zu …“ nach dem Raumwechsel
   (Vorschlag der KI, umgesetzt in INT-25, siehe „Getroffene Entscheidungen“).
+- Im Team (INT-93/INT-94, Entwurf von Julian mit KI vom 08.11.2026, ADR-020, Einzelheiten in
+  `docs/serienbuchungen.md`, noch nicht umgesetzt): (1) Datenmodell bestätigen: Tabelle `booking_series` als Plan
+  (Raum, Person, Rhythmus, erster Termin, Dauer, `until_date`, Status `ACTIVE`/`CANCELLED`/`AUTO_CANCELLED`,
+  `ended_at`), jeder gebuchte Termin eine normale Buchung mit `booking.series_id`, keine Zeile für übersprungene
+  Termine; Migration V9 nach V7 (INT-41) und V8 (INT-14). (2) „Höchstens 16 Wochen ab dem ersten Termin“ heißt
+  höchstens 16 wöchentliche bzw. 8 vierzehntägige Termine (Enddatum spätestens am 112. Tag), nicht 17. (3) Der erste
+  Termin muss wie jede Buchung in den 30 Tagen liegen, nur die folgenden dürfen weiter weg. (4) Auto-Storno: Ein
+  stornierter Termin zwischen zwei verpassten unterbricht die Folge nicht. (5) Die Vorschläge je belegtem Termin sind
+  nur ein Hinweis; ein Ersatztermin wird einzeln gebucht und gehört nicht zur Serie. (6) Deaktiviert ein Admin ein
+  Konto (INT-14), werden dessen Termine einzeln storniert, mit je einem Hinweis, und die Serie bleibt `ACTIVE`: so
+  lassen, oder die Serie `CANCELLED` setzen und einen Hinweis für die ganze Serie schicken?
 
 ## Funktionsumfang nach Priorität
 

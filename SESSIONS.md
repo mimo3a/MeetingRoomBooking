@@ -2674,3 +2674,41 @@ und Installation als PWA in einem echten Browser.
 - Team: Annahmen zu INT-25 bestätigen (TASKS.md, CLAUDE.md „Offene Fragen“: Regel (c), `missingTags`, „Zurück zu …“), PR nach INT-29.
 - Mit Docker einmal `./mvnw verify` (Testcontainers mit PostgreSQL 16 wie in CI); hier liefen die Integrationstests gegen PostgreSQL 17.
 - ~~INT-27 mit dem Merge schließen, wenn das Team E2E „Meine Buchungen“ nach dem Buchen und den Lauf gegen Compose als Folgearbeit akzeptiert (Notiz bei INT-27).~~ Der E2E-Blick auf „Meine Buchungen“ ist erledigt (Nacharbeit 07.11. abends). Empfehlung: INT-27 mit dem Merge von INT-25 schließen, den Lauf gegen Compose im gemeinsamen Durchgang mit Docker machen.
+
+---
+
+## 2026-11-08 · Julian · INT-93, INT-94 (Entwurf Serienbuchungen: ADR-020, API, Regeln)
+
+**Dauer:** ca. 3 h · **Branch:** aj8725/int-93-backend-serienbuchungen-wochentlich14-tagig (auf INT-25, dac3e78) · **Commits/PR:** „Part of INT-93: Entwurf Serienbuchungen (ADR-020, API, Regeln)“, lokal, noch nicht gepusht, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Serienbuchungen für Backend (INT-93) und Frontend (INT-94) so festlegen, dass beide Seiten danach parallel gegen einen genauen Vertrag bauen können: Endpunkte mit JSON, Status und Fehlern, Regeln je Termin, Datenmodell, Pläne für Oberfläche und beide Ersatz-Backends, Merge-Hinweise.
+
+**Gemacht:**
+- Gelesen: Buchungsdomäne (`Booking`, Constraint, `BookingService`, `BookingRules`, `LeadTime`, `AlternativeSelection`, `BookingReleaseService`, `RoomBookingLock`, Benachrichtigungen), Buchungsdialog, „Meine Buchungen“, Stornodialog, beide Ersatz-Backends, Migrationen, dazu die offenen Branches (V7 INT-41, V8 INT-14, `cancelAllActiveOf` aus INT-14, Glocke aus INT-34, Einhängestellen in `server.cjs` und `fakeApi.ts`).
+- `docs/serienbuchungen.md`: Begriffe, Regeln (wer, Plan mit Wiener Wanduhr, 16 Wochen, Prüfung der Anfrage in fester Reihenfolge, Status und Grund je Termin mit den Texten aus `BookingRules`, Vorschläge je Termin, Anlegen in einer Transaktion, Stornieren ab einem Termin, Auto-Storno im Freigabe-Job, Hinweis `SERIES_CANCELLED`), API mit Beispielen, V9 als SQL, Pläne Backend, Frontend und Ersatz-Backends, Merge-Hinweise.
+- `docs/adr/adr-020-serienbuchungen.md` (Vorgeschlagen) und Zeile im Index, mit dem Hinweis, dass ADR-018 und ADR-019 auf den Branches von INT-41 und INT-14 liegen.
+- `backend/src/test/resources/booking/series-cases.json`: 17 gemeinsame Fälle für Backend und beide Ersatz-Backends.
+- `booking.series-max-weeks` in `application.yml` und `.env.example` (CLAUDE.md hatte den Parameter schon).
+- TASKS.md (INT-93, INT-94: Status, Kriterien, Erledigt, Offen, Annahmen, Merge), CLAUDE.md „Offene Fragen“.
+
+**Entscheidungen:**
+- Vorgaben aus Linear INT-93/INT-94 übernommen. Alles darüber hinaus ist ein Vorschlag der KI und steht als Annahme in TASKS.md; die Fragen fürs Team in CLAUDE.md „Offene Fragen“ (Datenmodell, Zählung der 16 Wochen, erster Termin in den 30 Tagen, Auto-Storno mit stornierten Terminen, Vorschläge nur als Hinweis, Konto deaktivieren). In „Getroffene Entscheidungen“ eingetragen: nein, erst nach Bestätigung.
+
+**Probleme / Erkenntnisse:**
+- „Höchstens 16 Wochen ab dem ersten Termin“ lässt 16 oder 17 Termine zu; vorgeschlagen sind 16 (Enddatum spätestens am 112. Tag).
+- Weil eine Serie immer am selben Wochentag liegt, sind Öffnungszeit, Raum und Student-Flag für alle Termine gleich; je Termin unterscheiden sich nur belegt, Limit und (beim ersten) der Vorlauf.
+- Savepoints je Termin wären mit Hibernate riskant; unter der Sperre von Person und Raum reicht die Prüfung vor dem Einfügen, der Constraint bleibt das Netz.
+- `BookingCancelled` mit `cancelledBy = null` schickte heute den Text „Die Verwaltung hat …“ (Notiz von Josef); der Entwurf belegt `null` für Serienstornierungen und schickt einen Hinweis je Serie, ohne das Record zu ändern (INT-14 baut es mit sechs Werten).
+- Prettier formatiert Code-Blöcke in Markdown mit; eine Zeile, die mit „1. “ oder „2)“ beginnt, wird in einer Liste zur Unterliste. Umgebrochen, damit das nicht passiert.
+
+**KI-Einsatz:**
+- Wofür: Code und Branches lesen, Regeln und Vertrag entwerfen, gemeinsame Fälle mit einer Referenz-Umsetzung erzeugen (Skript außerhalb des Repos, mit `time.cjs` und `booking-rules.cjs` des Ersatz-Backends), Doku.
+- Selbst geprüft/angepasst: Daten der Fälle über die Zeitumstellung und das späteste Enddatum mit `ZonedDateTime` (Java 21) gegengerechnet, Meldungen mit `de-AT` in Java und Node verglichen („Montag, 1. März 2027“, „Jänner“).
+
+**Getestet:** Entwurf von V9 gegen eine eigene PostgreSQL 17 (Cluster im Scratch-Verzeichnis, nicht der Dienst auf 5432): V1 bis V6 und V9 laufen durch; die Proben auf die Constraints (fehlendes `ended_at`, unbekannter Rhythmus, aktive Serie ohne Person, derselbe Termin zweimal, Überschneidung, Löschen einer Serie mit Terminen) scheitern wie gewollt; die Abfrage für das Auto-Storno findet von vier Serien genau die zwei gemeinten und nutzt den neuen Index. Nicht Testcontainers mit PostgreSQL 16 und nicht mit V7/V8 davor. Prettier für die neuen Dateien und `docs/adr/README.md`. Nicht getestet: Code (es gibt noch keinen), Swagger, Oberfläche.
+
+**Nächste Schritte:**
+- Backend (INT-93) und Frontend (INT-94) parallel nach `docs/serienbuchungen.md`, Abschnitte 5 bis 7; beide prüfen die gemeinsamen Fälle.
+- Team: Annahmen in TASKS.md und die Fragen in CLAUDE.md „Offene Fragen“ bestätigen.
+- Merge: V9 erst nach INT-41 (V7) und INT-14 (V8).
