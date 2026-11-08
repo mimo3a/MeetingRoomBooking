@@ -196,8 +196,13 @@ class DoorSimulatorIntegrationTest {
         JsonNode log = rest.exchange("/api/v1/admin/devices/events?room=" + digital.getId() + "&size=20",
                 HttpMethod.GET, new HttpEntity<>(headers), JsonNode.class).getBody();
         List<String> actions = log.get("content").findValuesAsText("action");
+        // Feste Uhr: Alle Einträge haben dieselbe Zeit, die Reihenfolge kommt also aus der Reihenfolge des Schreibens
+        assertThat(log.get("content").findValuesAsText("at")).allSatisfy(at -> assertThat(Instant.parse(at))
+                .isEqualTo(NOW));
         assertThat(actions).contains("PIN_ACCEPTED", "UNLOCK");
         assertThat(actions.indexOf("UNLOCK")).isLessThan(actions.indexOf("PIN_ACCEPTED"));
+        // Die Eingabe ist der älteste Eintrag: Tür, Licht und Lüftung reagierten alle erst danach
+        assertThat(actions).containsExactlyInAnyOrder("PIN_ACCEPTED", "UNLOCK", "ON", "ON").endsWith("PIN_ACCEPTED");
 
         // Noch einmal: die Tür öffnet, ohne erneut einzuchecken
         ResponseEntity<JsonNode> again = enterAsAdmin(digital, pinOf(booking));

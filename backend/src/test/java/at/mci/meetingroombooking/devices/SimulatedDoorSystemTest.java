@@ -3,7 +3,9 @@ package at.mci.meetingroombooking.devices;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -24,12 +26,17 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatcher;
+import org.mockito.InOrder;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.TransactionStatus;
 
 /**
  * PIN-Eingabe am simulierten Türsystem ohne Datenbank (INT-35, INT-36): welches Ergebnis zu welcher Buchung gehört,
- * dass nur ein gültiger PIN im Fenster eincheckt und dass jede Eingabe im Ereignislog steht. Die Regeln mit echter
+ * dass nur ein gültiger PIN im Fenster eincheckt und dass jede Eingabe im Ereignislog steht („PIN angenommen“ beim
+ * Check-in in dessen Transaktion, damit es vor den Geräten im Log steht). Die Regeln mit echter
  * Datenbank prüfen {@code DoorPinIntegrationTest} und {@code DoorSimulatorIntegrationTest}.
  */
 class SimulatedDoorSystemTest {
@@ -41,15 +48,22 @@ class SimulatedDoorSystemTest {
     private final SecretCipher cipher = mock(SecretCipher.class);
     private final CheckInService checkIns = mock(CheckInService.class);
     private final DoorEventLog eventLog = mock(DoorEventLog.class);
+    private final PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
+    /** Die einzige schreibende Transaktion des Türsystems: Check-in mit „PIN angenommen“. */
+    private final TransactionStatus checkInTx = mock(TransactionStatus.class);
     private final SimulatedDoorSystem door = new SimulatedDoorSystem(bookings, cipher, checkIns, eventLog,
-            mock(ApplicationEventPublisher.class), Clock.fixed(NOW, ZoneOffset.UTC),
-            mock(PlatformTransactionManager.class));
+            mock(ApplicationEventPublisher.class), Clock.fixed(NOW, ZoneOffset.UTC), transactions);
 
     @BeforeEach
     void digitalRoom() {
         when(bookings.accessType(ROOM)).thenReturn(Optional.of("DIGITAL"));
         // „Verschlüsselt“ ist hier der PIN mit Präfix
         when(cipher.decrypt(any())).thenAnswer(call -> call.getArgument(0, String.class).substring("enc:".length()));
+        when(transactions.getTransaction(argThat(writable()))).thenReturn(checkInTx);
+    }
+
+    private static ArgumentMatcher<TransactionDefinition> writable() {
+        return definition -> definition != null && !definition.isReadOnly();
     }
 
     /** Buchung mit PIN, Beginn {@code minutesFromNow} Minuten ab jetzt, Frist 5 Minuten nach Beginn. */
@@ -71,8 +85,13 @@ class SimulatedDoorSystemTest {
 
         assertThat(entry).isEqualTo(new DoorEntry(DoorEntryResult.CHECKED_IN, 41L, NOW.minus(Duration.ofMinutes(2)),
                 NOW.plus(Duration.ofMinutes(3))));
-        verify(checkIns).checkIn(41L, CheckinSource.DOOR_SYSTEM);
-        verify(eventLog).record(ROOM, DoorEventLog.ACCEPTED, Actor.USER, NOW);
+        // „PIN angenommen“ in der Transaktion des Check-ins, vor deren Commit: Die Geräte reagieren erst danach
+        InOrder order = inOrder(transactions, checkIns, eventLog);
+        order.verify(transactions).getTransaction(argThat(writable()));
+        order.verify(checkIns).checkIn(41L, CheckinSource.DOOR_SYSTEM);
+        order.verify(eventLog).recordInCurrentTransaction(ROOM, DoorEventLog.ACCEPTED, Actor.USER, NOW);
+        order.verify(transactions).commit(checkInTx);
+        verify(eventLog, never()).record(anyLong(), any(), any(), any());
     }
 
     @Test
@@ -125,6 +144,10 @@ class SimulatedDoorSystemTest {
         when(checkIns.checkIn(41L, CheckinSource.DOOR_SYSTEM)).thenThrow(new CheckinExpiredException("zu spät"));
 
         assertThat(door.enter(ROOM, "123456").result()).isEqualTo(DoorEntryResult.REJECTED_EXPIRED);
+        // Die Transaktion des Check-ins rollt ganz zurück, die Ablehnung kommt in einer eigenen ins Log
+        verify(transactions).rollback(checkInTx);
+        verify(transactions, never()).commit(checkInTx);
+        verify(eventLog, never()).recordInCurrentTransaction(anyLong(), any(), any(), any());
         verify(eventLog).record(ROOM, DoorEventLog.REJECTED, Actor.USER, NOW);
     }
 
@@ -138,6 +161,7 @@ class SimulatedDoorSystemTest {
                 reserved.end(), reserved.checkinDeadline(), "CHECKED_IN", reserved.pinEncrypted(), true)));
 
         assertThat(door.enter(ROOM, "123456").result()).isEqualTo(DoorEntryResult.OPENED);
+        verify(transactions).rollback(checkInTx);
         verify(eventLog).record(ROOM, DoorEventLog.ACCEPTED, Actor.USER, NOW);
     }
 

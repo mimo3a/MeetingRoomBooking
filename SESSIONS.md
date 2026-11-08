@@ -2626,3 +2626,39 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Team: Schalter-Name bestätigen, dann `Fixes INT-36`.
 - `./mvnw verify` mit Docker (Integrationstests INT-36).
+
+---
+
+## 2026-11-08 · Julian · INT-36 (Integrationstest Reihenfolge im Log, große Schrift)
+
+**Dauer:** ca. 2 h · **Branch:** aj8725/int-36-tursystem-simulator-im-admin-bereich-und-pin-ubergabe-pop-up · **Commits/PR:** Part of INT-36 (Reihenfolge im Ereignislog, Raster bei großer Schrift), PR #42
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Den roten Integrationstest `DoorSimulatorIntegrationTest.validPinInTheWindowChecksInFromTheDoorSystem` (Lauf vom 08.11. gegen PostgreSQL 17) nachstellen und beheben; das seitliche Scrollen des Türsystem-Simulators bei 320 px und 150 % (gemessen in INT-46) untersuchen.
+
+**Gemacht:**
+- Fehler nachgestellt auf f3ee029 allein (PostgreSQL 17 lokal, SQL-Log): `UNLOCK`, `ON`, `ON` wurden vor `PIN_ACCEPTED` eingefügt, alle mit derselben Zeit; sortiert nach `at desc, id desc` stand `PIN_ACCEPTED` oben.
+- `devices/SimulatedDoorSystem`: „PIN angenommen“ beim Check-in an der Tür in dessen Transaktion (`checkInTx`); `devices/DoorEventLog.recordInCurrentTransaction` (MANDATORY). Abgelehnte und erneute Eingaben wie bisher in eigener Transaktion.
+- Tests: `DoorSimulatorIntegrationTest` (Vorbedingung gleiche Zeit, Eingabe ältester Eintrag), `SimulatedDoorSystemTest` (Transaktion, Reihenfolge, Rollback).
+- `admin/DoorSimulatorPage.tsx`: Raster am Handy `grid-cols-[minmax(0,1fr)]`; neuer E2E-Test in `e2e/door-simulator.spec.ts` (320 px, 150 %).
+- TASKS.md (INT-36).
+
+**Entscheidungen:**
+- Behebung im Code statt im Test (Geräte im Test erst nach der Eingabe laufen lassen): Die Reihenfolge hängt jetzt an der Transaktion, nicht am Zeitpunkt des Geräte-Threads, im Test wie im Betrieb. Vorschlag der KI, im Review bestätigen. In CLAUDE.md eingetragen: nein (keine Entscheidung zu Architektur, API oder Scope).
+- Die Tabelle des Logs (`EventTable`) nicht angefasst: INT-38 ersetzt sie, eine Änderung gäbe einen Konflikt.
+
+**Probleme / Erkenntnisse:**
+- Mit fester Uhr entscheidet bei gleicher Zeit die ID; im Betrieb stimmte die Anzeige bisher nur, weil die Geräte eine spätere Zeit bekommen.
+- Eine Spalte `auto` im Raster wird so breit wie das längste Wort oder die breiteste Auswahl darin; bei großer Schrift sprengt das die Seite.
+- Mit INT-38 scrollt die Seite nach einem Check-in bei 150 % weiter (137 px, `DeviceEventTable`, gemessen am Probe-Merge); nach den Merges beheben (TASKS.md INT-36, „Achtung (Merge)“).
+
+**KI-Einsatz:**
+- Wofür: Nachstellen mit SQL-Log, Ursache, Behebung, Tests mit Gegenproben, Messung mit Playwright (vorher, nachher, Probe-Merge mit INT-38), Doku.
+- Selbst geprüft/angepasst: Transaktionsgrenzen im Log von `JpaTransactionManager` nachgelesen (Eintrag und `update booking` in einer Transaktion, Geräte danach in eigenen).
+
+**Getestet:** Backend: `./mvnw -o -q test-compile`, `./mvnw -o test` (271 Tests, 76 grün, 195 Fehler nur in den 22 Klassen mit Testcontainers, kein Docker); gegen PostgreSQL 17.11 lokal (nicht Testcontainers mit PostgreSQL 16 wie in der CI): `DoorSimulatorIntegrationTest`, `DoorSimulatorSwitchedOffIntegrationTest`, `DoorPinIntegrationTest`, `DevicesIntegrationTest`, `CheckInIntegrationTest`, `AccessTypeChangeIntegrationTest` (41 grün). Gegenproben: alter Code mit neuen Tests und Eintrag nach dem Commit, je Integrationstest rot und Unit-Tests rot (3 bzw. 1). Frontend: Prettier, `npm run lint`, `npx tsc -b`, `npm test` (1664 grün), `npm run build`, `npm run check:contrast`, `npm run e2e:fake -- e2e/door-simulator.spec.ts` (2 grün); Gegenprobe ohne die Spalte: neuer Test rot (18 px). Nicht getestet: Testcontainers mit PostgreSQL 16, die übrigen Klassen mit Testcontainers, Docker Compose, ganze E2E-Suite, `npm run manual:pdf`, echte Handys.
+
+**Nächste Schritte:**
+- Team: Schalter-Name bestätigen, dann `Fixes INT-36`.
+- `./mvnw verify` mit Docker (alle Integrationstests).
+- Nach dem Merge von INT-38 und INT-46: Log-Tabelle bei großer Schrift beheben, „An Tür eingeben“ mit `wrap`.

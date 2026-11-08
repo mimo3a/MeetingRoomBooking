@@ -15,7 +15,8 @@ import { seedRoom, seedUsers, type SeedUser } from './support/seed';
  * Minuten wartet, spricht er mit einem eigenen Ersatz-Backend im Testprozess, dessen Uhr er
  * vorstellt (`setNow`); alle Anfragen der Seiten an `/api/v1` gehen dorthin (`context.route`).
  * Die Uhr im Browser steht wie in den anderen Tests am nächsten Werktag, erst 09:50, dann 10:01.
- * Läuft deshalb nur mit `npm run e2e:fake`.
+ * Läuft deshalb nur mit `npm run e2e:fake`. Dazu die Seite des Simulators bei 320 px und großer
+ * Schrift.
  */
 
 interface FakeApi {
@@ -80,7 +81,10 @@ test.describe('Türsystem-Simulator', () => {
   }
 
   /** ID eines Raums bzw. Gebäudes aus Sicht des Admins (IDs vergibt der Ersatz wie die DB). */
-  async function roomOf(page: Page): Promise<{ id: number; buildingId: number }> {
+  async function roomOf(
+    page: Page,
+    name = doorRoom.name,
+  ): Promise<{ id: number; buildingId: number }> {
     const token = await page.evaluate((key) => window.sessionStorage.getItem(key), TOKEN_KEY);
     const response = await page.request.get(`${base}/api/v1/rooms?size=100`, {
       headers: { Authorization: `Bearer ${token}` },
@@ -88,8 +92,8 @@ test.describe('Türsystem-Simulator', () => {
     const { content } = (await response.json()) as {
       content: { id: number; name: string; buildingId: number }[];
     };
-    const room = content.find((candidate) => candidate.name === doorRoom.name);
-    expect(room, `Raum ${doorRoom.name} im eigenen Ersatz`).toBeDefined();
+    const room = content.find((candidate) => candidate.name === name);
+    expect(room, `Raum ${name} im eigenen Ersatz`).toBeDefined();
     return room!;
   }
 
@@ -180,5 +184,37 @@ test.describe('Türsystem-Simulator', () => {
 
     await adminContext.close();
     await lenaContext.close();
+  });
+
+  test('Große Schrift am Handy: 320 px und Schrift des Browsers auf 150 %, kein seitliches Scrollen', async ({
+    browser,
+  }) => {
+    // Ein Raum, an dessen Tür kein Test etwas eingibt: Das Log ist leer. Die Tabelle des Logs ist
+    // bei 150 % noch zu breit (TASKS.md INT-36, sie kommt mit INT-38 neu); hier geht es um die
+    // Fläche „An der Tür“, deren Raumauswahl die Spalte vorher breiter machte als die Seite (18 px)
+    const quietRoom = seedRoom('I-1.04 Meeting');
+    const context = await browser.newContext({ viewport: { width: 320, height: 640 } });
+    const admin = await signedInPage(context, seedUsers.admin);
+    await admin.clock.setFixedTime(bookingDay);
+    // Wie die Einstellung „Schriftgröße“ in Chrome (16 px sind 100 %), nur in Chrome und Chromium
+    const cdp = await context.newCDPSession(admin);
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: 24, fixed: 20 } });
+    await admin.goto('/verwaltung/tuersystem');
+    const room = await roomOf(admin, quietRoom.name);
+    await admin.goto(`/verwaltung/tuersystem?raum=${room.id}`);
+
+    const panel = admin.getByRole('region', { name: 'An der Tür' });
+    await expect(panel.getByRole('combobox', { name: 'Raum' })).toHaveValue(String(room.id));
+    await expect(admin.getByRole('heading', { name: 'Noch keine Ereignisse' })).toBeVisible();
+    // Vorbedingung: die Vergrößerung greift
+    expect(await admin.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(
+      '24px',
+    );
+    const sideways = await admin.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(sideways, 'seitliches Scrollen der Seite in px').toBe(0);
+
+    await context.close();
   });
 });

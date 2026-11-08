@@ -181,7 +181,9 @@ export function DoorSimulatorPage() {
         )}
 
         {roomId !== undefined && (
-          <div className="grid gap-8 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start lg:gap-10">
+          // Am Handy eine Spalte, nie breiter als die Seite: Die Raumauswahl gab sonst bei großer
+          // Schrift mit ihrem längsten Raumnamen die Breite vor (320 px, 150 %: 18 px seitlich)
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start lg:gap-10">
             <Surface padding="lg">
               <section aria-labelledby={doorHeadingId} className="flex flex-col gap-4">
                 <h2 id={doorHeadingId} className="schild text-2xl">
