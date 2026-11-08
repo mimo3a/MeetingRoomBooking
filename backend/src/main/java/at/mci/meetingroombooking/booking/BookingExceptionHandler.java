@@ -10,7 +10,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  * {@code LIMIT_REACHED} von {@code POST /bookings} trägt die Alternativvorschläge als Property {@code alternatives}
  * (INT-25, {@link BookingAlternatives}; Form wie {@code GET /bookings/alternatives}, beschrieben in
  * {@link BookingConflictProblem}). Beim Limit sind andere und größere Räume leer: Das Limit gilt zur Wunschzeit in
- * jedem Raum; andere Zeiten im selben Raum, an denen es nicht greift, stehen unter {@code sameRoom}.
+ * jedem Raum; andere Zeiten im selben Raum, an denen es nicht greift, stehen unter {@code sameRoom}. Eine Serie, von
+ * der kein Termin frei ist, bekommt 409 {@code SERIES_NOTHING_FREE} mit allen Terminen (INT-93,
+ * {@link SeriesConflictProblem}).
  */
 @RestControllerAdvice
 class BookingExceptionHandler {
@@ -28,6 +30,15 @@ class BookingExceptionHandler {
         if (ex.getAlternatives() != null) {
             problem.setProperty("alternatives", ex.getAlternatives());
         }
+        return problem;
+    }
+
+    @ExceptionHandler(SeriesNothingFreeException.class)
+    ProblemDetail handleSeriesNothingFree(SeriesNothingFreeException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        problem.setTitle("Kein Termin frei");
+        problem.setProperty("code", SeriesNothingFreeException.CODE);
+        problem.setProperty("occurrences", ex.getOccurrences());
         return problem;
     }
 

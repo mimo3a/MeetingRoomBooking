@@ -1,5 +1,6 @@
 package at.mci.meetingroombooking.notification;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -14,6 +15,7 @@ final class NotificationTexts {
     static final ZoneId MCI_ZONE = ZoneId.of("Europe/Vienna");
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMAN);
+    private static final DateTimeFormatter WEEKDAY = DateTimeFormatter.ofPattern("EEEE", Locale.GERMAN);
     static final int MAX_TITLE = 120;
     static final int MAX_BODY = 500;
 
@@ -27,6 +29,11 @@ final class NotificationTexts {
     }
 
     record Text(String title, String body, String url) {
+    }
+
+    /** Angaben zur Serie, die der Hinweis {@link NotificationKind#SERIES_CANCELLED} braucht (INT-93). */
+    record SeriesFacts(long seriesId, long userId, String roomName, String rhythm, Instant firstStart,
+            int durationMinutes) {
     }
 
     private NotificationTexts() {
@@ -78,8 +85,36 @@ final class NotificationTexts {
                     "Neuer Zutritt zu " + b.roomName(),
                     accessChangedBody(b, "am " + day(b.start()) + ", " + span, previousAccessType),
                     "/buchungen");
+            case SERIES_CANCELLED -> throw new IllegalArgumentException(
+                    "SERIES_CANCELLED gehört zu einer Serie, siehe seriesCancelled");
         };
         return new Text(cut(text.title(), MAX_TITLE), cut(text.body(), MAX_BODY), text.url());
+    }
+
+    /**
+     * Hinweis „Serie storniert“ (INT-93, docs/serienbuchungen.md 2.9), Zeiten des ersten Termins in Wien.
+     *
+     * @param automatic  {@code true} = Auto-Storno des Freigabe-Jobs, sonst hat die Verwaltung storniert
+     * @param cancelled  Zahl der stornierten Termine
+     * @param firstStart Beginn des ersten stornierten Termins
+     */
+    static Text seriesCancelled(SeriesFacts s, boolean automatic, int cancelled, Instant firstStart) {
+        Instant firstEnd = s.firstStart().plus(Duration.ofMinutes(s.durationMinutes()));
+        String plan = s.roomName() + " (" + rhythm(s.rhythm(), s.firstStart()) + ", " + time(s.firstStart()) + "–"
+                + time(firstEnd) + ")";
+        String body = automatic
+                ? "Zweimal hintereinander kein Check-in: Deine Serie in " + plan + " ist ab " + day(firstStart)
+                        + " storniert, " + (cancelled == 1 ? "1 Termin ist" : cancelled + " Termine sind")
+                        + " wieder frei."
+                : "Die Verwaltung hat deine Serie in " + plan + " ab " + day(firstStart) + " storniert ("
+                        + (cancelled == 1 ? "1 Termin" : cancelled + " Termine") + ").";
+        return new Text("Serie storniert", cut(body, MAX_BODY), "/buchungen?ansicht=vergangen");
+    }
+
+    /** „dienstags“ (jede Woche) bzw. „jeden zweiten Dienstag“ (alle 2 Wochen), Wochentag des ersten Termins in Wien. */
+    static String rhythm(String rhythm, Instant firstStart) {
+        String weekday = WEEKDAY.format(firstStart.atZone(MCI_ZONE));
+        return "BIWEEKLY".equals(rhythm) ? "jeden zweiten " + weekday : weekday.toLowerCase(Locale.GERMAN) + "s";
     }
 
     private static String accessChangedBody(BookingFacts b, String when, String previousAccessType) {

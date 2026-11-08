@@ -21,7 +21,8 @@ KI und steht unter „Achtung: Annahmen der KI“ in `TASKS.md` (INT-93, INT-94)
   `booking`; der Termin ergibt sich aus dem Plan.
 - **Nummer:** Stelle des Termins im Plan, ab 1 („Termin 3 von 16“). Übersprungene zählen mit.
 - **Entschiedener Termin:** gebucht und mit Status `RELEASED` (kein Check-in), `CHECKED_IN` oder
-  `COMPLETED`. `CANCELLED` und übersprungene sind nicht entschieden.
+  `COMPLETED`, oder mit Check-in und danach storniert (`checked_in_at` gesetzt). `CANCELLED` ohne
+  Check-in und übersprungene sind nicht entschieden.
 
 ## 2. Regeln
 
@@ -73,7 +74,10 @@ mit `errors` am Feld (`InvalidFieldException`):
    `errors["X-Simulated-Location"]`; fehlt er, gilt `remote`).
 3. Form des ersten Termins (`BookingRules.shapeViolation`): `end` „Ende muss nach dem Beginn
    liegen.“, `start` „Beginn muss auf einer vollen Viertelstunde liegen.“, `end` „Eine Buchung
-   dauert höchstens 240 Minuten.“
+   dauert höchstens 240 Minuten.“ Danach nur für Serien: `end` „Ende muss auf einer vollen Minute
+   liegen.“ (ohne Sekunden und Bruchteile; die Serie speichert die Dauer in Minuten, sonst stimmten
+   der gespeicherte Plan und die gebuchten Termine nicht überein; ergänzt in der Prüfung am 08.11.,
+   `POST /bookings` bleibt, wie es ist).
 4. `start` „Der erste Termin liegt in der Vergangenheit.“, wenn `start` vor jetzt liegt (gleich
    jetzt ist erlaubt).
 5. `start` „Höchstens 30 Tage im Voraus buchbar.“, wenn der **erste** Termin weiter als
@@ -187,7 +191,9 @@ Jeder Termin des Plans bekommt einen Status. Geprüft wird in der Reihenfolge vo
   `cancelledBy = null` (siehe 2.9), Reihenfolge der Sperren: erst die Serie (`FOR UPDATE`), dann
   jeder Termin (`findByIdForUpdate`) nach Beginn.
 - Danach: Ist kein Termin der Serie mehr aktiv und hat dieser Aufruf mindestens einen storniert,
-  wird die Serie `CANCELLED` mit `ended_at = now`. Sonst bleibt der Status.
+  wird die Serie `CANCELLED` mit `ended_at = now`. Sonst bleibt der Status. Das gilt nur für eine
+  `ACTIVE`-Serie: Storniert `DELETE` bei einer `AUTO_CANCELLED`-Serie noch den Termin, der beim
+  Auto-Storno schon lief, bleibt sie `AUTO_CANCELLED` (Umsetzung INT-93).
 - Nichts mehr zu stornieren: 200 mit leerer Liste (idempotent, ein zweiter Klick ist kein Fehler).
 - Status der Serie: `ACTIVE` → `CANCELLED` (Person oder Verwaltung) oder `AUTO_CANCELLED`
   (Freigabe-Job). Zurück nach `ACTIVE` geht es nie. Eine `ACTIVE`-Serie ohne aktive Termine ist
@@ -204,8 +210,11 @@ Jeder Termin des Plans bekommt einen Status. Geprüft wird in der Reihenfolge vo
   desselben Zeitraums freigegeben wurden (`releaseExpiredOverlapping`).
 - **Die Folge:** die entschiedenen Termine der Serie (1.), nach Beginn sortiert. Sind die letzten
   beiden `RELEASED`, greift der Schutz. Ein Termin mit Check-in (`CHECKED_IN`, `COMPLETED`, auch
-  vorzeitig ausgecheckt) unterbricht die Folge. Stornierte und übersprungene Termine zählen nicht
-  und unterbrechen nicht (Vorschlag, siehe Annahmen).
+  vorzeitig ausgecheckt) unterbricht die Folge, auch wenn er nach dem Check-in storniert wurde
+  (`CANCELLED` mit `checked_in_at`, etwa von der Verwaltung während er lief): Die Person war da,
+  „zwei verpasste Check-ins in Folge“ (Linear) stimmt dann nicht (ergänzt in der Prüfung am 08.11.).
+  Stornierte Termine ohne Check-in und übersprungene zählen nicht und unterbrechen nicht
+  (Vorschlag, siehe Annahmen).
 - **Was:** alle Termine der Serie mit Status `RESERVED`, deren Beginn nach jetzt liegt (noch nicht
   begonnen): `CANCELLED`, Ereignis `BookingCancelled` mit `cancelledBy = null`. Die Serie wird
   `AUTO_CANCELLED`, `ended_at = now`, Ereignis `BookingSeriesCancelled` (Hinweis an die Person).
@@ -213,7 +222,8 @@ Jeder Termin des Plans bekommt einen Status. Geprüft wird in der Reihenfolge vo
   `ACTIVE`.
 - Kandidaten als eine native Abfrage (am 08.11. gegen PostgreSQL 17 mit V1 bis V6 und dem Entwurf
   von V9 geprüft: findet „freigegeben, freigegeben“ und „freigegeben, storniert, freigegeben“, nicht
-  „freigegeben, abgeschlossen, freigegeben“ und keine Serie ohne künftigen Termin; nutzt
+  „freigegeben, abgeschlossen, freigegeben“, nicht „freigegeben, mit Check-in storniert,
+  freigegeben“ (seit der Prüfung) und keine Serie ohne künftigen Termin; nutzt
   `uq_booking_series_start`):
 
   ```sql
@@ -223,7 +233,8 @@ Jeder Termin des Plans bekommt einen Status. Geprüft wird in der Reihenfolge vo
                 WHERE f.series_id = s.id AND f.status = 'RESERVED' AND f.start_ts > :now)
     AND (SELECT count(*) FILTER (WHERE d.status = 'RELEASED')
          FROM (SELECT b.status FROM booking b
-               WHERE b.series_id = s.id AND b.status IN ('RELEASED', 'CHECKED_IN', 'COMPLETED')
+               WHERE b.series_id = s.id
+                 AND (b.status IN ('RELEASED', 'CHECKED_IN', 'COMPLETED') OR b.checked_in_at IS NOT NULL)
                ORDER BY b.start_ts DESC LIMIT 2) d) = 2
   ORDER BY s.id
   ```
@@ -252,7 +263,8 @@ Jeder Termin des Plans bekommt einen Status. Geprüft wird in der Reihenfolge vo
 - **Verwaltung storniert eine fremde Serie** (`DELETE /booking-series/{id}` durch einen Admin, der
   nicht die Person ist, mindestens ein Termin storniert): Titel „Serie storniert“, Text „Die
   Verwaltung hat deine Serie in {Raum} ({Rhythmus}, {von}–{bis}) ab {Tag} storniert ({n}
-  Termine).“ Die eigene Stornierung bekommt keinen Hinweis (wie INT-33).
+  Termine).“, bei einem Termin „(1 Termin).“ (Umsetzung INT-93, wie „1 Termin ist wieder frei.“). Die
+  eigene Stornierung bekommt keinen Hinweis (wie INT-33).
 - {Rhythmus}: `WEEKLY` „dienstags“ (Wochentag als Adverb, klein: montags … sonntags), `BIWEEKLY`
   „jeden zweiten Dienstag“; {von}–{bis} die Uhrzeit des ersten Termins in Wien; {Tag} der Beginn
   des ersten stornierten Termins wie `NotificationTexts.day` („Dienstag, 24. November“).
@@ -277,6 +289,12 @@ Jeder gebuchte Termin ist eine Buchung wie jede andere: Check-in (INT-31), Erinn
 Tür-PIN (INT-35), Freigabe (INT-30), Raumstatus, Timeline, Raumsuche, Türanzeige, Statistik (INT-39),
 Admin-Liste (INT-26) und Kalenderexport (INT-41, ein Termin je Buchung, keine `RRULE`).
 `POST /bookings` ändert sich nicht.
+
+Folge davon (Prüfung am 08.11., bewusst so gelassen, Team entscheidet): Ändert die Verwaltung die
+Zugangsart eines Raums (INT-96), bekommt jede aktive Buchung ihren Hinweis `ACCESS_CHANGED`, also
+eine Serie mit 16 Terminen 16 gleiche Hinweise mit je einem Push. Das gilt heute schon für jede
+Person mit mehreren Einzelbuchungen im Raum; Serien machen es nur häufiger. Ein Hinweis je Person
+und Raum (statt je Buchung) wäre eine Änderung an INT-96 (CLAUDE.md „Offene Fragen“, INT-93 (7)).
 
 ## 3. API
 
@@ -564,7 +582,12 @@ Ende ergänzen.
 V7 ist INT-41 (`calendar_feed`), V8 ist INT-14 (`session_version`), beide auf anderen Branches;
 Flyway läuft ohne `outOfOrder`. Deshalb **V9**, und INT-41 und INT-14 müssen vor INT-93 auf `main`.
 Vorschlag aus Linear mit drei Abweichungen: `until_date` statt `until` (Typ im Namen, kein
-Schlüsselwort), `ended_at` für den Zeitpunkt des Stornierens, Status mit `AUTO_CANCELLED`.
+Schlüsselwort), `ended_at` für den Zeitpunkt des Stornierens, Status mit `AUTO_CANCELLED`. Geändert
+in der Prüfung am 08.11. (V9 ist noch nicht auf `main`): Der Entwurf hatte zusätzlich
+`ck_booking_series_active_user` (eine `ACTIVE`-Serie braucht eine Person). Eine Serie, die von selbst
+zu Ende geht, bleibt aber `ACTIVE` (2.7); mit dem Constraint ließe sie sich nach 12 Monaten nicht
+anonymisieren, und die anonymisierten Termine zeigten über `series_id` weiter auf die Person. Die
+Person beim Anlegen sichert der Dienst.
 
 ```sql
 -- Serienbuchungen (INT-93, ADR-020): Plan einer Serie; jeder gebuchte Termin ist eine normale Zeile in booking
@@ -574,7 +597,8 @@ Schlüsselwort), `ended_at` für den Zeitpunkt des Stornierens, Status mit `AUTO
 CREATE TABLE booking_series (
     id               BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     room_id          BIGINT      NOT NULL REFERENCES room (id) ON DELETE RESTRICT,
-    -- wie booking.user_id: wird bei der Anonymisierung nach 12 Monaten auf NULL gesetzt
+    -- wie booking.user_id: wird bei der Anonymisierung nach 12 Monaten auf NULL gesetzt, in jedem Status (eine Serie,
+    -- die von selbst zu Ende geht, bleibt ACTIVE); eine Person beim Anlegen sichert der Dienst
     user_id          BIGINT      REFERENCES app_user (id) ON DELETE RESTRICT,
     rhythm           VARCHAR(10) NOT NULL CHECK (rhythm IN ('WEEKLY', 'BIWEEKLY')),
     -- Beginn des ersten Termins; alle Termine haben seine Wanduhrzeit in Europe/Vienna
@@ -586,8 +610,7 @@ CREATE TABLE booking_series (
         CHECK (status IN ('ACTIVE', 'CANCELLED', 'AUTO_CANCELLED')),
     created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
     ended_at         TIMESTAMPTZ,
-    CONSTRAINT ck_booking_series_ended CHECK ((status = 'ACTIVE') = (ended_at IS NULL)),
-    CONSTRAINT ck_booking_series_active_user CHECK (user_id IS NOT NULL OR status <> 'ACTIVE')
+    CONSTRAINT ck_booking_series_ended CHECK ((status = 'ACTIVE') = (ended_at IS NULL))
 );
 
 ALTER TABLE booking
@@ -611,9 +634,14 @@ ALTER TABLE notification
   einer Serie findet `uq_booking_series_start`.
 - Geprüft am 08.11. gegen PostgreSQL 17 (eigener Cluster, V1 bis V6 und dieser Entwurf): Die
   Migration läuft durch; abgelehnt werden `CANCELLED` ohne `ended_at`, ein unbekannter Rhythmus,
-  eine aktive Serie ohne Person, derselbe Termin zweimal (auch storniert), eine Überschneidung
-  (Constraint unverändert) und das Löschen einer Serie mit Terminen; `SERIES_CANCELLED` und die
-  alten Arten gehen in `notification`. Nicht geprüft: mit V7 und V8 davor, Testcontainers mit 16.
+  ~~eine aktive Serie ohne Person~~ (Constraint in der Prüfung entfernt, siehe oben; jetzt prüft
+  `SchemaIntegrationTest`, dass Termine und Serie in jedem Status anonymisiert werden können),
+  derselbe Termin zweimal (auch storniert), eine Überschneidung (Constraint unverändert) und das
+  Löschen einer Serie mit Terminen; `SERIES_CANCELLED` und die alten Arten gehen in `notification`.
+  Nicht geprüft: mit V7 und V8 davor, Testcontainers mit 16.
+- Anonymisierung (INT-48, noch nicht gebaut): `booking_series.user_id` zusammen mit den Terminen auf
+  `NULL` setzen (z. B. wenn `until_date` älter als 12 Monate ist), sonst führt `series_id` von den
+  anonymisierten Buchungen zur Person zurück.
 - Entity `booking/BookingSeries` (`@Enumerated(STRING)` für `SeriesRhythm` und `SeriesStatus`,
   `LAZY` auf Raum und Person). An `Booking` neu das Feld `series` (`@ManyToOne(fetch = LAZY)`,
   Spalte `series_id`) mit Getter und paketinternem Setzer; der Konstruktor von `Booking` bleibt
@@ -646,11 +674,18 @@ Stellen ihrer Regel.
   Konstruktor oder Feld im `Request`); INT-25 bleibt bei 3 und mit den 30 Tagen, die Fälle von
   `alternatives-cases.json` bleiben grün. Kandidaten je Termin über
   `AlternativesRepository.roomsOfBuilding(roomId, day, now)` (eine Abfrage je Termin mit
-  Vorschlägen).
+  Vorschlägen). Umgesetzt als `AlternativeSelection.forSeries(rules)` mit
+  `SERIES_MAX_PER_GROUP = 1` und `BookingAlternativesService.forSeriesOccurrence` (eigene lesende
+  Transaktion je Termin; die Termine selbst prüft die Vorschau vorher in einer lesenden Transaktion,
+  so kostet eine scheiternde Suche nur die Vorschläge dieses Termins).
 - `BookingSeriesService`: `preview`, `create` (2.6), `get`, `cancel` (2.7), `cancelAfterNoShows(now)`
   (2.8). Die Belegung des Wunschraums und die aktiven Buchungen der Person für den ganzen Zeitraum
   der Serie je eine Abfrage (nicht 16), neue Abfragen in `BookingSeriesRepository` (JPQL auf
   `Booking` ist dort erlaubt), damit `BookingRepository` am Ende nicht mit INT-14 kollidiert.
+  Umgesetzt: Das Auto-Storno steht in eigenem Baustein `SeriesAutoCancel.run(now)` statt in
+  `BookingSeriesService`, weil der Dienst den Freigabe-Job braucht (`releaseExpiredOverlapping`) und
+  der Job sonst den Dienst (Kreis). Die Öffnungszeit des Wochentags wählt `RoomOpeningHours` für
+  `BookingService` und die Serien.
 - Öffnungszeit des Wochentags: dieselbe Auswahl wie `BookingService.checkOpeningHours` (Raum vor
   Gebäude). Vorschlag: in eine paketinterne Hilfe auslagern, die beide nutzen, ohne Verhalten zu
   ändern (`BookingIntegrationTest` bleibt grün).
@@ -674,7 +709,7 @@ Tests (Kriterien aus Linear INT-93):
 | 1 Migration, Entity, Service, Controller, OpenAPI      | `SchemaIntegrationTest` (V9: Constraints, Unique-Index), `BookingApiDocsTest` (Pfade, Schemas, Pflichtfelder), `BookingSeriesControllerTest` (`@WebMvcTest`, ohne Docker)                                                                                                                                                               |
 | 2 Student erhält 403                                   | `BookingSeriesIntegrationTest` (Vorschau und Anlegen als Student, gültige Anfrage) und im `@WebMvcTest` mit gemocktem Service                                                                                                                                                                                                           |
 | 3 Vorschau und Anlegen mit teilweise belegten Terminen | `BookingSeriesIntegrationTest`: Vorschau mit belegtem und Limit-Termin samt Vorschlägen (≤ 1 je Gruppe), Anlegen bucht die freien, Termin zwischen Vorschau und Anlegen belegt → übersprungen, nichts frei → 409 ohne Serie, zweites gleiches Anlegen → 409, Zeitumstellung, PIN je Termin bei DIGITAL, `GET /bookings/me` mit `series` |
-| 4 Auto-Storno nach 2 No-Shows                          | `SeriesAutoCancelIntegrationTest`: zwei Freigaben in Folge → künftige `CANCELLED`, Serie `AUTO_CANCELLED`, genau ein `SERIES_CANCELLED`; Check-in dazwischen unterbricht; stornierter Termin dazwischen zählt nicht; zweiter Lauf ändert nichts; Freigabe beim Buchen zählt                                                             |
+| 4 Auto-Storno nach 2 No-Shows                          | `SeriesAutoCancelIntegrationTest`: zwei Freigaben in Folge → künftige `CANCELLED`, Serie `AUTO_CANCELLED`, genau ein `SERIES_CANCELLED`; Check-in dazwischen unterbricht (auch wenn der Termin danach storniert wurde); stornierter Termin ohne Check-in dazwischen zählt nicht; zweiter Lauf ändert nichts; Freigabe beim Buchen zählt |
 | 5 Parameter                                            | `application.yml` (steht), README, CLAUDE.md (steht); `rules.backend.test.mjs` im Frontend liest ihn                                                                                                                                                                                                                                    |
 
 Dazu ohne Datenbank: `SeriesPlanTest`, `SeriesRulesTest` (gemeinsame Fälle), Texte der Hinweise
@@ -778,8 +813,13 @@ Neue Dateien statt großer Änderungen in viel geänderten Dateien (`BookingDone
   halbfett `ink-2`, Radius 4 px) mit Zeichen `Repeat` und „Serie“, daneben in `ink-2` „jede Woche,
   Termin 3 von 16“ bzw. „alle 2 Wochen, Termin 3 von 8“. In `MyBookingRow` als eigene Zeile in
   `MetaLine` (die ändert kein anderer Branch), in `CurrentBookingCard` unter Gebäude und Gehzeit.
-- Termine einer automatisch stornierten Serie (`series.status = AUTO_CANCELLED`, Termin
-  `CANCELLED`) sagen zusätzlich „Serie storniert: zweimal kein Check-in“.
+- Jeder Termin einer automatisch stornierten Serie (`series.status = AUTO_CANCELLED`, in jedem
+  Status des Termins) sagt in der Zeile der Serie zusätzlich „Serie storniert: zweimal kein
+  Check-in“. Geändert in der Prüfung von INT-93 am 08.11. (vorher nur bei Termin `CANCELLED`): Die
+  API sagt nicht, welcher Termin das Auto-Storno storniert hat und welchen die Person oder die
+  Verwaltung vorher (ein vorher von Hand stornierter sähe gleich aus). Der Satz beschreibt deshalb
+  die Serie, nicht den Grund für den einzelnen Termin. Eine Markierung je Termin im Backend wäre
+  möglich, falls das Team sie will (TASKS.md INT-93).
 - Hinweis auf das Auto-Storno (Linear INT-94): im Reiter „Kommend“ über der Liste, sobald eine
   kommende Buchung zu einer Serie gehört, `Notice`: „Bei Serien gilt: Checkst du an zwei Terminen
   hintereinander nicht ein, storniert die App die übrigen Termine, damit der Raum für andere frei
@@ -879,6 +919,11 @@ Freigabe beim Buchen), und Push.
   lässt beide auf `backend/src/test/resources/booking/series-cases.json` los (wie
   `alternatives.backend.test.mjs`) und prüft, dass `RULES.seriesMaxWeeks` in `server.cjs` und
   `BOOKING_RULES` 16 sind.
+- Seit der Prüfung von INT-93 (08.11.) hat die Datei 18 Fälle: neu „Form: Ende nicht auf einer
+  vollen Minute …“ (`end` „Ende muss auf einer vollen Minute liegen.“, 2.3 Schritt 3). Beide
+  Ersatz-Backends brauchen die Regel direkt nach der Form des ersten Termins (vor „in der
+  Vergangenheit“), sonst wird der Drift-Test von INT-94 nach dem Merge an diesem Fall rot. Der Dialog
+  schickt nur Viertelstunden und ist nicht betroffen.
 
 ## 8. Merge-Hinweise
 
@@ -907,3 +952,9 @@ Freigabe beim Buchen), und Push.
    das Team (Notiz in TASKS.md).
 9. `SESSIONS.md` hat `merge=union`; `TASKS.md`, `CLAUDE.md` („Offene Fragen“ hängen alle Branches
    unten an) und `docs/adr/README.md` geben kleine Konflikte, die man von Hand zusammenführt.
+10. INT-94 nach der Prüfung von INT-93 (08.11.): `series.cjs` und `fakeSeriesApi.ts` brauchen die
+    Regel „Ende muss auf einer vollen Minute liegen.“ (Abschnitt 7, Fall 18 in `series-cases.json`),
+    und `SeriesLine` zeigt „Serie storniert: zweimal kein Check-in“ bei jedem Termin einer
+    `AUTO_CANCELLED`-Serie, nicht nur bei `CANCELLED` (6.4). Sonst ändert die Prüfung am Vertrag
+    nichts: Status, Felder und Texte der Antworten bleiben, nur die Fehler 400 bis 404 sind in
+    Swagger jetzt als `SeriesProblem` beschrieben.

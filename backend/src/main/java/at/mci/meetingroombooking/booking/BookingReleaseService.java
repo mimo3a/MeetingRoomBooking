@@ -17,6 +17,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * <ul>
  *   <li>RESERVED mit erreichter Check-in-Frist → RELEASED, Ereignis {@link BookingReleased}</li>
  *   <li>CHECKED_IN mit erreichtem Ende → COMPLETED, Ereignis {@link BookingCompleted}</li>
+ *   <li>Serien mit zwei verpassten Check-ins in Folge → restliche Termine CANCELLED, Serie AUTO_CANCELLED
+ *   ({@link SeriesAutoCancel}, INT-93)</li>
  *   <li>danach Abgleich der Status-Events ({@link RoomStateService#syncAll})</li>
  * </ul>
  * Die Frist ist exklusiv wie beim Check-in (INT-31): Ab {@code checkin_deadline <= now} ist die Buchung abgelaufen,
@@ -33,20 +35,30 @@ public class BookingReleaseService {
 
     private static final Logger log = LoggerFactory.getLogger(BookingReleaseService.class);
 
-    /** Ergebnis eines Laufs: freigegebene und abgeschlossene Buchungen, geschriebene Status-Events. */
-    public record Result(int released, int completed, int stateEvents) {
+    /**
+     * Ergebnis eines Laufs: freigegebene und abgeschlossene Buchungen, geschriebene Status-Events und automatisch
+     * stornierte Serien (INT-93).
+     */
+    public record Result(int released, int completed, int stateEvents, int seriesCancelled) {
+
+        /** Ohne Serien (wie vor INT-93). */
+        public Result(int released, int completed, int stateEvents) {
+            this(released, completed, stateEvents, 0);
+        }
     }
 
     private final BookingRepository bookings;
     private final RoomStateService roomStates;
+    private final SeriesAutoCancel seriesAutoCancel;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate transaction;
     private final Clock clock;
 
-    public BookingReleaseService(BookingRepository bookings, RoomStateService roomStates,
+    BookingReleaseService(BookingRepository bookings, RoomStateService roomStates, SeriesAutoCancel seriesAutoCancel,
             ApplicationEventPublisher events, PlatformTransactionManager transactionManager, Clock clock) {
         this.bookings = bookings;
         this.roomStates = roomStates;
+        this.seriesAutoCancel = seriesAutoCancel;
         this.events = events;
         this.transaction = new TransactionTemplate(transactionManager);
         this.clock = clock;
@@ -59,13 +71,15 @@ public class BookingReleaseService {
                 this::releaseIfExpired);
         int completed = each(bookings.findEndedCheckInIds(BookingStatus.CHECKED_IN, now), now,
                 this::completeIfEnded);
+        // Nach den Freigaben, damit die gerade freigegebenen Termine schon als verpasst zählen (INT-93)
+        int seriesCancelled = seriesAutoCancel.run(now);
         // Nach den Freigaben: deren Status-Events schreibt der Listener nach dem Commit mit dem genauen Zeitpunkt
         int stateEvents = roomStates.syncAll(now);
-        if (released + completed + stateEvents > 0) {
-            log.info("Freigabe-Job: {} freigegeben, {} abgeschlossen, {} Status-Events", released, completed,
-                    stateEvents);
+        if (released + completed + seriesCancelled + stateEvents > 0) {
+            log.info("Freigabe-Job: {} freigegeben, {} abgeschlossen, {} Serien storniert, {} Status-Events",
+                    released, completed, seriesCancelled, stateEvents);
         }
-        return new Result(released, completed, stateEvents);
+        return new Result(released, completed, stateEvents, seriesCancelled);
     }
 
     /**

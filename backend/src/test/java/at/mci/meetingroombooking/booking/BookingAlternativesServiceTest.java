@@ -45,7 +45,7 @@ class BookingAlternativesServiceTest {
     private final UserRepository users = mock(UserRepository.class);
     private final User user = mock(User.class);
     private final BookingAlternativesService service = new BookingAlternativesService(candidates, bookings, users,
-            new BookingProperties(5, 5, 2, 2, 240, 30, 60, 30), Clock.fixed(NOW, VIENNA));
+            new BookingProperties(5, 5, 2, 2, 240, 30, 60, 30, 16), Clock.fixed(NOW, VIENNA));
 
     private static Instant at(int hour, int minute) {
         return MONDAY.atTime(hour, minute).atZone(VIENNA).toInstant();

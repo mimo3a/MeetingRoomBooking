@@ -51,7 +51,7 @@ class BookingControllerLocationTest {
     void answer() {
         BookingResponse booked = new BookingResponse(7L, 11L, "I-1.04 Meeting", Instant.parse("2026-11-02T10:00:00Z"),
                 Instant.parse("2026-11-02T11:00:00Z"), BookingStatus.RESERVED, Instant.parse("2026-11-02T10:05:00Z"),
-                null);
+                null, null);
         when(bookingService.create(any(), any(), any())).thenReturn(booked);
     }
 

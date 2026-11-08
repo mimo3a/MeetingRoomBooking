@@ -61,8 +61,16 @@ Hinweis `SERIES_CANCELLED`. Vertrag, Regeln und Plan: [docs/serienbuchungen.md](
   halten Räume bis 16 Wochen voraus; das Auto-Storno gibt sie erst nach zwei verpassten Terminen
   frei. Das Anlegen hält die Sperre von Person und Raum für bis zu 16 Einfügungen. Die Vorschau
   fragt für jeden Termin mit Vorschlägen einmal die Räume des Gebäudes ab.
-- **Umgesetzt:** noch nicht. Im Entwurf: `docs/serienbuchungen.md`,
-  `backend/src/test/resources/booking/series-cases.json`, Parameter in `application.yml`.
+- **Umgesetzt:** Backend in INT-93 (08.11.2026): `V9__booking_series.sql`, `BookingSeries`,
+  `SeriesPlan`, `SeriesRules`, `BookingSeriesService`, `BookingSeriesController` (Swagger-Tag
+  „Serien“), Auto-Storno `SeriesAutoCancel` im Freigabe-Job, Hinweis `SERIES_CANCELLED`, Parameter
+  `booking.series-max-weeks`. Vertrag und Regeln in `docs/serienbuchungen.md`, gemeinsame Fälle in
+  `backend/src/test/resources/booking/series-cases.json`. Oberfläche und Ersatz-Backends: INT-94.
+- **Geändert in der Prüfung (08.11.2026):** Ein Termin mit Check-in unterbricht die Folge des
+  Auto-Stornos auch, wenn er danach storniert wurde; das Ende des ersten Termins muss auf einer
+  vollen Minute liegen (die Serie speichert die Dauer in Minuten); V9 ohne
+  `ck_booking_series_active_user`, damit eine Serie, die von selbst zu Ende geht (bleibt `ACTIVE`),
+  anonymisiert werden kann. Einzelheiten in `docs/serienbuchungen.md` (2.3, 2.8, 4, 6.4).
 - **Offen:** Annahmen in TASKS.md (INT-93, INT-94) und CLAUDE.md „Offene Fragen“; V9 erst nach V7
   (INT-41) und V8 (INT-14) auf `main`.
 

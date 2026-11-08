@@ -20,7 +20,9 @@ public record MyBookingResponse(
                 + "auch wenn der Freigabe-Job noch nicht gelaufen ist", example = "RESERVED") BookingStatus status,
         @Schema(example = "2026-10-20T08:05:00Z") Instant checkinDeadline,
         @JsonInclude(JsonInclude.Include.NON_NULL) Instant checkedInAt,
-        Access access) {
+        Access access,
+        @Schema(description = "Serie, zu der die Buchung gehört (INT-93); fehlt bei einer einzelnen Buchung")
+        @JsonInclude(JsonInclude.Include.NON_NULL) BookingSeriesRef series) {
 
     @Schema(description = "Zutritt je Zugangsart des Raums")
     public record Access(
