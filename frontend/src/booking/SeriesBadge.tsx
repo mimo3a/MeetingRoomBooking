@@ -52,13 +52,15 @@ export function SeriesLine({ booking, className }: { booking: MyBooking; classNa
 
 /**
  * Hinweis auf das Auto-Storno im Reiter „Kommend“, sobald dort ein Termin einer Serie steht (Linear
- * INT-94).
+ * INT-94). „hintereinander“ hat einen weichen Trennstrich (`&shy;`, U+00AD) an der Fuge: Bei 320 px
+ * und 200 % Schrift passt das Wort im Hinweis nicht in eine Zeile und brach sonst mitten im Wort um
+ * („hinterein|ander“, nach dem Merge mit INT-46 „hintereinande|r“).
  */
 export function SeriesRuleNotice({ className }: { className?: string }) {
   return (
     <Notice className={className}>
-      Bei Serien gilt: Checkst du an zwei Terminen hintereinander nicht ein, storniert die App die
-      übrigen Termine, damit der Raum für andere frei wird.
+      Bei Serien gilt: Checkst du an zwei Terminen hinter&shy;einander nicht ein, storniert die App
+      die übrigen Termine, damit der Raum für andere frei wird.
     </Notice>
   );
 }

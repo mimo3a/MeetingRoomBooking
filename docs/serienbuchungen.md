@@ -855,7 +855,11 @@ Neue Dateien statt großer Änderungen in viel geänderten Dateien (`BookingDone
   kommende Buchung zu einer Serie gehört, `Notice`: „Bei Serien gilt: Checkst du an zwei Terminen
   hintereinander nicht ein, storniert die App die übrigen Termine, damit der Raum für andere frei
   wird.“ Den Kommentar dazu in der Funktion, nicht im Kopf von `MyBookingsPage` (den ändert
-  INT-41).
+  INT-41). „hintereinander“ hat dort einen weichen Trennstrich (U+00AD) an der Fuge
+  „hinter-einander“: Bei 320 px und 200 % Schrift passt das Wort im Hinweis nicht in eine Zeile
+  und brach sonst mitten im Wort um („hinterein|ander“, nach dem Merge mit INT-46
+  „hintereinande|r“; gemessen nach dem Probe-Merge 4, Seiten- und Browser-Schrift). Im Dialog und
+  im Ergebnis passt es (dort kein Trennstrich).
 - Stornieren eines Serientermins: `BookingActionDialog` mit Wahl (`Radio` in `fieldset`, `legend`
   „Was stornierst du?“), Titel „Termin stornieren?“, Beschreibung wie bisher
   (`bookingSummary`) und „Der Termin gehört zu einer Serie.“ (in der Prüfung von INT-94 am 08.11.
@@ -1076,12 +1080,19 @@ Freigabe beim Buchen), und Push.
     (laut Protokoll des Probe-Merge 4, eines anderen Laufs: `test-compile` rot → grün, 19 Fehler →
     grün, gegen PostgreSQL 17 `BookingSeriesIntegrationTest` 17 und
     `SeriesAutoCancelIntegrationTest` 8 grün, V1 bis V9 auf 27 frischen Datenbanken).
-14. INT-94 in derselben Kette (08.11., Gegenprüfung von INT-94, nach INT-93 339ab07): drei
-    Textkonflikte, bei INT-93 keiner davon. `README.md`, Absatz „Was er kann“ zum Ersatz-Backend:
-    die Fassung von `main` nehmen (Türsystem-Simulator und Geräte seit INT-36/INT-38, Statistik seit
-    INT-40) und den Satz zu den Serien nach „… Anlegen und Vorschläge nutzen dieselben)“ einsetzen;
-    „Den Türsystem-Simulator hat er nicht“ fällt weg. `docs/design/README.md`: die Stand-Absätze in
-    Datumsfolge, die drei von INT-14 vor dem von INT-94. `BookingSheet.tsx` mit INT-46: `wrap` mit
-    Kommentar von dort und `to` von hier behalten. Das Manual hat im zusammengeführten Stand 22
-    Seiten, ohne den Abschnitt zu Serien 21 (CLAUDE.md „Offene Fragen“, INT-93/INT-94, Frage 10).
-    Einzelheiten in TASKS.md bei INT-94, „Achtung (Merge, Gegenprüfung)“.
+14. INT-94 in derselben Kette (08.11., Gegenprüfung von INT-94, nach INT-93 7c89341, vorher
+    339ab07): drei Textkonflikte, bei INT-93 keiner davon. `README.md`, Absatz „Was er kann“ zum
+    Ersatz-Backend: die Fassung von `main` nehmen (Türsystem-Simulator und Geräte seit
+    INT-36/INT-38, Statistik seit INT-40) und den Satz zu den Serien nach „… Anlegen und Vorschläge
+    nutzen dieselben)“ einsetzen; „Den Türsystem-Simulator hat er nicht“ fällt weg.
+    `docs/design/README.md`: alle fünf Stand-Absätze von INT-14 (07.11., 07.11. abends, 08.11.
+    Abschluss, 08.11. morgens, 08.11. vormittags; so steht es in INT-14 6b8056a, korrigiert nach dem
+    Probe-Merge 4, vorher stand hier „die drei“) in deren Reihenfolge vor dem von INT-94 (08.11.).
+    `BookingSheet.tsx` mit INT-46: `wrap` mit Kommentar von dort und `to` von hier behalten; `wrap`
+    an „{n} Termine buchen“ braucht es nicht (im Probe-Merge 4 bricht die Schaltfläche bei 320 px
+    und 200 % sauber um). Das Manual hat im zusammengeführten Stand 22 Seiten, ohne den Abschnitt
+    zu Serien 21 (CLAUDE.md „Offene Fragen“, INT-93/INT-94, Frage 10; mit den End-Tips
+    nachgemessen). Nach INT-46 kann dessen Liste der Wörter mit weichem Trennstrich in
+    `docs/design/README.md` („Große Schrift am Handy“) auch „hinter-einander“ im Hinweis zu Serien
+    nennen (6.4). Einzelheiten in TASKS.md bei INT-94, „Achtung (Merge, Gegenprüfung)“ und
+    „Achtung (Merge, nach dem Probe-Merge 4)“.

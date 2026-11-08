@@ -170,8 +170,12 @@ test.describe('Serienbuchung', () => {
       await expect(rows.first()).toContainText('jede Woche, Termin 1 von 4');
       await expect(rows.nth(1)).toContainText('Termin 2 von 4');
       await expect(rows.nth(2)).toContainText('Termin 4 von 4');
+      // „hinter-einander“ mit weichem Trennstrich (U+00AD), damit es bei 320 px und 200 % nicht
+      // mitten im Wort umbricht
       await expect(
-        page.getByText(/^Bei Serien gilt: Checkst du an zwei Terminen hintereinander nicht ein/),
+        page.getByText(
+          /^Bei Serien gilt: Checkst du an zwei Terminen hinter\u00ADeinander nicht ein/,
+        ),
       ).toBeVisible();
       await expectNoAxeViolations(page, 'Meine Buchungen mit Serie');
     } finally {

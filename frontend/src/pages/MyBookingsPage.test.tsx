@@ -631,9 +631,11 @@ describe('MyBookingsPage', () => {
         'jede Woche, Termin 4 von 4',
       ]);
       expect(within(rows[0]!).getByText('Serie')).toBeInTheDocument();
+      // Mit weichem Trennstrich an der Fuge von „hinter|einander“: Bei 320 px und 200 % Schrift
+      // brach das Wort sonst mitten drin um („hintereinande|r“)
       expect(
         screen.getByText(
-          'Bei Serien gilt: Checkst du an zwei Terminen hintereinander nicht ein, storniert die App die übrigen Termine, damit der Raum für andere frei wird.',
+          'Bei Serien gilt: Checkst du an zwei Terminen hinter\u00ADeinander nicht ein, storniert die App die übrigen Termine, damit der Raum für andere frei wird.',
         ),
       ).toBeInTheDocument();
 

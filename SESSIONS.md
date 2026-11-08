@@ -2920,13 +2920,13 @@ und Installation als PWA in einem echten Browser.
 
 ## 2026-11-08 · Julian · INT-94 (Gegenprüfung: Vitest-Ersatz, Grenze an „Bis“, Manual im Merge, Kette aller Branches)
 
-**Dauer:** ca. 2 h · **Branch:** aj8725/int-94-frontend-serienbuchung-im-buchungsdialog-mit · **Commits/PR:** „Part of INT-94: INT-93-Gegenprüfung hereingeholt (…)“ (Merge von 339ab07), „Fixes INT-94: Gegenprüfung (Text im Vitest-Ersatz, bekannte Grenze an „Bis“, Manual und Kette aller Branches)“; vorher umbenannt, Bäume gleich: der Abschluss von INT-94 e5f5af3 → 3ca8fe1 und der von INT-93 be355ca → 2804175 (beide „Part of“), der Merge 167c898 → 470faf9, damit „Fixes INT-93“ und „Fixes INT-94“ je nur im letzten Commit stehen; lokal, noch nicht gepusht, kein PR
+**Dauer:** ca. 2 h · **Branch:** aj8725/int-94-frontend-serienbuchung-im-buchungsdialog-mit · **Commits/PR:** „Part of INT-94: INT-93-Gegenprüfung hereingeholt (…)“ (Merge von 339ab07, seit dem Probe-Merge 4 7c89341, Merge fb34223), „Fixes INT-94: Gegenprüfung (Text im Vitest-Ersatz, bekannte Grenze an „Bis“, Manual und Kette aller Branches)“ (seit dem Probe-Merge 4 „Part of INT-94: …“, d6868e7); vorher umbenannt, Bäume gleich: der Abschluss von INT-94 e5f5af3 → 3ca8fe1 und der von INT-93 be355ca → 2804175 (beide „Part of“), der Merge 167c898 → 470faf9, damit „Fixes INT-93“ und „Fixes INT-94“ je nur im letzten Commit stehen; lokal, noch nicht gepusht, kein PR
 **KI:** Claude Code (Opus 5.5)
 
 **Ziel:** Die Restbefunde der Gegenprüfung und des Probe-Merge 3 zu INT-94 nachstellen, die echten beheben, die übrigen begründen und die Merge-Hinweise auf die Kette aller Branches bringen.
 
 **Gemacht:**
-- Commits umbenannt (`git filter-branch --msg-filter` über dac3e78..HEAD), INT-93 auf 2804175 gesetzt, dort die Gegenprüfung 339ab07, hier hereingeholt; `---` vor dem Eintrag von INT-93 in SESSIONS.md wieder gesetzt, Hashes nachgezogen.
+- Commits umbenannt (`git filter-branch --msg-filter` über dac3e78..HEAD), INT-93 auf 2804175 gesetzt, dort die Gegenprüfung 339ab07 (jetzt 7c89341), hier hereingeholt; `---` vor dem Eintrag von INT-93 in SESSIONS.md wieder gesetzt, Hashes nachgezogen.
 - `fakeSeriesApi.ts`: unlesbares `from` bei `DELETE /booking-series/{id}` mit dem Text des Backends „Failed to convert 'from' with value: 'gestern'“ (Hilfe `unconvertible`); der Test „Ersatz wie das Backend: unlesbarer Body oder Parameter …“ erwartet ihn.
 - „Bis“ bei einer anderen Grenze des Servers: bekannte Grenze in `docs/serienbuchungen.md` 6.1, Frage (9) in CLAUDE.md, Kommentar im Test, der innerhalb der 12 Wochen „16 Wochen“ erwartet.
 - Manual im zusammengeführten Stand gemessen: 22 Seiten, ohne den Abschnitt zu Serien 21; Frage (10) in CLAUDE.md, Zahlen in TASKS.md.
@@ -2984,3 +2984,39 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - INT-94 holt diesen Stand herein.
 - Beim Merge: wie in `docs/serienbuchungen.md` 8, Punkte 2, 3, 4 und 11.
+
+---
+
+## 2026-11-08 · Julian · INT-94 (Rest nach dem Probe-Merge 4: Trennstrich im Hinweis zu Serien, Merge-Hinweise zu Gestaltungs-README und Manual)
+
+**Dauer:** ca. 2 h · **Branch:** aj8725/int-94-frontend-serienbuchung-im-buchungsdialog-mit · **Commits/PR:** „Part of INT-94: INT-93 nach dem Probe-Merge 4 hereingeholt (…)“ (Merge von 2e660c5), „Fixes INT-94: Rest nach dem Probe-Merge 4 (Trennstrich im Hinweis zu Serien, Merge-Hinweise zu Gestaltungs-README und Manual)“; vorher umbenannt, Bäume gleich: „Fixes INT-93“ 339ab07 → 7c89341 und „Fixes INT-94“ f60555c → d6868e7 (beide „Part of“), der Merge a9cdd29 → fb34223, damit „Fixes INT-93“ und „Fixes INT-94“ je nur im letzten Commit stehen; lokal, noch nicht gepusht, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Befunde der zweiten Gegenprüfung und die Notizen des Probe-Merge 4 zu INT-94 nachstellen, den echten beheben (Wort bricht im Hinweis unter „Kommend“ mitten drin um), die Merge-Hinweise korrigieren und die Punkte für später unter „Offen“ eintragen.
+
+**Gemacht:**
+- Commits umbenannt (`git filter-branch --msg-filter` über dac3e78..HEAD), INT-93 auf 7c89341 gesetzt, dort die Merge-Hinweise nach dem Probe-Merge 4 (2e660c5), hier hereingeholt (Konflikt nur am Ende von Punkt 13 und Punkt 14 in `docs/serienbuchungen.md` 8, beide behalten; `---` vor dem Eintrag von INT-93 in SESSIONS.md wieder gesetzt); Hashes nachgezogen.
+- `SeriesRuleNotice`: weicher Trennstrich in „hinter&shy;einander“; `MyBookingsPage.test.tsx` und `series.spec.ts` erwarten das Wort mit U+00AD.
+- `docs/serienbuchungen.md`: 6.4 (Trennstrich), 8 Punkt 14 (fünf Stand-Absätze von INT-14, `wrap` an „{n} Termine buchen“ nicht nötig, Manual mit den End-Tips nachgemessen, Liste der Wörter mit Trennstrich nach INT-46); `docs/design/README.md` Zeile `SeriesRuleNotice`.
+- TASKS.md INT-94: (f) und „Achtung (Manual, Merge, Gegenprüfung)“ korrigiert, (b) „nicht nötig“, „Achtung (Merge, nach dem Probe-Merge 4)“ (k) und (l), Annahme (25), Erledigt, Getestet, Nicht getestet, „Offen“ mit den Punkten für später (Ersatz-Backends bei unlesbaren Parametern, Fokus im Sheet für INT-46, Fragen (9) und (10), möglicher Flake).
+
+**Entscheidungen:**
+- Trennstrich statt neuem Wortlaut: Der Satz steht so im Vertrag, im Manual und in der Gestaltung; die Regel von INT-46 sieht für Wörter, die bei 320 px und 200 % nicht in ihre Zeile passen, weiche Trennstriche vor. Nur im Hinweis unter „Kommend“, weil der gleiche Satz im Dialog und im Ergebnis gemessen passt. In CLAUDE.md eingetragen: nein (Annahme (25) in TASKS.md).
+- Die vier Punkte für später nicht angefasst, nur unter „Offen“ eingetragen.
+
+**Probleme / Erkenntnisse:**
+- Playwright findet mit `getByText` und einem Regex das Wort mit U+00AD nicht ohne den Trennstrich im Regex; das E2E war nach der Änderung zuerst rot.
+- Ein Bildschirmfoto mit Playwright setzte die Browser-Schrift aus CDP `Page.setFontSizes` zeitweise zurück; gemessen wurde deshalb vor jedem Bild, mit der Schriftgröße der Wurzel je Messung (immer 24 bzw. 32 px).
+- `npm run e2e:fake` lässt das System die Ports wählen; gelaufen ist dasselbe mit `launch.cjs dev` auf festen Ports und `playwright test` mit `E2E_BASE_URL` und `E2E_FAKE_API_URL`. Port 5924 war von einem anderen Lauf belegt (nicht angefasst).
+
+**KI-Einsatz:**
+- Wofür: Umbenennen und Merge, `git merge-tree` in zwei Ketten, `git diff` des Manuals, `manual-pdf.mjs` auf beiden Ständen der Kette, ein Messskript per Playwright (Wörter, die ohne Trennstrich über zwei Zeilen gehen, mit Seiten- und Browser-Schrift) auf diesem Branch und einer Kopie des Probe-Merge 4 mit eigenem `npm ci --offline`, Tests, Gegenproben, Doku.
+- Selbst geprüft/angepasst: die Bilder vor und nach dem Trennstrich, die Konfliktlisten, die Zeilen in `docs/manual/README.md`.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` 2054 grün (130 Dateien, beide Zonen), `npm run build`, `npm run check:contrast`, Prettier (geänderte Code-Dateien und `docs/serienbuchungen.md`), E2E gegen das Ersatz-Backend auf festen Ports: 70 von 70 auf frischem Ersatz (davor ein Lauf 68 von 70: „Einchecken mit Countdown …“, bekannt instabil, und `series.spec.ts` mit dem alten Regex), `npm run manual:pdf` 20 Seiten, Backend `./mvnw -o -q test-compile` grün. Umbruch: vorher „hinterein|ander“ (Branch) bzw. „hintereinande|r“ (Probe-Merge 4) bei 200 %, nachher nur am Trennstrich, App-Schrift in allen 16 Messungen geladen. Kette: Manual 21 Seiten ohne INT-94, 22 mit. Gegenproben: ohne Trennstrich Vitest (beide Zonen) und E2E rot, zurück grün. Nicht getestet: Screenreader, Safari/iOS, Firefox, echte Handys, die Kette mit diesem Stand gebaut.
+
+**Nächste Schritte:**
+- Team: Fragen (9) und (10) in CLAUDE.md (Grenze an „Bis“, Manual).
+- INT-46: Fokus beim Umlauf im `Sheet` unter `low:` sichtbar machen (TASKS.md INT-94, „Offen“ und „Achtung (für INT-46)“).
+- Später: Ersatz-Backends bei unlesbaren Parametern wie das Backend (TASKS.md INT-94, „Offen“).
+- Merge: INT-93 vor INT-94; die drei Konflikte der Kette wie in TASKS.md „Achtung (Merge, Gegenprüfung)“, (f) mit allen fünf Stand-Absätzen von INT-14.
