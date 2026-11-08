@@ -743,7 +743,7 @@ test.describe('Große Schrift am Handy (320 px)', () => {
   // kein Escape: Mit beiden Größen nacheinander in derselben Seite blieb das Sheet nach Escape oft
   // offen (`data-state="closed"`, 12 von 60 Läufen mit 12 Workern), wie bei „Räume mit Filter“
   // unter der Uhr von Playwright (`page.clock`), die auch Timer und Frames der Seite übernimmt.
-  // Getrennt: 120 von 120 Läufen grün
+  // Getrennt 120 von 120 Läufen grün; mit dem Warten auf die Belegung (unten) im Merge ebenso
   for (const [scale, height] of [
     [150, 640],
     [200, 900],
@@ -764,6 +764,10 @@ test.describe('Große Schrift am Handy (320 px)', () => {
       const sheet = page.getByRole('dialog', { name: 'Raum buchen' });
       const close = sheet.getByRole('button', { name: 'Schließen' });
       await expect(sheet.getByRole('button', { name: 'Buchen', exact: true })).toBeVisible();
+      // Erst wenn die Belegung da ist: „Deine Auswahl … Frei“ ersetzt „Belegung wird geladen“ und
+      // ist bei großer Schrift mehrere Zeilen höher. Kam sie nach dem Umlauf, schob sie im Merge
+      // „Buchen“ wieder 100 bis 155 px unter das Bild (3 von 60 Läufen)
+      await expect(sheet.getByText('Deine Auswahl')).toBeVisible();
       expect(await scrollsInside(sheet), `Raum buchen scrollt bei ${scale} %`).toBe(true);
       const stops = await tabAround(page, close, `Raum buchen, 320 × ${height} px, ${scale} %`);
       expect(stops, 'Tab-Stopps im Sheet').toBeGreaterThan(8);
