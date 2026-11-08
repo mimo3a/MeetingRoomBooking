@@ -2773,3 +2773,9 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Beim Merge: `PushSettings` mit `wrap` (INT-34), `sm:flex-wrap` für die Aktionen in `ui/Dialog.tsx` (INT-41/INT-14), wie in TASKS.md.
 - Julian: Autofokus der Rückfragen entscheiden; Screenreader-Prüfung nach der Checkliste, danach PR.
+
+**Nachtrag (08.11. abends, Durchsicht vor dem Push):**
+- Ziel: Die Gegenprüfung „Tastatur und Fokus“ hatte zehn Befunde zum Beheben; die Liste für die Nacharbeit brach nach dem neunten ab. Der zehnte (axe `scrollable-region-focusable` in Sheets ohne Bedienelement im Inhalt) fehlte deshalb in TASKS.md und im Prüfprotokoll.
+- Ergebnis: in TASKS.md INT-46 „Offen (08.11., vierte Gegenprüfung, für später)“ als (5) und im Prüfprotokoll unter „Offen“ eingetragen, nicht nachgemessen. Die Rückfrage „Neuen Link erstellen?“ behebt INT-41 selbst (Aktion „Behalten“); der Merge-Schritt `sm:flex-wrap` in `ui/Dialog.tsx` aus dem Eintrag davor ist damit nicht mehr nötig (TASKS.md und Prüfprotokoll angepasst).
+- KI-Nutzung: Claude Code (Opus 5.5) hat die Ergebnisse der Gegenprüfung mit der Liste der Nacharbeit verglichen und die Doku ergänzt; die Rückfrage aus INT-41 im Browser auf dem Branch von INT-41 nachgemessen (22 px links über dem Dialog bei 1280 × 800 px).
+- Getestet: nur Doku geändert.

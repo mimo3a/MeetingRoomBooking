@@ -229,7 +229,7 @@ diesem Branch und im Merge wie oben, Schrift des Browsers und der Seite (beide W
 | „Jeder Tab-Stopp ganz im Bild“ (56 Messungen) | im Merge nicht für „Raum bearbeiten“ bei 200 % (58 px) und „Benachrichtigungen“ (INT-34, 29 und 138 px) | Doku berichtigt; „Raum bearbeiten“ behoben, INT-34 siehe „Offen“ |
 | „Bei 100 % unverändert“ | Umschalt+Tab in Datums- und Zeitfelder: Der Hook scrollt nach | Doku und Kommentar im Hook berichtigt |
 | Gerätepanel, Konto, Ereignislog unvollständig beschrieben | „Keine Gerätesteuerung.“ ab 150 %, „T\|ü\|r“ ab 175 %, E-Mail ab 175 %, Auswahlfeld „Raum“ im Ereignislog | Doku berichtigt (siehe „Offen“) |
-| Rückfrage „Neuen Link erstellen?“ (INT-41) ab `sm:` | „Alten Link behalten“ (Autofokus) 22, 31 und 40 px links über dem Dialog bei 1280 × 800 px (100, 150, 200 %), 22 px bei 768 × 1024 px und 100 %; schon im Merge 313d283 | nicht hier (die Zeile ist zeilengleich mit INT-14); im Probe-Merge mit `sm:flex-wrap` 0 von 72 Tab-Stopps mit Befund, siehe „Offen“ |
+| Rückfrage „Neuen Link erstellen?“ (INT-41) ab `sm:` | „Alten Link behalten“ (Autofokus) 22, 31 und 40 px links über dem Dialog bei 1280 × 800 px (100, 150, 200 %), 22 px bei 768 × 1024 px und 100 %; schon im Merge 313d283 | nicht hier (die Zeile ist zeilengleich mit INT-14); behoben in INT-41 selbst (08.11. abends: Aktion „Behalten“ statt „Alten Link behalten“, beide Schaltflächen im Dialog) |
 
 Nachher im Merge (Prüfskript der Gegenprüfung: 19 Fenster, 320 × 640 und 320 × 568 px, 150 und
 200 %, 152 Läufe, 1 564 Tab-Stopps): jeder Tab-Stopp ganz im Bild außer „Erinnerungen aktivieren“
@@ -327,8 +327,14 @@ Offen (bewusst, oder nicht in diesem Branch):
   Aktionen nebeneinander und passen nicht in den 384 px breiten Dialog; „Alten Link behalten“, wo
   der Autofokus steht, ragt samt Fokusrahmen links hinaus (1280 × 800 px: 22, 31 und 40 px bei 100,
   150 und 200 %; 768 × 1024 px: 22 px bei 100 %). Die Zeile der Aktionen in `ui/Dialog.tsx` ist
-  zeilengleich mit INT-14 und hier deshalb nicht geändert. Im Probe-Merge behebt `sm:flex-wrap` in
-  dieser Zeile es (0 von 72 Tab-Stopps mit Befund); in INT-14 oder nach dem Merge setzen.
+  zeilengleich mit INT-14 und hier deshalb nicht geändert. Behoben in INT-41 selbst (08.11. abends):
+  Die Aktion heißt dort „Behalten“ wie in „Kalender-Abo beenden?“; beide Schaltflächen liegen im
+  Dialog (E2E `calendar.spec.ts`).
+- axe `scrollable-region-focusable` (serious, aus der Gegenprüfung „Tastatur und Fokus“, hier nicht
+  nachgemessen): Im Inhaltsbereich von Sheets ohne eigenes Bedienelement („Buchung bestätigt“, im
+  Merge auch „Serie gebucht“) macht Chrome den scrollenden Bereich selbst zum Tab-Stopp; sein
+  Fokusrahmen ist seitlich abgeschnitten (rund 45 % zu sehen). Safari tut das nicht. Nicht aus
+  dieser Runde; Vorschlag in TASKS.md INT-46, „Offen (08.11., vierte Gegenprüfung, für später)“ (5).
 - Autofokus in Rückfragen bei großer Schrift (08.11., Fokus beim Umlauf): Beim Öffnen steht der
   Fokus wie bisher auf der harmlosen Aktion, und die liegt in einer Rückfrage, die höher als der
   Bildschirm ist, unter dem Bild (im Merge bei 200 % in allen sieben, bei 150 % in vier, z. B.
@@ -394,7 +400,8 @@ auschecken?“ und die Verwaltung mit aufgeklapptem Gebäude; seit der vierten G
   aufgeklapptem Gebäude; in der vierten Gegenprüfung die Gefahr-Schaltflächen und die
   Öffnungszeiten in den Sheets der Verwaltung. Offen: Autofokus der Rückfragen beim Öffnen bei
   großer Schrift (Entscheidung Julian); beim Merge „Erinnerungen aktivieren“ im Sheet
-  „Benachrichtigungen“ (INT-34) und „Neuen Link erstellen?“ (INT-41).
+  „Benachrichtigungen“ (INT-34); „Neuen Link erstellen?“ behebt INT-41 selbst. axe
+  `scrollable-region-focusable` in Sheets ohne Bedienelement im Inhalt (siehe „Offen“).
 
 ## Prüfprotokoll
 
