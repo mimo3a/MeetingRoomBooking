@@ -49,18 +49,24 @@ async function headerLayout(page: Page): Promise<HeaderLayout> {
     const [title, clock] = header.querySelectorAll<HTMLElement>('p[aria-hidden="true"]');
     let titleLines: string[] | null = null;
     if (title && title.checkVisibility()) {
-      // Zeilen aus der Lage jedes Zeichens: so zeigt sich auch ein Umbruch mitten im Wort
+      // Zeilen aus der Lage jedes Zeichens: so zeigt sich auch ein Umbruch mitten im Wort. Jedes
+      // Wort steht in einem eigenen Kasten, deshalb über alle Textknoten
       const range = document.createRange();
       const lines: { top: number; text: string }[] = [];
-      const node = title.firstChild!;
-      for (let index = 0; index < (node.textContent ?? '').length; index += 1) {
-        range.setStart(node, index);
-        range.setEnd(node, index + 1);
-        const rect = range.getClientRects()[0];
-        if (!rect) continue;
-        const last = lines[lines.length - 1];
-        if (last && Math.abs(last.top - rect.top) <= 4) last.text += node.textContent![index];
-        else lines.push({ top: rect.top, text: node.textContent![index]! });
+      const texts = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+      while (texts.nextNode()) {
+        const node = texts.currentNode as Text;
+        for (let index = 0; index < node.data.length; index += 1) {
+          range.setStart(node, index);
+          range.setEnd(node, index + 1);
+          // Das letzte Rechteck: Nach einem Trennstrich meldet Chrome für den ersten Buchstaben der
+          // neuen Zeile zusätzlich die Stelle des Strichs am Ende der alten
+          const rect = [...range.getClientRects()].at(-1);
+          if (!rect) continue;
+          const last = lines[lines.length - 1];
+          if (last && Math.abs(last.top - rect.top) <= 4) last.text += node.data[index];
+          else lines.push({ top: rect.top, text: node.data[index]! });
+        }
       }
       titleLines = lines.map((line) => line.text);
     }
@@ -216,6 +222,134 @@ test('Handy bei Standardschrift: Titel neben Glocke und Konto, Uhr genau ab 360 
     }
   }
 });
+
+/** Was am Titel im Header am Handy bei großer Schrift nicht passieren darf. */
+interface TitleProblems {
+  /** Wörter, die mitten im Wort umbrechen (nicht an einem weichen Trennstrich). */
+  broken: string[];
+  /** Wörter, die an einer Silbe umbrechen, obwohl sie allein in die Zeile passten. */
+  earlyHyphen: string[];
+  /** Titel abgeschnitten oder außerhalb des Bildes. */
+  cut: boolean;
+}
+
+async function titleProblems(page: Page): Promise<TitleProblems> {
+  return page.evaluate(() => {
+    const title = document.querySelector<HTMLElement>('header p[aria-hidden="true"]')!;
+    const found: TitleProblems = { broken: [], earlyHyphen: [], cut: false };
+    const box = title.getBoundingClientRect();
+    found.cut =
+      title.scrollWidth > title.clientWidth + 1 ||
+      box.left < -0.5 ||
+      box.right > document.documentElement.clientWidth + 0.5;
+    // Wörter aus allen Textknoten (nicht aus den Kästen, die der Header je Wort setzt: die prüft
+    // der Test ja); weiche Trennstriche gehören zum Wort
+    const texts = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+      const node = texts.currentNode as Text;
+      for (const match of node.data.matchAll(/\S+/g)) {
+        const shown = match[0].replaceAll('\u00AD', '');
+        let previous = -1;
+        let previousTop = 0;
+        let hyphenated = false;
+        for (let index = match.index; index < match.index + match[0].length; index += 1) {
+          const range = document.createRange();
+          range.setStart(node, index);
+          range.setEnd(node, index + 1);
+          // Das letzte Rechteck (wie in headerLayout: nach einem Trennstrich auch die alte Zeile)
+          const rect = [...range.getClientRects()].at(-1);
+          if (!rect || node.data[index] === '\u00AD') continue;
+          if (previous >= 0 && Math.abs(rect.top - previousTop) > 4) {
+            // Umbruch zwischen zwei Buchstaben: nur an einem weichen Trennstrich
+            if (node.data.slice(previous + 1, index).includes('\u00AD')) hyphenated = true;
+            else found.broken.push(`${shown} vor „${node.data[index]}“`);
+          }
+          previous = index;
+          previousTop = rect.top;
+        }
+        if (hyphenated) {
+          // An einer Silbe nur, wenn das Wort allein nicht in die Zeile passt
+          const probe = document.createElement('span');
+          probe.textContent = shown;
+          probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap';
+          title.append(probe);
+          const needed = probe.getBoundingClientRect().width;
+          probe.remove();
+          if (needed <= title.clientWidth + 0.5) {
+            found.earlyHyphen.push(`${shown} (${Math.round(needed)} von ${title.clientWidth} px)`);
+          }
+        }
+      }
+    }
+    return found;
+  });
+}
+
+/*
+ * Titel im Header am Handy bei vergrößerter Schrift (INT-14, Nacharbeit 08.11. abends): Auf jeder
+ * Seite, die Admins und Mitarbeitende erreichen, bricht er bei 320 bis 414 px und 100 bis 200 %
+ * Schrift (der Seite und des Browsers) nur zwischen Wörtern oder an einer Silbe mit Strich um
+ * (`components/headerTitle.ts`), an einer Silbe nur, wenn das Wort allein nicht in die Zeile passt,
+ * und nichts ist abgeschnitten. INT-46 maß vor dem neuen Header ab 110 % „Verwaltun|g“.
+ */
+for (const who of ['admin', 'user'] as const) {
+  test(`Titel im Header (${who}) bei 320 bis 414 px und bis 200 % Schrift: Umbruch nur zwischen Wörtern oder an einer Silbe`, async ({
+    page,
+  }) => {
+    test.slow();
+    await signIn(page, seedUsers[who]);
+    const room = await roomIdFor(page.request, seedUsers[who], bookingRoom.name);
+    const paths =
+      who === 'admin'
+        ? ['/', `/raeume/${room}`, '/buchungen', '/verwaltung', '/verwaltung/tags']
+            .concat(['/verwaltung/buchungen', '/verwaltung/nutzer', '/statistik', '/konto'])
+            .concat(['/gibt-es-nicht'])
+        : ['/', `/raeume/${room}`, '/buchungen', '/konto', '/verwaltung', '/gibt-es-nicht'];
+    const cdp = await page.context().newCDPSession(page);
+    const frame = () =>
+      page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+      );
+    for (const path of paths) {
+      await cdp.send('Page.setFontSizes', { fontSizes: { standard: 16, fixed: 13 } });
+      await page.setViewportSize({ width: 320, height: 640 });
+      await open(page, path);
+      // Schrift der Seite: ein eigenes `style`, dessen Inhalt je Größe wechselt
+      await page.evaluate(() => {
+        const style = document.createElement('style');
+        style.id = 'font-scale';
+        document.head.append(style);
+      });
+      for (const how of ['Seite', 'Browser'] as const) {
+        for (const width of [320, 360, 375, 414]) {
+          await page.setViewportSize({ width, height: 640 });
+          // 250 % nur bei 320 px und über die Vorgabe hinaus: Erst dort passt „Verwaltung“ nicht
+          // mehr in die Zeile, und die Silben greifen („Verwal-|tung“ statt „Verwalt|ung“)
+          const percents = [100, 110, 125, 150, 175, 200, ...(width === 320 ? [250] : [])];
+          for (const percent of percents) {
+            if (how === 'Seite') {
+              await page.evaluate((size) => {
+                document.getElementById('font-scale')!.textContent =
+                  `html { font-size: ${size}% !important; }`;
+              }, percent);
+            } else {
+              await cdp.send('Page.setFontSizes', {
+                fontSizes: { standard: Math.round((16 * percent) / 100), fixed: 13 },
+              });
+            }
+            await frame();
+            expect(
+              await titleProblems(page),
+              `Titel auf ${path} bei ${width} px und ${percent} % (Schrift ${how === 'Seite' ? 'der Seite' : 'des Browsers'})`,
+            ).toEqual({ broken: [], earlyHyphen: [], cut: false });
+          }
+        }
+        await page.evaluate(() => (document.getElementById('font-scale')!.textContent = ''));
+        await cdp.send('Page.setFontSizes', { fontSizes: { standard: 16, fixed: 13 } });
+      }
+    }
+  });
+}
 
 test.describe('Große Schrift am Handy: nichts liegt unter dem höheren Header', () => {
   /*

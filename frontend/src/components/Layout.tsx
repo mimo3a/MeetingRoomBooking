@@ -1,5 +1,5 @@
 import { UserRound } from 'lucide-react';
-import { useRef } from 'react';
+import { Fragment, useRef } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
 import { roleLabel } from '@/auth/types';
@@ -7,6 +7,7 @@ import { LocationControl } from '@/booking/LocationControl';
 import { Brand, BrandLine } from '@/components/Brand';
 import { Clock } from '@/components/Clock';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { headerTitleWords } from '@/components/headerTitle';
 import { TabBar } from '@/components/TabBar';
 import { useHeightProperty } from '@/components/useHeightProperty';
 import { cn } from '@/lib/cn';
@@ -90,16 +91,23 @@ export function Layout() {
 
             {/*
              * Handy: der Seitentitel steht im Header. Nur fürs Auge, die Hauptüberschrift der Seite
-             * (PageTitle) trägt denselben Titel für Screenreader. Er wird nie abgeschnitten: Reicht
-             * der Platz nicht (320 px, vergrößerte Schrift), bricht er um. Seit dort auch das Zeichen
-             * für das Konto steht (INT-14), trennt er nach Silben, wo der Browser Deutsch trennen kann;
-             * bei stark vergrößerter Schrift steht er in eigener Zeile (siehe oben).
+             * (PageTitle) trägt denselben Titel für Screenreader; die weichen Trennstriche stehen
+             * deshalb nur hier. Er wird nie abgeschnitten: Reicht der Platz nicht (320 px,
+             * vergrößerte Schrift), bricht er um, zuerst zwischen den Wörtern (jedes Wort ein
+             * eigener Kasten), ein Wort, das allein nicht in die Zeile passt, an einer Silbe mit
+             * Strich (`headerTitle.ts`); bei stark vergrößerter Schrift steht er in eigener Zeile
+             * (siehe oben).
              */}
             <p
               aria-hidden="true"
               className="schild min-w-0 flex-1 text-[1.625rem] wrap-anywhere hyphens-auto md:hidden @max-[19.25rem]/header:order-last @max-[19.25rem]/header:basis-full @max-[19.25rem]/header:pb-2"
             >
-              {headerTitleFor(pathname, user?.role)}
+              {headerTitleWords(headerTitleFor(pathname, user?.role)).map((word, index) => (
+                <Fragment key={index}>
+                  {index > 0 && ' '}
+                  <span className="inline-block max-w-full">{word}</span>
+                </Fragment>
+              ))}
             </p>
 
             {/* Die Navigation behält die Breite ihrer Einträge; wird es eng, gibt der Name rechts nach */}

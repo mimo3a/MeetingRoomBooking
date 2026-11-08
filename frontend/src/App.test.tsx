@@ -16,6 +16,7 @@ import {
   navItemsFor,
   pageTitleFor,
 } from '@/navigation';
+import { headerTitleWords } from '@/components/headerTitle';
 import { installFakeApi, json, users } from '@/test/fakeApi';
 import { viennaTime } from '@/lib/zone';
 
@@ -440,8 +441,16 @@ describe('App', () => {
         renderAt(path, tokenFor(role));
         const header = await screen.findByRole('banner');
 
-        const shownTitle = within(header).getByText(shown, { selector: 'p' });
+        // Jedes Wort in einem eigenen Kasten, längere mit weichen Trennstrichen (headerTitle.ts)
+        const shownTitle = within(header).getByText(
+          (_, element) =>
+            element?.tagName === 'P' &&
+            element.textContent?.replaceAll(String.fromCharCode(0xad), '') === shown,
+        );
         expect(shownTitle).toHaveAttribute('aria-hidden', 'true');
+        const words = [...shownTitle.querySelectorAll('span')];
+        expect(words.map((word) => word.textContent)).toEqual(headerTitleWords(shown));
+        for (const word of words) expect(word).toHaveClass('inline-block', 'max-w-full');
         // Der einzige sichtbare Titel am Handy wird nie abgeschnitten: fehlt der Platz, bricht er um
         expect(shownTitle).not.toHaveClass('truncate');
         expect(shownTitle).toHaveClass('wrap-anywhere');
