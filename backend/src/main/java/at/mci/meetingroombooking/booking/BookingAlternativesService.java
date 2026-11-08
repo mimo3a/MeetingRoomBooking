@@ -29,6 +29,7 @@ public class BookingAlternativesService {
     private final UserRepository users;
     private final BookingRules rules;
     private final AlternativeSelection selection;
+    private final AlternativeSelection seriesSelection;
     private final Clock clock;
 
     BookingAlternativesService(AlternativesRepository candidates, BookingRepository bookings, UserRepository users,
@@ -38,6 +39,7 @@ public class BookingAlternativesService {
         this.users = users;
         this.rules = new BookingRules(properties);
         this.selection = new AlternativeSelection(rules);
+        this.seriesSelection = AlternativeSelection.forSeries(rules);
         this.clock = clock;
     }
 
@@ -60,10 +62,26 @@ public class BookingAlternativesService {
      */
     @Transactional(readOnly = true)
     public BookingAlternatives forConflict(Long userId, CreateBookingRequest request, SimulatedLocation location) {
-        return select(userId, request.roomId(), new TimeSlot(request.start(), request.end()), location);
+        return select(userId, request.roomId(), new TimeSlot(request.start(), request.end()), location, selection);
+    }
+
+    /**
+     * Vorschläge für einen Termin einer Serie, der belegt oder am Limit ist (Vorschau, INT-93): höchstens einer je
+     * Gruppe, ohne die 30 Tage ({@link AlternativeSelection#forSeries}), sonst wie {@link #forConflict}. Eine eigene,
+     * lesende Transaktion je Termin; scheitert sie, fehlen nur die Vorschläge dieses Termins.
+     */
+    @Transactional(readOnly = true)
+    public BookingAlternatives forSeriesOccurrence(Long userId, long roomId, TimeSlot occurrence,
+            SimulatedLocation location) {
+        return select(userId, roomId, occurrence, location, seriesSelection);
     }
 
     private BookingAlternatives select(Long userId, long roomId, TimeSlot wish, SimulatedLocation location) {
+        return select(userId, roomId, wish, location, selection);
+    }
+
+    private BookingAlternatives select(Long userId, long roomId, TimeSlot wish, SimulatedLocation location,
+            AlternativeSelection rule) {
         Instant now = clock.instant();
         // Rolle aus der Datenbank, nicht aus dem Token (wie beim Buchen)
         User user = users.findById(userId)
@@ -81,7 +99,7 @@ public class BookingAlternativesService {
                 day.atStartOfDay(TimelineService.MCI_ZONE).toInstant(),
                 day.plusDays(1).atStartOfDay(TimelineService.MCI_ZONE).toInstant(), now,
                 BookingStatus.RESERVED, BookingStatus.CHECKED_IN);
-        return selection.select(new AlternativeSelection.Request(roomId, wish, now, user.getRole(), location, rooms,
+        return rule.select(new AlternativeSelection.Request(roomId, wish, now, user.getRole(), location, rooms,
                 own));
     }
 }

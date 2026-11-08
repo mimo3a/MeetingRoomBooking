@@ -125,7 +125,7 @@ public class BookingService {
             booking = bookings.saveAndFlush(booking);
         } catch (DataIntegrityViolationException ex) {
             if (isOverlap(ex)) {
-                throw new BookingConflictException(Code.ROOM_TAKEN, "Der Raum ist in diesem Zeitraum bereits gebucht.");
+                throw new BookingConflictException(Code.ROOM_TAKEN, BookingRules.ROOM_TAKEN_MESSAGE);
             }
             throw ex;
         }
@@ -227,22 +227,9 @@ public class BookingService {
     /** Ein Raum-Eintrag überschreibt das Gebäude für diesen Wochentag; kein Eintrag = geschlossen. */
     private void checkOpeningHours(Room room, Instant start, Instant end) {
         DayOfWeek day = start.atZone(TimelineService.MCI_ZONE).getDayOfWeek();
-
-        OpeningHours buildingHours = null;
-        OpeningHours roomHours = null;
-        for (OpeningHours hours : openingHours.findForBuildingAndRooms(room.getFloor().getBuilding().getId(),
-                List.of(room.getId()))) {
-            if (hours.getWeekday() == day) {
-                if (hours.getRoom() == null) {
-                    buildingHours = hours;
-                } else {
-                    roomHours = hours;
-                }
-            }
-        }
-        OpeningHours hours = roomHours != null ? roomHours : buildingHours;
+        OpeningHours hours = RoomOpeningHours.on(openingHours, room, day);
         if (hours == null) {
-            throw new InvalidFieldException(BookingRules.START, "Der Raum ist an diesem Tag geschlossen.");
+            throw new InvalidFieldException(BookingRules.START, BookingRules.CLOSED_MESSAGE);
         }
         if (!BookingRules.withinOpeningHours(hours.getOpenTime(), hours.getCloseTime(), start, end)) {
             throw new InvalidFieldException(BookingRules.START,
@@ -250,7 +237,8 @@ public class BookingService {
         }
     }
 
-    private static boolean isOverlap(DataIntegrityViolationException ex) {
+    /** Scheitert {@code ex} am Exclusion Constraint {@value #OVERLAP_CONSTRAINT}? Auch für Serien (INT-93). */
+    static boolean isOverlap(DataIntegrityViolationException ex) {
         for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
             if (cause instanceof ConstraintViolationException violation
                     && OVERLAP_CONSTRAINT.equals(violation.getConstraintName())) {

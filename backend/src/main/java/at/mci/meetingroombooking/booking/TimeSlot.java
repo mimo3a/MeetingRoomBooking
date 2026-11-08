@@ -13,6 +13,14 @@ public record TimeSlot(Instant start, Instant end) {
     }
 
     /**
+     * Überschneidung wie der Exclusion Constraint {@code ex_booking_no_overlap}: angrenzende Zeiträume (Ende des einen
+     * = Beginn des anderen) überschneiden sich nicht.
+     */
+    boolean overlaps(TimeSlot other) {
+        return start.isBefore(other.end()) && other.start().isBefore(end);
+    }
+
+    /**
      * Höchste Zahl gleichzeitig laufender Zeiträume innerhalb von {@code window}. Angrenzende Zeiträume
      * (Ende des einen = Beginn des nächsten) laufen nicht gleichzeitig.
      */

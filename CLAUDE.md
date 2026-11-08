@@ -181,9 +181,14 @@ Raum, WCAG-konform.
   nur DIGITAL), door_pin_valid (false ab CANCELLED/RELEASED/COMPLETED, INT-35), checkin_deadline, checked_in_at, checkin_source
   (`APP`, `DOOR_SYSTEM`), created_at; Marker der Benachrichtigungen (INT-33): reminder_start_sent_at,
   reminder_deadline_sent_at, released_notice_sent_at, ended_notice_sent_at, cancelled_notice_sent_at
+- **BookingSeries** (Serienbuchung, INT-93, ADR-020): room_id, user_id (nullable wie bei Booking), rhythm (`WEEKLY`,
+  `BIWEEKLY`), first_start, duration_minutes, until_date (Wiener Kalendertag, einschließlich), status (`ACTIVE`,
+  `CANCELLED`, `AUTO_CANCELLED`), created_at, ended_at; jeder gebuchte Termin ist eine normale **Booking** mit
+  `series_id` (nullable, eindeutig mit start_ts), übersprungene Termine haben keine Zeile (Migration V9)
 - **Notification:** user_id, booking_id, kind (`REMINDER_START`, `REMINDER_DEADLINE`, `RELEASED`, `ENDED`,
-  `CANCELLED`, `ACCESS_CHANGED`), title, body, url, created_at, read_at (In-App-Liste, derselbe Inhalt wie der Push;
-  nach 30 Tagen gelöscht, INT-33; `ACCESS_CHANGED` ohne Marker an `booking`, INT-96)
+  `CANCELLED`, `ACCESS_CHANGED`, `SERIES_CANCELLED`), title, body, url, created_at, read_at (In-App-Liste, derselbe
+  Inhalt wie der Push; nach 30 Tagen gelöscht, INT-33; `ACCESS_CHANGED` ohne Marker an `booking`, INT-96;
+  `SERIES_CANCELLED` ohne Buchung und ohne Marker, INT-93)
 - **RoomStateEvent:** room_id, state, cause, at (Quelle für Statistik; nur Wechsel des berechneten
   Status, `cause` aus `RoomStateCause`, `at` = fachlicher Zeitpunkt; ohne Event gilt ein Raum als frei, INT-30)
 - **DeviceEvent:** room_id, device, action, actor (`SYSTEM`/`USER`), at (Ereignislog: jeder bestätigt
@@ -507,7 +512,7 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   soll (c) die Tags verlangen; 400 der Vorschau nur bei unmöglicher Wunschzeit; „Zurück zu …“ nach dem Raumwechsel
   (Vorschlag der KI, umgesetzt in INT-25, siehe „Getroffene Entscheidungen“).
 - Im Team (INT-93/INT-94, Entwurf von Julian mit KI vom 08.11.2026, ADR-020, Einzelheiten in
-  `docs/serienbuchungen.md`, noch nicht umgesetzt): (1) Datenmodell bestätigen: Tabelle `booking_series` als Plan
+  `docs/serienbuchungen.md`; Backend so umgesetzt in INT-93, Oberfläche folgt mit INT-94): (1) Datenmodell bestätigen: Tabelle `booking_series` als Plan
   (Raum, Person, Rhythmus, erster Termin, Dauer, `until_date`, Status `ACTIVE`/`CANCELLED`/`AUTO_CANCELLED`,
   `ended_at`), jeder gebuchte Termin eine normale Buchung mit `booking.series_id`, keine Zeile für übersprungene
   Termine; Migration V9 nach V7 (INT-41) und V8 (INT-14). (2) „Höchstens 16 Wochen ab dem ersten Termin“ heißt

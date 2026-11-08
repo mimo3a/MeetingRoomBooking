@@ -187,7 +187,9 @@ Jeder Termin des Plans bekommt einen Status. Geprüft wird in der Reihenfolge vo
   `cancelledBy = null` (siehe 2.9), Reihenfolge der Sperren: erst die Serie (`FOR UPDATE`), dann
   jeder Termin (`findByIdForUpdate`) nach Beginn.
 - Danach: Ist kein Termin der Serie mehr aktiv und hat dieser Aufruf mindestens einen storniert,
-  wird die Serie `CANCELLED` mit `ended_at = now`. Sonst bleibt der Status.
+  wird die Serie `CANCELLED` mit `ended_at = now`. Sonst bleibt der Status. Das gilt nur für eine
+  `ACTIVE`-Serie: Storniert `DELETE` bei einer `AUTO_CANCELLED`-Serie noch den Termin, der beim
+  Auto-Storno schon lief, bleibt sie `AUTO_CANCELLED` (Umsetzung INT-93).
 - Nichts mehr zu stornieren: 200 mit leerer Liste (idempotent, ein zweiter Klick ist kein Fehler).
 - Status der Serie: `ACTIVE` → `CANCELLED` (Person oder Verwaltung) oder `AUTO_CANCELLED`
   (Freigabe-Job). Zurück nach `ACTIVE` geht es nie. Eine `ACTIVE`-Serie ohne aktive Termine ist
@@ -252,7 +254,8 @@ Jeder Termin des Plans bekommt einen Status. Geprüft wird in der Reihenfolge vo
 - **Verwaltung storniert eine fremde Serie** (`DELETE /booking-series/{id}` durch einen Admin, der
   nicht die Person ist, mindestens ein Termin storniert): Titel „Serie storniert“, Text „Die
   Verwaltung hat deine Serie in {Raum} ({Rhythmus}, {von}–{bis}) ab {Tag} storniert ({n}
-  Termine).“ Die eigene Stornierung bekommt keinen Hinweis (wie INT-33).
+  Termine).“, bei einem Termin „(1 Termin).“ (Umsetzung INT-93, wie „1 Termin ist wieder frei.“). Die
+  eigene Stornierung bekommt keinen Hinweis (wie INT-33).
 - {Rhythmus}: `WEEKLY` „dienstags“ (Wochentag als Adverb, klein: montags … sonntags), `BIWEEKLY`
   „jeden zweiten Dienstag“; {von}–{bis} die Uhrzeit des ersten Termins in Wien; {Tag} der Beginn
   des ersten stornierten Termins wie `NotificationTexts.day` („Dienstag, 24. November“).
@@ -646,11 +649,18 @@ Stellen ihrer Regel.
   Konstruktor oder Feld im `Request`); INT-25 bleibt bei 3 und mit den 30 Tagen, die Fälle von
   `alternatives-cases.json` bleiben grün. Kandidaten je Termin über
   `AlternativesRepository.roomsOfBuilding(roomId, day, now)` (eine Abfrage je Termin mit
-  Vorschlägen).
+  Vorschlägen). Umgesetzt als `AlternativeSelection.forSeries(rules)` mit
+  `SERIES_MAX_PER_GROUP = 1` und `BookingAlternativesService.forSeriesOccurrence` (eigene lesende
+  Transaktion je Termin; die Termine selbst prüft die Vorschau vorher in einer lesenden Transaktion,
+  so kostet eine scheiternde Suche nur die Vorschläge dieses Termins).
 - `BookingSeriesService`: `preview`, `create` (2.6), `get`, `cancel` (2.7), `cancelAfterNoShows(now)`
   (2.8). Die Belegung des Wunschraums und die aktiven Buchungen der Person für den ganzen Zeitraum
   der Serie je eine Abfrage (nicht 16), neue Abfragen in `BookingSeriesRepository` (JPQL auf
   `Booking` ist dort erlaubt), damit `BookingRepository` am Ende nicht mit INT-14 kollidiert.
+  Umgesetzt: Das Auto-Storno steht in eigenem Baustein `SeriesAutoCancel.run(now)` statt in
+  `BookingSeriesService`, weil der Dienst den Freigabe-Job braucht (`releaseExpiredOverlapping`) und
+  der Job sonst den Dienst (Kreis). Die Öffnungszeit des Wochentags wählt `RoomOpeningHours` für
+  `BookingService` und die Serien.
 - Öffnungszeit des Wochentags: dieselbe Auswahl wie `BookingService.checkOpeningHours` (Raum vor
   Gebäude). Vorschlag: in eine paketinterne Hilfe auslagern, die beide nutzen, ohne Verhalten zu
   ändern (`BookingIntegrationTest` bleibt grün).

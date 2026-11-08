@@ -86,7 +86,7 @@ class BookingServiceLocationTest {
         when(bookings.saveAndFlush(any(Booking.class))).thenAnswer(call -> call.getArgument(0));
 
         // min-lead-minutes-remote = 60 wie in application.yml
-        BookingProperties properties = new BookingProperties(5, 15, 5, 2, 240, 30, 60, 60);
+        BookingProperties properties = new BookingProperties(5, 15, 5, 2, 240, 30, 60, 60, 16);
         service = new BookingService(bookings, rooms, openingHours, users, mock(BookingReleaseService.class),
                 mock(RoomBookingLock.class), mock(DoorPins.class), properties, mock(ApplicationEventPublisher.class),
                 Clock.fixed(NOW, VIENNA));

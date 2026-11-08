@@ -1,6 +1,7 @@
 package at.mci.meetingroombooking.notification;
 
 import at.mci.meetingroombooking.notification.NotificationTexts.BookingFacts;
+import at.mci.meetingroombooking.notification.NotificationTexts.SeriesFacts;
 import at.mci.meetingroombooking.notification.NotificationTexts.Text;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -75,6 +76,42 @@ class BookingNotifier {
                 status -> create(bookingId, NotificationKind.ACCESS_CHANGED, false, previousAccessType)));
     }
 
+    /**
+     * Hinweis „Serie storniert“ (INT-93): Auto-Storno nach zwei verpassten Check-ins oder Stornierung durch die
+     * Verwaltung. Ohne Marker und ohne Buchung (wie {@link #notifyAccessChanged} ohne Marker): Jede Stornierung einer
+     * Serie löst genau ein Ereignis aus. Nichts, wenn die Serie keine Person mehr hat (anonymisiert).
+     *
+     * @param automatic  {@code true} = Auto-Storno, sonst die Verwaltung
+     * @param cancelled  Zahl der stornierten Termine
+     * @param firstStart Beginn des ersten stornierten Termins
+     */
+    boolean notifySeriesCancelled(long seriesId, boolean automatic, int cancelled, Instant firstStart) {
+        return Boolean.TRUE.equals(transaction.execute(
+                status -> createSeriesNotice(seriesId, automatic, cancelled, firstStart)));
+    }
+
+    private boolean createSeriesNotice(long seriesId, boolean automatic, int cancelled, Instant firstStart) {
+        Instant now = clock.instant();
+        List<SeriesFacts> found = jdbc.query("""
+                SELECT s.id, s.user_id, r.name, s.rhythm, s.first_start, s.duration_minutes
+                FROM booking_series s JOIN room r ON r.id = s.room_id
+                WHERE s.id = :id AND s.user_id IS NOT NULL
+                """, new MapSqlParameterSource("id", seriesId), (rs, row) -> new SeriesFacts(rs.getLong("id"),
+                rs.getLong("user_id"), rs.getString("name"), rs.getString("rhythm"), instant(rs, "first_start"),
+                rs.getInt("duration_minutes")));
+        if (found.isEmpty()) {
+            return false;
+        }
+        SeriesFacts series = found.get(0);
+        Text text = NotificationTexts.seriesCancelled(series, automatic, cancelled, firstStart);
+        Notification notification = notifications.save(new Notification(series.userId(), null,
+                NotificationKind.SERIES_CANCELLED, text.title(), text.body(), text.url(), now));
+        events.publishEvent(new NotificationCreated(series.userId(), new NotificationService.PushMessage(
+                text.title(), text.body(), text.url(), "series-" + series.seriesId(), NOTICE_TTL, false,
+                notification.getId())));
+        return true;
+    }
+
     private boolean create(long bookingId, NotificationKind kind, boolean keyboxOnly, String previousAccessType) {
         Instant now = clock.instant();
         MapSqlParameterSource params = new MapSqlParameterSource("id", bookingId).addValue("now", Timestamp.from(now));
@@ -117,6 +154,8 @@ class BookingNotifier {
             // Wie Booking.isActiveAt: abgelaufene Reservierungen gelten schon als frei
             case ACCESS_CHANGED -> "b.end_ts > :now AND (b.status = 'CHECKED_IN'"
                     + " OR b.status = 'RESERVED' AND b.checkin_deadline > :now)";
+            case SERIES_CANCELLED -> throw new IllegalArgumentException(
+                    "SERIES_CANCELLED gehört zu einer Serie, siehe notifySeriesCancelled");
         };
     }
 
