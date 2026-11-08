@@ -1,8 +1,11 @@
+import { useId } from 'react';
 import type { AccessType } from '@/api/rooms';
 import { bookingSummary, shownStatus, type BookingTimes } from '@/booking/bookingState';
+import { occurrencesText, sentence, seriesDay, type FollowingOccurrences } from '@/booking/series';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Notice } from '@/components/ui/Notice';
+import { Radio } from '@/components/ui/Radio';
 
 /** Was der Dialog über die Buchung wissen muss; eigene und Admin-Buchungen haben das alle. */
 export interface ActionBooking extends BookingTimes {
@@ -15,9 +18,17 @@ export interface ActionBooking extends BookingTimes {
    * nach der Anonymisierung.
    */
   owner?: string | null;
+  /**
+   * Termin einer Serie mit mindestens einem aktiven folgenden (INT-94): Der Dialog fragt, ob nur
+   * dieser oder auch alle folgenden storniert werden (`followingOccurrences`).
+   */
+  following?: FollowingOccurrences;
 }
 
 export type BookingAction = 'cancel' | 'checkout';
+
+/** Was beim Stornieren eines Serientermins gilt: nur dieser oder dieser und alle folgenden. */
+export type CancelScope = 'one' | 'following';
 
 export interface BookingRequest {
   action: BookingAction;
@@ -34,6 +45,9 @@ export interface BookingActionDialogProps {
   onConfirm: () => void;
   onCloseAutoFocus: (event: Event) => void;
   now: Date;
+  /** Wahl bei einem Serientermin (INT-94); vorgewählt ist „Nur diesen Termin“. */
+  scope?: CancelScope;
+  onScopeChange?: (scope: CancelScope) => void;
 }
 
 /** Stornieren ist endgültig (Status CANCELLED); wer es sich anders überlegt, bucht neu. */
@@ -41,6 +55,9 @@ const FINAL = 'Das lässt sich nicht rückgängig machen.';
 
 function description({ action, booking }: BookingRequest, now: Date): string {
   const summary = bookingSummary(booking, now);
+  if (action === 'cancel' && booking.following) {
+    return `${summary}. Er gehört zu einer Serie. ${FINAL}`;
+  }
   if (action === 'checkout') {
     const key =
       booking.accessType === 'KEYBOX' ? ' Leg den Schlüssel danach zurück in die Box.' : '';
@@ -63,6 +80,10 @@ function description({ action, booking }: BookingRequest, now: Date): string {
  * Aktion („Behalten“ bzw. „Weiter nutzen“), weil sie im Dokument zuerst steht. Läuft die Anfrage,
  * lässt sie sich nicht mehr aufhalten; Fehler, nach denen ein neuer Versuch helfen kann (keine
  * Verbindung, Serverfehler), stehen im Dialog.
+ *
+ * Ein Termin einer Serie mit folgenden Terminen (INT-94) fragt zuerst „Was stornierst du?“: „Nur
+ * diesen Termin“ (vorgewählt) oder „Diesen und alle folgenden“ mit Zahl und letztem Tag. Der Fokus
+ * landet dann auf der gewählten Wahl, dem ersten Bedienelement; auch sie ist harmlos.
  */
 export function BookingActionDialog({
   open,
@@ -73,13 +94,19 @@ export function BookingActionDialog({
   onConfirm,
   onCloseAutoFocus,
   now,
+  scope = 'one',
+  onScopeChange,
 }: BookingActionDialogProps) {
   const checkout = request?.action === 'checkout';
+  const following = !checkout ? request?.booking.following : undefined;
+  const choiceName = useId();
   return (
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title={checkout ? 'Jetzt auschecken?' : 'Buchung stornieren?'}
+      title={
+        checkout ? 'Jetzt auschecken?' : following ? 'Termin stornieren?' : 'Buchung stornieren?'
+      }
       description={request ? description(request, now) : undefined}
       onCloseAutoFocus={onCloseAutoFocus}
       actions={
@@ -90,7 +117,13 @@ export function BookingActionDialog({
           <Button
             variant={checkout ? 'primary' : 'danger'}
             loading={pending}
-            loadingLabel={checkout ? 'Wird ausgecheckt' : 'Buchung wird storniert'}
+            loadingLabel={
+              checkout
+                ? 'Wird ausgecheckt'
+                : following
+                  ? 'Wird storniert'
+                  : 'Buchung wird storniert'
+            }
             onClick={onConfirm}
           >
             {checkout ? 'Auschecken' : 'Stornieren'}
@@ -98,8 +131,31 @@ export function BookingActionDialog({
         </>
       }
     >
+      {following && (
+        <fieldset className="flex min-w-0 flex-col">
+          <legend className="mb-1 text-sm font-medium text-ink">Was stornierst du?</legend>
+          <Radio
+            name={choiceName}
+            label="Nur diesen Termin"
+            hint="Die anderen Termine der Serie bleiben."
+            checked={scope === 'one'}
+            disabled={pending}
+            onChange={() => onScopeChange?.('one')}
+          />
+          <Radio
+            name={choiceName}
+            label="Diesen und alle folgenden"
+            hint={sentence(
+              `${occurrencesText(following.count)}, der letzte am ${seriesDay(new Date(following.lastStart), now)}`,
+            )}
+            checked={scope === 'following'}
+            disabled={pending}
+            onChange={() => onScopeChange?.('following')}
+          />
+        </fieldset>
+      )}
       {error && (
-        <Notice variant="danger" role="alert">
+        <Notice variant="danger" role="alert" className={following ? 'mt-3' : undefined}>
           {error}
         </Notice>
       )}

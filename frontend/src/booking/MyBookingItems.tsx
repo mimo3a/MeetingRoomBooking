@@ -5,6 +5,7 @@ import { AccessLine, AccessPanel } from '@/booking/AccessInfo';
 import { CheckInControls } from '@/booking/CheckIn';
 import type { BookingAction } from '@/booking/BookingActionDialog';
 import { BookingStatusBadge } from '@/booking/BookingStatusBadge';
+import { SeriesLine } from '@/booking/SeriesBadge';
 import {
   bookingDay,
   bookingPhase,
@@ -130,6 +131,8 @@ export function CurrentBookingCard({
                   separator=" · "
                 />
               </p>
+              {/* Termin einer Serie (INT-94): Schild, Rhythmus und Stelle im Plan */}
+              <SeriesLine booking={booking} className="mt-2" />
             </div>
             <AccessPanel
               access={booking.access}
@@ -214,16 +217,20 @@ const bookingRowCells = {
  */
 function MetaLine({ booking }: { booking: MyBooking }) {
   return (
-    <p className="tnum text-meta text-ink-2">
-      <span className="xl:hidden">
-        <bdi>{booking.buildingName}</bdi>
-        {' · '}
-      </span>
-      <JoinedValues
-        values={[booking.floorName, walkShortLabel(booking.walkMinutes)]}
-        separator=" · "
-      />
-    </p>
+    <>
+      <p className="tnum text-meta text-ink-2">
+        <span className="xl:hidden">
+          <bdi>{booking.buildingName}</bdi>
+          {' · '}
+        </span>
+        <JoinedValues
+          values={[booking.floorName, walkShortLabel(booking.walkMinutes)]}
+          separator=" · "
+        />
+      </p>
+      {/* Termin einer Serie (INT-94): eigene Zeile mit Schild „Serie“ und „Termin 3 von 16“ */}
+      <SeriesLine booking={booking} className="mt-1" />
+    </>
   );
 }
 
