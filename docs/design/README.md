@@ -236,6 +236,56 @@ Dazu gilt auf jeder Breite:
   Beschreibung), `Notice`, `EmptyState`, Toasts und `PageTitle` erledigen das selbst; ein
   `ToggleButton` mit Namen bekommt `wrap`. Geprüft bei 320 px mit `e2e/long-names.spec.ts`.
 
+### Große Schrift am Handy (INT-46)
+
+Von 320 bis 414 px Breite und bis 200 % Schrift (egal ob der Browser oder die Seite sie vergrößert;
+viele Android-Handys stehen auf 115 bis 130 %) scrollt keine Seite seitlich, nichts wird
+abgeschnitten, und Wörter der App brechen nur zwischen Wörtern oder an einer Silbe mit Trennstrich
+um. Chrome unter Windows trennt Deutsch nicht (`hyphens-auto` wirkt dort nicht), deshalb gilt:
+
+- Was nebeneinander steht und zusammen nicht mehr passt, rutscht untereinander. Reihen von
+  Umschaltern und Schaltflächen haben `flex-wrap` („Ansicht“, „Darstellung“, „Zeitraum“,
+  „Umbenennen“ und „Löschen“ bei Tags); Einträge der `SubNav` brechen zusätzlich zwischen ihren
+  Wörtern um (zeilengleich wie in INT-14). Zeilen mit Spalten stapeln über eine Container Query in rem, deren Schwelle mit der
+  Schrift wächst: Raumzeile (Status unter dem Namen, wenn die Zeile schmaler als 16 rem ist),
+  Gebäude der Raumliste (Zahl der Räume unter dem Namen, 15 rem), Zeilen in „Meine Buchungen“ und
+  „Alle Buchungen“ (Status und „Stornieren“ untereinander, 15 rem), Aktionen der Fläche „Aktuell“
+  (je eine Zeile, 15 rem), Angaben der Raumseite (eine Spalte, 17 rem). Am Handy ist der Status
+  einer Raumzeile höchstens 8 rem breit (`fit-content`): Nach Schluss nahm „öffnet morgen um 07:00“
+  sonst so viel Platz, dass schon bei Standardschrift „Besprechun|g“ umbrach.
+- Text neben einem Icon (`Notice`, Zugang in der Fläche „Aktuell“) ist mindestens 8 em breit, sonst
+  steht er unter dem Icon über die volle Breite.
+- Schaltflächen mit langer Beschriftung bekommen `wrap` („Gebäude anlegen“, „Jetzt buchen“, „Zeit
+  wählen“, „Zu meinen Buchungen“). Passt die Hauptaktion auch so nicht („Einchecken“ bei 200 %),
+  bekommt sie unter 11 rem Breite weniger Innenabstand und die Schrift der mittleren Größe.
+- `Surface` mit `padding="lg"` hat am Handy höchstens ein Sechzehntel der Fensterbreite als
+  Innenabstand: bei Standardschrift 20 px wie gezeichnet, bei 320 px und 200 % ebenfalls 20 statt
+  40 px.
+- `Sheet`: Seitenränder von Kopf und Fußzeile höchstens 6,25 % der Fensterbreite; ist das Sheet
+  schmaler als 13 rem (`@container/sheet`), bricht der Kopf um, und der Titel bekommt die volle
+  Breite („Buchung bestätigt“ brach bei 200 % sonst als „Buch|ung bestä|tigt“ um). Die Zeilen sind
+  zeilengleich aus INT-14 übernommen, ohne die Zeile des Titels (sie grenzt an `badge` aus INT-29):
+  Bis INT-14 gemergt ist, steht „Schließen“ dann unter dem Titel, danach darüber.
+- Ein Wort der App, das bei 320 px und 200 % allein nicht in seine Zeile passt, bekommt weiche
+  Trennstriche (U+00AD) an den Silben: die Namen der Tab-Leiste und „Öffnungs-zeiten“ auf der
+  Raumseite. Die Silben der Tab-Leiste stehen in `components/tabLabel.ts`, je Silbe höchstens vier
+  Buchstaben, denn ein Viertel von 320 px fasst bei 200 % gerade „chun-“; ein neuer Eintrag der
+  Tab-Leiste braucht dort seine Silben (`tabLabel.test.ts` prüft das). Die Namen haben dafür nur
+  2 px Innenabstand je Seite. Sichtbar steht die Form mit Trennstrichen (`aria-hidden`), vorgelesen
+  wird der Name ohne (`sr-only`), wie bei `PageTitle` mit `heading`: Chrome nähme U+00AD sonst in
+  den Namen auf.
+- Wörter aus Daten (Namen von Räumen und Gebäuden, Adressen, E-Mail, Tags, Abholhinweis), die
+  länger als ihre ganze Zeile sind, brechen weiter mit `wrap-anywhere` irgendwo um, etwa
+  „Universitätsstraße“ in der Verwaltung ab 175 % oder „Besprechung“ in der Fläche „Aktuell“ bei
+  200 %. Wo der Browser Deutsch trennen kann (laut Herstellern Safari, Firefox, Chrome unter
+  Android und macOS; nicht geprüft), setzt `hyphens-auto` dort einen Trennstrich.
+
+Geprüft in `e2e/large-text.spec.ts` (320 px, Schrift des Browsers auf 150 und 200 %). Offen
+(TASKS.md, INT-46): der Titel im Header am Handy (kommt mit INT-14) und die Höhe von Sheets bei
+200 % auf kleinen Handys: Bei 320 × 640 px sind Kopf (408 px) und Fußzeile (257 px) von „Raum
+buchen“ zusammen höher als das Sheet (576 px), „Buchen“ ragt unten 21 px hinaus, bei 568 px Höhe
+fast ganz. INT-29 lässt bei wenig Höhe das ganze Sheet scrollen (`low:`); danach neu messen.
+
 ## Komponenten
 
 Die Basiskomponenten liegen in `frontend/src/components/ui/`. Neue Komponenten nutzen diese, statt

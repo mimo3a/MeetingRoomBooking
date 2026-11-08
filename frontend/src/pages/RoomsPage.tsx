@@ -398,12 +398,14 @@ export function RoomsPage() {
 
         <div>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               {/* Am Handy ohne sichtbare Beschriftung: sonst passt „Filter“ nicht mehr in die Zeile */}
               <span aria-hidden="true" className="hidden text-sm font-medium text-ink md:inline">
                 Ansicht
               </span>
-              <div role="group" aria-label="Ansicht" className="flex gap-2">
+              {/* Bei großer Schrift steht „Belegung“ unter „Räume“, statt dass die Seite seitlich
+                  scrollt (320 px und 200 %: 102 px, INT-46) */}
+              <div role="group" aria-label="Ansicht" className="flex flex-wrap gap-2">
                 <ToggleButton pressed={view === 'list'} onClick={() => setView('list')}>
                   Räume
                 </ToggleButton>

@@ -33,6 +33,10 @@ const accessIcon: Record<AccessType, LucideIcon> = {
  * Passt alles, ist jede Spalte so breit wie ihr Inhalt; ist eine Angabe länger als die Zeile (viele
  * oder lange Tags unter „Ausstattung“), bekommt sie den übrigen Platz und bricht um. Als Flex-Zeile
  * mit `flex-none` war die Zelle so breit wie ihr ganzer Text, und die Seite scrollte seitlich.
+ *
+ * Große Schrift am Handy (INT-46): Ist die Liste schmaler als 17 rem (320 px ab 106 %, 390 px ab
+ * 132 %), steht jede Angabe in einer eigenen Zeile. In zwei Spalten brach „Haupteingang“ bei 320 px
+ * schon ab 110 % mitten im Wort um.
  */
 export function RoomFactList({ room }: { room: RoomDetails }) {
   const facts: { term: string; value: string; numeric?: boolean }[] = [
@@ -44,12 +48,12 @@ export function RoomFactList({ room }: { room: RoomDetails }) {
     { term: 'Barrierefrei', value: yesNo(room.accessible) },
   ];
   return (
-    <dl className="grid grid-cols-2 border-b border-line md:grid-cols-3 xl:grid-cols-[repeat(6,auto)] xl:justify-start xl:border-t">
+    <dl className="@container grid grid-cols-2 border-b border-line md:grid-cols-3 xl:grid-cols-[repeat(6,auto)] xl:justify-start xl:border-t">
       {facts.map(({ term, value, numeric }, index) => (
         <div
           key={term}
           className={cn(
-            'min-w-0 border-t border-line py-3 pr-4 xl:border-t-0 xl:pr-8',
+            'min-w-0 border-t border-line py-3 pr-4 xl:border-t-0 xl:pr-8 @max-[17rem]:col-span-2',
             // Erste Spalte einer Zeile ohne Linie links: bis 1279 px jede dritte, ab 1280 px nur die erste
             index % 3 !== 0 && 'md:border-l md:pl-6',
             index === 3 && 'xl:border-l xl:pl-6',
@@ -65,13 +69,31 @@ export function RoomFactList({ room }: { room: RoomDetails }) {
   );
 }
 
-/** Unterabschnitt mit Überschrift (Ebene 3) in der Schildstimme. */
-function InfoSection({ title, children }: { title: string; children: ReactNode }) {
+/**
+ * Unterabschnitt mit Überschrift (Ebene 3) in der Schildstimme. `shownTitle` ist die sichtbare Form
+ * mit weichen Trennstrichen; vorgelesen wird `title` ohne sie (wie die Namen der Tab-Leiste).
+ */
+function InfoSection({
+  title,
+  shownTitle,
+  children,
+}: {
+  title: string;
+  shownTitle?: string;
+  children: ReactNode;
+}) {
   const headingId = useId();
   return (
     <div role="group" aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3">
       <h3 id={headingId} className="schild text-xl">
-        {title}
+        {shownTitle ? (
+          <>
+            <span className="sr-only">{title}</span>
+            <span aria-hidden="true">{shownTitle}</span>
+          </>
+        ) : (
+          title
+        )}
       </h3>
       {children}
     </div>
@@ -165,7 +187,9 @@ export function RoomInfo({
           </div>
         </InfoSection>
 
-        <InfoSection title="Öffnungszeiten">
+        {/* Weicher Trennstrich an der Fuge: In der Schildstimme passt das Wort bei 320 px und 200 %
+            nicht in eine Zeile und brach sonst als „Öffnungszeit|en“ um (INT-46) */}
+        <InfoSection title="Öffnungszeiten" shownTitle={'Öffnungs\u00ADzeiten'}>
           {weekState === 'ready' && week && (
             <>
               <p className="text-meta text-ink-2">

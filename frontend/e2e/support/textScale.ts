@@ -1,0 +1,143 @@
+import type { CDPSession, Locator, Page } from '@playwright/test';
+
+/**
+ * Hilfen für große Schrift (WCAG 1.4.4, 1.4.10, INT-46): Schrift des Browsers vergrößern, seitliches
+ * Scrollen messen und Wörter finden, die mitten im Wort ohne Trennstrich umbrechen.
+ */
+
+const sessions = new WeakMap<Page, CDPSession>();
+
+/**
+ * Stellt die Schriftgröße des Browsers auf `percent` Prozent, wie die Einstellung „Schriftgröße“ in
+ * Chrome (16 px sind 100 %). Über das DevTools-Protokoll, also nur in Chrome und Chromium (die
+ * Projekte in playwright.config.ts). Anders als `html { font-size }` in der Seite wachsen damit auch
+ * Media Queries in rem mit, wie bei einer echten Einstellung. Gilt für die Seite, auch nach einem
+ * Seitenwechsel, und wirkt sofort.
+ */
+export async function setTextScale(page: Page, percent: number): Promise<void> {
+  let session = sessions.get(page);
+  if (!session) {
+    session = await page.context().newCDPSession(page);
+    sessions.set(page, session);
+  }
+  await session.send('Page.setFontSizes', {
+    fontSizes: {
+      standard: Math.round((16 * percent) / 100),
+      fixed: Math.round((13 * percent) / 100),
+    },
+  });
+}
+
+/** Schriftgröße der Wurzel in px (für die Vorbedingung „die Vergrößerung greift“). */
+export async function rootFontSize(page: Page): Promise<number> {
+  return page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+}
+
+export interface SidewaysScroll {
+  /** Wie weit die Seite seitlich scrollen kann, in px (0: gar nicht). */
+  scrollX: number;
+  /** Sichtbare Elemente, die über den rechten Rand ragen, mit der Länge in px (für die Meldung). */
+  beyond: string[];
+}
+
+/**
+ * Seitliches Scrollen der Seite und was über den rechten Rand ragt. Bereiche, die in sich scrollen
+ * (das Raster der Belegung), zählen nicht: das ist erlaubt (WCAG 1.4.10, zweidimensionale Inhalte).
+ */
+export async function sidewaysScroll(page: Page): Promise<SidewaysScroll> {
+  return page.evaluate(() => {
+    const width = document.documentElement.clientWidth;
+    const scrollsItself = (element: Element) => {
+      for (let node = element.parentElement; node; node = node.parentElement) {
+        const { overflowX } = getComputedStyle(node);
+        if (overflowX === 'auto' || overflowX === 'scroll') return true;
+      }
+      return false;
+    };
+    const beyond: string[] = [];
+    for (const element of document.body.querySelectorAll('*')) {
+      const box = element.getBoundingClientRect();
+      if (box.width === 0 || box.right <= width + 0.5 || scrollsItself(element)) continue;
+      const text = (element.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
+      beyond.push(
+        `${element.tagName.toLowerCase()} „${text}“ +${Math.round(box.right - width)} px`,
+      );
+    }
+    return {
+      scrollX: document.documentElement.scrollWidth - width,
+      beyond: beyond.slice(0, 10),
+    };
+  });
+}
+
+/**
+ * Wörter in den Elementen, die über zwei Zeilen laufen, ohne dass am Zeilenende ein Trennstrich
+ * steht (weicher Trennstrich U+00AD, Bindestrich) oder ein Schrägstrich: „Buchunge|n“. Text nur für
+ * Screenreader (`sr-only`) zählt nicht. Gemessen wird je Zeichen, in welcher Zeile es steht.
+ */
+export async function wordsBrokenMidWord(locator: Locator): Promise<string[]> {
+  return locator.evaluateAll((elements) => {
+    const allowedBefore = new Set(['\u00AD', '-', '\u2010', '/', '\u2013']);
+    const invisible = (element: Element) => {
+      for (let node: Element | null = element; node; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        if (style.display === 'none' || style.visibility === 'hidden') return true;
+        if (style.position === 'absolute' && style.clip !== 'auto' && style.clip !== '')
+          return true;
+        if (style.clipPath !== 'none') return true;
+      }
+      return false;
+    };
+    const lineOf = (text: Text, index: number) => {
+      const range = document.createRange();
+      range.setStart(text, index);
+      range.setEnd(text, index + 1);
+      const boxes = [...range.getClientRects()].filter((box) => box.width > 0);
+      const box = boxes[boxes.length - 1];
+      return box ? box.top + box.height / 2 : null;
+    };
+    const found: string[] = [];
+    for (const element of elements) {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const text = node as Text;
+        if (!text.parentElement || invisible(text.parentElement)) continue;
+        for (const match of text.data.matchAll(/\S+/g)) {
+          const start = match.index ?? 0;
+          const word = match[0];
+          let previous: number | null = null;
+          // Zeilen des Worts f\u00FCr die Meldung, ein weicher Trennstrich als \u201E-\u201C
+          let shown = '';
+          let bad = false;
+          for (let index = 0; index < word.length; index += 1) {
+            const character = word.charAt(index);
+            const line = lineOf(text, start + index);
+            if (line !== null && previous !== null && Math.abs(line - previous) > 2) {
+              if (!allowedBefore.has(word.charAt(index - 1))) bad = true;
+              shown += '|';
+            }
+            if (line !== null) previous = line;
+            shown += character === '\u00AD' ? '-' : character;
+          }
+          if (bad) found.push(shown);
+        }
+      }
+    }
+    return found;
+  });
+}
+
+/**
+ * Elemente (meist Schaltflächen), deren Inhalt breiter ist als sie selbst: Die Beschriftung ragt
+ * über den Rahmen hinaus oder wird abgeschnitten, auch wenn die Seite nicht seitlich scrollt.
+ */
+export async function contentWiderThanBox(locator: Locator): Promise<string[]> {
+  return locator.evaluateAll((elements) =>
+    elements
+      .filter((element) => element.scrollWidth > element.clientWidth + 1)
+      .map(
+        (element) =>
+          `„${(element.textContent ?? '').trim()}“ +${element.scrollWidth - element.clientWidth} px`,
+      ),
+  );
+}

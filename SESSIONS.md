@@ -2558,3 +2558,40 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Branch mergen; danach offene Frontend-Storys (INT-34, INT-40, INT-36, INT-38, INT-29).
+
+---
+
+## 2026-11-08 · Julian · INT-46 (Zoom-Teil: große Schrift am Handy)
+
+**Dauer:** ca. 4 h · **Branch:** aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit (vorher per Fast-Forward auf a80279c, INT-97) · **Commits/PR:** „Part of INT-46: Große Schrift am Handy: Tab-Leiste, Räume, Verwaltung, Meine Buchungen, Bestätigung“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Von 320 bis 414 px und bis 200 % Schrift (viele Android-Handys stehen auf 115 bis 130 %): kein seitliches Scrollen, nichts abgeschnitten, Wörter brechen nur zwischen Wörtern oder mit sichtbarem Trennstrich. Ausgangspunkt waren Messungen auf a80279c: Namen der Tab-Leiste brachen bei Admins ab 106 bis 110 % (320 px) mitten im Wort um, bei 200 % scrollten Räume (102 px), Verwaltung (107 px) und „Buchung bestätigt“ seitlich, der Status in „Meine Buchungen“ schrumpfte auf 19 px. Bei 100 % darf sich nichts ändern.
+
+**Gemacht:**
+- Messskripte (Playwright, Chrome 156, außerhalb des Repos) gegen den Ersatz der API (Port 8721, Uhr ab Montag 09.11., 09:50) und Vite (Port 5721): 320/360/375/390/414 px, Schrift 100 bis 200 % auf zwei Wegen (`html { font-size }` und `Page.setFontSizes`), alle Seiten des Frontends auf `main` dieses Stands, dazu „Aktuell“ mit laufender und eingecheckter Buchung, Tags mit eigenem Tag, Raumliste nach Schluss; je Wort und Zeichen, in welcher Zeile es steht. Dabei mehr gefunden als bekannt war (Belegung ab 120 %, Raumseite, Tags, Alle Buchungen, „Aktuell“, Raumliste nach Schluss schon bei 100 %).
+- Tab-Leiste mit weichen Trennstrichen an den Silben (`components/tabLabel.ts`, vorgelesen ohne), Umschalter und Schaltflächenreihen mit `flex-wrap`, Zeilen mit Spalten über Container Queries in rem (Raumzeile, Gebäude der Liste, Buchungszeilen, Alle Buchungen, Fläche „Aktuell“, Angaben der Raumseite), Schaltflächen mit `wrap`, `Surface lg` und Sheets mit Innenabstand höchstens 6,25 % der Breite, Text neben Icons (`Notice`, Zugang) darunter, wenn daneben keine 8 em bleiben. Einzelheiten in TASKS.md und `docs/design/README.md` („Große Schrift am Handy“).
+- Zeilengleich übernommen, damit die Merges ohne Konflikt gehen: `Button` mit `wrap` und seine Tests aus INT-41, `SubNav` und die Zeilen des Sheet-Kopfs aus INT-14 (INT-14 hatte in dieser Nacht dieselben Stellen angefasst; meine eigene Lösung für den Sheet-Kopf kollidierte damit und ist ersetzt).
+- Tests: neu `e2e/large-text.spec.ts` (5) mit `e2e/support/textScale.ts`, neu `components/tabLabel.test.ts`, `App.test.tsx` (Tab-Leiste) angepasst, weil sie absichtlich anders rendert.
+- Doku: `docs/wcag-pruefung.md` (Abschnitt „Große Schrift am Handy“ mit Befunden vorher und nachher, Zeilen 1.4.4 und 1.4.10), `docs/design/README.md`, TASKS.md bei INT-46.
+
+**Entscheidungen:**
+- Keine Entscheidung im Team nötig. Annahmen der KI, im Review bestätigen (TASKS.md INT-46, „Achtung: Annahmen der KI“): Wörter aus Daten, die länger als ihre Zeile sind, brechen weiter irgendwo um; Schwellen aus dem Seed gemessen; „Einchecken“ eine Stufe kleiner bei großer Schrift in schmaler Fläche; Innenabstände von `Surface lg` und Sheets wachsen am Handy nicht mit; kein eigenes Bug-Issue in Linear. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Chrome unter Windows trennt Deutsch nicht, auch Chrome 156 nicht; `hyphens-auto` hilft dort nichts. Weiche Trennstriche wirken in jedem Browser, landen aber in Chrome im vorgelesenen Namen; deshalb sichtbar `aria-hidden` und vorgelesen `sr-only` wie bei `PageTitle`.
+- `overflow-wrap: anywhere` macht die kleinste Breite eines Elements winzig: Grid- und Flex-Spalten schrumpfen dann bis auf einen Buchstaben, statt umzubrechen. Untereinander stellen (Container Query) hilft, `min-width` allein nicht.
+- Media Queries in rem sehen nur die Schrift des Browsers, Container Queries in rem auch die der Seite. Die Uhr im Header (Media Query) verschwindet deshalb nur mit der Einstellung im Browser.
+- Gegenproben müssen den alten Stand ganz herstellen: Nur die Hälfte einer Behebung zurückzubauen (`flex-wrap` bleibt, Basis weg) ließ zwei Tests grün.
+- Der Ersatz der API sammelt stornierte Buchungen; für Bildvergleiche vorher und nachher `POST /__fake/reset` vor jedem Lauf.
+
+**KI-Einsatz:**
+- Wofür: Messskripte und Auswertung, Umsetzung, E2E- und Vitest-Tests mit Gegenproben, Bildvergleich bei 100 %, Prüfung der Merges mit `git merge-tree`, Doku.
+- Selbst geprüft/angepasst: Jede Behebung einzeln zurückgebaut (Test rot) und wiederhergestellt; eine Behebung ohne Wirkung (Spalte der Raumseite) wieder entfernt; Bilder bei 320 px angesehen.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (1646 grün), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Dateien, `npm run e2e:fake` (57 grün). Messung nachher ohne seitliches Scrollen und ohne Umbruch mitten in Wörtern der App; bei 100 % (320 bis 1280 px) Pixel für Pixel gleich wie vorher bis auf die Tür-PINs. `git merge-tree` gegen alle offenen Branches ohne Konflikt. Nicht getestet: echte Handys, Safari und Firefox, Screenreader, Chrome unter Android mit seiner eigenen Textgröße, Seiten der offenen Branches nach dem Merge, echtes Backend und Docker.
+
+**Nächste Schritte:**
+- Julian: Diff gegenlesen, besonders die Schwellen und die übernommenen Zeilen aus INT-41 und INT-14; Annahmen in TASKS.md bestätigen.
+- Nach den Merges: Statistik (INT-40) und Türsystem-Simulator (INT-36) bei 320 px und 150 % beheben, Titel im Header (INT-14) und Höhe von Sheets bei 200 % (INT-29, `low:`) neu messen, `e2e/large-text.spec.ts` laufen lassen.
+- Screenreader-Prüfung nach der Checkliste (offen seit 16.10.), danach PR.

@@ -144,7 +144,8 @@ export function RoomSchedule({
       </div>
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <div role="group" aria-label="Zeitraum" className="flex gap-2">
+        {/* Bei großer Schrift „Woche“ unter „Tag“ statt über den Rand (320 px, 200 %, INT-46) */}
+        <div role="group" aria-label="Zeitraum" className="flex flex-wrap gap-2">
           <ToggleButton pressed={span === 'day'} onClick={() => setSpan('day')}>
             Tag
           </ToggleButton>

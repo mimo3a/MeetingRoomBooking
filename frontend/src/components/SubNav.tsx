@@ -14,7 +14,9 @@ export interface SubNavItem {
  * `aria-current="page"` (setzt `NavLink`), kräftigere Schrift und einen 3 px hohen Balken in
  * `accent` auf der Haarlinie, nicht nur einen Farbton. Der Balken ist der Rahmen eines ::before,
  * damit er im Kontrastmodus (forced-colors) sichtbar bleibt. Reicht der Platz nicht (stark
- * vergrößerte Schrift), brechen die Einträge in eine zweite Zeile um, statt seitlich zu scrollen.
+ * vergrößerte Schrift), brechen die Einträge in eine zweite Zeile um, statt seitlich zu scrollen;
+ * ist ein Eintrag allein zu breit für die Zeile („Gebäude & Räume“ bei 320 px und 200 % Schrift,
+ * vorher 4 px seitliches Scrollen), bricht er zwischen seinen Wörtern um.
  */
 export function SubNav({ label, items }: { label: string; items: SubNavItem[] }) {
   return (
@@ -28,7 +30,7 @@ export function SubNav({ label, items }: { label: string; items: SubNavItem[] })
               end={item.end}
               className={({ isActive }) =>
                 cn(
-                  'pressable relative flex min-h-11 items-center px-3 text-label whitespace-nowrap active:bg-surface-2',
+                  'pressable relative flex min-h-11 items-center px-3 text-label active:bg-surface-2',
                   isActive
                     ? 'font-semibold text-ink before:absolute before:inset-x-3 before:-bottom-px before:border-b-[3px] before:border-accent'
                     : 'font-medium text-ink-2 hover:text-ink',

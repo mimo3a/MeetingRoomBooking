@@ -106,7 +106,8 @@ export function BookingSheet({
       footer={
         done ? (
           <>
-            <Button variant="secondary" asChild>
+            {/* Bricht bei großer Schrift um, statt über den Rand zu ragen (INT-46) */}
+            <Button variant="secondary" asChild wrap>
               <Link to="/buchungen" onClick={onClose}>
                 Zu meinen Buchungen
               </Link>

@@ -65,12 +65,14 @@ export function Timeline({
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
         {/* Sichtbarer Name der Gruppe: auf der Raumliste steht darüber schon „Ansicht: Liste |
-            Zeitplan“, hier geht es nur darum, wie der Zeitplan dargestellt wird */}
-        <div className="flex items-center gap-3">
+            Zeitplan“, hier geht es nur darum, wie der Zeitplan dargestellt wird. Bei großer Schrift
+            brechen Beschriftung und Umschalter in eigene Zeilen um, statt dass die Seite seitlich
+            scrollt (320 px: ab 120 %, INT-46) */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <span aria-hidden="true" className="text-sm font-medium text-ink">
             Darstellung
           </span>
-          <div role="group" aria-label="Darstellung" className="flex gap-2">
+          <div role="group" aria-label="Darstellung" className="flex flex-wrap gap-2">
             <ToggleButton pressed={view === 'grid'} onClick={() => changeView('grid')}>
               Zeitplan
             </ToggleButton>

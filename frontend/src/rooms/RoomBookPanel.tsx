@@ -188,11 +188,13 @@ export function RoomBookPanel({
               hier liegt, bliebe er sonst nicht auf der Schaltfläche. Geht „Jetzt buchen“ nicht,
               tritt sie zurück (umrandet, gedämpft) und „Zeit wählen“ wird die Hauptaktion; ein
               großer grauer Block hätte das Feld beherrscht, obwohl dort nichts zu tun ist. Im
-              Kontrastmodus zeigt GrayText, dass sie gerade nicht geht. */}
+              Kontrastmodus zeigt GrayText, dass sie gerade nicht geht. Bei großer Schrift am Handy
+              brechen beide Beschriftungen um, statt über den Rand zu ragen (INT-46). */}
           <Button
             size={ready ? 'lg' : 'md'}
             variant={ready ? 'primary' : 'secondary'}
             fullWidth
+            wrap
             aria-disabled={!ready || undefined}
             aria-describedby={hint ? `${textId} ${hintId}` : textId}
             className="aria-disabled:border-line aria-disabled:bg-surface aria-disabled:text-ink-3 aria-disabled:hover:border-line aria-disabled:hover:bg-surface aria-disabled:active:border-line aria-disabled:active:bg-surface forced-colors:aria-disabled:forced-color-adjust-none forced-colors:aria-disabled:border-[color:GrayText] forced-colors:aria-disabled:bg-[color:Canvas] forced-colors:aria-disabled:text-[color:GrayText]"
@@ -210,6 +212,7 @@ export function RoomBookPanel({
           variant={ready ? 'secondary' : 'primary'}
           size={ready ? 'md' : 'lg'}
           fullWidth
+          wrap
           onClick={onChooseTime}
         >
           Zeit wählen

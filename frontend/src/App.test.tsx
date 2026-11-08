@@ -7,6 +7,7 @@ import { App } from '@/App';
 import { AuthProvider } from '@/auth/AuthContext';
 import { tokenStore } from '@/auth/tokenStore';
 import type { Role } from '@/auth/types';
+import { SOFT_HYPHEN, tabLabelWithBreaks } from '@/components/tabLabel';
 import {
   areaFor,
   canSee,
@@ -423,13 +424,18 @@ describe('App', () => {
       expect(nav).not.toHaveClass('min-w-0');
     });
 
-    // Ohne CSS nur ein Rauchtest: bei stark vergrößerter Schrift brechen die Namen um
-    it('schneidet die Namen in der Tab-Leiste nicht ab', async () => {
+    // Ohne CSS nur ein Rauchtest: bei stark vergrößerter Schrift brechen die Namen um, an den
+    // weichen Trennstrichen (INT-46; gemessen in e2e/large-text.spec.ts). Vorgelesen wird der Name
+    // ohne sie
+    it('schneidet die Namen in der Tab-Leiste nicht ab und trennt sie an Silben', async () => {
       renderAt('/', tokenFor('ADMIN'));
       const tabBar = await screen.findByRole('navigation', { name: 'Bereiche' });
 
       for (const label of ['Räume', 'Buchungen', 'Verwaltung', 'Statistik']) {
-        const shown = within(tabBar).getByText(label);
+        const link = within(tabBar).getByRole('link', { name: label });
+        const shown = within(link).getByText(tabLabelWithBreaks(label));
+        expect(shown.textContent).toContain(SOFT_HYPHEN);
+        expect(shown).toHaveAttribute('aria-hidden', 'true');
         expect(shown).toHaveClass('wrap-anywhere');
         expect(shown).not.toHaveClass('truncate');
       }
