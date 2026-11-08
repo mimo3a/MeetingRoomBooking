@@ -22,6 +22,14 @@ import { createFakeUsersApi, type FakeUsersApi } from '@/test/fakeUsersApi';
 
 type Handler = NonNullable<FakeApiOverrides['other']>;
 
+/**
+ * Warten auf den Fokus nach dem Schließen von Sheet oder Rückfrage. Ausblenden (motion) und Neuladen
+ * der Liste dauern unter Last länger als die 1 s, die `waitFor` sonst wartet: Neben einem vollen
+ * `npm test` waren einzelne dieser Tests rot (in der Prüfung vom 08.11.: Fokus nach 1 s noch auf
+ * body), allein grün. Geprüft wird dasselbe Ziel, nur mit mehr Zeit.
+ */
+const AFTER_CLOSE = { timeout: 5_000 };
+
 /** Zeigt die Adresse, damit Tests die Filter darin prüfen können. */
 function Location() {
   const { pathname, search } = useLocation();
@@ -282,7 +290,7 @@ describe('UsersPage', () => {
         expect(created?.password).toBe((password as HTMLInputElement).value);
         await waitFor(
           () => expect(screen.getByRole('button', { name: 'Mia Muster bearbeiten' })).toHaveFocus(),
-          { timeout: 3000 },
+          AFTER_CLOSE,
         );
       },
     );
@@ -336,8 +344,10 @@ describe('UsersPage', () => {
         role: 'ADMIN',
         password: 'demo1234',
       });
-      await waitFor(() =>
-        expect(screen.getByRole('button', { name: 'Lena Lehrende bearbeiten' })).toHaveFocus(),
+      await waitFor(
+        () =>
+          expect(screen.getByRole('button', { name: 'Lena Lehrende bearbeiten' })).toHaveFocus(),
+        AFTER_CLOSE,
       );
       expect(await rowOf('Lena Lehrende')).toHaveTextContent('Rolle: Admin');
     });
@@ -426,8 +436,9 @@ describe('UsersPage', () => {
       });
       const [, init] = requests(fetchMock, 'PUT', '/api/v1/admin/users/3')[0]!;
       expect(JSON.parse(String(init?.body))).not.toHaveProperty('active');
-      await waitFor(() =>
-        expect(screen.getByRole('button', { name: 'Max Neu bearbeiten' })).toHaveFocus(),
+      await waitFor(
+        () => expect(screen.getByRole('button', { name: 'Max Neu bearbeiten' })).toHaveFocus(),
+        AFTER_CLOSE,
       );
       expect(await rowOf('Max Neu')).toHaveTextContent('Status: Deaktiviert');
     });
@@ -463,8 +474,10 @@ describe('UsersPage', () => {
         screen.getByText('1 Buchung storniert. Anmelden geht mit diesem Konto nicht mehr.'),
       ).toBeInTheDocument();
       expect(api.deactivated).toEqual([4]);
-      await waitFor(() =>
-        expect(screen.getByRole('button', { name: 'Sara Studentin aktivieren' })).toHaveFocus(),
+      await waitFor(
+        () =>
+          expect(screen.getByRole('button', { name: 'Sara Studentin aktivieren' })).toHaveFocus(),
+        AFTER_CLOSE,
       );
       expect(await rowOf('Sara Studentin')).toHaveTextContent('Status: Deaktiviert');
     });
@@ -484,7 +497,10 @@ describe('UsersPage', () => {
       ).toBeInTheDocument();
       await user.click(within(dialog).getByRole('button', { name: 'Aktiv lassen' }));
 
-      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+      await waitFor(
+        () => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+        AFTER_CLOSE,
+      );
       expect(screen.getByRole('button', { name: 'Max Mitarbeiter deaktivieren' })).toHaveFocus();
       expect(requests(fetchMock, 'POST', '/api/v1/admin/users/3/deactivate')).toHaveLength(0);
     });
@@ -561,8 +577,10 @@ describe('UsersPage', () => {
         active: false,
       });
       expect(requests(fetchMock, 'PUT', '/api/v1/admin/users/3')).toHaveLength(0);
-      await waitFor(() =>
-        expect(screen.getByRole('button', { name: 'Max Mitarbeiter aktivieren' })).toHaveFocus(),
+      await waitFor(
+        () =>
+          expect(screen.getByRole('button', { name: 'Max Mitarbeiter aktivieren' })).toHaveFocus(),
+        AFTER_CLOSE,
       );
       expect(await rowOf('Max Mitarbeiter')).toHaveTextContent('Rolle: Admin');
     });
@@ -614,8 +632,10 @@ describe('UsersPage', () => {
 
       expect(await screen.findByText('Konto von Inge Inaktiv wieder aktiv')).toBeInTheDocument();
       expect(api.accounts.find((account) => account.id === 6)?.active).toBe(true);
-      await waitFor(() =>
-        expect(screen.getByRole('button', { name: 'Inge Inaktiv deaktivieren' })).toHaveFocus(),
+      await waitFor(
+        () =>
+          expect(screen.getByRole('button', { name: 'Inge Inaktiv deaktivieren' })).toHaveFocus(),
+        AFTER_CLOSE,
       );
     });
 
@@ -647,8 +667,9 @@ describe('UsersPage', () => {
       await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(), {
         timeout: 2000,
       });
-      await waitFor(() =>
-        expect(screen.getByRole('heading', { level: 2, name: 'Konten' })).toHaveFocus(),
+      await waitFor(
+        () => expect(screen.getByRole('heading', { level: 2, name: 'Konten' })).toHaveFocus(),
+        AFTER_CLOSE,
       );
       expect(names()).not.toContain('Max Mitarbeiter');
     });
