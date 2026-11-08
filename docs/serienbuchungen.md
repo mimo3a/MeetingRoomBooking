@@ -944,14 +944,17 @@ Freigabe beim Buchen), und Push.
 ## 8. Merge-Hinweise
 
 1. Reihenfolge laut Plan: #41 INT-97, #42 INT-36, #43 INT-38, #44 INT-34, #45 INT-40, INT-41, INT-29,
-   INT-25, INT-14, INT-91, danach INT-93/INT-94. **V9 erst nach V7 (INT-41) und V8 (INT-14)**:
-   Flyway läuft ohne `outOfOrder`; käme V9 vor V8 auf eine Datenbank, bräche V8 beim nächsten Start
-   ab.
+   INT-25, INT-14, INT-91, INT-46, danach INT-93 und INT-94 (enthält INT-93). **V9 erst nach V7
+   (INT-41) und V8 (INT-14)**: Flyway läuft ohne `outOfOrder`; käme V9 vor V8 auf eine Datenbank,
+   bräche V8 beim nächsten Start ab.
 2. ADR-018 (INT-41) und ADR-019 (INT-14) stehen auf deren Branches; die Zeile von ADR-020 in
    `docs/adr/README.md` gibt beim Merge einen kleinen Konflikt (alle drei hängen an ADR-017 an):
-   Reihenfolge 018, 019, 020.
+   Reihenfolge 018, 019, 020. Im Probe-Merge (Punkt 12) der einzige Textkonflikt von INT-93.
 3. Nach INT-14: `@WebMvcTest(BookingSeriesController.class)` braucht `AccountTokenValidator` im
-   `@Import` und `@MockitoBean AccountLookup` wie `BookingControllerLocationTest` dort.
+   `@Import` und `@MockitoBean AccountLookup` wie `BookingControllerLocationTest` dort. Das gilt
+   für `BookingSeriesControllerTest` und `BookingSeriesApiDocsTest`; ohne beides scheitern im
+   Probe-Merge alle 12 bzw. 7 Tests am Kontext („No qualifying bean of type
+   'AccountTokenValidator'“), mit beidem sind sie grün.
 4. Nach #44 (INT-34): `SERIES_CANCELLED` in `NotificationKind` von `api/notifications.ts` (und im
    Vitest-Ersatz `fakeNotificationApi.ts`, falls er Arten aufzählt); die Glocke zeigt Titel und Text
    vom Server.
@@ -962,10 +965,31 @@ Freigabe beim Buchen), und Push.
 7. Ersatz-Backends: `server.cjs` und `fakeApi.ts` ändern fast alle offenen Branches; mit
    `git merge-tree --write-tree` gegen jeden Branch der Liste prüfen, Konflikte dort sind an den
    Stellen aus Abschnitt 7 zu erwarten.
-8. INT-14 storniert beim Deaktivieren eines Kontos alle aktiven Buchungen einzeln (je ein Hinweis
-   „Die Verwaltung hat deine Buchung … storniert“); die Serie bleibt `ACTIVE` mit `remaining = 0`.
-   Ob sie dabei `CANCELLED` werden und es einen Hinweis zur Serie statt vieler gibt, entscheidet
-   das Team (Notiz in TASKS.md).
+8. Konto deaktivieren (INT-14) bei einer Serie, nachgestellt im Probe-Merge (Punkt 12) gegen eine
+   eigene PostgreSQL 17 mit einer Serie von Lena über vier Dienstage, Termin 2 vorher belegt (drei
+   Termine gebucht). `POST /admin/users/{id}/deactivate` storniert die drei Termine einzeln
+   (`cancelAllActiveOf`, `cancelledBy` ist der Admin) und schreibt drei Hinweise `CANCELLED`
+   „Buchung storniert“, etwa „Die Verwaltung hat deine Buchung I-0.12 Besprechung am Dienstag, 17.
+   November, 10:00–11:00 storniert.“ (Link `/buchungen?ansicht=vergangen`), keinen
+   `SERIES_CANCELLED`. Die Serie bleibt `ACTIVE` ohne `ended_at`, und zwar auf Dauer (siehe
+   unten), obwohl kein Termin mehr aktiv ist. Ob sie beim Deaktivieren `CANCELLED` werden soll
+   (mit `ended_at`, und ob dann ein Hinweis `SERIES_CANCELLED` statt der vielen kommt), entscheidet
+   das Team (CLAUDE.md „Offene Fragen“ (6)). Was API und Oberfläche danach zeigen:
+   - `GET /booking-series/{id}` geht nur noch für die Verwaltung (die Person bekommt mit dem alten
+     Token 401, der Login gibt 401): `status` `ACTIVE`, kein `endedAt`, `remaining` 0, die drei
+     gebuchten Termine `CANCELLED`, der übersprungene mit `bookingId` und `status` `null`,
+     `userId` und `userName` weiter gesetzt.
+   - `DELETE /booking-series/{id}` der Verwaltung: 200 mit `cancelledBookingIds: []`, die Serie
+     bleibt `ACTIVE`, kein weiterer Hinweis. Der Freigabe-Job danach: `seriesCancelled` 0, die
+     Serie bleibt `ACTIVE` (kein künftiger Termin mehr).
+   - Nach `POST /admin/users/{id}/activate` und neuem Login: `GET /bookings/me` liefert die drei
+     Termine `CANCELLED` mit `series` (`status` `ACTIVE`, `number` 1, 3 und 4, `count` 4);
+     `GET /booking-series/{id}` wie oben; `DELETE` der Person ebenfalls 200 mit leerer Liste,
+     die Serie bleibt `ACTIVE`.
+   - „Meine Buchungen“ (Oberfläche von INT-94; dieselbe Lage im Vitest-Ersatz nachgestellt, nicht
+     im Browser): die Termine stehen unter „Vergangen“ mit „Storniert“ und „Serie jede Woche,
+     Termin k von n“, ohne „Serie storniert: zweimal kein Check-in“ (das steht nur bei
+     `AUTO_CANCELLED`); „Kommend“ ist leer und zeigt den Hinweis auf das Auto-Storno nicht.
 9. `SESSIONS.md` hat `merge=union`; `TASKS.md`, `CLAUDE.md` („Offene Fragen“ hängen alle Branches
    unten an) und `docs/adr/README.md` geben kleine Konflikte, die man von Hand zusammenführt.
 10. INT-94 nach der Prüfung von INT-93 (08.11.): `series.cjs` und `fakeSeriesApi.ts` brauchen die
@@ -974,3 +998,25 @@ Freigabe beim Buchen), und Push.
     `AUTO_CANCELLED`-Serie, nicht nur bei `CANCELLED` (6.4). Sonst ändert die Prüfung am Vertrag
     nichts: Status, Felder und Texte der Antworten bleiben, nur die Fehler 400 bis 404 sind in
     Swagger jetzt als `SeriesProblem` beschrieben.
+11. Nach INT-41 (kommt vor INT-93 auf `main`) kompiliert das Backend nicht mehr, obwohl
+    `git merge-tree` keinen Konflikt meldet (es sieht nur Text): `CalendarControllerTest.java` von
+    INT-41 ruft im Test `icsMappingsDoNotTakeOverTheJsonEndpoints` (um Zeile 208)
+    `new MyBookingResponse(…)` mit 12 Argumenten auf, INT-93 hängt als 13. Komponente `series` an.
+    Dort nach `new MyBookingResponse.Access(AccessType.DIGITAL, null, null)` noch `, null`
+    anhängen. Gilt genauso für INT-94 (enthält INT-93).
+12. Probe-Merge vom 08.11. (Abschluss von INT-93; `git clone --shared` im Scratch-Verzeichnis,
+    nicht im Repo): INT-25 (dac3e78), darauf INT-41 (4000ee5) und INT-14 (18bad9b), dann INT-93.
+    Beim Merge von INT-93 nur ein Textkonflikt, `docs/adr/README.md` (Punkt 2); `TASKS.md`,
+    `CLAUDE.md` und `SESSIONS.md` ohne Konflikt (gegen die übrigen Branches der Liste nicht in
+    diesem Probe-Merge). `./mvnw -o -q test-compile` scheitert nur an Punkt 11 und ist mit `, null`
+    grün; danach ohne Punkt 3 die zwei Klassen dort rot, mit Punkt 3 alle Serien-Tests ohne
+    Datenbank grün (69 Tests in 8 Klassen, mit `UserDeactivationCancelTest` von INT-14).
+    `CalendarControllerTest` (14) ist grün mit `, null` und den Ergänzungen, die INT-14 in TASKS.md
+    für diese Klasse nennt (die gehören nicht zu INT-93). Gegen eine eigene PostgreSQL 17 (nicht
+    Testcontainers mit 16), je Klasse eine leere Datenbank: Flyway V1 bis V9 der Reihe nach, grün
+    `BookingSeriesIntegrationTest` (17 und die Nachstellung von Punkt 8),
+    `SeriesAutoCancelIntegrationTest` (8), `SchemaIntegrationTest` (16), `UserAdminIntegrationTest`
+    (11, INT-14) und `NotificationIntegrationTest` (18). Die Merges von INT-41 und INT-14 auf
+    INT-25 haben eigene Konflikte (`server.cjs`, README, `docs/design/README.md`,
+    `docs/manual/README.md`, `useDebouncedValue.ts`, `BookingControllerLocationTest`); in der Probe
+    nur grob zusammengeführt, das Frontend dort nicht geprüft.
