@@ -471,7 +471,9 @@ test.describe('Große Schrift am Handy (320 px)', () => {
         await setTextScale(page, scale);
         await page.goto(`/verwaltung/buchungen?raum=${roomId}`);
         const pager = page.getByRole('navigation', { name: 'Seiten' });
-        await expect(pager).toContainText('Seite 1 von 2');
+        // Mindestens zwei Seiten: Gegen eine bleibende Datenbank (Compose, oder der Ersatz ohne
+        // Neustart) zeigt die Liste auch die stornierten Buchungen früherer Läufe, je Lauf 21 mehr
+        await expect(pager).toContainText(/Seite 1 von ([2-9]|\d{2,})(?!\d)/);
         expect(await rootFontSize(page)).toBe((16 * scale) / 100);
         await expectNoSidewaysScroll(page, `Alle Buchungen, Seite 1, ${scale} %`);
         await expectWholeLabels(
@@ -484,7 +486,7 @@ test.describe('Große Schrift am Handy (320 px)', () => {
         );
 
         await pager.getByRole('button', { name: 'Nächste Seite' }).click();
-        await expect(pager).toContainText('Seite 2 von 2');
+        await expect(pager).toContainText(/Seite 2 von \d+/);
         await expectNoSidewaysScroll(page, `Alle Buchungen, Seite 2, ${scale} %`);
         await expectWholeLabels(
           pager.getByRole('button'),
