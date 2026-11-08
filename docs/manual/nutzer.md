@@ -36,35 +36,29 @@ Gut zu wissen:
   du dich wieder anmelden.
 - Nach 12 Stunden endet die Anmeldung. Dann steht da: „Deine Sitzung ist abgelaufen. Melde dich
   erneut an.“
-- Abmelden: Tippe oben rechts auf deinen Namen, am Handy und Tablet auf das Symbol der Person.
-  Auf der Seite **Konto** steht oben **Abmelden**.
+- **Abmelden** steht auf der Seite **Konto** (nächster Abschnitt).
 
 ## Konto und Passwort
 
-Oben rechts stehen dein Name und deine Rolle mit dem Symbol der Person davor. Am Handy und Tablet
-ist dort nur das Symbol. Tippe darauf, dann siehst du die Seite **Konto** mit Name, E-Mail und
-Rolle. Diese Angaben ändert die Verwaltung. Auf derselben Seite stehen ganz oben **Abmelden** und
-weiter unten dein **Standort** mit **Standort ändern** (mehr dazu unter
-[Wo du gerade bist](#wo-du-gerade-bist-standort)).
+Tippe oben rechts auf deinen Namen, am Handy und Tablet auf das Symbol der Person. Die Seite
+**Konto** zeigt Name, E-Mail und Rolle. Diese Angaben ändert die Verwaltung. Dort stehen auch
+**Abmelden** und dein [Standort](#wo-du-gerade-bist-standort) mit **Standort ändern**.
 
 So änderst du dein Passwort:
 
 1. Gib bei **Aktuelles Passwort** dein bisheriges Passwort ein.
 2. Gib bei **Neues Passwort** ein neues ein: mindestens 10 Zeichen, nicht deine E-Mail-Adresse.
-   Am leichtesten zu merken sind ein paar Wörter, die nur du zusammen kennst.
+   Gut zu merken sind ein paar Wörter, die nur du zusammen kennst.
 3. Gib es bei **Neues Passwort wiederholen** noch einmal ein. Mit **Passwörter anzeigen** siehst
    du, was du getippt hast.
 4. Tippe auf **Passwort ändern**.\
-   Oben steht „Passwort geändert“. Hier bleibst du angemeldet, auf allen anderen Geräten bist du
-   abgemeldet und meldest dich dort mit dem neuen Passwort an.
+   Oben steht „Passwort geändert“. Hier bleibst du angemeldet. Auf anderen Geräten meldest du dich
+   mit dem neuen Passwort neu an.
 
-![Abschnitt Passwort ändern: die Felder Aktuelles Passwort, Neues Passwort mit dem Hinweis auf mindestens 10 Zeichen und Neues Passwort wiederholen, darunter Passwörter anzeigen und die Schaltfläche Passwort ändern.](bilder/nutzer-konto.png)
+![Formular Passwort ändern: die Felder Aktuelles Passwort, Neues Passwort mit dem Hinweis auf mindestens 10 Zeichen und Neues Passwort wiederholen, darunter Passwörter anzeigen und die Schaltfläche Passwort ändern.](bilder/nutzer-konto.png)
 
-Gut zu wissen:
-
-- Passwort vergessen? Dann setzt dir die Verwaltung ein neues.
-- Ändert die Verwaltung deine Rolle oder dein Passwort oder deaktiviert sie dein Konto, bist du
-  sofort abgemeldet. Bei einer neuen Rolle meldest du dich einfach neu an.
+Passwort vergessen? Dann setzt dir die Verwaltung ein neues. Ändert sie deine Rolle oder dein
+Passwort, bist du sofort abgemeldet und meldest dich neu an.
 
 ## Einen freien Raum finden
 
@@ -191,9 +185,8 @@ Im Betrieb erkennt das MCI-Intranet selbst, wo du bist. In dieser Version ist da
    Unter jeder Wahl steht, was sie bewirkt.
 2. Wähle, wo du bist, zum Beispiel **Im MCI-Netz von MCI I**.
 3. Tippe auf **Übernehmen**.\
-   Am Computer und Tablet steht oben rechts jetzt dein Standort, etwa „MCI I“; als Admin siehst du
-   dort bis zu einer Fensterbreite von 1280 px nur die Stecknadel. Am Handy steht er nicht oben,
-   sondern auf der Seite **Konto**.
+   Am Computer und Tablet steht er jetzt oben rechts, etwa „MCI I“, am Handy auf der Seite
+   **Konto**.
 
 Gut zu wissen:
 

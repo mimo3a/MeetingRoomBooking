@@ -1,4 +1,4 @@
-# Für Admins: Gebäude, Räume, Tags, Nutzer und Auswertung
+# Für Admins: Verwaltung und Auswertung
 
 Als Admin pflegst du, welche Räume es gibt und wer sie buchen darf. Alles andere funktioniert
 für dich wie im Kapitel [Für alle](nutzer.md).
@@ -6,12 +6,9 @@ für dich wie im Kapitel [Für alle](nutzer.md).
 Nur Admins sehen oben die Bereiche **Verwaltung** und **Statistik**. Auf jeder Raumseite steht
 für dich unten zusätzlich der Link **Türanzeige öffnen (neuer Tab)**.
 
-Rechts oben stehen wie bei allen der Standort, die Glocke und dein Name (am Tablet nur das Symbol
-der Person). Weil bei dir vier Bereiche in der Leiste stehen, zeigt der Standort bis zu einer
-Fensterbreite von 1280 px nur die Stecknadel; der Name der Schaltfläche sagt trotzdem, was gilt. Am
-Handy stehen oben nur die Glocke und das Symbol der Person; den Standort änderst du dort auf der
-Seite **Konto**. **Abmelden** steht ebenfalls auf der Seite **Konto**: Tippe auf deinen Namen (am
-Handy und Tablet auf das Symbol der Person).
+Rechts oben stehen wie bei allen Standort, Glocke und dein Name (siehe
+[Konto und Passwort](nutzer.md#konto-und-passwort)). Weil bei dir vier Bereiche in der Leiste
+stehen, zeigt der Standort bis 1280 px Fensterbreite nur die Stecknadel.
 
 ## Die Verwaltung
 
@@ -194,52 +191,43 @@ steht auch, wie das Tablet auf der Anzeige bleibt und nicht ausgeht.
 ## Nutzerkonten verwalten
 
 Unter **Verwaltung** → **Nutzer** stehen alle Konten mit Name, E-Mail, Rolle und Status. Oben
-suchst du nach einem Teil von Name oder E-Mail-Adresse und filterst nach **Rolle** und **Status**.
-**Buchungen** unter einer E-Mail zeigt die Buchungen dieser Person ab heute.
+suchst du nach Name oder E-Mail und filterst nach **Rolle** und **Status**. **Buchungen** zeigt
+die Buchungen der Person ab heute.
 
-![Seite Nutzer: oben Konto anlegen, darunter Suche, Rolle und Status, dann die Konten mit Name, E-Mail, Rolle und Status, rechts Bearbeiten und Deaktivieren; beim eigenen Konto steht Dein Konto und nur Bearbeiten.](bilder/admin-nutzer.png)
+![Liste der Konten unter Suche, Rolle und Status: je Konto Name, E-Mail und der Link Buchungen, dazu Rolle und Status, rechts Bearbeiten und Deaktivieren; beim eigenen Konto steht Dein Konto und nur Bearbeiten.](bilder/admin-nutzer.png)
 
 **Ein Konto anlegen**
 
-1. Tippe auf **Konto anlegen**.
-2. Gib **Name** und **E-Mail** ein. Mit dieser E-Mail meldet sich die Person an. Für jede
-   E-Mail-Adresse gibt es nur ein Konto.
+1. Tippe oben auf **Konto anlegen**.
+2. Gib **Name** und **E-Mail** ein. Mit der E-Mail meldet sich die Person an. Jede E-Mail gibt es
+   nur einmal.
 3. Wähle die **Rolle**: **Mitarbeitende**, **Studierende** oder **Admin**.
-4. Gib ein **Startpasswort** ein: mindestens 10 Zeichen, nicht die E-Mail-Adresse. Oder tippe auf
-   **Passwort vorschlagen**, dann steht ein zufälliges Passwort lesbar im Feld.
+4. Gib ein **Startpasswort** ein: mindestens 10 Zeichen, nicht die E-Mail. Oder tippe auf
+   **Passwort vorschlagen**.
 5. Tippe auf **Speichern**.\
-   Das Konto steht in der Liste. Gib der Person das Startpasswort persönlich weiter. Sie ändert es
-   danach selbst unter **Konto** (Kapitel [Für alle](nutzer.md)).
+   Gib der Person das Startpasswort persönlich. Sie ändert es selbst unter **Konto**.
 
 **Rolle ändern oder ein neues Passwort setzen**
 
 1. Tippe in der Zeile der Person auf **Bearbeiten**.
 2. Wähle eine andere **Rolle**. Hat die Person ihr Passwort vergessen, gib ein **Neues Passwort**
-   ein. Lässt du das Feld leer, bleibt das bisherige.
+   ein. Bleibt das Feld leer, bleibt das Passwort.
 3. Tippe auf **Speichern**.\
-   Mit einer neuen Rolle oder einem neuen Passwort ist die Person auf allen Geräten abgemeldet. Sie
-   meldet sich neu an und hat dann die neue Rolle. Ob das Konto aktiv ist, ändert das Speichern
-   nicht.
+   Mit neuer Rolle oder neuem Passwort ist die Person auf allen Geräten abgemeldet. Ob das Konto
+   aktiv ist, ändert das Speichern nicht.
 
 **Ein Konto deaktivieren**
 
-Konten werden nie gelöscht, damit vergangene Buchungen und die Statistik ihre Person behalten.
+Konten werden nie gelöscht. So behalten Buchungen und Statistik ihre Person.
 
-1. Tippe in der Zeile der Person auf **Deaktivieren**.
-2. Lies die Rückfrage. Sie sagt, wie viele laufende oder kommende Buchungen der Person storniert
-   werden.
-3. Tippe auf **Deaktivieren**. Mit **Aktiv lassen** brichst du ab.\
-   Die Person kann sich nicht mehr anmelden. Ist sie gerade angemeldet, ist sie sofort abgemeldet.
-   Ihre laufenden und kommenden Buchungen sind storniert, die PINs dazu gelten nicht mehr.
+1. Tippe in der Zeile der Person auf **Deaktivieren**.\
+   Die Rückfrage sagt, wie viele laufende oder kommende Buchungen storniert werden.
+2. Tippe auf **Deaktivieren**. Mit **Aktiv lassen** brichst du ab.\
+   Die Person ist sofort abgemeldet und kann sich nicht mehr anmelden. Ihre laufenden und kommenden
+   Buchungen sind storniert, die PINs gelten nicht mehr.
 
-Mit **Aktivieren** in derselben Zeile und in der Rückfrage noch einmal **Aktivieren** kann sich die
-Person wieder mit ihrem bisherigen Passwort anmelden; mit **Deaktiviert lassen** brichst du ab. Sie
-meldet sich neu an, eine frühere Anmeldung gilt nicht wieder. Stornierte Buchungen kommen nicht
-zurück.
+**Aktivieren** in der Zeile und in der Rückfrage gibt den Zugang zurück, mit dem bisherigen
+Passwort. Stornierte Buchungen kommen nicht zurück.
 
-Gut zu wissen:
-
-- Dein eigenes Konto kannst du nicht deaktivieren und deine Rolle nicht ändern. Das kann nur ein
-  anderer Admin. So gibt es immer mindestens einen aktiven Admin.
-- Dein eigenes Passwort änderst du wie alle unter **Konto**.
-- In der Demo gibt es feste Testkonten, siehe [Technische Spezifikation](technik.md).
+Dein eigenes Konto kannst du nicht deaktivieren und deine Rolle nicht ändern. Das kann nur ein
+anderer Admin. Testkonten der Demo stehen in der [Technischen Spezifikation](technik.md).

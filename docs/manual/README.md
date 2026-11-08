@@ -72,10 +72,11 @@ im Header keine Schaltfläche mehr. Diese Bilder zeigen den Header noch ohne Sta
 bzw. mit „Abmelden“ und entstehen beim Freeze (23.11.) mit allen anderen neu:
 `nutzer-raeume-filter.png`, `nutzer-belegung.png`, `nutzer-raum.png`, `nutzer-raeume-handy.png`,
 `nutzer-filter-handy.png`, `nutzer-raum-handy.png`, `nutzer-buchen-handy.png`,
-`studierende-raeume-handy.png`, `admin-verwaltung.png`, `admin-tags.png`, `admin-nutzer.png`. Ohne
-Header und damit nicht betroffen: `nutzer-anmelden.png`, `nutzer-raum-woche.png`, `nutzer-konto.png`,
-`admin-gebaeude-anlegen.png`, `admin-raum-anlegen.png`, `admin-zugangsart.png`,
-`admin-tueranzeige.png`. Ein Bild der Seite „Konto“ mit „Abmelden“ und „Standort“ gibt es nicht.
+`studierende-raeume-handy.png`, `admin-verwaltung.png`, `admin-tags.png`. Ohne Header und damit
+nicht betroffen: `nutzer-anmelden.png`, `nutzer-raum-woche.png`, `nutzer-konto.png` (seit 08.11. nur
+das Formular), `admin-nutzer.png` (seit 08.11. nur Filter und drei Konten), `admin-gebaeude-anlegen.png`,
+`admin-raum-anlegen.png`, `admin-zugangsart.png`, `admin-tueranzeige.png`. Ein Bild der Seite „Konto“
+mit „Abmelden“ und „Standort“ gibt es nicht.
 
 1. In `screenshots.spec.ts` beim passenden Test `test.fixme` zu `test` machen und Beschriftungen
    an die echte Oberfläche anpassen.
@@ -84,7 +85,8 @@ Header und damit nicht betroffen: `nutzer-anmelden.png`, `nutzer-raum-woche.png`
 3. Alle Bilder neu erzeugen und jedes ansehen. Die Alternativtexte beschreiben, was auf dem Bild
    zu sehen ist (etwa „eine Reservierung um 10 Uhr“); welche Buchungen im Bild stehen, hängt aber
    vom Tag der Aufnahme ab. Die Texte deshalb mit den neuen Bildern abgleichen.
-4. PDF erzeugen, Seitenzahl prüfen (die neuen Bilder brauchen Platz; Stand 16.10.: 18 von 20
-   Seiten).
+4. PDF erzeugen, Seitenzahl prüfen (die neuen Bilder brauchen Platz; Stand 08.11.: 20 von 20
+   Seiten mit INT-14, 21 im Probe-Merge aller offenen Branches, Zahlen und Möglichkeiten in
+   `TASKS.md` bei INT-53).
 
 <!-- pdf:an -->
