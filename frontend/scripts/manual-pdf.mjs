@@ -23,14 +23,15 @@ const manualDir = join(repo, 'docs/manual');
 const output = join(manualDir, 'MCI-Raumbuchung-Manual.pdf');
 const MAX_PAGES = 20;
 /**
- * Reihenfolge im PDF, wie die Tabelle in docs/manual/README.md. „Für alle“, „Für Admins“ und die
- * Technik beginnen auf einer neuen Seite. Direkt an schließen das kurze Kapitel für Studierende
- * (ergänzt „Für alle“) und die Türanzeige (gehört zum Teil für Admins): So bleiben bis 20 Seiten
- * zwei Seiten Platz für die Bilder nach dem Feature-Freeze.
+ * Reihenfolge im PDF, wie die Tabelle in docs/manual/README.md. Die Übersicht und „Für alle“
+ * teilen sich die erste Seite (sonst blieben dort zwei Drittel leer); „Für Admins“ und die Technik
+ * beginnen auf einer neuen Seite. Direkt an schließen das kurze Kapitel für Studierende (ergänzt
+ * „Für alle“) und die Türanzeige (gehört zum Teil für Admins). Wie viel Platz bis 20 Seiten bleibt,
+ * steht in TASKS.md bei INT-53 (Seitenbudget).
  */
 const parts = [
   { file: 'README.md', newPage: false },
-  { file: 'nutzer.md', newPage: true },
+  { file: 'nutzer.md', newPage: false },
   { file: 'studierende.md', newPage: false },
   { file: 'admin.md', newPage: true },
   { file: 'tuerranzeige.md', newPage: false },
@@ -251,18 +252,20 @@ const fontUrl = pathToFileURL(
 const css = `
 @font-face { font-family: 'Noto Sans'; src: url('${fontUrl}') format('woff2');
   font-weight: 100 900; font-stretch: 62.5% 100%; }
-@page { size: A4; margin: 16mm 16mm 18mm; }
+/* Ränder, Zeilenhöhe und Abstände um Überschriften und Listenpunkte knapp (Seitenbudget INT-53,
+   08.11.): vorher 16/16/18 mm, Zeilenhöhe 1,42, h2 6 mm und h3 4 mm darüber, Listenpunkte 1 mm */
+@page { size: A4; margin: 14mm 14mm 16mm; }
 * { box-sizing: border-box; }
-html { font-family: 'Noto Sans', sans-serif; font-size: 9.5pt; line-height: 1.42; color: #10202f; }
+html { font-family: 'Noto Sans', sans-serif; font-size: 9.5pt; line-height: 1.38; color: #10202f; }
 body { margin: 0; }
 h1, h2, h3 { font-stretch: 75%; font-weight: 700; line-height: 1.1; break-after: avoid; }
 h1 { font-size: 24pt; margin: 0 0 4mm; padding-top: 2mm; border-top: 1.2mm solid #f49b00; }
-h2 { font-size: 15pt; margin: 6mm 0 2mm; }
-h3 { font-size: 12pt; margin: 4mm 0 1.5mm; }
+h2 { font-size: 15pt; margin: 5mm 0 1.5mm; }
+h3 { font-size: 12pt; margin: 3.5mm 0 1.2mm; }
 .neue-seite { break-before: page; }
 p { margin: 0 0 2mm; }
 ol, ul { margin: 0 0 2mm; padding-left: 6mm; }
-li { margin: 0 0 1mm; }
+li { margin: 0 0 0.6mm; }
 li > ol, li > ul { margin-top: 1mm; }
 strong { font-weight: 650; }
 a { color: #004983; }
@@ -309,7 +312,7 @@ try {
     displayHeaderFooter: true,
     headerTemplate: '<span></span>',
     footerTemplate:
-      '<div style="width:100%;font-size:7pt;color:#4a5868;padding:0 16mm;display:flex;justify-content:space-between;font-family:sans-serif"><span>Benutzer-Manual MCI Raumbuchung</span><span>Seite <span class="pageNumber"></span> von <span class="totalPages"></span></span></div>',
+      '<div style="width:100%;font-size:7pt;color:#4a5868;padding:0 14mm;display:flex;justify-content:space-between;font-family:sans-serif"><span>Benutzer-Manual MCI Raumbuchung</span><span>Seite <span class="pageNumber"></span> von <span class="totalPages"></span></span></div>',
     outline: true,
     tagged: true,
   });
