@@ -3854,3 +3854,32 @@ und Installation als PWA in einem echten Browser.
 - INT-46: Fokus beim Umlauf im `Sheet` unter `low:` sichtbar machen (TASKS.md INT-94, „Offen“ und „Achtung (für INT-46)“).
 - Später: Ersatz-Backends bei unlesbaren Parametern wie das Backend (TASKS.md INT-94, „Offen“).
 - Merge: INT-93 vor INT-94; die drei Konflikte der Kette wie in TASKS.md „Achtung (Merge, Gegenprüfung)“, (f) mit allen fünf Stand-Absätzen von INT-14.
+
+## 2026-11-09 · Maksym · Sammel-Merge aller offenen Branches von Julian (außerhalb von Stories)
+
+**Dauer:** ca. 2 h · **Branch:** maksymgulenko/sammel-merge-2026-11-09 · **Commits/PR:** 13 Merge-Commits, „Sammel-Merge: Integrationsfixes nach Julians Merge-Plan“, ein Sammel-PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Seit 29.10. war nichts mehr auf `main`; 13 fertige Branches von Julian (01.–08.11.) zusammenführen, bevor sie weiter auseinanderlaufen (Feature-Freeze 22.11.).
+
+**Gemacht:**
+- Genau nach Julians Merge-Plan (TASKS.md INT-14 „Merge-Reihenfolge“, `docs/serienbuchungen.md` 8): #41 INT-97, #42 INT-36, #43 INT-38, #44 INT-34, #45 INT-40, INT-41, INT-29, INT-25, INT-14, INT-91, INT-46, INT-93, INT-94.
+- Konflikte: fast alle aus Ergänzungen (CLAUDE.md, TASKS.md, README, Design-Doku, `fake-api/server.cjs` mit seinen Modulen), jeweils beide Seiten behalten. Im Code: `BookingDone.tsx` (PIN-Hinweis und Push-Angebot), `index.css` (Heatmap und Punkte „noch nicht buchbar“), `client.ts` (beide Funktionen), `useDebouncedValue` (Fassung von INT-25), `BookingForm.tsx` (Fassung von main plus zwei Raster, wie im Plan), `BookingSheet.tsx` (`wrap` und Ziel der Serie), Admin-Navigation und Routen (alle sechs Einträge), Header-Tests.
+- Integrationsfixes aus dem Plan: (1)–(3) und (11) WebMvc-Tests mit `AccountTokenValidator`/`AccountLookup` (Admin-Simulator mit Claims `pwv`/`sv` je Rolle), Serien-Punkt 11 (`, null` in `CalendarControllerTest`), (4) SubNav mit sechs Einträgen, (6) `PinHandover.test.tsx`, (7) Standort in `door-simulator.spec.ts`/`devices.spec.ts`, (10) Absatz zur Tab-Leiste, (12) Silben einmal in `headerTitle.ts`, Serien-Punkt 2 (ADR-Index) und 4 (`SERIES_CANCELLED`), `wrap` an beiden „Erinnerungen aktivieren“.
+
+**Entscheidungen:**
+- Merge durch Maksym statt Julian (Maksym, 09.11.), streng nach Julians Plan. Keine eigenen Abweichungen vom Plan.
+
+**Probleme / Erkenntnisse:**
+- Mehr Konflikte als in Julians Probe vorhergesagt, weil er gegen einzelne Branches geprüft hat; alle waren Ergänzungen, keine Logik widersprach sich.
+- 6 rote E2E-Tests zu großer Schrift in `users.spec.ts` sind auf INT-14 allein ebenfalls rot (dort 8), also maschinenabhängig, nicht vom Merge (Notiz in TASKS.md).
+
+**KI-Einsatz:**
+- Wofür: Merges, Konfliktlösung, Integrationsfixes, Testläufe, Doku.
+- Selbst geprüft/angepasst: Maksym hat das Vorgehen entschieden; Prüfung im Review durch Julian empfohlen.
+
+**Getestet:** Backend `./mvnw verify` mit Testcontainers: 620 Tests grün. Frontend: Lint, `tsc`, Prettier, Vitest 3.164 Tests grün, Build ok. E2E gegen Ersatz-Backend: 125 grün, 9 rot (3 wie auf main, 6 große Schrift wie auf INT-14 allein). Nicht getestet: `docker compose up` mit dem echten Backend im Browser, Screenreader.
+
+**Nächste Schritte:**
+- Julian: Merge gegenlesen, die 6 Tests zu großer Schrift auf dem Mac prüfen.
+- Alle: `git switch main && git pull`.
