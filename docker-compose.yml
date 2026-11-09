@@ -45,6 +45,9 @@ services:
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:admin@example.org}
+      # Kalenderexport (INT-41): Adresse der App für den Abo-Link und die Links in den Terminen
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:5173}
+      CALENDAR_FEED_PAST_DAYS: ${CALENDAR_FEED_PAST_DAYS:-30}
       MAIL_HOST: mailhog
       MAIL_PORT: 1025
       MAIL_FROM: ${MAIL_FROM:-noreply@meetingroom.local}

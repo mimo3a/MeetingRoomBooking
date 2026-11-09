@@ -6,6 +6,7 @@ import type {
   CheckinSource,
   MyBooking,
 } from '@/api/bookings';
+import { createFakeCalendarApi } from '@/test/fakeCalendarApi';
 import type { DisplayBooking, DisplayRoom } from '@/api/display';
 import type { Building, OpeningHours, RoomDetails, Tag, Weekday } from '@/api/rooms';
 import type { BookingStatus, RoomTimeline } from '@/api/timeline';
@@ -336,6 +337,12 @@ type FakeHandler = (request: { url: URL; init?: RequestInit; headers: Headers })
 
 /** Eigene Antworten je Route. Gibt ein Handler `undefined` zurück, gilt die Standardantwort. */
 export interface FakeApiOverrides {
+  /**
+   * Kalenderexport (`/bookings/{id}.ics`, `/bookings/me.ics`, `/me/calendar-feed`, INT-41), vor den
+   * Buchungen. Standard: `createFakeCalendarApi` aus `fakeCalendarApi.ts` mit den Standard-Buchungen
+   * und ohne Abo; wer eigene Buchungen hat, gibt einen eigenen mit `bookings: () => store.bookings`.
+   */
+  calendar?: FakeHandler;
   login?: FakeHandler;
   me?: FakeHandler;
   /**
@@ -875,6 +882,11 @@ function searchRooms(query: URLSearchParams) {
  * (5xx, keine Verbindung, verzögerte Antwort).
  */
 export function installFakeApi(overrides: FakeApiOverrides = {}) {
+  const defaultCalendar = createFakeCalendarApi({
+    bookings: () => defaultBookings.bookings,
+    rooms: () => rooms,
+    users: () => Object.values(users),
+  });
   const defaultBookings = createFakeBookingApi();
   const defaultNotifications = createFakeNotificationApi();
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -906,6 +918,10 @@ export function installFakeApi(overrides: FakeApiOverrides = {}) {
     }
     const override = await overrides.other?.(request);
     if (override) return override;
+    // Vor den Buchungen: deren Ersatz kennt `/bookings/42.ics` nicht und antwortet 404
+    const calendar =
+      (await overrides.calendar?.(request)) ?? (await defaultCalendar.handle(request));
+    if (calendar) return calendar;
     const booking =
       (await overrides.bookings?.(request)) ?? (await defaultBookings.handle(request));
     if (booking) return booking;

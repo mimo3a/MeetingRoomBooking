@@ -2,6 +2,7 @@ import { lazy, Suspense, useId } from 'react';
 import { Link } from 'react-router-dom';
 import type { MyBooking } from '@/api/bookings';
 import { AccessLine, AccessPanel } from '@/booking/AccessInfo';
+import { AddToCalendarButton } from '@/booking/AddToCalendarButton';
 import { CheckInControls } from '@/booking/CheckIn';
 import type { BookingAction } from '@/booking/BookingActionDialog';
 import { BookingStatusBadge } from '@/booking/BookingStatusBadge';
@@ -16,6 +17,7 @@ import {
   remainingText,
   shownStatus,
 } from '@/booking/bookingState';
+import { addToCalendarLabel } from '@/booking/calendarExport';
 import { bookingActionId } from '@/booking/useBookingActions';
 import { JoinedValues } from '@/components/JoinedValues';
 import { Button } from '@/components/ui/Button';
@@ -280,9 +282,9 @@ export function BookingWhen({
 
 /**
  * Eine eigene Buchung als Zeile (Reiter „Kommend“ und „Vergangen“): Tag und Zeit, Raum mit Link zur
- * Raumseite, Stockwerk und Gehzeit, bei kommenden der Zutritt; Status mit Check-in-Fenster und
- * „Stornieren“, solange sie aktiv ist. Vergangene stehen gedämpft und ohne Zutritt (den Code liefert
- * das Backend nach dem Ende nicht mehr).
+ * Raumseite, Stockwerk und Gehzeit, bei kommenden der Zutritt und „Zum Kalender hinzufügen“
+ * (INT-41); Status mit Check-in-Fenster und „Stornieren“, solange sie aktiv ist. Vergangene stehen
+ * gedämpft und ohne Zutritt (den Code liefert das Backend nach dem Ende nicht mehr).
  */
 export function MyBookingRow({
   booking,
@@ -327,6 +329,14 @@ export function MyBookingRow({
         </h3>
         <MetaLine booking={booking} />
         {upcoming && <AccessLine access={booking.access} className="mt-1" />}
+        {/* Kalenderdatei nur für kommende Buchungen; Abo für alle unter der Liste (INT-41) */}
+        {upcoming && (
+          <AddToCalendarButton
+            booking={booking}
+            label={addToCalendarLabel(booking, now)}
+            className="mt-2.5"
+          />
+        )}
       </div>
       <p className={cn('text-label text-ink-2', bookingRowCells.side)}>
         <bdi>{booking.buildingName}</bdi>

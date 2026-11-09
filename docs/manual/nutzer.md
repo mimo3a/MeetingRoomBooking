@@ -199,6 +199,53 @@ Heute steht unter **Meine Buchungen** nur „Deine Buchungen stehen bald hier“
 >
 > Stornieren geht nur, bevor die Buchung zu Ende ist. Bild folgt.
 
+## Buchungen im Kalender
+
+Du kannst deine Buchungen in deinen eigenen Kalender übernehmen: Outlook, Google Kalender oder Apple
+Kalender. PIN und Codes stehen nie im Kalender. Die siehst du nur in der App unter **Meine Buchungen**.
+
+**Eine Buchung übernehmen:**
+
+1. Tippe auf **Meine Buchungen** (am Handy **Buchungen**) und dann auf **Kommend**.
+2. Tippe bei der Buchung auf **Zum Kalender hinzufügen**.\
+   Die App lädt eine Kalenderdatei (`.ics`) und gibt sie deinem Browser. Darunter steht
+   „Kalenderdatei geladen“. Meist landet sie in deinen Downloads.
+3. Öffne die Datei. Outlook und Apple Kalender übernehmen den Termin.\
+   Für Google Kalender öffne am Computer die **Einstellungen**, dann **Importieren und
+   exportieren**. Wähle die Datei und tippe auf **Importieren**.
+
+Gleich nach dem Buchen steht **Zum Kalender hinzufügen** auch in der Bestätigung.
+
+Die Datei ist ein fester Stand. Stornierst du die Buchung später, bleibt der Termin in deinem
+Kalender stehen. Lösch ihn dann selbst. Das Kalender-Abo unten macht das von allein.
+
+**Alle Buchungen abonnieren:**
+
+1. Öffne **Meine Buchungen**. Unter der Liste steht **Kalender-Abo**.
+2. Tippe auf **Link erstellen**.\
+   Die App zeigt deinen persönlichen Link. Sie zeigt ihn nur dieses eine Mal.
+3. Tippe auf **Link kopieren**.
+4. Füge den Link in deinem Kalender ein:
+   - **Google Kalender** (am Computer): Klicke links neben **Weitere Kalender** auf **+** und dann
+     auf **Per URL**. Füge den Link ein und klicke auf **Kalender hinzufügen**.
+   - **Outlook:** Wähle **Kalender hinzufügen** und dann **Aus dem Internet abonnieren**. Füge den
+     Link ein und bestätige.
+   - **Apple Kalender:** Am iPhone oder iPad tippst du in der App auf **In Kalender-App öffnen** und
+     dann auf **Abonnieren**. Am Mac wählst du **Ablage** und dann **Neues Kalenderabonnement**.
+
+Dein Kalender holt deine Buchungen dann von selbst: alle kommenden und die der letzten 30 Tage.
+Ältere fallen aus dem Kalender heraus. Neue kommen dazu. Stornierte verschwinden oder stehen dort als
+„Storniert“, je nach Kalender. Das kann ein paar Stunden dauern, bei Google auch länger. Die Menüs
+heißen je nach Version etwas anders.
+
+Hast du das Abo, brauchst du **Zum Kalender hinzufügen** nicht mehr. Sonst steht der Termin doppelt
+in deinem Kalender.
+
+Gib den Link nicht weiter. Wer ihn kennt, sieht deine Buchungen. Ist er in falsche Hände geraten,
+tippe auf **Neuen Link erstellen** und bestätige. Der alte Link gilt dann sofort nicht mehr; trag
+den neuen in deinem Kalender ein. Willst du doch keinen neuen, tippe auf **Behalten**.
+Willst du kein Abo mehr, tippe auf **Abo beenden**.
+
 ## Erinnerungen aktivieren (Push)
 
 Die App erinnert dich 5 Minuten vor Beginn und 2 Minuten vor Ende der Frist zum Einchecken, auch

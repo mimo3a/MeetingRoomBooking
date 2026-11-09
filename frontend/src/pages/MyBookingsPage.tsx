@@ -3,6 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { MyBooking } from '@/api/bookings';
 import { BookingActionDialog } from '@/booking/BookingActionDialog';
+import { CalendarSubscription } from '@/booking/CalendarSubscription';
 import { dayPhrase, groupByPhase, type BookingPhase } from '@/booking/bookingState';
 import {
   BookingRowSkeleton,
@@ -105,7 +106,8 @@ function EmptyTab({ tab, next, now }: { tab: TabId; next?: MyBooking; now: Date 
  * offen) als umrandete Fläche mit Zutritt, Check-in und Aktionen, „Kommend“ und „Vergangen“ als
  * Zeilen. Welcher Reiter offen ist, steht in der Adresse (`?ansicht=kommend`); ohne Angabe der erste
  * mit Einträgen. Stornieren und Auschecken fragen nach (`useBookingActions`). Gerechnet wird mit der
- * Uhr der Seite (`bookingState.ts`), weil `/bookings/me` den gespeicherten Status liefert.
+ * Uhr der Seite (`bookingState.ts`), weil `/bookings/me` den gespeicherten Status liefert. Unter
+ * den Reitern das Kalender-Abo (INT-41, `CalendarSubscription`).
  */
 export function MyBookingsPage() {
   const now = useMinuteClock();
@@ -223,6 +225,8 @@ export function MyBookingsPage() {
           </>
         )}
       </TabPanel>
+
+      <CalendarSubscription now={now} />
 
       <BookingActionDialog {...actions.dialog} />
     </section>

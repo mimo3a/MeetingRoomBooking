@@ -2959,3 +2959,77 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Review und Merge; Semester-Definition im Team bestätigen.
+## 2026-11-07 · Julian · INT-41 (ICS-Kalenderexport für Buchungen)
+
+**Dauer:** ca. 5 h, dazu ca. 2,5 h Nacharbeit aus der Prüfung und ca. 1 h Nacharbeit aus der Schlussprüfung · **Branch:** aj8725/int-41-ics-kalenderexport-fur-buchungen · **Commits/PR:** vier Commits „Part of INT-41“, kein Push, PR folgt
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Akzeptanzkriterien von INT-41: `GET /api/v1/bookings/{id}.ics` und `GET /api/v1/bookings/me.ics` (Token-Link) liefern gültige iCalendar-Dateien (Titel, Raum, Ort, Zeit mit TZID Europe/Vienna, Zugangshinweis ohne PIN); „Zum Kalender hinzufügen“ an der Buchung; Prüfung in Outlook, Google und Apple (von Hand).
+
+**Gemacht:**
+- Backend (`booking`): `IcsWriter` nach RFC 5545 ohne Bibliothek (CRLF, Falten nach 75 Oktetten UTF-8-sicher, TEXT geschützt, `VTIMEZONE` Wien, Ortszeit mit `TZID`, `DTSTAMP` in UTC, zweite doppelte Stunde im Oktober in UTC), `BookingCalendar` (Termin je Buchung: Titel, Ort mit Adresse, Beschreibung mit Zutritt je Zugangsart ohne Code, Check-in-Fenster, Link in die App; `STATUS:CANCELLED` für stornierte und freigegebene; `SEQUENCE`), `CalendarController`, `CalendarFeedService` (Schlüssel 32 Byte, nur SHA-256 gespeichert, Suche über den Hash; der Schutz ist der Zufall, siehe Nacharbeit), `CalendarFeed` mit Migration V7, `CalendarProperties` (`APP_PUBLIC_URL`, `CALENDAR_FEED_PAST_DAYS`), `SecurityConfig` (nur `GET /api/v1/bookings/me.ics` ohne JWT).
+- Frontend: „Zum Kalender hinzufügen“ bei jeder kommenden Buchung und in der Bestätigung nach dem Buchen (`AddToCalendarButton`), Abschnitt „Kalender-Abo“ unter „Meine Buchungen“ (`CalendarSubscription`: Link erstellen, kopieren, in Kalender-App öffnen, ersetzen, beenden, mit Rückfrage und Fokusführung), `api/calendar.ts`, `booking/calendarExport.ts`.
+- Ersatz-Backends: `e2e/fake-api/calendar.cjs` (in `server.cjs` nur eingehängt), `src/test/fakeCalendarApi.ts` (in `installFakeApi`).
+- Tests: Backend `IcsWriterTest`, `BookingCalendarTest`, `CalendarFeedServiceTest`, `CalendarPropertiesTest`, `CalendarControllerTest`, dazu `CalendarIntegrationTest` (Docker); Vitest `calendarExport.test.ts`, `CalendarSubscription.test.tsx`, `AddToCalendarButton.test.tsx`; E2E `calendar.spec.ts` mit axe.
+- Doku: TASKS.md (INT-41 mit Checkliste für Kriterium 3), CLAUDE.md (Parameter, Datenmodell, Offene Fragen), README („Kalenderexport (ICS)“), `.env.example`, `docker-compose.yml`, `frontend/nginx.conf` (Abo-Adresse nicht im Zugriffslog), Manual „Buchungen im Kalender“, `docs/design/README.md`, ADR-018, Screenreader-Checkliste.
+
+**Entscheidungen:**
+- Keine im Team. Vorschläge der KI, bitte im Review bestätigen (Liste in TASKS.md, Kurzfassung in CLAUDE.md „Offene Fragen“, ADR-018 Vorgeschlagen): Abo über geheimen Link mit nur gespeichertem Hash; 403 statt 404 für fremde Buchungen wie bei den übrigen Buchungs-Endpunkten; Admins dürfen fremde Buchungen exportieren; Abo-Fenster 30 Tage zurück; stornierte und freigegebene als abgesagt im Abo; „Zeit in UTC mit TZID“ als Ortszeit mit `TZID` plus `DTSTAMP` in UTC. In CLAUDE.md eingetragen: ja (Offene Fragen).
+
+**Probleme / Erkenntnisse:**
+- `{id}.ics` und `/bookings/{id}` passen beide auf `42.ics`; Spring nimmt das längere Muster, `me.ics` als feste Adresse gewinnt immer (im Web-Test geprüft). Im Ersatz-Backend müssen die Routen vor `GET /bookings/{id}` stehen.
+- Unter Last kam `requestAnimationFrame` vor dem Rendern des neuen Feldes, der Fokus ging verloren (E2E einmal rot); jetzt ein Effekt auf den neuen Link.
+- axe `target-size` meldet einen Link, der halb unter dem festen Header liegt; das hängt an der Scrollposition. Die E2E-Prüfungen des Abos laufen deshalb von oben.
+- Erster Versuch einer Gegenprobe für `application.yml` (Schlüssel `appurl` statt `app-url`) blieb grün: Spring bindet beide Schreibweisen gleich. Ersetzt durch einen falschen Standardwert.
+
+**KI-Einsatz:**
+- Wofür: Code und Doku lesen, Entwurf, Umsetzung Backend und Frontend, Tests mit Gegenproben, Sichtprüfung per Playwright (Bildschirmfotos bei 1280, 390, 320 px und im Kontrastmodus), Doku.
+- Selbst geprüft/angepasst: Julian liest vor dem Push gegen; Kriterium 3 prüft er selbst (Checkliste in TASKS.md).
+
+**Getestet:** Backend: `./mvnw -o -q test-compile` grün; 63 neue Tests grün (`IcsWriterTest` 19, `BookingCalendarTest` 17, `CalendarFeedServiceTest` 11, `CalendarPropertiesTest` 3, `CalendarControllerTest` 13); `./mvnw -o test` 306 Tests, 0 Fehlschläge, 194 Fehler nur wegen fehlendem Docker. Frontend: `npm run lint`, `npx tsc -b`, `npm test` (1668 grün, 48 neu), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Code-Dateien und ADR-018 grün (die geänderten Docs scheitern schon auf der Basis); `npm run e2e:fake` 55 Tests (3 neu): 54 grün, 1 rot, das bekannte „Einchecken mit Countdown, danach Auschecken“ (INT-32, auf der Basis schon rot); `calendar.spec.ts` mit `a11y.spec.ts` und `my-bookings.spec.ts` zweimal hintereinander grün. Gegenproben: Backend 15, Vitest 8, E2E 2, jede rot und danach zurückgesetzt. Nicht getestet: Kriterium 3 in Outlook, Google und Apple (von Hand, Checkliste), echtes Backend mit Docker (`CalendarIntegrationTest`, Flyway V7), `nginx.conf`, unabhängiger iCalendar-Validator, Screenreader, Safari/iOS, Android, Firefox, `webcal:` auf echten Geräten.
+
+**Nacharbeit aus der Prüfung (07.11. abends):**
+- Ziel: Die 23 Befunde aus drei Prüfungen (Gestaltung G1 bis G10, Logik L1 bis L5, Code C41-CODE-1 bis 8) nachstellen, beheben oder begründet ablehnen, Fragen fürs Team eintragen.
+- Ergebnis: Alle nachgestellt, keiner abgelehnt; 22 behoben (G10 und L2 mit vorsichtigerem Text bis zur Prüfung nach Kriterium 3, dazu eine Frage ans Team), 1 nur in der Doku richtiggestellt und als Frage eingetragen (C41-CODE-3: ein deaktiviertes Konto lässt das Abo nur ruhen). Der schwerste Befund (C41-CODE-1): Ein Abruf des Abos schrieb die ganze gelesene Zeile zurück; überschnitt er sich mit „Neuen Link erstellen“, galt der alte Link wieder und der neue nicht. Jetzt schreibt der Abruf nur `last_used_at` per `UPDATE … WHERE id = ? AND token_hash = ?` und gilt nicht, wenn der Hash inzwischen ersetzt ist. Dazu: `HEAD` ohne Anmeldung, eigene Abfrage `findForCalendarFeed` (prüfbar ohne Docker), feste UID-Domain, Dateinamen mit ß und Umlauten, `Button` `wrap` (kein seitliches Scrollen bei großer Schrift), `useLiveMessage` (Ansagen nach Dialogen und wiederholte Sätze), Reihenfolge nach dem Erstellen, „Alten Link behalten“, ehrlichere Texte („geladen“ statt „gespeichert“, 30 Tage, Storniertes, doppelte Termine), Ersatz-Backends mit fester App-Adresse und gültigem Kalender, Doku richtiggestellt (konstanter Vergleich, Prettier, deaktiviertes Konto).
+- KI-Nutzung: Claude Code (Opus 5.5) hat jeden Befund nachgestellt (Playwright gegen das Ersatz-Backend, Integrationstest gegen eine lokale PostgreSQL 17 in einer Kopie des Backends), behoben, getestet und Gegenproben gemacht; Julian liest vor dem Push gegen.
+- Getestet: Backend `./mvnw -o -q test-compile` grün; 67 Tests ohne Docker grün; `./mvnw -o test` 312 Tests, 0 Fehlschläge, 196 Fehler, alle wegen fehlendem Docker; `CalendarIntegrationTest` (6) gegen lokale PostgreSQL 17 grün. Frontend `npm run lint`, `npx tsc -b`, `npm test` (1704 in 128 Dateien, 36 neu), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Code-Dateien und ADR-018; `npm run e2e:fake` 55 von 55 grün. Gegenproben: Backend 8, Vitest 14, E2E 5, je rot und zurückgesetzt. Sichtprüfung in Chrome bei 1280 und 320 px (150 %, 200 % Schrift), Live-Regionen über MutationObserver und den Barrierefreiheitsbaum. Nicht getestet: Screenreader selbst (NVDA, VoiceOver), Kriterium 3.
+- Erkenntnis: Ein `@Transactional`-Abruf, der eine Entity nur „anfasst“, schreibt beim Commit alle Spalten; für Zähler und Zeitstempel neben sicherheitsrelevanten Spalten ein gezieltes `UPDATE` nehmen. Radix-Dialoge blenden mit `aria-hidden` den Rest der Seite aus, bis sie weg sind; Ansagen dazu erst nach dem Schließen.
+
+**Nacharbeit 07.11. abends (Schlussprüfung):**
+- Ziel: Die vier Punkte aus der Schlussprüfung: `...calendar.withBody` im Ersatz-Backend, ein Test für „Zum Kalender hinzufügen“ in der Bestätigung, Merge-Hinweise genau aufschreiben, Checkliste für Kriterium 3 zum Abhaken.
+- Ergebnis: `server.cjs` gibt die Handler mit Body des Kalenders weiter wie `door.cjs` in INT-36, an einer Stelle ohne Merge-Konflikt; ein neuer Vitest-Test liest `server.cjs` und hält das für jedes Modul fest. In der Bestätigung nennt der Name der Schaltfläche jetzt die Buchung (vorher nur „Zum Kalender hinzufügen“); Vitest prüft Name, Download genau dieser Buchung über den API-Client und die Live-Region, E2E die Schaltfläche im Dialog „Buchung bestätigt“. „Achtung (Merge)“ in TASKS.md: INT-41 vor INT-14 (V7/V8, `out-of-order` aus), ADR-018 bleibt hier, und was `CalendarControllerTest` nach INT-25 und nach INT-14 braucht (in einer Kopie nachgestellt: je 14 Fehler, danach 14 grün). Checkliste für Kriterium 3 als zehn Punkte mit „Ergebnis:“.
+- KI-Nutzung: Claude Code (Opus 5.5) hat umgesetzt, getestet, Gegenproben gemacht, die Merges probehalber in einer Kopie gemacht und die Schritte der Checkliste gegen das Ersatz-Backend nachgestellt; Julian liest vor dem Push gegen und prüft Kriterium 3 selbst.
+- Getestet: Backend unverändert, `./mvnw -o -q test-compile` grün, `./mvnw -o test` 312 Tests, 0 Fehlschläge, 196 Fehler, alle wegen fehlendem Docker. Frontend `npm run lint`, `npx tsc -b`, `npm test` (1706 in 130 Dateien), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Code-Dateien; `npm run e2e:fake` 54 von 55 grün, rot nur das bekannte „Einchecken mit Countdown, danach Auschecken“ (INT-32; im Block mit der Änderung 5 von 7 Läufen rot, ohne sie 3 von 6, allein grün). Gegenproben: Vitest 10, E2E 2, je rot und zurückgesetzt. Nicht getestet: Screenreader selbst, die echten Merges, Kriterium 3.
+- Erkenntnis: Vite lehnt Anfragen mit fremdem Hostnamen ab (403 „Blocked request“, `server.allowedHosts`); ein Tunnel für Google und Outlook im Web muss deshalb auf das Ersatz-Backend zeigen (bzw. mit Docker auf das nginx des Frontends), nicht auf Vite.
+
+**Nächste Schritte:**
+- Julian: Kriterium 3 nach der Checkliste in TASKS.md prüfen (zehn Punkte, Ergebnis je Punkt eintragen), den Satz zu stornierten Terminen anpassen, dann `Fixes INT-41`, pushen, PR.
+- Beim Mergen: INT-41 vor INT-14; nach INT-25 und INT-14 `CalendarControllerTest` wie in TASKS.md „Achtung (Merge)“ ergänzen.
+- Im Review: Annahmen (1) bis (18) aus TASKS.md bestätigen, ADR-018 annehmen oder ändern, die drei neuen Offenen Fragen in CLAUDE.md klären; `CalendarIntegrationTest` mit Docker laufen lassen.
+- Nach dem Merge von INT-40: `saveCalendarFile` und `stats/saveFile.ts` zusammenlegen.
+
+---
+
+## 2026-11-08 · Julian · INT-41 (Rückfrage „Neuen Link erstellen?“ passt in den Dialog)
+
+**Dauer:** ca. 0,5 h · **Branch:** aj8725/int-41-ics-kalenderexport-fur-buchungen (auf 4000ee5) · **Commits/PR:** „Part of INT-41: Rückfrage „Neuen Link erstellen?“ …“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Ein Befund aus der Gegenprüfung von INT-46 im Probe-Merge aller Branches: In „Neuen Link erstellen?“ ragte „Alten Link behalten“ ab `sm:` links aus dem Dialog. Auf diesem Branch allein nachstellen und beheben.
+
+**Gemacht:**
+- Nachgestellt auf 4000ee5 (Chrome im Browser der Desktop-App gegen `dev:fake`, Lena, 1280 × 800 px, 100 %): Dialog 448 bis 832 px, „Alten Link behalten“ ab 426 px, also 22 px links hinaus. Ursache: Ab `sm:` stehen beide Aktionen nebeneinander, die Schaltflächen sind `shrink-0` und zusammen breiter als `max-w-sm`.
+- Die Aktion heißt jetzt „Behalten“ wie in „Kalender-Abo beenden?“ (`CalendarSubscription.tsx`); Vitest-Test, E2E, Manual (`nutzer.md`), Design-README und Screenreader-Checkliste nachgezogen.
+- Neu in `e2e/calendar.spec.ts`: `expectButtonsInside` prüft, dass jede Schaltfläche der Rückfrage ganz im Dialog liegt.
+
+**Entscheidungen:**
+- Beschriftung statt Umbruch in `ui/Dialog.tsx` (`sm:flex-wrap`): Die Zeile ändern INT-14 und INT-46 ebenfalls, eine Änderung hier gäbe beim Merge einen Konflikt. „Behalten“ ist so konkret wie die zweite Rückfrage derselben Seite. In CLAUDE.md eingetragen: nein.
+
+**KI-Einsatz:**
+- Wofür: Nachmessen im Browser, Ursache, Änderung, Test mit Gegenprobe, Doku.
+- Selbst geprüft/angepasst: Gegenprobe mit der alten Beschriftung gesehen (E2E rot: 425,8 statt mindestens 447,5 px).
+
+**Getestet:** Prettier und lint auf den geänderten Dateien, `npx tsc -b`, `npm test` 1706 grün (beide Zeitzonen), `npm run e2e:fake -- e2e/calendar.spec.ts` 3 von 3, `npm run manual:pdf` 20 Seiten.
+
+**Nächste Schritte:**
+- Julian: Kriterium 3 nach der Checkliste in TASKS.md, danach `Fixes INT-41`, PR.

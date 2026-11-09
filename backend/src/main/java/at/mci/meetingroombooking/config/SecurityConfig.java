@@ -16,7 +16,9 @@ import org.springframework.security.web.SecurityFilterChain;
 
 /**
  * Zustandslose API mit Bearer-Token (JWT). Öffentlich: Login, Health, API-Doku und lesend die Türanzeige
- * eines Raums ({@code GET /api/v1/display/rooms/{id}}, Kiosk-Tablet an der Tür, ohne Personendaten).
+ * eines Raums ({@code GET /api/v1/display/rooms/{id}}, Kiosk-Tablet an der Tür, ohne Personendaten). Ohne JWT, aber
+ * mit dem geheimen Schlüssel im Link: das Kalender-Abo ({@code GET} und {@code HEAD /api/v1/bookings/me.ics?token=…},
+ * INT-41), das {@code CalendarController} selbst prüft.
  * {@code /api/v1/admin/**} nur für Admins; alles andere für angemeldete Nutzer.
  */
 @Configuration
@@ -40,6 +42,11 @@ public class SecurityConfig {
                         // Türanzeige: nur lesen und nur die Anzeige eines Raums. Schreibende Methoden und alles,
                         // was später unter /display dazukommt, fallen unten auf „angemeldet“
                         .requestMatchers(HttpMethod.GET, "/api/v1/display/rooms/*").permitAll()
+                        // Kalender-Abo: Kalender-Apps schicken kein Bearer-Token, der Schlüssel steht im Link und
+                        // öffnet nur dieses Abo (CalendarFeedService). Genau dieser Pfad, nur lesen. HEAD auch:
+                        // Spring beantwortet es wie GET ohne Inhalt, und manche Clients fragen so erst nach
+                        .requestMatchers(HttpMethod.GET, "/api/v1/bookings/me.ics").permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/api/v1/bookings/me.ics").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(o -> o.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)))

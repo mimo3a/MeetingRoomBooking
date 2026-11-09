@@ -12,7 +12,7 @@ schon da, als **Platzhalter** mit dem geplanten Ablauf. Die Bilder werden nach d
 
 | Kapitel | Für wen |
 |---|---|
-| [Für alle: Räume finden und buchen](nutzer.md) | Alle: Mitarbeitende, Lehrende und Studierende. Anmelden, Räume suchen, buchen, einchecken, stornieren, Erinnerungen, App installieren. |
+| [Für alle: Räume finden und buchen](nutzer.md) | Alle: Mitarbeitende, Lehrende und Studierende. Anmelden, Räume suchen, buchen, einchecken, stornieren, Buchungen im Kalender, Erinnerungen, App installieren. |
 | [Für Studierende: was anders ist](studierende.md) | Studierende, zusätzlich zum ersten Kapitel. |
 | [Für Admins](admin.md) | Admins: Gebäude, Stockwerke, Räume und Tags anlegen, Zugangsart wählen, Statistik, Türsystem-Simulator, Türanzeige. |
 | [Türanzeige am Tablet](tuerranzeige.md) | Admins, die ein Tablet an einer Tür einrichten. |

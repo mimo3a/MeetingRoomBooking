@@ -153,6 +153,7 @@ Anmelden mit den Testnutzern oben. Alles liegt im Speicher: Ein Neustart gibt fr
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
+| `FAKE_API_APP_URL` | Adresse von Vite (aus `--port`/`--host`, sonst `http://localhost:5173`) | Wie `APP_PUBLIC_URL` im Backend: Adresse im Kalender-Abo-Link und in den Terminen. Für einen Test am iPhone die Adresse des Rechners im WLAN, etwa `http://192.168.0.10:5173`, und Vite mit `-- --host` starten. Bei `e2e:fake` immer das Vite des Laufs |
 | `FAKE_API_PORT` | `8090` | Port des Ersatzes bei `dev:fake` (bei `e2e:fake` ein freier Port) |
 | `FAKE_API_NOW` | echte Zeit | Uhr des Ersatzes ab diesem Zeitpunkt, z. B. `2026-10-26T09:50` (Wiener Zeit) oder mit Zone; sie läuft von dort weiter. Hilft abends und am Wochenende, wenn alle Räume geschlossen sind |
 | `FAKE_API_PUSH` | an | `off`: wie ein Backend ohne VAPID-Schlüssel (`enabled = false`, keine Erinnerungen auf dem Gerät, nur die Glocke) |
@@ -293,6 +294,27 @@ Räume bleiben Simulation.
 - Gibt es den Raum nicht oder ist er nicht DIGITAL, startet das Backend nicht und nennt den Grund im Log.
   Ist der Pi nicht erreichbar, klappen Buchen und Einchecken trotzdem; der Befehl wird alle 30 s wiederholt.
 - Mit dem echten Pi noch nicht getestet (INT-92).
+
+### Kalenderexport (ICS)
+
+Unter „Meine Buchungen“ gibt es je kommende Buchung „Zum Kalender hinzufügen“ (`GET /api/v1/bookings/{id}.ics`)
+und unten das Kalender-Abo: einen persönlichen Link (`GET /api/v1/bookings/me.ics?token=…`), den Outlook, Google
+und Apple Kalender ohne Anmeldung abholen (INT-41). Der Link entsteht aus der öffentlichen Adresse der App:
+
+```bash
+APP_PUBLIC_URL=https://raumbuchung.example.org   # Standard http://localhost:5173
+```
+
+- Die Adresse muss von dort erreichbar sein, wo der Kalender abholt. Google Kalender und Outlook im Web holen das
+  Abo von ihren Servern ab: nur mit einer Adresse aus dem Internet (HTTPS, etwa per Tunnel; mit dem Ersatz-Backend
+  `npm run dev:fake` zeigt der Tunnel auf den Port des Ersatzes, nicht auf Vite, das fremde Hostnamen mit 403
+  ablehnt, siehe Checkliste in TASKS.md INT-41). Apple Kalender und
+  Outlook holen es vom Gerät: `localhost` geht nur am selben Rechner; für ein iPhone oder iPad die Adresse des
+  Rechners im WLAN (z. B. `http://192.168.0.10:5173`). Die UID der Termine hängt nicht an dieser Adresse.
+- Gespeichert ist nur ein Hash des Schlüssels im Link (`calendar_feed`, V7). Der Schlüssel steht in der Adresse:
+  Das nginx des Frontends schreibt sie nicht ins Zugriffslog (`frontend/nginx.conf`); ein weiterer Proxy davor
+  (TLS) muss das genauso halten.
+- `CALENDAR_FEED_PAST_DAYS` (Standard 30): so viele Tage zurück enthält das Abo noch vergangene Buchungen.
 
 ### Web Push (Erinnerungen und Hinweise)
 
