@@ -5,8 +5,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import at.mci.meetingroombooking.booking.Booking;
 import at.mci.meetingroombooking.booking.BookingRepository;
+import at.mci.meetingroombooking.booking.BookingSeries;
+import at.mci.meetingroombooking.booking.BookingSeriesRepository;
 import at.mci.meetingroombooking.booking.BookingStatus;
 import at.mci.meetingroombooking.booking.CheckinSource;
+import at.mci.meetingroombooking.booking.SeriesRhythm;
+import at.mci.meetingroombooking.booking.SeriesStatus;
 import at.mci.meetingroombooking.devices.Actor;
 import at.mci.meetingroombooking.devices.Device;
 import at.mci.meetingroombooking.devices.DeviceEvent;
@@ -30,9 +34,12 @@ import at.mci.meetingroombooking.identity.UserRepository;
 import at.mci.meetingroombooking.roomstate.RoomState;
 import at.mci.meetingroombooking.roomstate.RoomStateEvent;
 import at.mci.meetingroombooking.roomstate.RoomStateEventRepository;
+import java.sql.Date;
+import java.sql.Timestamp;
 import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import org.junit.jupiter.api.BeforeEach;
@@ -65,6 +72,7 @@ class SchemaIntegrationTest {
     @Autowired BookingRepository bookings;
     @Autowired RoomStateEventRepository roomStateEvents;
     @Autowired DeviceEventRepository deviceEvents;
+    @Autowired BookingSeriesRepository series;
     @Autowired JdbcTemplate jdbc;
 
     private Room room;
@@ -165,5 +173,116 @@ class SchemaIntegrationTest {
 
         assertThatThrownBy(() -> jdbc.update("DELETE FROM room WHERE id = ?", room.getId()))
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    // ---------- Serien (V9, INT-93) ----------
+
+    /** Serie direkt in der Tabelle, ohne Entity (für die Proben auf die Constraints). */
+    private long insertSeries(Long userId, String status, Instant endedAt) {
+        return jdbc.queryForObject("INSERT INTO booking_series (room_id, user_id, rhythm, first_start, "
+                + "duration_minutes, until_date, status, ended_at) VALUES (?, ?, 'WEEKLY', ?, 60, ?, ?, ?) RETURNING id",
+                Long.class, room.getId(), userId, Timestamp.from(START), Date.valueOf("2026-11-30"),
+                status, endedAt == null ? null : Timestamp.from(endedAt));
+    }
+
+    private void attach(Booking booking, long seriesId) {
+        jdbc.update("UPDATE booking SET series_id = ? WHERE id = ?", seriesId, booking.getId());
+    }
+
+    @Test
+    void seriesGetsItsCreatedAtFromTheDatabaseAndFindsItsOccurrences() {
+        BookingSeries saved = series.saveAndFlush(new BookingSeries(room, user, SeriesRhythm.WEEKLY, START, 60,
+                LocalDate.of(2026, 11, 30)));
+        Booking first = bookings.saveAndFlush(booking(START, Duration.ofHours(1)));
+        Booking second = bookings.saveAndFlush(booking(START.plus(7, ChronoUnit.DAYS), Duration.ofHours(1)));
+        attach(second, saved.getId());
+        attach(first, saved.getId());
+
+        assertThat(saved.getCreatedAt()).as("created_at aus DEFAULT now()").isNotNull();
+        assertThat(saved.getStatus()).isEqualTo(SeriesStatus.ACTIVE);
+        assertThat(saved.getEndedAt()).isNull();
+        assertThat(series.findOccurrences(saved.getId())).extracting(Booking::getId)
+                .containsExactly(first.getId(), second.getId());
+        assertThat(series.findOccurrenceRows(saved.getId())).extracting(row -> row.bookingId())
+                .containsExactly(first.getId(), second.getId());
+    }
+
+    @Test
+    void endedSeriesNeedsTheTimeItEnded() {
+        insertSeries(user.getId(), "CANCELLED", START);
+
+        assertThatThrownBy(() -> insertSeries(user.getId(), "AUTO_CANCELLED", null))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_booking_series_ended");
+    }
+
+    @Test
+    void activeSeriesKeepsItsEndedAtEmpty() {
+        assertThatThrownBy(() -> insertSeries(user.getId(), "ACTIVE", START))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_booking_series_ended");
+    }
+
+    @Test
+    void aSeriesThatEndedOnItsOwnCanBeAnonymisedLikeItsBookings() {
+        // Von selbst zu Ende: Status bleibt ACTIVE (docs/serienbuchungen.md 2.7), die Termine sind entschieden
+        long seriesId = insertSeries(user.getId(), "ACTIVE", null);
+        Booking done = booking(START, Duration.ofHours(1));
+        done.setStatus(BookingStatus.RELEASED);
+        attach(bookings.saveAndFlush(done), seriesId);
+        long cancelledId = insertSeries(user.getId(), "CANCELLED", START);
+
+        // Anonymisierung nach 12 Monaten (INT-48): Termine und Serien, in jedem Status
+        assertThat(jdbc.update("UPDATE booking SET user_id = NULL WHERE series_id = ?", seriesId)).isEqualTo(1);
+        assertThat(jdbc.update("UPDATE booking_series SET user_id = NULL WHERE id IN (?, ?)", seriesId, cancelledId))
+                .isEqualTo(2);
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM booking b JOIN booking_series s ON s.id = b.series_id "
+                + "WHERE b.user_id IS NOT NULL OR s.user_id IS NOT NULL", Integer.class)).isZero();
+    }
+
+    @Test
+    void anOccurrenceExistsOnlyOncePerSeriesEvenCancelled() {
+        long seriesId = insertSeries(user.getId(), "ACTIVE", null);
+        Booking cancelled = booking(START, Duration.ofHours(1));
+        cancelled.setStatus(BookingStatus.CANCELLED);
+        attach(bookings.saveAndFlush(cancelled), seriesId);
+        Booking again = bookings.saveAndFlush(booking(START, Duration.ofHours(1)));
+
+        assertThatThrownBy(() -> attach(again, seriesId))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("uq_booking_series_start");
+    }
+
+    @Test
+    void seriesWithOccurrencesCannotBeDeleted() {
+        long seriesId = insertSeries(user.getId(), "ACTIVE", null);
+        attach(bookings.saveAndFlush(booking(START, Duration.ofHours(1))), seriesId);
+
+        assertThatThrownBy(() -> jdbc.update("DELETE FROM booking_series WHERE id = ?", seriesId))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void unknownRhythmIsRejected() {
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO booking_series (room_id, user_id, rhythm, first_start, "
+                + "duration_minutes, until_date) VALUES (?, ?, 'MONTHLY', ?, 60, ?)", room.getId(), user.getId(),
+                Timestamp.from(START), Date.valueOf("2026-11-30")))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("booking_series_rhythm_check");
+    }
+
+    @Test
+    void notificationOfASeriesHasNoBooking() {
+        jdbc.update("INSERT INTO notification (user_id, booking_id, kind, title, body, url, created_at) "
+                + "VALUES (?, NULL, 'SERIES_CANCELLED', 'Serie storniert', 'Text', '/buchungen?ansicht=vergangen', ?)",
+                user.getId(), Timestamp.from(START));
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notification WHERE kind = 'SERIES_CANCELLED'",
+                Integer.class)).isEqualTo(1);
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO notification (user_id, kind, title, body, created_at) "
+                + "VALUES (?, 'SERIES_GONE', 'x', 'y', ?)", user.getId(), Timestamp.from(START)))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("notification_kind_check");
     }
 }

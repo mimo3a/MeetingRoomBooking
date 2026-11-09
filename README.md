@@ -101,6 +101,23 @@ Login, Health und API-Doku. Admins finden den Link unten auf der Raumseite („T
 Einrichtung eines Tablets im Kiosk-Modus (Android, iPad), Datenschutz und Netz:
 [docs/manual/tuerranzeige.md](docs/manual/tuerranzeige.md).
 
+## Serienbuchungen
+
+Lehrende und Mitarbeitende (Rolle User und Admin, nicht Students) buchen einen Raum jede Woche oder alle 2 Wochen,
+höchstens 16 Wochen ab dem ersten Termin (`BOOKING_SERIES_MAX_WEEKS`), auch über die 30 Tage Vorlauf hinaus
+(INT-93). Jeder gebuchte Termin ist eine normale Buchung unter „Meine Buchungen“ mit eigenem Check-in und Tür-PIN.
+Termine, die nicht gehen (belegt, Limit, Öffnungszeit, Vorlauf), überspringt das Anlegen und nennt sie. Wer an zwei
+Terminen hintereinander nicht eincheckt, verliert die übrigen: Der Freigabe-Job storniert sie und schickt einen
+Hinweis. Vertrag, Regeln und Beispiele: [docs/serienbuchungen.md](docs/serienbuchungen.md), lebende Doku in Swagger
+(Tag „Serien“). Die Oberfläche dazu kommt mit INT-94.
+
+| Methode und Pfad | Zweck |
+|---|---|
+| `POST /api/v1/booking-series/preview` | Vorschau: jeder Termin mit Status `FREE`, `TAKEN` oder `NOT_POSSIBLE`, Grund und je Gruppe höchstens einem Vorschlag; bucht nichts |
+| `POST /api/v1/booking-series` | Anlegen: bucht die Termine, die jetzt frei sind, und nennt die übrigen in `skipped`; ist keiner frei, 409 `SERIES_NOTHING_FREE` |
+| `GET /api/v1/booking-series/{id}` | Serie mit jedem Termin (für die Person und die Verwaltung) |
+| `DELETE /api/v1/booking-series/{id}?from=…` | Termine ab `from` stornieren, ohne `from` alle aktiven; einen einzelnen storniert weiter `DELETE /api/v1/bookings/{id}` |
+
 ## Benutzer-Manual
 
 Das Manual für Nutzerinnen und Nutzer, Studierende und Admins steht in
@@ -307,6 +324,24 @@ cp .env.example .env
 ```
 
 Danach die Werte in `.env` anpassen (Passwörter, Schlüssel). `.env` wird nie eingecheckt.
+
+### Buchungsregeln
+
+Alle optional; ohne Angabe gelten die Standardwerte (`backend/src/main/resources/application.yml`, Bedeutung in
+CLAUDE.md „Konfigurationsparameter“). Die Regeln des Buchens spiegelt das Frontend in `frontend/src/booking/rules.ts`;
+`rules.backend.test.mjs` vergleicht sie mit `application.yml`.
+
+| Variable | Parameter | Standard | Bedeutung |
+|---|---|---|---|
+| `BOOKING_CHECKIN_WINDOW_MINUTES` | `booking.checkin-window-minutes` | 5 | Frist für den Check-in ab Beginn |
+| `BOOKING_REMINDER_BEFORE_START_MINUTES` | `booking.reminder-before-start-minutes` | 5 | Erinnerung vor Beginn |
+| `BOOKING_REMINDER_BEFORE_DEADLINE_MINUTES` | `booking.reminder-before-deadline-minutes` | 2 | Erinnerung vor Ablauf des Check-ins |
+| `BOOKING_MAX_PARALLEL_PER_USER` | `booking.max-parallel-per-user` | 2 | gleichzeitig aktive Buchungen pro Konto und Zeitpunkt |
+| `BOOKING_MAX_DURATION_MINUTES` | `booking.max-duration-minutes` | 240 | längste Buchung |
+| `BOOKING_MAX_ADVANCE_DAYS` | `booking.max-advance-days` | 30 | wie weit voraus gebucht werden kann (bei Serien der erste Termin) |
+| `BOOKING_SERIES_MAX_WEEKS` | `booking.series-max-weeks` | 16 | längste Serie ab dem ersten Termin (16 Wochen: höchstens 16 bzw. 8 Termine, INT-93) |
+| `BOOKING_MIN_LEAD_MINUTES_REMOTE` | `booking.min-lead-minutes-remote` | 60 | Vorlauf, wenn das Gerät nicht im MCI-Netz ist |
+| `BOOKING_RELEASE_JOB_INTERVAL_SECONDS` | `booking.release-job-interval-seconds` | 30 | Takt des Freigabe-Jobs (auch Auto-Storno der Serien) |
 
 ### KNX-Demo: Licht über den Raspberry Pi
 

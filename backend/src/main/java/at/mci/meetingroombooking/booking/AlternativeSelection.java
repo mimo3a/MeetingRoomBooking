@@ -35,11 +35,17 @@ import java.util.function.Predicate;
  * </ul>
  * Je Gruppe höchstens {@value #MAX_PER_GROUP}. Dieselben Fälle prüfen {@code AlternativeSelectionTest} und die
  * Ersatz-Backends des Frontends ({@code alternatives-cases.json}).
+ *
+ * <p>Für die Termine einer Serie (INT-93) dieselbe Auswahl mit höchstens {@value #SERIES_MAX_PER_GROUP} je Gruppe und
+ * ohne die 30 Tage ({@link #forSeries}): Der Tag des Termins liegt im Fenster der Serie, das bis zu
+ * {@code booking.series-max-weeks} Wochen weit reicht.
  */
 final class AlternativeSelection {
 
     /** Höchstens so viele Vorschläge je Gruppe (Linear INT-25). */
     static final int MAX_PER_GROUP = 3;
+    /** Je Termin einer Serie höchstens so viele je Gruppe (INT-93): bis zu 16 Termine × 3 statt × 9 Vorschläge. */
+    static final int SERIES_MAX_PER_GROUP = 1;
     /** „Sitzplätze ±2“: so viele Plätze darf ein ähnlicher Raum mehr oder weniger haben. */
     static final int SIMILAR_SEATS = 2;
 
@@ -64,9 +70,23 @@ final class AlternativeSelection {
             .thenComparing(BY_WALK);
 
     private final BookingRules rules;
+    private final int maxPerGroup;
+    /** Gilt {@code max-advance-days} für die Vorschläge? Bei Serien nicht. */
+    private final boolean advanceLimit;
 
     AlternativeSelection(BookingRules rules) {
+        this(rules, MAX_PER_GROUP, true);
+    }
+
+    private AlternativeSelection(BookingRules rules, int maxPerGroup, boolean advanceLimit) {
         this.rules = rules;
+        this.maxPerGroup = maxPerGroup;
+        this.advanceLimit = advanceLimit;
+    }
+
+    /** Auswahl für einen Termin einer Serie: höchstens {@value #SERIES_MAX_PER_GROUP} je Gruppe, ohne die 30 Tage. */
+    static AlternativeSelection forSeries(BookingRules rules) {
+        return new AlternativeSelection(rules, SERIES_MAX_PER_GROUP, false);
     }
 
     /** Die drei Gruppen; ohne Wunschraum unter {@code rooms} keine Vorschläge. */
@@ -102,7 +122,7 @@ final class AlternativeSelection {
         candidates.sort(Comparator.comparing(slot -> Duration.between(wish.start(), slot.start()).abs()));
         List<TimeSlot> picked = new ArrayList<>();
         for (TimeSlot slot : candidates) {
-            if (picked.size() >= MAX_PER_GROUP) {
+            if (picked.size() >= maxPerGroup) {
                 break;
             }
             if (picked.stream().noneMatch(other -> overlaps(other, slot))) {
@@ -122,7 +142,7 @@ final class AlternativeSelection {
                 .filter(kind)
                 .filter(room -> bookable(request, room, wish))
                 .sorted(order)
-                .limit(MAX_PER_GROUP)
+                .limit(maxPerGroup)
                 .map(room -> new RoomOption(room.id(), room.name(), room.buildingName(), room.seats(),
                         room.walkMinutes(), missingTags(room, wished), wish.start(), wish.end()))
                 .toList();
@@ -148,12 +168,16 @@ final class AlternativeSelection {
         return room.seats() > wished.seats() && !similar(room, wished);
     }
 
-    /** Ginge {@code POST /bookings} für diesen Raum und Zeitraum jetzt durch? Dieselben Regeln, ohne Datenbank. */
+    /**
+     * Ginge {@code POST /bookings} für diesen Raum und Zeitraum jetzt durch? Dieselben Regeln, ohne Datenbank; bei
+     * Serien ohne die 30 Tage.
+     */
     private boolean bookable(Request request, CandidateRoom room, TimeSlot slot) {
         Instant now = request.now();
         return room.active()
                 && BookingRules.mayBook(request.role(), room.studentBookable())
-                && rules.timesViolation(slot.start(), slot.end(), now) == null
+                && (advanceLimit ? rules.timesViolation(slot.start(), slot.end(), now)
+                        : rules.shapeViolation(slot.start(), slot.end())) == null
                 && rules.leadTime(room.buildingId(), room.buildingName(), room.walkMinutes(), request.location())
                         .allows(slot.start(), now)
                 && room.open() != null
@@ -164,6 +188,6 @@ final class AlternativeSelection {
 
     /** Überschneidung wie {@code ex_booking_no_overlap}: angrenzende Zeiträume überschneiden sich nicht. */
     private static boolean overlaps(TimeSlot a, TimeSlot b) {
-        return a.start().isBefore(b.end()) && b.start().isBefore(a.end());
+        return a.overlaps(b);
     }
 }

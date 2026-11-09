@@ -22,7 +22,7 @@ class BookingRulesTest {
     private static final ZoneId VIENNA = ZoneId.of("Europe/Vienna");
     private static final LocalDate MONDAY = LocalDate.of(2026, 11, 9);
     private static final Instant NOW = at(MONDAY, 9, 50);
-    private final BookingRules rules = new BookingRules(new BookingProperties(5, 5, 2, 2, 240, 30, 60, 30));
+    private final BookingRules rules = new BookingRules(new BookingProperties(5, 5, 2, 2, 240, 30, 60, 30, 16));
 
     private static Instant at(LocalDate day, int hour, int minute) {
         return day.atTime(hour, minute).atZone(VIENNA).toInstant();

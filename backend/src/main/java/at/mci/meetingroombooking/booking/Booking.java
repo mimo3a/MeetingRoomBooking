@@ -67,6 +67,11 @@ public class Booking {
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private Instant createdAt;
 
+    /** Serie, zu der dieser Termin gehört (INT-93); leer bei einer einzelnen Buchung. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "series_id")
+    private BookingSeries series;
+
     protected Booking() {
     }
 
@@ -166,5 +171,19 @@ public class Booking {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public BookingSeries getSeries() {
+        return series;
+    }
+
+    /** Nur beim Anlegen eines Termins einer Serie ({@link BookingSeriesService}). */
+    void setSeries(BookingSeries series) {
+        this.series = series;
+    }
+
+    /** ID der Serie ohne die Serie zu laden; {@code null} bei einer einzelnen Buchung. */
+    Long seriesId() {
+        return series == null ? null : series.getId();
     }
 }

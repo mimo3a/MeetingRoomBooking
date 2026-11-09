@@ -18,17 +18,17 @@ import org.springframework.data.repository.query.Param;
 
 public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpecificationExecutor<Booking> {
 
-    /** Listen laden Raum, Stockwerk, Gebäude und Nutzer in derselben Abfrage (kein N+1). */
+    /** Listen laden Raum, Stockwerk, Gebäude, Nutzer und Serie (INT-93) in derselben Abfrage (kein N+1). */
     @Override
-    @EntityGraph(attributePaths = {"room.floor.building", "user"})
+    @EntityGraph(attributePaths = {"room.floor.building", "user", "series"})
     List<Booking> findAll(Specification<Booking> spec, Sort sort);
 
     @Override
-    @EntityGraph(attributePaths = {"room.floor.building", "user"})
+    @EntityGraph(attributePaths = {"room.floor.building", "user", "series"})
     Page<Booking> findAll(Specification<Booking> spec, Pageable pageable);
 
-    /** Einzelne Buchung mit Raum, Stockwerk, Gebäude und Nutzer ({@code GET /bookings/{id}}). */
-    @EntityGraph(attributePaths = {"room.floor.building", "user"})
+    /** Einzelne Buchung mit Raum, Stockwerk, Gebäude, Nutzer und Serie ({@code GET /bookings/{id}}). */
+    @EntityGraph(attributePaths = {"room.floor.building", "user", "series"})
     Optional<Booking> findWithRoomById(Long id);
 
     /**

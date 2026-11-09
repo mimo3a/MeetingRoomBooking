@@ -3508,3 +3508,187 @@ und Installation als PWA in einem echten Browser.
 - Ergebnis: in TASKS.md INT-46 „Offen (08.11., vierte Gegenprüfung, für später)“ als (5) und im Prüfprotokoll unter „Offen“ eingetragen, nicht nachgemessen. Die Rückfrage „Neuen Link erstellen?“ behebt INT-41 selbst (Aktion „Behalten“); der Merge-Schritt `sm:flex-wrap` in `ui/Dialog.tsx` aus dem Eintrag davor ist damit nicht mehr nötig (TASKS.md und Prüfprotokoll angepasst).
 - KI-Nutzung: Claude Code (Opus 5.5) hat die Ergebnisse der Gegenprüfung mit der Liste der Nacharbeit verglichen und die Doku ergänzt; die Rückfrage aus INT-41 im Browser auf dem Branch von INT-41 nachgemessen (22 px links über dem Dialog bei 1280 × 800 px).
 - Getestet: nur Doku geändert.
+
+---
+
+## 2026-11-08 · Julian · INT-93, INT-94 (Entwurf Serienbuchungen: ADR-020, API, Regeln)
+
+**Dauer:** ca. 3 h · **Branch:** aj8725/int-93-backend-serienbuchungen-wochentlich14-tagig (auf INT-25, dac3e78) · **Commits/PR:** „Part of INT-93: Entwurf Serienbuchungen (ADR-020, API, Regeln)“, lokal, noch nicht gepusht, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Serienbuchungen für Backend (INT-93) und Frontend (INT-94) so festlegen, dass beide Seiten danach parallel gegen einen genauen Vertrag bauen können: Endpunkte mit JSON, Status und Fehlern, Regeln je Termin, Datenmodell, Pläne für Oberfläche und beide Ersatz-Backends, Merge-Hinweise.
+
+**Gemacht:**
+- Gelesen: Buchungsdomäne (`Booking`, Constraint, `BookingService`, `BookingRules`, `LeadTime`, `AlternativeSelection`, `BookingReleaseService`, `RoomBookingLock`, Benachrichtigungen), Buchungsdialog, „Meine Buchungen“, Stornodialog, beide Ersatz-Backends, Migrationen, dazu die offenen Branches (V7 INT-41, V8 INT-14, `cancelAllActiveOf` aus INT-14, Glocke aus INT-34, Einhängestellen in `server.cjs` und `fakeApi.ts`).
+- `docs/serienbuchungen.md`: Begriffe, Regeln (wer, Plan mit Wiener Wanduhr, 16 Wochen, Prüfung der Anfrage in fester Reihenfolge, Status und Grund je Termin mit den Texten aus `BookingRules`, Vorschläge je Termin, Anlegen in einer Transaktion, Stornieren ab einem Termin, Auto-Storno im Freigabe-Job, Hinweis `SERIES_CANCELLED`), API mit Beispielen, V9 als SQL, Pläne Backend, Frontend und Ersatz-Backends, Merge-Hinweise.
+- `docs/adr/adr-020-serienbuchungen.md` (Vorgeschlagen) und Zeile im Index, mit dem Hinweis, dass ADR-018 und ADR-019 auf den Branches von INT-41 und INT-14 liegen.
+- `backend/src/test/resources/booking/series-cases.json`: 17 gemeinsame Fälle für Backend und beide Ersatz-Backends.
+- `booking.series-max-weeks` in `application.yml` und `.env.example` (CLAUDE.md hatte den Parameter schon).
+- TASKS.md (INT-93, INT-94: Status, Kriterien, Erledigt, Offen, Annahmen, Merge), CLAUDE.md „Offene Fragen“.
+
+**Entscheidungen:**
+- Vorgaben aus Linear INT-93/INT-94 übernommen. Alles darüber hinaus ist ein Vorschlag der KI und steht als Annahme in TASKS.md; die Fragen fürs Team in CLAUDE.md „Offene Fragen“ (Datenmodell, Zählung der 16 Wochen, erster Termin in den 30 Tagen, Auto-Storno mit stornierten Terminen, Vorschläge nur als Hinweis, Konto deaktivieren). In „Getroffene Entscheidungen“ eingetragen: nein, erst nach Bestätigung.
+
+**Probleme / Erkenntnisse:**
+- „Höchstens 16 Wochen ab dem ersten Termin“ lässt 16 oder 17 Termine zu; vorgeschlagen sind 16 (Enddatum spätestens am 112. Tag).
+- Weil eine Serie immer am selben Wochentag liegt, sind Öffnungszeit, Raum und Student-Flag für alle Termine gleich; je Termin unterscheiden sich nur belegt, Limit und (beim ersten) der Vorlauf.
+- Savepoints je Termin wären mit Hibernate riskant; unter der Sperre von Person und Raum reicht die Prüfung vor dem Einfügen, der Constraint bleibt das Netz.
+- `BookingCancelled` mit `cancelledBy = null` schickte heute den Text „Die Verwaltung hat …“ (Notiz von Josef); der Entwurf belegt `null` für Serienstornierungen und schickt einen Hinweis je Serie, ohne das Record zu ändern (INT-14 baut es mit sechs Werten).
+- Prettier formatiert Code-Blöcke in Markdown mit; eine Zeile, die mit „1. “ oder „2)“ beginnt, wird in einer Liste zur Unterliste. Umgebrochen, damit das nicht passiert.
+
+**KI-Einsatz:**
+- Wofür: Code und Branches lesen, Regeln und Vertrag entwerfen, gemeinsame Fälle mit einer Referenz-Umsetzung erzeugen (Skript außerhalb des Repos, mit `time.cjs` und `booking-rules.cjs` des Ersatz-Backends), Doku.
+- Selbst geprüft/angepasst: Daten der Fälle über die Zeitumstellung und das späteste Enddatum mit `ZonedDateTime` (Java 21) gegengerechnet, Meldungen mit `de-AT` in Java und Node verglichen („Montag, 1. März 2027“, „Jänner“).
+
+**Getestet:** Entwurf von V9 gegen eine eigene PostgreSQL 17 (Cluster im Scratch-Verzeichnis, nicht der Dienst auf 5432): V1 bis V6 und V9 laufen durch; die Proben auf die Constraints (fehlendes `ended_at`, unbekannter Rhythmus, aktive Serie ohne Person, derselbe Termin zweimal, Überschneidung, Löschen einer Serie mit Terminen) scheitern wie gewollt; die Abfrage für das Auto-Storno findet von vier Serien genau die zwei gemeinten und nutzt den neuen Index. Nicht Testcontainers mit PostgreSQL 16 und nicht mit V7/V8 davor. Prettier für die neuen Dateien und `docs/adr/README.md`. Nicht getestet: Code (es gibt noch keinen), Swagger, Oberfläche.
+
+**Nächste Schritte:**
+- Backend (INT-93) und Frontend (INT-94) parallel nach `docs/serienbuchungen.md`, Abschnitte 5 bis 7; beide prüfen die gemeinsamen Fälle.
+- Team: Annahmen in TASKS.md und die Fragen in CLAUDE.md „Offene Fragen“ bestätigen.
+- Merge: V9 erst nach INT-41 (V7) und INT-14 (V8).
+
+---
+
+## 2026-11-08 · Julian · INT-93 (Backend Serienbuchungen: V9, Vorschau, Anlegen, Stornieren, Auto-Storno)
+
+**Dauer:** ca. 4 h, Nacharbeit ca. 2 h · **Branch:** aj8725/int-93-backend-serienbuchungen-wochentlich14-tagig (auf dem Entwurf ace6330) · **Commits/PR:** „Part of INT-93: Serienbuchungen im Backend (V9, Vorschau, Anlegen, Stornieren, Auto-Storno)“, danach „Fixes INT-93: Nacharbeit aus der Prüfung (Auto-Storno mit Check-in, Ende auf der Minute, Anonymisierung, Sperren, Swagger)“; lokal, noch nicht gepusht, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Das Backend von INT-93 genau nach dem Vertrag aus `docs/serienbuchungen.md` (Abschnitte 2 bis 5) bauen: Migration V9, Entity und Repository, Dienst mit den Regeln je Termin aus `BookingRules`, vier Endpunkte mit Swagger, neue Felder an den Buchungsantworten, Auto-Storno im Freigabe-Job mit Hinweis, Parameter `booking.series-max-weeks`; dazu Tests für jedes Kriterium aus Linear.
+
+**Gemacht:**
+- Datenmodell: `V9__booking_series.sql` wie im Entwurf, `BookingSeries`, `Booking.series`, `BookingSeriesRepository` (Belegung des Raums und Termine einer Serie, native Abfrage für das Auto-Storno), `"series"` in den drei `@EntityGraph` von `BookingRepository`.
+- Regeln ohne Datenbank: `SeriesPlan` (Wiener Wanduhr, Wiener Tage, 16 Wochen), `SeriesRules` (Anfrage Schritte 3 bis 8, Status je Termin, Folge der verpassten Check-ins); aus `BookingRules`/`LeadTime` kommen Form, 30 Tage, Vorlauf, Öffnungszeit, Limit und alle Texte. `RoomOpeningHours` wählt die Öffnungszeit für `BookingService` und Serien; `AlternativeSelection.forSeries` (1 je Gruppe, ohne 30 Tage).
+- `BookingSeriesService` und `BookingSeriesController` (Tag „Serien“): Vorschau, Anlegen in einer Transaktion mit Sperre Person → Raum, Lesen, Stornieren ab einem Termin oder ganz; 409 `SERIES_NOTHING_FREE` in `BookingExceptionHandler`; `seriesId`/`series` an `BookingResponse`, `MyBookingResponse`, `AdminBookingResponse`.
+- Auto-Storno `SeriesAutoCancel` im Freigabe-Job (`Result.seriesCancelled`), Hinweis `SERIES_CANCELLED` (Auto-Storno und Verwaltung), `BookingCancelled` mit `cancelledBy = null` ohne Hinweis je Termin.
+- Tests: 62 ohne Datenbank (Plan, Regeln mit den 17 gemeinsamen Fällen, Vorschläge, Texte, Dienst mit Mockito, Web-Schicht mit der echten `SecurityConfig`, Swagger) und 31 mit Datenbank (`BookingSeriesIntegrationTest` 16, `SeriesAutoCancelIntegrationTest` 7, `SchemaIntegrationTest` 8 neu); bestehende Tests nur um den neuen Wert ergänzt (`new BookingProperties(…, 16)` in vier Tests, `new BookingResponse(…, null)` in `BookingControllerLocationTest`), keine Erwartung geändert.
+- Doku: TASKS.md (INT-93), README (Tabelle der Buchungsregeln, Abschnitt „Serienbuchungen“), CLAUDE.md (Datenmodell, Offene Fragen), `docs/serienbuchungen.md` und ADR-020 („Umgesetzt“, drei Punkte der Umsetzung).
+
+**Entscheidungen:**
+- Vertrag und Regeln aus dem Entwurf umgesetzt, wie sie dort stehen. Abweichungen nur im Inneren oder wo der Entwurf nichts sagt, als Annahmen (11) bis (16) in TASKS.md bei INT-93: Auto-Storno in eigenem Baustein (sonst ein Kreis mit dem Freigabe-Job), „(1 Termin).“ im Hinweis der Verwaltung, nur eine `ACTIVE`-Serie wird `CANCELLED`, Zeitpunkte ohne Bruchteile, Vorschläge je Termin in eigener lesender Transaktion. In „Getroffene Entscheidungen“ eingetragen: nein, das Team bestätigt erst (CLAUDE.md „Offene Fragen“).
+- CLAUDE.md: die Zeile BookingSeries (mit `series_id` an Booking) steht als eigene Zeile nach Booking, damit sie nicht an die geänderte Zeile User aus INT-14 grenzt.
+
+**Probleme / Erkenntnisse:**
+- `BookingSeriesService` braucht den Freigabe-Job (`releaseExpiredOverlapping`), der Job braucht das Auto-Storno: als Methode im Dienst wäre das ein Kreis, den Spring Boot ablehnt. Deshalb `SeriesAutoCancel`.
+- Eine abgebrochene Abfrage in derselben Transaktion hätte in PostgreSQL alles danach mitgerissen; die Vorschau prüft deshalb die Termine zuerst und holt die Vorschläge je Termin in eigener lesender Transaktion.
+- Eine Buchung, die nach der Sperre an der Prüfung „belegt“ vorbei kommt, lässt sich im Test nachstellen: eine zweite Transaktion fügt sie ein und committet erst, wenn das Anlegen nachweislich am Constraint wartet (`pg_stat_activity`, `wait_event_type = 'Lock'`). Ergebnis: 409 `ROOM_TAKEN`, auch Termin 1 zurückgerollt.
+- Der erste Lauf der Gegenproben war wertlos: Das Skript fand `mvnw.cmd` nicht und meldete jeden Lauf als rot. Gemerkt, weil alle Zusammenfassungen leer waren und der Lauf zu schnell fertig war; danach mit einer Grundlinie ohne Mutation (alle Gruppen grün) und nur „rot“, wenn wirklich ein Test fehlschlägt.
+- AES-GCM verschlüsselt denselben PIN jedes Mal anders; „verschiedene verschlüsselte PINs“ beweist also nichts. Der Test prüft je Termin einen gültigen PIN, nicht dass sie verschieden sind.
+
+**KI-Einsatz:**
+- Wofür: Code und Vertrag lesen, Umsetzung, Tests, Integrationstests gegen eine eigene PostgreSQL 17 (Skripte außerhalb des Repos: Kopie des Backends ohne Container-Bean, je Klasse eine frische Datenbank), Gegenproben per Skript, `git merge-tree` gegen die offenen Branches, Doku.
+- Selbst geprüft/angepasst: Texte der Hinweise und Meldungen gegen den Vertrag, Ergebnisse jeder Gegenprobe gelesen (Grundlinie grün, Mutation rot), Protokolle der Integrationstests auf Fehler im Hintergrund (nur die zwei gewollten Verletzungen des Constraints).
+
+**Getestet:** Backend `test-compile` grün; `./mvnw -o test` 423 Tests, alle 193 ohne Docker grün (62 neu), die 230 mit Datenbank scheitern dort nur am fehlenden Docker. Gegen eine eigene PostgreSQL 17 (nicht Testcontainers mit 16): alle 24 Klassen mit Datenbank je mit frischer Datenbank in einem Durchgang grün (233 Tests), danach `BookingSeriesIntegrationTest` (16) und `SeriesAutoCancelIntegrationTest` (7) auf dem Endstand noch einmal grün; 16 Termine anlegen 151 bis 157 ms, Vorschau 12 bis 13 ms. 38 Gegenproben, 35 rot, 3 grün und erklärt (je zwei Prüfungen, die sich decken; zusammen gebrochen rot). Frontend unverändert, trotzdem lint, `tsc -b`, `npm test` 1846 grün, build, `check:contrast` (zwei Tests lesen geänderte Backend-Dateien); `e2e:fake` nicht gelaufen. `git merge-tree` gegen die Branches der Merge-Liste und INT-94: keine neue Konfliktdatei gegenüber ace6330. Nicht getestet: Testcontainers mit PostgreSQL 16, V9 nach V7/V8, Swagger-UI im Browser, Push an echte Geräte, mehrere Instanzen (ShedLock), Oberfläche (INT-94), Merge mit INT-14.
+
+**Nacharbeit aus der Prüfung (08.11., danach):** Zwei Prüfungen meldeten 8 Befunde (B1-F1 bis B1-F5, B2-F1 bis B2-F3); jeder zuerst nachgestellt (ein Test nur im Scratch gegen eine lokale PostgreSQL 17 auf dem alten Stand, Mutationen, `/v3/api-docs`), 6 behoben, 2 mit Grund notiert (Einzelheiten in TASKS.md bei INT-93):
+- Auto-Storno (B1-F1): Ein Termin mit Check-in, der danach storniert wurde (z. B. von der Verwaltung, solange er lief), zählte nicht; „freigegeben, mit Check-in storniert, freigegeben“ stornierte die Serie mit dem Text „Zweimal hintereinander kein Check-in“. Jetzt unterbricht jeder Termin mit `checked_in_at` die Folge, in Java (`SeriesRules`, `SeriesOccurrenceRow.checkedInAt`) und in der Kandidaten-Abfrage.
+- Ende auf der Minute (B1-F2): Ein Ende mit Sekunden wurde gebucht, die Serie speicherte aber nur Minuten. Jetzt 400 an `end` „Ende muss auf einer vollen Minute liegen.“ (nur Serien); gemeinsamer Fall 18 in `series-cases.json`. Folge für INT-94: beide Ersatz-Backends brauchen die Regel, sonst wird der Drift-Test dort nach dem Merge rot (einmal nachgesehen).
+- Anonymisierung (B2-F1): `ck_booking_series_active_user` aus V9 entfernt; eine Serie, die von selbst endet, bleibt `ACTIVE` und hätte sich sonst nie anonymisieren lassen. Notiz bei INT-48.
+- Sperren (B2-F2, B2-F3): Neuer Integrationstest mit zwei Personen und sich überschneidenden Serien zugleich (beide bekommen ihre Serie, die gemeinsamen Wochen stehen einmal in `skipped`); `InOrder` prüft das Lesen nach der Sperre des Raums; der Doppelklick-Test erwartet jetzt „409 SERIES_NOTHING_FREE“ statt nur 409. Auf dem alten Stand blieben mit verschobener oder fehlender Sperre alle Tests grün.
+- Swagger (B1-F5): Fehler 400 bis 404 der vier Endpunkte als `application/problem+json` mit dem neuen Schema `SeriesProblem` statt mit dem Schema der Erfolgsantwort.
+- Notiert (B1-F3, B1-F4): 16 Hinweise `ACCESS_CHANGED` für eine Serie mit 16 Terminen, wenn die Zugangsart wechselt (so baut INT-96 es für jede Buchung, Team entscheidet, CLAUDE.md „Offene Fragen“ (7)); die API unterscheidet vom Auto-Storno stornierte Termine nicht von vorher stornierten, deshalb beschreibt „Serie storniert: zweimal kein Check-in“ in INT-94 jetzt die Serie bei jedem ihrer Termine (`docs/serienbuchungen.md` 6.4, „Offene Fragen“ (8)).
+- Geänderte Erwartungen bestehender Tests, alle gewollt: `SeriesRulesTest` zählt 18 statt 17 gemeinsame Fälle; `activeSeriesNeedsAPersonEndedOnesNotAfterAnonymising` ist durch `aSeriesThatEndedOnItsOwnCanBeAnonymisedLikeItsBookings` ersetzt (der Constraint ist weg); der Doppelklick-Test prüft schärfer; `twoReleasedInARowAmongTheDecidedOccurrences` bekommt Zeilen statt Status (Erwartungen gleich).
+- Getestet: Backend `test-compile` grün, `./mvnw -o test` 429 Tests, alle 197 ohne Docker grün (4 neu), die 232 mit Datenbank scheitern dort nur am fehlenden Docker. Gegen eine eigene PostgreSQL 17 (nicht Testcontainers mit 16): alle 23 Klassen mit Datenbank in einem Durchgang grün (232 Tests), darunter `BookingSeriesIntegrationTest` 17, `SeriesAutoCancelIntegrationTest` 8, `SchemaIntegrationTest` 16, `BookingIntegrationTest` 21, `BookingAlternativesIntegrationTest` 9, `CheckInIntegrationTest` 9, `RoomStateIntegrationTest` 9 (Freigabe-Job), `NotificationIntegrationTest` 18 und `DoorPinIntegrationTest` 10; im Protokoll nur die gewollten Verletzungen der Constraints. 16 Termine anlegen 63 bis 93 ms. 13 Gegenproben-Läufe, 11 rot, 2 grün und erklärt (Prüfung in Java hinter der Abfrage; ohne die Sperre der Person reiht die Sperre des Raums den Doppelklick). Frontend unverändert: `npm run lint`, `npx tsc -b`, `npm test` 1846 grün (124 Dateien, beide Zonen), `npm run build`, `npm run check:contrast`, `npm run e2e:fake` 63 von 63 grün. `git merge-tree` gegen die Branches der Merge-Liste und INT-94: keine neue Konfliktdatei. Nicht getestet: Testcontainers mit PostgreSQL 16, V9 nach V7/V8, Swagger-UI im Browser, INT-94 mit den beiden Folgen.
+- KI: Claude Code (Opus 5.5): Befunde nachgestellt, behoben oder notiert, Tests mit Gegenproben, Integrationstests gegen eine lokale PostgreSQL 17, Doku. Selbst geprüft: jede Gegenprobe gelesen (welcher Test rot, mit welcher Meldung), die Ausgabe der Nachstellung auf dem alten Stand.
+
+**Nächste Schritte:**
+- Review von INT-93; Annahmen (11) bis (22) in TASKS.md und die Fragen (1) bis (8) in CLAUDE.md „Offene Fragen“ bestätigen.
+- Mit Docker einmal `./mvnw verify` (Testcontainers mit PostgreSQL 16 wie in CI).
+- PR erst nach INT-41 (V7) und INT-14 (V8); nach INT-14 braucht `BookingSeriesControllerTest`/`BookingSeriesApiDocsTest` `AccountTokenValidator` im `@Import` und `@MockitoBean AccountLookup`.
+- INT-94 (Oberfläche, Ersatz-Backends) gegen diesen Stand prüfen; dort die Regel „Ende muss auf einer vollen Minute liegen.“ in beiden Ersatz-Backends (Fall 18) und „Serie storniert: zweimal kein Check-in“ bei jedem Termin einer automatisch stornierten Serie nachziehen.
+
+---
+
+## 2026-11-08 · Julian · INT-93 (Abschluss: Merge-Hinweise und Javadoc)
+
+**Dauer:** ca. 1 h · **Branch:** aj8725/int-93-backend-serienbuchungen-wochentlich14-tagig · **Commits/PR:** „Fixes INT-93: Merge-Hinweise und Javadoc nachgezogen“; der Commit der Nacharbeit heißt seit dem Umbenennen „Part of INT-93: Nacharbeit aus der Prüfung (…)“ (6e2258a, Baum unverändert), damit „Fixes INT-93“ nur im letzten Commit steht; lokal, noch nicht gepusht, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** INT-93 abschließen: veraltete Javadoc zur Person einer Serie, falscher Branch in der Statuszeile von INT-94, Merge-Hinweise mit allem, was `git merge-tree` nicht sieht, an einem echten Probe-Merge mit INT-41 und INT-14 nachgeprüft.
+
+**Gemacht:**
+- `BookingSeries.user`: Javadoc sagt jetzt, dass `user_id` in jedem Status leer werden kann, auch bei `ACTIVE` (der Constraint `ck_booking_series_active_user` ist seit der Nacharbeit weg). Weitere Stellen gesucht, keine veraltete gefunden.
+- TASKS.md: Statuszeile von INT-94 mit dessen eigenem Branch; bei INT-93 Abschluss (Erledigt, Getestet, Nicht getestet), „Offen“ mit dem neuen letzten Commit, „Achtung (Merge, Abschluss)“ mit (a) bis (d).
+- `docs/serienbuchungen.md` 8: Reihenfolge mit INT-46, ADR-Index als einziger Textkonflikt, Punkt 3 mit dem gemessenen Fehler, Punkt 8 neu (was nach dem Deaktivieren eines Kontos API und „Meine Buchungen“ zeigen), neu 11 (`CalendarControllerTest` nach INT-41: `, null`) und 12 (der Probe-Merge). CLAUDE.md „Offene Fragen“ (6) verweist darauf.
+
+**Entscheidungen:**
+- Keine neue. Was beim Deaktivieren mit der Serie passiert, bleibt Frage (6) fürs Team; Punkt 8 beschreibt nur den Ist-Zustand nach dem Merge. In CLAUDE.md eingetragen: nur der Verweis bei (6).
+
+**Probleme / Erkenntnisse:**
+- `git merge-tree` meldet für INT-41 und INT-93 keinen Konflikt, trotzdem kompiliert der Merge nicht: `CalendarControllerTest` (INT-41) baut `MyBookingResponse` mit 12 Argumenten, INT-93 hängt `series` an. Ein Probe-Merge mit `test-compile` findet so etwas, der Textvergleich nicht.
+- Nach dem Deaktivieren bleibt die Serie auf Dauer `ACTIVE` mit `remaining` 0: `DELETE` storniert nichts mehr und setzt sie deshalb nicht auf `CANCELLED`, und das Auto-Storno findet keine künftigen Termine. Die Person sieht das erst nach dem Wiederaktivieren (vorher 401).
+- Die Merges von INT-41 und INT-14 auf INT-25 haben eigene Konflikte (`server.cjs`, README, Design- und Manual-README, `useDebouncedValue.ts`, `BookingControllerLocationTest`); für den Probe-Merge nur grob zusammengeführt, das Frontend dort nicht geprüft.
+
+**KI-Einsatz:**
+- Wofür: Suche nach veralteten Kommentaren, Probe-Merge im Scratch-Verzeichnis (`git clone --shared`), `test-compile` und Tests darin, eine Nachstellung zum Deaktivieren als Testmethode nur im Probe-Merge gegen eine eigene PostgreSQL 17, eine Probe in Vitest für „Meine Buchungen“ im Worktree von INT-94 (danach mit `git checkout` entfernt), Doku.
+- Selbst geprüft/angepasst: die Ausgabe der Nachstellung Zeile für Zeile gegen den Text von Punkt 8, die Fehlermeldungen von `test-compile` und der Kontexte.
+
+**Getestet:** Backend `./mvnw -o -q test-compile` grün; `./mvnw -o test` 429 Tests, alle 197 ohne Docker grün, die 232 mit Datenbank scheitern nur am fehlenden Docker. Gegen eine eigene PostgreSQL 17 (nicht Testcontainers mit 16), je Klasse eine frische Datenbank: `BookingSeriesIntegrationTest` 17 und `SeriesAutoCancelIntegrationTest` 8 grün. Probe-Merge (INT-25, INT-41 4000ee5, INT-14 18bad9b, dann INT-93): Textkonflikt nur `docs/adr/README.md`; `test-compile` rot nur in `CalendarControllerTest`, mit `, null` grün; die zwei Serien-`@WebMvcTest` ohne die Beans von INT-14 mit 12 bzw. 7 Fehlern, mit ihnen 69 Serien-Tests ohne Datenbank grün; `CalendarControllerTest` 14 grün mit `, null` und den Ergänzungen aus INT-14; gegen PostgreSQL 17 Flyway V1 bis V9 der Reihe nach und grün `BookingSeriesIntegrationTest` (17 plus Nachstellung), `SeriesAutoCancelIntegrationTest` 8, `SchemaIntegrationTest` 16, `UserAdminIntegrationTest` 11, `NotificationIntegrationTest` 18. Keine Gegenprobe (kein Test neu oder geändert). Nicht getestet: Testcontainers mit PostgreSQL 16, der Probe-Merge mit den übrigen Branches der Liste, das Frontend im Probe-Merge, Push an echte Geräte.
+
+**Nächste Schritte:**
+- INT-94 holt diesen Stand herein (Merge-Hinweise, Javadoc).
+- Team: Frage (6) in CLAUDE.md anhand von `docs/serienbuchungen.md` 8, Punkt 8 entscheiden.
+- Beim Merge nach INT-41: `, null` in `CalendarControllerTest`; nach INT-14: die zwei `@WebMvcTest` ergänzen; ADR-Index 018, 019, 020.
+
+---
+
+## 2026-11-08 · Julian · INT-93 (Gegenprüfung: Merge-Hinweise zu ADR-Index, push.cjs und der Kette aller Branches)
+
+**Dauer:** ca. 1 h · **Branch:** aj8725/int-93-backend-serienbuchungen-wochentlich14-tagig · **Commits/PR:** „Fixes INT-93: Merge-Hinweise aus der Gegenprüfung (ADR-Index, push.cjs, Kette aller Branches)“ (339ab07; seit dem Probe-Merge 4 „Part of INT-93: …“, 7c89341, Baum unverändert); der Abschluss davor heißt seit dem Umbenennen „Part of INT-93: Merge-Hinweise und Javadoc nachgezogen“ (2804175, vorher be355ca, Baum unverändert), damit „Fixes INT-93“ nur im letzten Commit steht; lokal, noch nicht gepusht, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Restbefunde der Gegenprüfung und des Probe-Merge 3 zu INT-93 nachstellen und in die Merge-Hinweise bringen: fehlender Konflikt in `docs/adr/README.md` in Punkt 12, veralteter Absatz zu ADR-020 nach dem Merge, `SERIES_CANCELLED` in `push.cjs`, `CalendarControllerTest`.
+
+**Gemacht:**
+- `docs/serienbuchungen.md` 8: Punkt 2 (Absatz zu ADR-020 nach dem Merge kürzen), Punkt 4 (`KINDS` in `push.cjs`, Kommentar dort, Vorschlag Drift-Test nach dem Merge), Punkt 11 (Zeile 215 nach allen Branches), Punkt 12 (Konflikte je Merge, mit `docs/adr/README.md`), Punkt 13 neu (Kette aller Branches).
+- TASKS.md INT-93: Gegenprüfung (Erledigt, Getestet, Nicht getestet), „Offen“ mit dem neuen letzten Commit, „Achtung (Merge, Gegenprüfung)“ (e) bis (h).
+
+**Entscheidungen:**
+- Kein Drift-Test für die Arten der Benachrichtigungen auf diesem Branch: `api/notifications.ts` und `push.cjs` gibt es hier nicht, ein Test ohne sie prüfte nichts. Steht als Vorschlag für nach dem Merge in Punkt 4. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Der Absatz zu ADR-020 unter dem Index wird nach dem Merge falsch, ohne dass Git dort einen Konflikt meldet; nur die Tabellenzeilen kollidieren.
+- `git merge-tree` in einem bare Clone liest `.gitattributes` nicht und meldet deshalb `SESSIONS.md` als Konflikt, obwohl `merge=union` gilt.
+- `CalendarControllerTest` (12 statt 13 Argumente) und die WebMvc-Tests stehen seit dem Abschluss in Punkt 3 und 11; der Probe-Merge 3 hatte dafür eigene Integrationsfixes (87a8dc2, 94e9f1d).
+
+**KI-Einsatz:**
+- Wofür: Probe-Merges im Scratch (bare `git clone --shared`, `git merge-tree --write-tree`, `git commit-tree`, ein kleines Skript zum Auflösen nach Regeln), Suche nach Aufzählungen von `NotificationKind` in #44 und INT-14, Lesen des Protokolls von Probe-Merge 3, Doku.
+- Selbst geprüft/angepasst: jede Konfliktstelle als Text angesehen (ADR-Zeilen, „Offene Fragen“, `BookingForm.tsx` von INT-46), die Zeilennummer in `CalendarControllerTest` am Integrationsfix des Probe-Merge 3.
+
+**Getestet:** Backend `./mvnw -o -q test-compile` grün; `./mvnw -o test` 429 Tests, 0 Failures, alle 197 ohne Docker grün, die 232 in 23 Klassen mit Datenbank scheitern nur am fehlenden Docker. Mit `git merge-tree`: INT-25 + INT-41 Konflikt nur `server.cjs`, darauf INT-14 sieben Dateien mit `docs/adr/README.md`; Kette aller Branches bis INT-46 88128c7, dann INT-93: nur `docs/adr/README.md` und `CLAUDE.md`. Keine Gegenprobe (kein Test neu oder geändert). Nicht getestet: Testcontainers mit PostgreSQL 16, die Kette gebaut oder mit Tests (die Integrationstests auf PostgreSQL 17 stammen aus dem Protokoll von Probe-Merge 3, einem anderen Lauf).
+
+**Nächste Schritte:**
+- INT-94 holt diesen Stand herein.
+- Beim Merge: ADR-Index 018, 019, 020 und den Absatz darunter kürzen; nach #44 `SERIES_CANCELLED` in `NotificationKind` und `KINDS`.
+
+---
+
+## 2026-11-08 · Julian · INT-93 (Merge-Hinweise nach dem Probe-Merge 4: Zeile in CalendarControllerTest, test-compile, Konflikte der Kette)
+
+**Dauer:** ca. 1 h · **Branch:** aj8725/int-93-backend-serienbuchungen-wochentlich14-tagig · **Commits/PR:** „Fixes INT-93: Merge-Hinweise nach dem Probe-Merge 4 (Zeile in CalendarControllerTest, test-compile, Konflikte der Kette)“; vorher umbenannt: die Gegenprüfung 339ab07 → 7c89341 („Part of INT-93“, Baum unverändert), damit „Fixes INT-93“ nur im letzten Commit steht; lokal, noch nicht gepusht, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Befunde der zweiten Gegenprüfung zu den Merge-Hinweisen von INT-93 nachstellen und korrigieren (Zeile in `CalendarControllerTest`, was `test-compile` braucht, Konflikte in `TASKS.md`) und die Notizen des Probe-Merge 4 eintragen.
+
+**Gemacht:**
+- `docs/serienbuchungen.md` 8: Punkt 11 (Zeile 208 auch nach allen Branches davor; 215 erst mit den Ergänzungen von INT-14 für diese Klasse), Punkt 13 (`test-compile` braucht nur Punkt 11, Punkt 3 erst der Testlauf; Kette mit den End-Tips und Ergebnis des Probe-Merge 4), Punkt 9 (`TASKS.md` ohne Konflikt in der Kette).
+- TASKS.md INT-93: (h) korrigiert, „Achtung (Merge, nach dem Probe-Merge 4)“ (i) und (j), Erledigt, Getestet, Nicht getestet, „Offen“ mit dem neuen letzten Commit, Frage (6) und dem Drift-Test nach dem Merge.
+- Commit 339ab07 in „Part of INT-93: …“ umbenannt (7c89341), Branch mit `git reset --keep` darauf gesetzt.
+
+**Entscheidungen:**
+- Nur Doku, kein Code: Alle drei Befunde betrafen den Text der Merge-Hinweise; die Abhilfen selbst (`, null`, Punkt 3) stimmten. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Die Zeile in `CalendarControllerTest` hängt davon ab, ob beim Merge von INT-93 die Ergänzungen von INT-14 für diese Klasse schon drin sind (208 ohne, 211 nach dem Mock von INT-25, 215 nach denen von INT-14); der Probe-Merge 3 hatte sie, die Kette der Gegenprüfung nicht.
+- Fehlende Beans in einem `@WebMvcTest` sind kein Fehler beim Übersetzen, erst beim Start des Kontexts.
+
+**KI-Einsatz:**
+- Wofür: Kopie des Backends aus der Kette der Gegenprüfung (`git archive`), `test-compile` vor und nach `, null`, die zwei Serien-`@WebMvcTest` ohne Punkt 3, `git merge-tree --write-tree --name-only` in zwei Ketten, Zeilen im Probe-Merge 4 nachgesehen, Umbenennen des Commits, Doku.
+- Selbst geprüft/angepasst: die Fehlermeldung von `javac` (`[208,34]`), die 19 Fehler am Kontext, die Konfliktlisten beider Ketten.
+
+**Getestet:** Kette (Kopie im Scratch): `test-compile` rot an `CalendarControllerTest.java:[208,34]`, mit `, null` allein grün; ohne Punkt 3 19 von 19 Serien-WebMvc-Tests mit Fehler am Kontext. Branch: `./mvnw -o -q test-compile` grün; `./mvnw -o test` 429 Tests, 0 Failures, alle 197 ohne Docker grün, die 232 in 23 Klassen mit Datenbank scheitern nur am fehlenden Docker; Prettier für `docs/serienbuchungen.md`. Keine Gegenprobe (kein Test neu oder geändert). Nicht getestet: Testcontainers mit PostgreSQL 16; Integrationstests in diesem Lauf (Zahlen aus dem Protokoll des Probe-Merge 4, eines anderen Laufs).
+
+**Nächste Schritte:**
+- INT-94 holt diesen Stand herein.
+- Beim Merge: wie in `docs/serienbuchungen.md` 8, Punkte 2, 3, 4 und 11.

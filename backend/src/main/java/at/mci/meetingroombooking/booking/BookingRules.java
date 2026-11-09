@@ -21,6 +21,10 @@ final class BookingRules {
 
     static final String START = "start";
     static final String END = "end";
+    /** Meldung, wenn der Raum am Wochentag keine Öffnungszeit hat. */
+    static final String CLOSED_MESSAGE = "Der Raum ist an diesem Tag geschlossen.";
+    /** Meldung zu 409 {@code ROOM_TAKEN}: Eine andere Buchung hält den Raum in diesem Zeitraum. */
+    static final String ROOM_TAKEN_MESSAGE = "Der Raum ist in diesem Zeitraum bereits gebucht.";
 
     /** Ein Regelverstoß: das Feld, an dem er steht, und die Meldung (400 mit {@code errors}). */
     record Violation(String field, String message) {

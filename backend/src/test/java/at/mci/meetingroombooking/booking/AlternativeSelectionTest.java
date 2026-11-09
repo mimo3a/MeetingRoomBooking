@@ -44,7 +44,7 @@ class AlternativeSelectionTest {
     private static BookingRules rules(JsonNode rules) {
         return new BookingRules(new BookingProperties(5, 5, 2, rules.path("maxParallelPerUser").asInt(),
                 rules.path("maxDurationMinutes").asInt(), rules.path("maxAdvanceDays").asInt(),
-                rules.path("minLeadMinutesRemote").asInt(), 30));
+                rules.path("minLeadMinutesRemote").asInt(), 30, 16));
     }
 
     static Stream<Arguments> cases() throws IOException {

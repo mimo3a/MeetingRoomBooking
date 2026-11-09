@@ -34,6 +34,7 @@ Freigabe in der echten Welt ablaufen und wohin die Daten gehen, zeigen die
 | [ADR-017](adr-017-geraete-hinter-port-adapter.md)      | Geräte hinter Port/Adapter mit Soll- und Ist-Zustand               | Vorgeschlagen | 26.10.2026 |
 | [ADR-018](adr-018-kalender-abo-geheimer-link.md)       | Kalender-Abo über einen geheimen Link statt Anmeldung              | Vorgeschlagen | 07.11.2026 |
 | [ADR-019](adr-019-token-gegen-konto-pruefen.md)        | Jedes Login-Token gegen den Stand des Kontos prüfen                | Vorgeschlagen | 07.11.2026 |
+| [ADR-020](adr-020-serienbuchungen.md)                  | Serienbuchungen als Plan mit einer normalen Buchung je Termin      | Vorgeschlagen | 08.11.2026 |
 
 ADR-001 bis ADR-010 halten fest, was am 03.10.2026 im Team abgesprochen (SESSIONS.md) und in der
 Nacht darauf von Maksym in CLAUDE.md eingetragen wurde (PR #1, 04.10.). Sie wurden am 16.10.2026
@@ -46,6 +47,9 @@ Am 21.10.2026 hat Julian offene Fragen beantwortet: ADR-006 hat dazu eine Klarst
 hält seinen Vorschlag zum Zutritt fest (kein Teamentscheid, ADR-004 verweist darauf). Seine Antwort
 „Admin darf stornieren“ bestätigt CLAUDE.md („Rollenmodell“) und Josefs INT-26 (Admins stornieren
 jede aktive Buchung, auch fremde eingecheckte); dafür braucht es kein ADR.
+
+ADR-020 (Serienbuchungen, INT-93/INT-94) ist ein Entwurf vom 08.11.2026, gegen den Backend und
+Frontend gebaut werden.
 
 ## Belege für „Angenommen“
 

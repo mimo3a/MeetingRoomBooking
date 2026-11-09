@@ -94,7 +94,8 @@ public class BookingListService {
         Room room = booking.getRoom();
         return new MyBookingResponse(booking.getId(), room.getId(), room.getName(), room.getFloor().getName(),
                 room.getFloor().getBuilding().getName(), room.getWalkMinutes(), booking.getStart(), booking.getEnd(),
-                booking.getStatus(), booking.getCheckinDeadline(), booking.getCheckedInAt(), access(booking, now));
+                booking.getStatus(), booking.getCheckinDeadline(), booking.getCheckedInAt(), access(booking, now),
+                BookingSeriesRef.of(booking));
     }
 
     /**
@@ -121,6 +122,6 @@ public class BookingListService {
                 room.getFloor().getBuilding().getName(), user == null ? null : user.getId(),
                 user == null ? null : user.getName(), user == null ? null : user.getEmail(), booking.getStart(),
                 booking.getEnd(), booking.getStatus(), booking.getCheckinDeadline(), booking.getCheckedInAt(),
-                booking.getCheckinSource(), booking.getCreatedAt());
+                booking.getCheckinSource(), booking.getCreatedAt(), booking.seriesId());
     }
 }
