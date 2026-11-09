@@ -11,6 +11,7 @@ import { Sheet } from '@/components/ui/Sheet';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Surface } from '@/components/ui/Surface';
+import { Switch } from '@/components/ui/Switch';
 import { TextField } from '@/components/ui/TextField';
 import { ToggleButton } from '@/components/ui/ToggleButton';
 import { TimelineShowcase } from '@/pages/TimelineShowcase';
@@ -92,6 +93,7 @@ export default function UiShowcasePage() {
   const [showPassword, setShowPassword] = useState(false);
   const [building, setBuilding] = useState('Alle');
   const [duration, setDuration] = useState(60);
+  const [ventilation, setVentilation] = useState(true);
 
   function simulateLoading() {
     setLoading(true);
@@ -275,6 +277,37 @@ export default function UiShowcasePage() {
             <p className="text-meta text-ink-2">
               120 Minuten gehen im Beispiel nicht: durchgestrichen, aber erreichbar und vorlesbar.
             </p>
+          </div>
+
+          <div className="space-y-3 pt-4">
+            <p className="text-meta text-ink-2">
+              Schalter für einen Zustand, der sofort gilt (Lüftung im Gerätepanel):
+              role=&quot;switch&quot; mit aria-checked, Wort und Lage des Schiebers sagen dasselbe.
+              Daneben gesperrt.
+            </p>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+              <span className="flex items-center gap-3">
+                <span id="ui-switch-label" className="font-medium text-ink">
+                  Lüftung
+                </span>
+                <Switch
+                  aria-labelledby="ui-switch-label"
+                  checked={ventilation}
+                  onCheckedChange={setVentilation}
+                />
+              </span>
+              <span className="flex items-center gap-3">
+                <span id="ui-switch-locked" className="font-medium text-ink">
+                  Gesperrt
+                </span>
+                <Switch
+                  aria-labelledby="ui-switch-locked"
+                  checked={false}
+                  disabled
+                  onCheckedChange={() => {}}
+                />
+              </span>
+            </div>
           </div>
         </Section>
 

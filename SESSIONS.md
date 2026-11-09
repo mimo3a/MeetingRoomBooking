@@ -2734,3 +2734,71 @@ und Installation als PWA in einem echten Browser.
 - Team: Schalter-Name bestätigen, dann `Fixes INT-36`; Annahmen vom 08.11. im Review.
 - Push auf PR #42 (Julian).
 - Nach dem Merge von INT-38 und INT-46: `DeviceEventTable` am Handy, dann mit `large-text.spec.ts` messen.
+## 2026-11-01 · Julian · INT-38 (Gerätepanel mit Lüftungsschalter und Ereignislog)
+
+**Dauer:** ca. 3 h · **Branch:** aj8725/int-38-frontend-geratepanel-turlichtluftung-mit-luftungsschalter (von INT-36 abgezweigt) · **Commits/PR:** Fixes INT-38, PR folgt (nach INT-36)
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** INT-38 im Frontend: Gerätepanel mit Tür, Licht und Lüftung auf der Karte einer eingecheckten Buchung in einem DIGITAL-Raum, Lüftungsschalter mit sofortiger Rückmeldung, Polling, Hinweis statt Panel bei Schlüsselbox und offenem Raum, Ereignislog je Raum für Admins.
+
+**Gemacht:**
+- Backend gelesen (keine Änderung): `DeviceController` (`GET /rooms/{id}/devices`, `POST …/ventilation` nur für die buchende Person während CHECKED_IN, sonst 403/409), `AdminDeviceController` (`GET /admin/devices/events?room=&page=&size=`, höchstens 100), `DeviceService` (Soll-Zustand, `pending`, `reported`, Nachlauf `offAt`, Übersteuerung bis zum Ende der Nutzung), `application.yml` (`devices.ventilation-follow-up-minutes` 10).
+- Frontend: `api/devices.ts` (Gerätezustand, Lüftung, Log mit Seiten; Log-Client aus `api/doorSimulator.ts` hierher verschoben), `booking/DevicePanel.tsx` mit `booking/deviceState.ts` (Panel, Hinweis, Polling 10 s bzw. 2 s, Schalter mit sofortiger Wahl und Rücknahme), eingehängt in `CurrentBookingCard`; `components/ui/Switch.tsx` (neu im Kit, unter `/ui`); `admin/DeviceEventsPage.tsx` (Verwaltung → „Ereignislog“, Filter Raum, „Mehr laden“), `admin/DeviceEventTable.tsx` und `admin/deviceEvents.ts` (eine Tabelle für Ereignislog und Simulator; Texte aus `admin/doorSimulator.ts` hierher); Route, Titel, Unternavigation.
+- Ersatz-Backends: neues Modul `e2e/fake-api/devices.cjs` (Geräte, Lüftung, Log; `door.cjs` schreibt nur noch hinein, `server.cjs` nur eingehängt), `src/test/fakeDeviceApi.ts` (Vitest; `fakeDoorApi.ts` nutzt es).
+- Tests: `booking/DevicePanel.test.tsx`, `booking/deviceState.test.ts`, `components/ui/Switch.test.tsx`, `admin/DeviceEventsPage.test.tsx`, `admin/deviceEvents.test.ts`, `booking/devices.backend.test.mjs` (Spiegel gegen Backend-Dateien), E2E `e2e/devices.spec.ts`; `DoorSimulatorPage.test.tsx` auf die neuen Spalten umgestellt.
+- Doku: TASKS.md (INT-38; Hinweise bei INT-36 und INT-37), `docs/design/README.md` (Zeilen `Switch`, `BookingDevices`, `DeviceEventsPage`/`DeviceEventTable`, Simulator), README (Ersatz-Backend).
+
+**Entscheidungen:**
+- Vorschlag der KI, im Review bestätigen (nur Oberfläche, keine API): eigene Unterseite „Ereignislog“ unter `/verwaltung/ereignislog`; der Simulator nutzt dieselbe Tabelle mit den Spalten Zeit, Gerät, Aktion, Auslöser; Auslöser „Gerät“ für `REPORTED_*` (das Backend speichert dort SYSTEM). In CLAUDE.md eingetragen: nein (keine Architektur-, Datenmodell- oder API-Entscheidung).
+
+**Probleme / Erkenntnisse:**
+- `DevicePanel.tsx` und `devicePanel.ts` im selben Ordner gehen unter Windows nicht (TypeScript sieht nur die Groß- und Kleinschreibung als Unterschied); die Texte heißen deshalb `deviceState.ts`.
+- `md:col-span-1` setzt in CSS auch den Spaltenanfang zurück; der Zusatz unter der Lüftung rutschte so in die Spalte des Zeichens. Mit `col-start`/`col-end` behoben, im Bildschirmfoto gefunden.
+- Die Tabelle mit Spalte „Raum“ passte bei 320 px nicht (3 px seitliches Scrollen, Raumnamen in Buchstaben zerbrochen; der neue E2E-Test schlug an). Sie scrollt jetzt am Handy in einem eigenen, mit der Tastatur erreichbaren Kasten.
+- Das Backend schaltet die Geräte erst nach dem Commit auf dem Geräte-Thread; direkt nach dem Check-in kann `GET /devices` noch „aus“ ohne `pending` liefern. Das Panel fragt deshalb in den ersten 30 s nach dem Check-in alle 2 s.
+- `DeviceService` beachtet `room.has_ventilation` nicht (Notiz bei INT-37).
+
+**KI-Einsatz:**
+- Wofür: Backend und Notizen lesen, Entwurf, Implementierung, Ersatz-Backends, Tests mit Gegenproben, Prüfung im Browser (Chrome über Playwright bei 320/375/768/1280 px und Forced Colors), Doku.
+- Selbst geprüft/angepasst: Gegenproben (ohne sofortige Wahl bzw. mit Polling im Hintergrund je ein Test rot, danach zurückgesetzt); Layout nach Bildschirmfotos zweimal korrigiert (Name und Zustand ab 768 px untereinander, Spaltenaufteilung der Tabelle).
+
+**Getestet:** Prettier, `npm run lint`, `npx tsc -b`, `npm test` (1742 grün, 78 neu über beide Zonen), `npm run build` (kein Paket über 500 kB; Startpaket 128,7 → 137,0 kB, das Ereignislog liegt im Paket der Verwaltung), `npm run check:contrast`, `npm run e2e:fake` (54 grün, 1 neu, axe ohne Befund, kein seitliches Scrollen bei 320 px). Kein Backend-Code geändert, daher keine Backend-Tests. Nicht getestet: echtes Backend mit Docker Compose (Geräte-Thread, Abgleich-Job, KNX mit `reported`), Swagger-UI, Screenreader (NVDA, VoiceOver), echtes Handy und Safari.
+
+**Nächste Schritte:**
+- Erst INT-36 mergen, dann diesen Branch (PR).
+- Im Review die Vorschläge zur Oberfläche bestätigen (Unterseite „Ereignislog“, Spalten des Simulator-Logs, Auslöser „Gerät“).
+- Mit Docker gegen das echte Backend prüfen, am besten mit dem KNX-Demoraum (INT-89/INT-92).
+- INT-37: `has_ventilation` im `DeviceService` berücksichtigen (Oleksandr).
+
+---
+
+## 2026-11-01 · Julian · INT-38 (Prüfung und Nacharbeit)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-38-frontend-geratepanel-turlichtluftung-mit-luftungsschalter · **Commits/PR:** Fixes INT-38 (Nacharbeit aus der Prüfung), PR folgt (nach INT-36)
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** INT-38 als strenger Prüfer gegen Story, Backend-Code (`DeviceController`, `AdminDeviceController`, `DeviceService`, `SimulatedDeviceAdapter`, `ApiExceptionHandler`) und laufende App prüfen und Befunde beheben.
+
+**Gemacht:**
+- Geprüft: Anfragen und Antworten gegen die DTOs, Fehler als Problem Details, Rechte (Panel nur für die eigene laufende eingecheckte Buchung, Übersteuern nur die buchende Person, Log nur ADMIN), Schalter (`role="switch"`, Name, Beschreibung, Leertaste/Enter, gesperrt, Forced Colors, reduzierte Bewegung), sofortige Wahl und Rücknahme, Polling (verborgene Seite, während des Umschaltens), eine Log-Tabelle für Simulator und Ereignislog, Wiener Zeit, 320/375/768/1280 px, Startpaket.
+- Befund und Behebung: Eine Abfrage, die während des Umschaltens losging (Fokus zurück, Verbindung wieder da), kam nach der Antwort an und drehte die Wahl bis zu 10 s zurück. Jetzt verwirft `onSuccess` laufende Abfragen vor dem Schreiben.
+- Befund und Behebung: Bei einem Raum, den der Admin während der Buchung deaktiviert (oder Students das Flag nimmt), antwortet das Backend 404; das Panel riet „Lade die Seite neu“, fragte weiter alle 10 s und zeigte einen alten Stand. Jetzt „Gerätezustand nicht verfügbar. Der Raum ist gerade deaktiviert oder für dich nicht mehr freigegeben.“ ohne Polling; beim Umschalten derselbe Satz statt „Raum 12 existiert nicht.“.
+- Befund und Behebung: Das Panel vergrößerte das Startpaket um 8 kB; es lädt jetzt als eigenes Paket nach (137,0 → 129,2 kB).
+- Ersatz-Backends melden wie die Simulation im Backend den gesendeten Wert (`reported`); Kommentar in `api/devices.ts` korrigiert. TASKS.md (INT-38, Hinweis bei INT-37), `docs/design/README.md` (Zeile `BookingDevices`).
+
+**Entscheidungen:**
+- Keine neuen. In CLAUDE.md eingetragen: nein (nur Oberfläche).
+
+**Probleme / Erkenntnisse:**
+- `DeviceService.visibleRoom` blendet Geräte eines Raums aus, sobald er deaktiviert ist oder das Student-Flag fehlt, auch für die Person der laufenden Buchung (Notiz bei INT-37).
+- Unter Git Bash werden Pfade wie `/verwaltung/ereignislog` als Argument zu Windows-Pfaden umgeschrieben (`MSYS_NO_PATHCONV=1`).
+
+**KI-Einsatz:**
+- Wofür: Prüfung von Code und App, Korrekturen, Tests mit Gegenproben, Bildschirmfotos über Playwright, Doku.
+- Selbst geprüft/angepasst: Beide neuen Tests zuerst gegen den alten Code laufen lassen (rot), dann behoben (grün).
+
+**Getestet:** Prettier, `npm run lint`, `npx tsc -b`, `npm test` (1746 grün, 4 neu über beide Zonen), `npm run build` (kein Paket über 500 kB; Startpaket 129,2 kB, `DevicePanel` 6,6 kB), `npm run check:contrast`, `npm run e2e:fake` (54 grün). Chrome über Playwright (dev:fake 5213/8213, danach beendet): 320/375/768/1280 px, Forced Colors, Tastatur am Schalter, 404 über umgeleitete Anfrage, Ereignislog. Kein Backend-Code geändert, daher keine Backend-Tests. Nicht getestet: echtes Backend mit Docker Compose (Geräte-Thread, Abgleich-Job, KNX mit `reported`), Screenreader (NVDA, VoiceOver; u. a. `aria-busy` am Schalter), echtes Handy und Safari.
+
+**Nächste Schritte:**
+- Erst INT-36 mergen, dann diesen Branch (PR).
+- INT-37 (Oleksandr): `has_ventilation` beachten; Geräte für die buchende Person auch bei verborgenem Raum zeigen.

@@ -4,9 +4,9 @@ import { ApiError, apiFetch } from '@/api/client';
 
 /**
  * Türsystem-Simulator (INT-36, nur Admins): PIN-Eingabe an der Tür eines Raums mit Zugangsart
- * DIGITAL (`POST /admin/simulator/door-entry`) und das Ereignislog des Raums
- * (`GET /admin/devices/events`, INT-37). Beides spricht das Backend, nicht die Tür selbst: Ein
- * echtes Türsystem würde den PIN selbst prüfen und den Check-in melden.
+ * DIGITAL (`POST /admin/simulator/door-entry`). Das spricht das Backend, nicht die Tür selbst: Ein
+ * echtes Türsystem würde den PIN selbst prüfen und den Check-in melden. Das Ereignislog des Raums
+ * kommt aus `api/devices.ts`.
  */
 
 /** Ergebnis einer angenommenen Eingabe: eingecheckt, oder die Buchung war schon eingecheckt. */
@@ -65,45 +65,9 @@ export function enterDoorPin(roomId: number, pin: string): Promise<DoorEntry> {
   });
 }
 
-export type Device = 'DOOR' | 'LIGHT' | 'VENTILATION';
-
-/** Eintrag im Geräte-Ereignislog (`DeviceEventResponse`). */
-export interface DeviceEvent {
-  id: number;
-  roomId: number;
-  roomName: string;
-  device: Device;
-  /**
-   * UNLOCK/LOCK (Tür), ON/OFF (Licht, Lüftung), REPORTED_ON/REPORTED_OFF (Rückmeldung), am
-   * Türsystem PIN_PROVISIONED/PIN_REVOKED und PIN_ACCEPTED/PIN_REJECTED. Als Text, weil weitere
-   * dazukommen können.
-   */
-  action: string;
-  actor: 'SYSTEM' | 'USER';
-  at: string;
-}
-
-export interface DeviceEventPage {
-  content: DeviceEvent[];
-  page: number;
-  size: number;
-  totalElements: number;
-  totalPages: number;
-}
-
-/** So viele Einträge zeigt der Simulator (Akzeptanzkriterium: die letzten 20). */
+/**
+ * So viele Einträge des Ereignislogs zeigt der Simulator (Akzeptanzkriterium: die letzten 20). Das
+ * Log selbst kommt aus `api/devices.ts` (`fetchDeviceEvents`, INT-38), das ganze steht unter
+ * Verwaltung → „Ereignislog“.
+ */
 export const DOOR_LOG_SIZE = 20;
-
-/** Die neuesten Einträge des Ereignislogs eines Raums, neueste zuerst. */
-export function fetchRoomDeviceEvents(
-  roomId: number,
-  size: number = DOOR_LOG_SIZE,
-): Promise<DeviceEventPage> {
-  return apiFetch<DeviceEventPage>(`/admin/devices/events?room=${roomId}&page=0&size=${size}`);
-}
-
-/** Abfrage-Schlüssel unter `['admin', …]` wie die übrigen Admin-Abfragen. */
-export const deviceEventKeys = {
-  all: ['admin', 'devices', 'events'] as const,
-  room: (roomId: number) => ['admin', 'devices', 'events', roomId] as const,
-};

@@ -8,11 +8,11 @@
  *   Tür öffnet erneut; sonst Problem Details mit `code` („PIN ungültig“, „zu früh“, „Frist
  *   abgelaufen“ auch nach der Freigabe, solange der Zeitraum läuft, kein Türsystem, Raum
  *   unbekannt). Jede Eingabe an einer Tür steht im Log.
- * - `GET /api/v1/admin/devices/events?room=&page=&size=` (`AdminDeviceController`, INT-37), neueste
- *   zuerst. Im Log stehen hier nur Vorgänge, die dieser Ersatz kennt: PIN übergeben (neue Buchung
- *   in einem DIGITAL-Raum), PIN-Eingaben an der Tür und nach einem Check-in an der Tür die
- *   Geräte (Tür entriegelt, Licht und Lüftung an). Die übrige Geräte-Steuerung (Auschecken, Ende,
- *   Lüftungsnachlauf, Check-in in der App) bildet er nicht nach.
+ * - „PIN übergeben“ im Log bei neuen Buchungen in einem DIGITAL-Raum.
+ *
+ * Das Ereignislog (`GET /api/v1/admin/devices/events`) und die Geräte, die nach einem Check-in an
+ * der Tür angehen, gehören dem Geräte-Modul `devices.cjs` (INT-38); dieses Modul schreibt nur
+ * hinein.
  *
  * Gültig ist ein PIN wie im Backend (`door_pin_valid`): Buchung RESERVED oder CHECKED_IN, noch
  * nicht zu Ende. `devices.door-simulator.enabled` ist hier immer an.
@@ -20,7 +20,6 @@
 
 const time = require('./time.cjs');
 
-const MAX_PAGE_SIZE = 100;
 const pad = (n) => String(n).padStart(2, '0');
 
 /** „10:05“ in Wiener Zeit. */
@@ -42,28 +41,9 @@ function when(date, now) {
  * `reset` ein neuer), Uhr, Fehler und Antworten wie dort.
  */
 function createDoorSystem(ctx) {
-  const { db, now, iso, Problem, invalid, ok, roomById, userById } = ctx;
-  const { readInteger, readString, optionalLongParam, intParam, invalidField } = ctx;
-
-  /** Log am aktuellen Stand; ein frischer Stand (`reset`) beginnt leer. */
-  function store() {
-    const state = db();
-    state.deviceEvents ??= [];
-    state.nextId.deviceEvent ??= 1;
-    return state;
-  }
-
-  function record(roomId, device, action, actor) {
-    const state = store();
-    state.deviceEvents.push({
-      id: state.nextId.deviceEvent++,
-      roomId,
-      device,
-      action,
-      actor,
-      at: new Date(now().getTime()),
-    });
-  }
+  const { db, now, iso, Problem, invalid, ok, roomById, userById, devices } = ctx;
+  const { readInteger, readString } = ctx;
+  const record = devices.record;
 
   /** Nach `POST /bookings`: PIN ans (simulierte) Türsystem (`DoorPinListener`, INT-35). */
   function provisioned(booking) {
@@ -101,7 +81,7 @@ function createDoorSystem(ctx) {
 
     const at = now();
     // Nach Beginn sortiert: die laufende Buchung vor späteren mit demselben PIN
-    const match = store()
+    const match = db()
       .bookings.filter(
         (b) =>
           b.roomId === room.id &&
@@ -118,7 +98,7 @@ function createDoorSystem(ctx) {
     };
     if (!match) {
       // Schon freigegeben (No-Show), der Zeitraum läuft noch: wie beim Check-in in der App 410
-      const released = store().bookings.find(
+      const released = db().bookings.find(
         (b) =>
           b.roomId === room.id &&
           b.status === 'RELEASED' &&
@@ -166,12 +146,8 @@ function createDoorSystem(ctx) {
       result = 'CHECKED_IN';
     }
     record(room.id, 'DOOR', 'PIN_ACCEPTED', 'USER');
-    if (result === 'CHECKED_IN') {
-      // Nach dem Check-in schaltet die Geräte-Steuerung alles an (`DeviceBookingListener`, INT-37)
-      record(room.id, 'DOOR', 'UNLOCK', 'SYSTEM');
-      record(room.id, 'LIGHT', 'ON', 'SYSTEM');
-      record(room.id, 'VENTILATION', 'ON', 'SYSTEM');
-    }
+    // Nach dem Check-in schaltet die Geräte-Steuerung alles an (`DeviceBookingListener`, INT-37)
+    if (result === 'CHECKED_IN') devices.reconcile(room.id);
     const user = match.userId === null ? null : userById(match.userId);
     return ok({
       result,
@@ -186,40 +162,8 @@ function createDoorSystem(ctx) {
     });
   }
 
-  /** `DeviceService.events`: neueste zuerst (Zeitpunkt, dann ID), Seiten wie im Backend. */
-  function events({ params }) {
-    const room = optionalLongParam(params, 'room');
-    const page = intParam(params, 'page', 0);
-    const size = intParam(params, 'size', 20);
-    if (page < 0) throw invalidField('page', 'page darf nicht negativ sein.');
-    if (size < 1 || size > MAX_PAGE_SIZE) {
-      throw invalidField('size', `size muss zwischen 1 und ${MAX_PAGE_SIZE} liegen.`);
-    }
-    const hits = store()
-      .deviceEvents.filter((event) => room === null || event.roomId === room)
-      .sort((a, b) => b.at - a.at || b.id - a.id);
-    return ok({
-      content: hits.slice(page * size, page * size + size).map((event) => ({
-        id: event.id,
-        roomId: event.roomId,
-        roomName: roomById(event.roomId).name,
-        device: event.device,
-        action: event.action,
-        actor: event.actor,
-        at: iso(event.at),
-      })),
-      page,
-      size,
-      totalElements: hits.length,
-      totalPages: Math.ceil(hits.length / size),
-    });
-  }
-
   return {
-    routes: [
-      ['POST', /^\/api\/v1\/admin\/simulator\/door-entry$/, 'admin', doorEntry],
-      ['GET', /^\/api\/v1\/admin\/devices\/events$/, 'admin', events],
-    ],
+    routes: [['POST', /^\/api\/v1\/admin\/simulator\/door-entry$/, 'admin', doorEntry]],
     withBody: [doorEntry],
     provisioned,
   };

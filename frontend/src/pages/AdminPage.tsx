@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router-dom';
 import { AdminBookingsPage } from '@/admin/AdminBookingsPage';
+import { DeviceEventsPage } from '@/admin/DeviceEventsPage';
 import { DoorSimulatorPage } from '@/admin/DoorSimulatorPage';
 import { FacilitiesPage } from '@/admin/FacilitiesPage';
 import { TagsPage } from '@/admin/TagsPage';
@@ -17,6 +18,7 @@ export function AdminPage() {
       <Route path="tags" element={<TagsPage />} />
       <Route path="buchungen" element={<AdminBookingsPage />} />
       <Route path="tuersystem" element={<DoorSimulatorPage />} />
+      <Route path="ereignislog" element={<DeviceEventsPage />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );

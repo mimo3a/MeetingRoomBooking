@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { lazy, Suspense, useId } from 'react';
 import { Link } from 'react-router-dom';
 import type { MyBooking } from '@/api/bookings';
 import { AccessLine, AccessPanel } from '@/booking/AccessInfo';
@@ -25,6 +25,20 @@ import { cn } from '@/lib/cn';
 import { timeFormat } from '@/lib/time';
 import { walkShortLabel } from '@/rooms/roomFacts';
 import { splitRoomName, timeRange } from '@/timeline/labels';
+
+// Das Gerätepanel braucht nur eine eingecheckte Buchung: es lädt dann nach, „Meine Buchungen“ liegt
+// im Startpaket und bleibt schlank (wie die Belegung der Raumliste)
+const BookingDevices = lazy(() =>
+  import('@/booking/DevicePanel').then((module) => ({ default: module.BookingDevices })),
+);
+
+/** Platzhalter, bis das Gerätepanel geladen ist: Linie und Höhe wie das Panel. */
+const devicesLoading = (
+  <div aria-hidden="true" className="flex flex-col gap-2 border-t border-line pt-4">
+    <Skeleton className="h-5 w-32" />
+    <Skeleton className="h-11 w-full" />
+  </div>
+);
 
 /** Ein Klick auf „Stornieren“ oder „Auschecken“ einer Buchung. */
 export type OnBookingAction = (action: BookingAction, booking: MyBooking) => void;
@@ -137,6 +151,13 @@ export function CurrentBookingCard({
               className="min-w-0 flex-[1_1_15rem]"
             />
           </div>
+
+          {/* Eingecheckt: Tür, Licht und Lüftung (DIGITAL) bzw. Hinweis zur Zugangsart (INT-38) */}
+          {checkout && (
+            <Suspense fallback={devicesLoading}>
+              <BookingDevices booking={booking} />
+            </Suspense>
+          )}
 
           <div className="flex flex-col gap-4 border-t border-line pt-4">
             {windowOpen && (
