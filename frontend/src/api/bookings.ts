@@ -8,8 +8,9 @@ import type { BookingStatus } from '@/api/timeline';
  * Buchungen (Backend `booking/BookingController`, `AdminBookingController`; INT-24, INT-26).
  * Typen und Fehler wie in den DTOs von Josef: alle Zeitpunkte als UTC-Text, Regelverstöße als 400
  * mit `errors` an `start` bzw. `end` (lesen mit `fieldError` aus `api/admin.ts`), Konflikte als 409
- * mit `code` (`bookingConflictCode`). Noch nicht im Backend: Alternativen bei 409 (INT-25). Eine
- * einzelne eigene Buchung mit Zutritt liefert auch `GET /bookings/{id}` (INT-35).
+ * mit `code` (`bookingConflictCode`). Ein 409 `ROOM_TAKEN` oder `LIMIT_REACHED` trägt
+ * Alternativvorschläge (`conflictAlternatives`), dieselben liefert `GET /bookings/alternatives`
+ * (`fetchAlternatives`, INT-25). Eine einzelne eigene Buchung mit Zutritt liefert auch `GET /bookings/{id}` (INT-35).
  */
 
 export type { BookingStatus };
@@ -287,9 +288,110 @@ export function fetchAdminBookings({
   );
 }
 
+/** Vorschlag „andere Zeit, gleicher Raum“ (`BookingAlternatives.TimeOption`, UTC). */
+export interface AlternativeTime {
+  start: string;
+  end: string;
+}
+
+/**
+ * Vorschlag „anderer Raum“ bzw. „größerer Raum“ zur Wunschzeit (`BookingAlternatives.RoomOption`):
+ * `start`/`end` sind die Wunschzeit, das Gebäude ist das des Wunschraums.
+ */
+export interface AlternativeRoom {
+  roomId: number;
+  roomName: string;
+  buildingName: string;
+  seats: number;
+  /** Gehzeit vom Haupteingang; im Netz des Gebäudes der Mindestvorlauf. */
+  walkMinutes: number;
+  /**
+   * Tags des Wunschraums, die dieser Raum nicht hat, nach Name (`String.CASE_INSENSITIVE_ORDER`);
+   * unter `otherRooms` immer leer, unter `largerRooms` möglich („ohne Whiteboard“).
+   */
+  missingTags: string[];
+  start: string;
+  end: string;
+}
+
+/**
+ * Alternativvorschläge des Servers (INT-25, `BookingAlternatives`), je Gruppe höchstens 3, jeder
+ * jetzt buchbar: (a) `sameRoom` gleicher Raum, gleiche Dauer, selber Tag, der Wunschzeit am
+ * nächsten; (b) `otherRooms` selbes Gebäude, mindestens dieselben Tags, Plätze ±2, nach Gehzeit;
+ * (c) `largerRooms` selbes Gebäude, mehr Plätze und nicht schon unter (b), der kleinste zuerst, mit
+ * den fehlenden Tags. Nach einem 409 `LIMIT_REACHED` sind (b) und (c) leer: Das Limit gilt zur
+ * Wunschzeit in jedem Raum.
+ */
+export interface BookingAlternatives {
+  sameRoom: AlternativeTime[];
+  otherRooms: AlternativeRoom[];
+  largerRooms: AlternativeRoom[];
+}
+
+const isText = (value: unknown): value is string => typeof value === 'string';
+
+function isTime(value: unknown): value is AlternativeTime {
+  const option = value as Partial<AlternativeTime> | null;
+  return (
+    typeof option === 'object' && option !== null && isText(option.start) && isText(option.end)
+  );
+}
+
+function isRoom(value: unknown): value is AlternativeRoom {
+  const option = value as Partial<AlternativeRoom> | null;
+  return (
+    isTime(value) &&
+    typeof option?.roomId === 'number' &&
+    isText(option.roomName) &&
+    isText(option.buildingName) &&
+    typeof option.seats === 'number' &&
+    typeof option.walkMinutes === 'number' &&
+    Array.isArray(option.missingTags) &&
+    option.missingTags.every(isText)
+  );
+}
+
+/** Hat die Antwort die Form von `BookingAlternatives`? Sonst rechnet der Dialog selbst. */
+export function isBookingAlternatives(value: unknown): value is BookingAlternatives {
+  const groups = value as Partial<BookingAlternatives> | null;
+  return (
+    typeof groups === 'object' &&
+    groups !== null &&
+    Array.isArray(groups.sameRoom) &&
+    groups.sameRoom.every(isTime) &&
+    Array.isArray(groups.otherRooms) &&
+    groups.otherRooms.every(isRoom) &&
+    Array.isArray(groups.largerRooms) &&
+    groups.largerRooms.every(isRoom)
+  );
+}
+
+/**
+ * Alternativvorschläge zu einer Wunschzeit, ohne zu buchen (`GET /bookings/alternatives`, INT-25),
+ * für die Vorschau im Buchungsdialog. Den Standort für den Vorlauf trägt der Header
+ * (`api/client.ts`). 400 bei unlesbaren Zeiten oder einer Wunschzeit, die keine Buchung sein kann,
+ * 404 für einen Raum, den die Person nicht buchen darf.
+ */
+export async function fetchAlternatives(
+  { roomId, start, end }: NewBooking,
+  { signal }: { signal?: AbortSignal } = {},
+): Promise<BookingAlternatives> {
+  const path = `/bookings/alternatives${query({ roomId, start, end })}`;
+  const answer = await apiFetch<unknown>(path, signal ? { signal } : {});
+  if (!isBookingAlternatives(answer)) {
+    throw new Error(`GET ${path} lieferte keine Alternativen.`);
+  }
+  return answer;
+}
+
 /** Antwort einer 409 mit Konfliktcode (`BookingExceptionHandler`). */
 export interface BookingProblem extends Problem {
   code?: BookingConflictCode;
+  /**
+   * Bei `ROOM_TAKEN` und `LIMIT_REACHED` von `POST /bookings` (INT-25); fehlt, wenn die Suche
+   * scheiterte.
+   */
+  alternatives?: BookingAlternatives;
 }
 
 const CONFLICT_CODES: readonly string[] = [
@@ -308,6 +410,14 @@ export function bookingConflictCode(error: unknown): BookingConflictCode | undef
     : undefined;
 }
 
+/** Alternativvorschläge aus einer 409 `ROOM_TAKEN` oder `LIMIT_REACHED`, sonst `undefined`. */
+export function conflictAlternatives(error: unknown): BookingAlternatives | undefined {
+  const code = bookingConflictCode(error);
+  if (code !== 'ROOM_TAKEN' && code !== 'LIMIT_REACHED') return undefined;
+  const alternatives = ((error as ApiError).body as BookingProblem | undefined)?.alternatives;
+  return isBookingAlternatives(alternatives) ? alternatives : undefined;
+}
+
 /** Zeitpunkt als Teil eines Abfrage-Schlüssels (gleiche Zeit, gleicher Schlüssel). */
 const keyTime = (date: Date | undefined) => date?.toISOString() ?? null;
 
@@ -319,6 +429,13 @@ export const bookingKeys = {
   all: ['bookings'] as const,
   mine: ({ from, to }: BookingRange = {}) =>
     ['bookings', 'me', keyTime(from), keyTime(to)] as const,
+  /**
+   * Vorschläge zu einer Wunschzeit vom Standort `location` aus (Wert des Headers, ein anderer
+   * Standort gibt andere Vorschläge). Unter `['bookings']`: neu geladen nach jeder Änderung an
+   * Buchungen (`refreshAfterBookingChange`).
+   */
+  alternatives: ({ roomId, start, end }: NewBooking, location: string) =>
+    ['bookings', 'alternatives', roomId, keyTime(start), keyTime(end), location] as const,
   adminAll: ['admin', 'bookings'] as const,
   admin: ({ room, user, from, to, page, size }: AdminBookingFilter = {}) =>
     [

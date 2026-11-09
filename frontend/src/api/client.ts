@@ -9,10 +9,11 @@ import {
 export const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
 
 /**
- * Zeitlimit jeder Anfrage ohne eigenes Signal. `fetch` wartet sonst unbegrenzt: Hängt eine Antwort
- * (Captive Portal im WLAN, blockierter Server), blieben die Seiten für immer im Laden-Zustand statt
- * ihre Fehlermeldung mit „Erneut laden“ zu zeigen (Bug INT-80). Türanzeige und Anmeldung setzen
- * kürzere eigene Limits.
+ * Zeitlimit jeder Anfrage. `fetch` wartet sonst unbegrenzt: Hängt eine Antwort (Captive Portal im
+ * WLAN, blockierter Server), blieben die Seiten für immer im Laden-Zustand statt ihre Fehlermeldung
+ * mit „Erneut laden“ zu zeigen (Bug INT-80). Türanzeige und Anmeldung setzen kürzere eigene Limits;
+ * ein eigenes Signal (etwa das von TanStack Query zum Abbrechen) kommt zum Zeitlimit dazu, statt es
+ * zu ersetzen (`withTimeout`).
  */
 export const API_TIMEOUT_MS = 20_000;
 
@@ -57,6 +58,20 @@ export function signOutIfCurrent(token: string | null) {
   if (token && tokenStore.get() === token) onUnauthorized?.();
 }
 
+/**
+ * Das Signal einer Anfrage: das eigene des Aufrufers und das Zeitlimit, was zuerst abbricht. Bis
+ * INT-25 ersetzte ein eigenes Signal das Zeitlimit; die Vorschau der Alternativen (TanStack reicht
+ * sein Signal zum Abbrechen weiter) stand dann bei einem hängenden Server für immer auf „werden
+ * gesucht“. Browser ohne `AbortSignal.any` behalten nur das eigene Signal, ohne
+ * `AbortSignal.timeout` warten sie wie bisher.
+ */
+function withTimeout(signal: AbortSignal | null | undefined): AbortSignal | undefined {
+  const timeout = AbortSignal.timeout?.(API_TIMEOUT_MS);
+  if (!signal) return timeout;
+  if (!timeout || typeof AbortSignal.any !== 'function') return signal;
+  return AbortSignal.any([signal, timeout]);
+}
+
 export interface ApiFetchOptions {
   /** `false` für Anfragen ohne Sitzung (Login): kein Bearer-Token, ein 401 meldet niemanden ab. */
   auth?: boolean;
@@ -79,8 +94,7 @@ export async function apiFetch<T>(
   const token = auth ? tokenStore.get() : null;
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
-    // Browser ohne `AbortSignal.timeout` warten wie bisher
-    signal: init.signal ?? AbortSignal.timeout?.(API_TIMEOUT_MS),
+    signal: withTimeout(init.signal),
     headers: {
       Accept: 'application/json',
       ...(init.body ? { 'Content-Type': 'application/json' } : {}),

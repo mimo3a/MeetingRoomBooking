@@ -85,6 +85,13 @@ test.describe('Lange Namen', () => {
     roomId = ((await created.json()) as { id: number }).id;
   });
 
+  // Abfragen, die zum Schluss noch laufen (Neuladen nach der 409, Polling), treffen sonst beim
+  // Schließen der Seite auf `renameMciOne`: `response.json()` scheitert dann mit „Response has
+  // been disposed“, und der Test fällt um, obwohl alles geprüft ist (1 von 2 vollen Läufen, INT-25)
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  });
+
   test.afterAll(async ({ request }) => {
     const token = await apiToken(request, seedUsers.admin);
     // Gelöscht wird ein Raum nie: deaktiviert sieht ihn nur noch die Verwaltung
@@ -299,6 +306,48 @@ test.describe('Lange Namen', () => {
     await expectNoSideScroll(page);
   });
 
+  test('Gebäudename mit 99 Zeichen: leere Raumgruppen nach 409 bei 320 px, der Link bricht um', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await renameMciOne(page);
+    await simulateMciNetwork(page, seedUsers.user, 'MCI I');
+    await signIn(page, seedUsers.user);
+    const room = seedRooms.find((candidate) => candidate.building === 'MCI I')!;
+    const roomId = await roomIdFor(page.request, seedUsers.user, room.name);
+    // Der Server lehnt ab und hat nichts anzubieten: alle drei Gruppen sind leer (Prüfung G4)
+    await page.route(/\/api\/v1\/bookings$/, async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      await route.fulfill({
+        status: 409,
+        contentType: 'application/problem+json',
+        json: {
+          type: 'about:blank',
+          title: 'Raum bereits gebucht',
+          status: 409,
+          detail: 'Der Raum ist in diesem Zeitraum bereits gebucht.',
+          code: 'ROOM_TAKEN',
+          alternatives: { sameRoom: [], otherRooms: [], largerRooms: [] },
+        },
+      });
+    });
+    await page.goto(`/raeume/${roomId}`);
+    await expect(page.getByRole('heading', { level: 1, name: room.name })).toBeVisible();
+    await page.getByRole('button', { name: 'Liste', exact: true }).click();
+    await page
+      .getByRole('button', { name: /^Buchen ab / })
+      .last()
+      .click();
+    const sheet = page.getByRole('dialog', { name: 'Raum buchen' });
+    await sheet.getByRole('button', { name: 'Buchen', exact: true }).click();
+
+    const larger = sheet.getByRole('link', { name: `Größere Räume im ${longBuilding}` });
+    await expect(larger).toBeVisible();
+    await expectFits(larger.locator('xpath=..'));
+    await expectInside(larger, sheet);
+    await expectNoSideScroll(page);
+  });
+
   test('Tag mit 50 Zeichen: „Speichern“ steht ab 768 px neben dem Feld, nicht darunter', async ({
     page,
   }) => {
@@ -327,6 +376,7 @@ const longBuilding =
 /**
  * Benennt „MCI I“ nur für diese Seite um: in `GET /buildings` (Standort, Raumliste) und in
  * `GET /rooms/{id}` (Raumseite, Buchungsdialog). Die Daten des Ersatz-Backends bleiben, wie sie sind.
+ * Nur in `Lange Namen`: dessen `afterEach` nimmt die Route vor dem Schließen der Seite wieder weg.
  */
 async function renameMciOne(page: Page) {
   await page.route(/\/api\/v1\/(buildings|rooms\/\d+)$/, async (route) => {

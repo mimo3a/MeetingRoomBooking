@@ -15,7 +15,6 @@ import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import org.hibernate.exception.ConstraintViolationException;
@@ -32,6 +31,8 @@ import org.springframework.web.server.ResponseStatusException;
  * Nutzerzeile. Gleichzeitige Buchungen desselben Raums warten aufeinander ({@link RoomBookingLock}), damit sie am
  * Constraint sauber mit 409 scheitern statt mit einem Deadlock. Statusänderungen sperren die Buchungszeile.
  * Buchungen in DIGITAL-Räumen bekommen einen Tür-PIN ({@link DoorPins}); Storno und Auschecken machen ihn ungültig.
+ * Die Regeln, die keine Datenbank brauchen, stehen in {@link BookingRules}; dieselben prüfen die Alternativvorschläge
+ * (INT-25), damit ein Vorschlag nie an einer Regel scheitert, die hier gilt.
  */
 @Service
 public class BookingService {
@@ -39,9 +40,6 @@ public class BookingService {
     static final String OVERLAP_CONSTRAINT = "ex_booking_no_overlap";
     /** Buchungen beginnen zur vollen Viertelstunde. */
     static final Duration GRID = Duration.ofMinutes(15);
-
-    private static final String START = "start";
-    private static final String END = "end";
 
     private final BookingRepository bookings;
     private final RoomRepository rooms;
@@ -51,6 +49,7 @@ public class BookingService {
     private final RoomBookingLock roomLock;
     private final DoorPins doorPins;
     private final BookingProperties properties;
+    private final BookingRules rules;
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
@@ -65,6 +64,7 @@ public class BookingService {
         this.roomLock = roomLock;
         this.doorPins = doorPins;
         this.properties = properties;
+        this.rules = new BookingRules(properties);
         this.events = events;
         this.clock = clock;
     }
@@ -87,14 +87,14 @@ public class BookingService {
         Instant now = clock.instant();
         Instant start = request.start();
         Instant end = request.end();
-        checkTimes(start, end, now);
+        rules.checkTimes(start, end, now);
 
         // Sperre bis zum Commit: gleichzeitige Buchungen derselben Person warten hier aufeinander
         User user = users.findByIdForUpdate(userId)
                 .filter(User::isActive)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Konto nicht gefunden."));
         Room room = rooms.findActiveById(request.roomId())
-                .filter(r -> user.getRole() != Role.STUDENT || r.isStudentBookable())
+                .filter(r -> BookingRules.mayBook(user.getRole(), r.isStudentBookable()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Raum " + request.roomId() + " existiert nicht."));
         checkLeadTime(room, location, start, now);
@@ -103,9 +103,8 @@ public class BookingService {
         // Limit gilt pro Zeitpunkt: außerhalb des Zeitraums bestehender Buchungen darf weiter gebucht werden
         List<TimeSlot> overlapping = bookings.findActiveSlotsOfUser(userId, start, end, now,
                 BookingStatus.RESERVED, BookingStatus.CHECKED_IN);
-        if (TimeSlot.maxConcurrent(overlapping, new TimeSlot(start, end)) >= properties.maxParallelPerUser()) {
-            throw new BookingConflictException(Code.LIMIT_REACHED, "In diesem Zeitraum sind höchstens "
-                    + properties.maxParallelPerUser() + " Buchungen gleichzeitig möglich.");
+        if (!rules.underLimit(overlapping, new TimeSlot(start, end))) {
+            throw new BookingConflictException(Code.LIMIT_REACHED, rules.limitMessage());
         }
 
         // Ab hier bis zum Commit bucht niemand sonst diesen Raum (nach der Personensperre, immer in dieser Reihenfolge)
@@ -212,24 +211,6 @@ public class BookingService {
         }
     }
 
-    /** Regeln, die nur die Zeiten betreffen: Reihenfolge, Raster, Dauer, Vorlauf. */
-    private void checkTimes(Instant start, Instant end, Instant now) {
-        if (!end.isAfter(start)) {
-            throw new InvalidFieldException(END, "Ende muss nach dem Beginn liegen.");
-        }
-        if (start.getEpochSecond() % GRID.toSeconds() != 0 || start.getNano() != 0) {
-            throw new InvalidFieldException(START, "Beginn muss auf einer vollen Viertelstunde liegen.");
-        }
-        if (Duration.between(start, end).compareTo(Duration.ofMinutes(properties.maxDurationMinutes())) > 0) {
-            throw new InvalidFieldException(END,
-                    "Eine Buchung dauert höchstens " + properties.maxDurationMinutes() + " Minuten.");
-        }
-        if (start.isAfter(now.plus(Duration.ofDays(properties.maxAdvanceDays())))) {
-            throw new InvalidFieldException(START,
-                    "Höchstens " + properties.maxAdvanceDays() + " Tage im Voraus buchbar.");
-        }
-    }
-
     /**
      * Netzwerk-Regel (simuliert, {@link LeadTime}): Ist das Gerät im Netz des Gebäudes, in dem der Raum liegt,
      * reicht die Gehzeit als Vorlauf; sonst gilt {@code booking.min-lead-minutes-remote}. Die Meldung nennt den
@@ -237,18 +218,15 @@ public class BookingService {
      */
     private void checkLeadTime(Room room, SimulatedLocation location, Instant start, Instant now) {
         Building building = room.getFloor().getBuilding();
-        LeadTime lead = LeadTime.of(building.getId(), building.getName(), room.getWalkMinutes(), location,
-                properties.minLeadMinutesRemote());
+        LeadTime lead = rules.leadTime(building.getId(), building.getName(), room.getWalkMinutes(), location);
         if (!lead.allows(start, now)) {
-            throw new InvalidFieldException(START, lead.message(now, start));
+            throw new InvalidFieldException(BookingRules.START, lead.message(now, start));
         }
     }
 
     /** Ein Raum-Eintrag überschreibt das Gebäude für diesen Wochentag; kein Eintrag = geschlossen. */
     private void checkOpeningHours(Room room, Instant start, Instant end) {
-        ZonedDateTime localStart = start.atZone(TimelineService.MCI_ZONE);
-        ZonedDateTime localEnd = end.atZone(TimelineService.MCI_ZONE);
-        DayOfWeek day = localStart.getDayOfWeek();
+        DayOfWeek day = start.atZone(TimelineService.MCI_ZONE).getDayOfWeek();
 
         OpeningHours buildingHours = null;
         OpeningHours roomHours = null;
@@ -264,14 +242,11 @@ public class BookingService {
         }
         OpeningHours hours = roomHours != null ? roomHours : buildingHours;
         if (hours == null) {
-            throw new InvalidFieldException(START, "Der Raum ist an diesem Tag geschlossen.");
+            throw new InvalidFieldException(BookingRules.START, "Der Raum ist an diesem Tag geschlossen.");
         }
-        boolean inside = localEnd.toLocalDate().equals(localStart.toLocalDate())
-                && !localStart.toLocalTime().isBefore(hours.getOpenTime())
-                && !localEnd.toLocalTime().isAfter(hours.getCloseTime());
-        if (!inside) {
-            throw new InvalidFieldException(START, "Der Raum ist an diesem Tag von " + hours.getOpenTime()
-                    + " bis " + hours.getCloseTime() + " Uhr geöffnet.");
+        if (!BookingRules.withinOpeningHours(hours.getOpenTime(), hours.getCloseTime(), start, end)) {
+            throw new InvalidFieldException(BookingRules.START,
+                    BookingRules.openingHoursMessage(hours.getOpenTime(), hours.getCloseTime()));
         }
     }
 
