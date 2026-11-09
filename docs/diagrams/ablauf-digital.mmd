@@ -1,0 +1,47 @@
+---
+config:
+  flowchart:
+    rankSpacing: 30
+---
+flowchart LR
+  accTitle: Ablauf einer Buchung: Raum mit Türsystem (Digital)
+  accDescr: Du buchst in der App. Das System erzeugt einen PIN nur für dich und gibt ihn ans Türsystem. Eine Erinnerung aufs Handy 5 Minuten vor Beginn ist in Arbeit. Ab Beginn ist der Raum reserviert, du hast 5 Minuten zum Einchecken, die App zeigt einen Countdown; eine Erinnerung kurz vor Ablauf ist in Arbeit. Du checkst in der App ein; den PIN an der Tür eingeben ist in Arbeit, im Prototyp tippt ihn ein Admin im Türsystem-Simulator. Dann ist der Raum belegt, Tür, Licht und Lüftung gehen an. Nach dem Ende oder dem Auschecken ist er frei, der PIN gilt nicht mehr, Tür und Licht gehen aus, die Lüftung läuft 10 Minuten nach. Ohne Check-in ist der Raum nach 5 Minuten wieder frei, der PIN gilt nicht mehr; die App zeigt einen Hinweis, wenn sie offen ist, aufs Handy ist das in Arbeit. Die Geräte waren dann nie an.
+
+  subgraph vorher["1 Buchen"]
+    direction TB
+    buchen(["Du buchst in der App"]):::person
+    pin["PIN nur für dich,<br/>geht ans Türsystem"]:::system
+    erinnerung["Erinnerung 5 Min<br/>vor Beginn (in Arbeit)"]:::arbeit
+    buchen --> pin --> erinnerung
+  end
+
+  subgraph beginn["2 Ab Beginn"]
+    direction TB
+    reserviert["Reserviert<br/>5 Min zum Einchecken,<br/>Countdown in der App"]:::reserviert
+    erinnerung2["Erinnerung kurz vor<br/>Ablauf (in Arbeit)"]:::arbeit
+    reserviert --> erinnerung2
+  end
+
+  subgraph mit["3 Eingecheckt"]
+    direction TB
+    belegt["Belegt<br/>Tür auf, Licht<br/>und Lüftung an"]:::belegt
+    frei["Frei<br/>PIN gilt nicht mehr,<br/>Tür zu, Licht aus,<br/>Lüftung noch 10 Min"]:::frei
+    belegt -- "Ende oder<br/>Auschecken" --> frei
+  end
+
+  subgraph ohne["3 Kein Check-in"]
+    direction TB
+    freigabe["Frei nach 5 Min<br/>PIN gilt nicht mehr"]:::frei
+  end
+
+  vorher --> beginn
+  beginn -- "in der App" --> mit
+  beginn -. "PIN an der Tür<br/>(in Arbeit)" .-> mit
+  beginn -- "Frist vorbei" --> ohne
+
+  classDef person fill:#ffffff,stroke:#10202f,stroke-width:2px,color:#10202f
+  classDef system fill:#e4f0fb,stroke:#004983,stroke-width:2px,color:#10202f
+  classDef arbeit fill:#ffffff,stroke:#004983,stroke-width:2px,stroke-dasharray:8 6,color:#10202f
+  classDef reserviert fill:#fcf1cf,stroke:#9a5b00,stroke-width:3px,color:#10202f
+  classDef belegt fill:#fbe3e5,stroke:#c22f3a,stroke-width:3px,color:#10202f
+  classDef frei fill:#e3f3ea,stroke:#1b7f4b,stroke-width:3px,color:#10202f

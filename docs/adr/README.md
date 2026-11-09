@@ -6,6 +6,11 @@ Grundlage für den technischen Bericht (INT-52) und für Rückfragen im Review. 
 und Technik bleibt [CLAUDE.md](../../CLAUDE.md); ein ADR erklärt eine Entscheidung, es ersetzt den
 Eintrag dort nicht.
 
+Für Präsentation und Bericht gibt es eine Kurzfassung in einfacher Sprache (Entscheidung, Grund,
+Folge): [Entscheidungen kurz erklärt](../diagrams/entscheidungen.md). Wie Buchung, Check-in und
+Freigabe in der echten Welt ablaufen und wohin die Daten gehen, zeigen die
+[Diagramme](../diagrams/README.md) (INT-91).
+
 ## Index
 
 | Nr                                                     | Titel                                                              | Status        | Datum      |

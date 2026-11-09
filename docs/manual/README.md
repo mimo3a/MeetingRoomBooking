@@ -31,6 +31,13 @@ Handy 390 × 844, Faktor 1). Die Uhr im Browser steht dabei auf dem nächsten We
 Wiener Zeit. Status und nächste Buchung rechnet das Skript zur selben Zeit aus der Belegung nach,
 weil der Server mit seiner echten Uhr rechnet; das Bild der Türanzeige ebenso.
 
+Ein Bild kommt nicht von diesem Skript, sondern aus `docs/diagrams/` (INT-91):
+`status-buchung.png` in „Für alle“. Es entsteht aus einer Mermaid-Quelle; wie man es neu erzeugt,
+steht in [docs/diagrams/README.md](../diagrams/README.md). Ins Manual kommen nur Diagramme mit
+mindestens 42 px Schrift (im PDF rund 8 pt); `frontend/scripts/diagrams.test.mjs` prüft das. Den
+Satz mit dem Link auf die Abläufe lässt das PDF weg (`pdf:aus`), weil Lesende des PDFs das
+Repository nicht öffnen können.
+
 Eine Bilddatei ändert sich nur, wenn das Bild sichtbar anders ist (Vergleich mit
 `toHaveScreenshot`). Ein zweiter Lauf am selben Tag ändert also nichts in Git. Welche Bilder neu
 geschrieben wurden, steht in der Ausgabe („is re-generated“ bzw. „doesn't exist“).

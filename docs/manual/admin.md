@@ -95,6 +95,8 @@ alle drei gleich.
 | **Schlüsselbox** | Der Schlüssel hängt in einer Box mit Zahlencode. | Den Code der Box und deinen Abholhinweis. Check-in in der App. |
 | **Offen** | Die Tür ist nicht versperrt. | Nichts weiter. Check-in in der App. |
 
+Den PIN einer Buchung sieht nur die Person, die gebucht hat. Auch du als Admin siehst ihn nicht.
+
 Bei **Schlüsselbox** erscheinen zwei Felder mehr (Bild oben, rechts):
 
 - **Boxcode**: der Code, der gerade an der Box eingestellt ist, genau 4 Ziffern. Nur die buchende

@@ -251,11 +251,22 @@ dafür verantwortlich.
 > zeigt die App den PIN (Raum mit PIN) bzw. den Boxcode mit Abholhinweis (Schlüsselbox). In der
 > Demo erscheint zusätzlich der Hinweis „PIN … an Tür-System übergeben (Simulation)“ (INT-36).
 
+## So läuft eine Buchung ab
+
+Jede Buchung hat einen Status. Du siehst ihn unter **Meine Buchungen**. Ab Beginn hast du 5 Minuten
+zum Einchecken. Sonst gibt die App den Raum frei.
+
+<!-- pdf:aus -->
+Wie das je Zugangsart abläuft, zeigen die [Abläufe](../diagrams/README.md).
+<!-- pdf:an -->
+
+![Status einer Buchung als Bild: Eine Buchung ist zuerst Reserviert, ab Beginn hast du 5 Minuten zum Einchecken. Mit Check-in wird sie Eingecheckt, der Raum ist belegt. Nach 5 Minuten ohne Check-in wird sie Freigegeben. Eingecheckt wird sie am Ende oder beim Auschecken Abgeschlossen. Solange sie reserviert oder eingecheckt ist, kannst du oder ein Admin sie stornieren. Freigegeben, abgeschlossen und storniert heißt: Der Raum ist frei.](../diagrams/status-buchung.png)
+
 ## Einchecken
 
 > **Platzhalter – kommt mit INT-31 und INT-32.** Geplanter Ablauf:
 >
-> 1. Ab 10 Minuten vor Beginn erscheint oben in der App und unter **Meine Buchungen** ein großer
+> 1. Ab Beginn erscheint oben in der App und unter **Meine Buchungen** ein großer
 >    Knopf **Einchecken**.
 > 2. Tippe darauf, sobald du im Raum bist. Bei einem Raum mit PIN reicht es, den PIN an der Tür
 >    einzugeben.\

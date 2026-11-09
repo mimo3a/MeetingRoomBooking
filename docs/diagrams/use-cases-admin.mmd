@@ -1,0 +1,44 @@
+---
+config:
+  flowchart:
+    nodeSpacing: 10
+    rankSpacing: 36
+    padding: 16
+---
+flowchart LR
+  accTitle: Anwendungsfälle: Admins
+  accDescr: Admins können außerdem alles, was Mitarbeitende können (Bild davor). Im Rahmen MCI Raumbuchung stehen ihre eigenen Anwendungsfälle: Gebäude, Stockwerke, Räume und Tags pflegen, Zugangsart und Boxcode festlegen, Räume für Studierende buchbar machen, alle Buchungen sehen und stornieren, die Türanzeige am Tablet einrichten. In Arbeit sind die Ansicht der Statistik, der Türsystem-Simulator und das Ereignislog der Geräte; Nutzerkonten verwalten ist geplant. Außerhalb des Rahmens wirken das Türsystem (über den Simulator) und die Person mit, deren Buchung storniert wird.
+
+  person@{ shape: person, label: "Admin" }
+  wie["Kann außerdem alles,<br/>was Mitarbeitende<br/>können"]:::hinweis
+
+  subgraph system[" "]
+    rahmen@{ shape: text, label: "MCI Raumbuchung" }
+    raeume(["Gebäude, Stockwerke, Räume, Tags pflegen"])
+    zugang(["Zugangsart und Boxcode festlegen"])
+    studis(["Räume für Studierende buchbar machen"])
+    alle(["Alle Buchungen sehen, stornieren"])
+    anzeige(["Türanzeige am Tablet einrichten"])
+    statistik(["Statistik ansehen (in Arbeit)"]):::arbeit
+    simulator(["Türsystem-Simulator bedienen (in Arbeit)"]):::arbeit
+    log(["Ereignislog der Geräte lesen (in Arbeit)"]):::arbeit
+    konten(["Nutzerkonten verwalten (geplant)"]):::geplant
+  end
+
+  tuer["Türsystem"]:::akteur
+  betroffene["Person mit<br/>der Buchung"]:::akteur
+
+  person ~~~ rahmen
+  person --- raeume & zugang & studis & alle & anzeige & statistik & simulator & log & konten
+  wie ~~~ rahmen
+  simulator --- tuer
+  alle --- betroffene
+
+  classDef default fill:#e4f0fb,stroke:#004983,stroke-width:2px,color:#10202f
+  classDef akteur fill:#ffffff,stroke:#10202f,stroke-width:2px,color:#10202f
+  classDef arbeit fill:#ffffff,stroke:#004983,stroke-width:2px,stroke-dasharray:8 6,color:#10202f
+  classDef geplant fill:#ffffff,stroke:#8693a3,stroke-width:2px,stroke-dasharray:4 6,color:#10202f
+  classDef hinweis fill:#f6f7f8,stroke:#8693a3,stroke-width:2px,color:#10202f
+  classDef rahmen fill:#ffffff,stroke:#ffffff,color:#10202f
+  class person akteur
+  class rahmen rahmen

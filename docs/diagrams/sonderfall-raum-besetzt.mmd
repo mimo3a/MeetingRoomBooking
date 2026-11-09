@@ -1,0 +1,28 @@
+flowchart TB
+  accTitle: Was, wenn schon jemand im Raum ist?
+  accDescr: Du kommst zu deiner Buchung und jemand ist schon im Raum. Überzieht die vorige Buchung, endet sie trotzdem zur gebuchten Zeit, und ihr PIN öffnet die Tür nicht mehr. Ist jemand ohne Buchung drin, gehört der Raum für das System dir. In beiden Fällen checkst du wie immer ein, spätestens 5 Minuten nach Beginn, sonst wird der Raum frei. Geklärt wird vor Ort; App und Türanzeige zeigen, dass der Raum gebucht ist, ohne Namen. Das System sieht nicht, wer im Raum ist, und schickt niemanden weg.
+
+  start(["Du kommst, jemand ist schon drin"]):::person
+
+  subgraph wer["Wer ist drin?"]
+    direction LR
+    vorige["Die vorige Buchung überzieht:<br/>Sie endet zur gebuchten Zeit,<br/>ihr PIN öffnet nicht mehr"]:::system
+    ohne["Jemand ohne Buchung:<br/>Für das System ist<br/>der Raum deiner"]:::system
+    vorige ~~~ ohne
+  end
+
+  subgraph du["Was du tust"]
+    direction LR
+    checkin(["Wie immer einchecken"]):::person
+    klaeren(["Vor Ort klären"]):::person
+    checkin --> klaeren
+  end
+
+  grenze["Das System sieht nicht, wer im Raum ist, und schickt<br/>niemanden weg. App und Türanzeige zeigen die Buchung<br/>ohne Namen. Ohne Check-in ist der Raum nach 5 Min frei."]:::hinweis
+
+  start --> wer --> du
+  du ~~~ grenze
+
+  classDef person fill:#ffffff,stroke:#10202f,stroke-width:2px,color:#10202f
+  classDef system fill:#e4f0fb,stroke:#004983,stroke-width:2px,color:#10202f
+  classDef hinweis fill:#f6f7f8,stroke:#8693a3,stroke-width:2px,color:#10202f
