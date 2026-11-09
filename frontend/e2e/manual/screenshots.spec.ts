@@ -204,6 +204,24 @@ test.describe('Manual: für alle', () => {
   );
 });
 
+test.describe('Manual: Konto (INT-14)', () => {
+  test('Konto und Passwort ändern', async ({ page }) => {
+    await start(page);
+    await page.goto('/konto');
+    const password = page.getByRole('heading', { level: 2, name: 'Passwort ändern' });
+    await expect(password).toBeVisible();
+    // Der Abschnitt passt nicht unter die Angaben ins Bild: oben an den Rand (unter den Header)
+    await password.evaluate((heading) => heading.scrollIntoView({ block: 'start' }));
+    // Nur das Formular (448 px breit), ohne Überschrift und Satz darüber: Die stehen im Text des
+    // Manuals, und das Bild ist so 54 statt 65 mm hoch (Seitenbudget INT-53)
+    const form = page.locator('form').filter({ has: page.getByLabel('Aktuelles Passwort') });
+    await shoot(page, 'nutzer-konto', {
+      from: form,
+      to: page.getByRole('button', { name: 'Passwort ändern' }),
+    });
+  });
+});
+
 test.describe('Manual: Studierende', () => {
   test.use(PHONE);
 
@@ -256,6 +274,21 @@ test.describe('Manual: Admin', () => {
     await page.goto('/verwaltung/tags');
     await expect(page.getByRole('heading', { level: 2, name: 'Alle Tags' })).toBeVisible();
     await shoot(page, 'admin-tags');
+  });
+
+  test('Nutzer', async ({ page }) => {
+    await start(page, seedUsers.admin);
+    // Nur die Konten des Seeds: Die E2E-Tests legen eigene an (deaktiviert, gelöscht wird nie)
+    await page.goto('/verwaltung/nutzer?suche=demo.mci.local');
+    await expect(page.getByRole('heading', { level: 2, name: 'Konten' })).toBeVisible();
+    await expect(page.getByText('5 Konten')).toBeVisible();
+    // Nur Filter und die ersten drei Konten (das eigene mit „Dein Konto“, zwei mit „Deaktivieren“):
+    // Header, Titel und Unternavigation kennt man aus „Gebäude & Räume“; so ist das Bild 60 statt
+    // 96 mm hoch (Seitenbudget INT-53) und zeigt keinen Header, der sich noch ändern kann
+    await shoot(page, 'admin-nutzer', {
+      from: page.getByRole('search', { name: 'Konten filtern' }),
+      to: page.getByRole('listitem').filter({ hasText: 'Max Mitarbeiter' }),
+    });
   });
 
   test('Türanzeige am Tablet', async ({ page }) => {

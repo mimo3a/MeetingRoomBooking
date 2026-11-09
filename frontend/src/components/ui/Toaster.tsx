@@ -44,10 +44,12 @@ export function Toaster() {
         position="top-center"
         theme="light"
         duration={4000}
-        // Unter dem Header statt darüber: sonst verdeckte jeder Toast Navigation und Uhr
-        offset={{ top: 'calc(var(--safe-top) + var(--brand-line) + var(--header-height) + 8px)' }}
+        // Unter dem Header statt darüber: sonst verdeckte jeder Toast Navigation und Uhr. Mit der
+        // gemessenen Höhe (`--header-block`, `Layout`), denn bei großer Schrift hat der Header am
+        // Handy zwei Zeilen; mit der gerechneten lag der Toast dann über dem Titel
+        offset={{ top: 'calc(var(--header-block) + 8px)' }}
         mobileOffset={{
-          top: 'calc(var(--safe-top) + var(--brand-line) + var(--header-height) + 8px)',
+          top: 'calc(var(--header-block) + 8px)',
           left: 12,
           right: 12,
         }}

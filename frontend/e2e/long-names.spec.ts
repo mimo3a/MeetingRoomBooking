@@ -254,9 +254,13 @@ test.describe('Lange Namen', () => {
           `Standort (Simulation): Im MCI-Netz von ${longBuilding}, ändern`,
         );
         await expectNoSideScroll(page);
+        // Rechts daneben Glocke und Konto, ganz im Bild (seit INT-14 steht dort kein „Abmelden“)
         await expect(
-          page.getByRole('banner').getByRole('button', { name: 'Abmelden' }),
+          page.getByRole('banner').getByRole('button', { name: /^Benachrichtigungen/ }),
         ).toBeInViewport({ ratio: 1 });
+        await expect(page.getByRole('banner').getByRole('link', { name: /^Konto/ })).toBeInViewport(
+          { ratio: 1 },
+        );
       }
     });
   }
@@ -270,14 +274,16 @@ test.describe('Lange Namen', () => {
     await signIn(page, seedUsers.user);
     const room = seedRooms.find((candidate) => candidate.building === 'MCI I')!;
     const roomId = await roomIdFor(page.request, seedUsers.user, room.name);
-    await page.goto(`/raeume/${roomId}`);
-    await expect(page.getByRole('heading', { level: 1, name: room.name })).toBeVisible();
 
-    // Standort-Dialog über den Header: Beschriftung und Hinweis der Wahl brechen um
-    await page
-      .getByRole('banner')
-      .getByRole('button', { name: /^Standort \(Simulation\)/ })
-      .click();
+    // Standort-Dialog über die Seite „Konto“ (am Handy steht der Standort nicht im Header, INT-14):
+    // die Wahl in Worten, Beschriftung und Hinweis der Wahl brechen um
+    await page.goto('/konto');
+    const section = page.getByRole('region', { name: 'Standort (Simulation)' });
+    const chosen = section.locator('p', { hasText: `Im MCI-Netz von ${longBuilding}` });
+    await expect(chosen).toBeVisible();
+    await expectFits(chosen);
+    await expectNoSideScroll(page);
+    await section.getByRole('button', { name: 'Standort ändern' }).click();
     const location = page.getByRole('dialog', { name: 'Standort' });
     const hint = location.getByText(`Gehzeit als Vorlauf für Räume in ${longBuilding}`, {
       exact: false,
@@ -288,6 +294,9 @@ test.describe('Lange Namen', () => {
     await expectNoSideScroll(page);
     await location.getByRole('button', { name: 'Abbrechen' }).click();
     await expect(location).toBeHidden();
+
+    await page.goto(`/raeume/${roomId}`);
+    await expect(page.getByRole('heading', { level: 1, name: room.name })).toBeVisible();
 
     // Buchungsdialog aus der Liste: Zeile „Standort (Simulation)“ und der Hinweis zum Vorlauf
     await page.getByRole('button', { name: 'Liste', exact: true }).click();

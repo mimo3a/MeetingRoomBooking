@@ -12,9 +12,9 @@ schon da, als **Platzhalter** mit dem geplanten Ablauf. Die Bilder werden nach d
 
 | Kapitel | Für wen |
 |---|---|
-| [Für alle: Räume finden und buchen](nutzer.md) | Alle: Mitarbeitende, Lehrende und Studierende. Anmelden, Räume suchen, buchen, einchecken, stornieren, Buchungen im Kalender, Erinnerungen, App installieren. |
+| [Für alle: Räume finden und buchen](nutzer.md) | Alle: Mitarbeitende, Lehrende und Studierende. Anmelden, Passwort ändern, Räume suchen, buchen, einchecken, stornieren, Buchungen im Kalender, Erinnerungen, App installieren. |
 | [Für Studierende: was anders ist](studierende.md) | Studierende, zusätzlich zum ersten Kapitel. |
-| [Für Admins](admin.md) | Admins: Gebäude, Stockwerke, Räume und Tags anlegen, Zugangsart wählen, Statistik, Türsystem-Simulator, Türanzeige. |
+| [Für Admins](admin.md) | Admins: Gebäude, Stockwerke, Räume und Tags anlegen, Zugangsart wählen, Nutzerkonten verwalten, Statistik, Türsystem-Simulator, Türanzeige. |
 | [Türanzeige am Tablet](tuerranzeige.md) | Admins, die ein Tablet an einer Tür einrichten. |
 | [Technische Spezifikation](technik.md) | Betrieb: Voraussetzungen, Browser, Ports, Start. |
 
@@ -68,6 +68,18 @@ Das PDF ist nicht im Repository; es wird für die Abgabe erzeugt.
 | Admins: Türsystem-Simulator | INT-35, INT-36 | `admin-simulator.png` |
 | Admins: Alle Buchungen | INT-26, INT-28 | – |
 
+**Header seit INT-14 (07.11., zusammen mit INT-29 und INT-34):** Rechts im Header stehen jetzt
+Standort, Glocke und Konto; „Abmelden“ steht auf der Seite „Konto“, und am Handy hat der Standort
+im Header keine Schaltfläche mehr. Diese Bilder zeigen den Header noch ohne Standort und Glocke
+bzw. mit „Abmelden“ und entstehen beim Freeze (23.11.) mit allen anderen neu:
+`nutzer-raeume-filter.png`, `nutzer-belegung.png`, `nutzer-raum.png`, `nutzer-raeume-handy.png`,
+`nutzer-filter-handy.png`, `nutzer-raum-handy.png`, `nutzer-buchen-handy.png`,
+`studierende-raeume-handy.png`, `admin-verwaltung.png`, `admin-tags.png`. Ohne Header und damit
+nicht betroffen: `nutzer-anmelden.png`, `nutzer-raum-woche.png`, `nutzer-konto.png` (seit 08.11. nur
+das Formular), `admin-nutzer.png` (seit 08.11. nur Filter und drei Konten), `admin-gebaeude-anlegen.png`,
+`admin-raum-anlegen.png`, `admin-zugangsart.png`, `admin-tueranzeige.png`. Ein Bild der Seite „Konto“
+mit „Abmelden“ und „Standort“ gibt es nicht.
+
 1. In `screenshots.spec.ts` beim passenden Test `test.fixme` zu `test` machen und Beschriftungen
    an die echte Oberfläche anpassen.
 2. Den Platzhalter im Kapitel durch Schritte nach dem Muster der anderen ersetzen, das Bild
@@ -75,7 +87,8 @@ Das PDF ist nicht im Repository; es wird für die Abgabe erzeugt.
 3. Alle Bilder neu erzeugen und jedes ansehen. Die Alternativtexte beschreiben, was auf dem Bild
    zu sehen ist (etwa „eine Reservierung um 10 Uhr“); welche Buchungen im Bild stehen, hängt aber
    vom Tag der Aufnahme ab. Die Texte deshalb mit den neuen Bildern abgleichen.
-4. PDF erzeugen, Seitenzahl prüfen (die neuen Bilder brauchen Platz; Stand 16.10.: 18 von 20
-   Seiten).
+4. PDF erzeugen, Seitenzahl prüfen (die neuen Bilder brauchen Platz; Stand 08.11.: 20 von 20
+   Seiten mit INT-14, 22 im dritten Probe-Merge aller offenen Branches (mit INT-94), Zahlen und
+   Möglichkeiten in `TASKS.md` bei INT-53).
 
 <!-- pdf:an -->

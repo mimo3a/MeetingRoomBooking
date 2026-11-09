@@ -36,7 +36,29 @@ Gut zu wissen:
   du dich wieder anmelden.
 - Nach 12 Stunden endet die Anmeldung. Dann steht da: „Deine Sitzung ist abgelaufen. Melde dich
   erneut an.“
-- Abmelden: Tippe oben rechts auf **Abmelden**. Am Handy ist das das Symbol mit dem Pfeil.
+- **Abmelden** steht auf der Seite **Konto** (nächster Abschnitt).
+
+## Konto und Passwort
+
+Tippe oben rechts auf deinen Namen, am Handy und Tablet auf das Symbol der Person. Die Seite
+**Konto** zeigt Name, E-Mail und Rolle. Diese Angaben ändert die Verwaltung. Dort stehen auch
+**Abmelden** und dein [Standort](#wo-du-gerade-bist-standort) mit **Standort ändern**.
+
+So änderst du dein Passwort:
+
+1. Gib bei **Aktuelles Passwort** dein bisheriges Passwort ein.
+2. Gib bei **Neues Passwort** ein neues ein: mindestens 10 Zeichen, nicht deine E-Mail-Adresse.
+   Gut zu merken sind ein paar Wörter, die nur du zusammen kennst.
+3. Gib es bei **Neues Passwort wiederholen** noch einmal ein. Mit **Passwörter anzeigen** siehst
+   du, was du getippt hast.
+4. Tippe auf **Passwort ändern**.\
+   Oben steht „Passwort geändert“. Hier bleibst du angemeldet. Auf anderen Geräten meldest du dich
+   mit dem neuen Passwort neu an.
+
+![Formular Passwort ändern: die Felder Aktuelles Passwort, Neues Passwort mit dem Hinweis auf mindestens 10 Zeichen und Neues Passwort wiederholen, darunter Passwörter anzeigen und die Schaltfläche Passwort ändern.](bilder/nutzer-konto.png)
+
+Passwort vergessen? Dann setzt dir die Verwaltung ein neues. Ändert sie deine Rolle oder dein
+Passwort, bist du sofort abgemeldet und meldest dich neu an.
 
 ## Einen freien Raum finden
 
@@ -194,14 +216,15 @@ Im Betrieb erkennt das MCI-Intranet selbst, wo du bist. In dieser Version ist da
    Unter jeder Wahl steht, was sie bewirkt.
 2. Wähle, wo du bist, zum Beispiel **Im MCI-Netz von MCI I**.
 3. Tippe auf **Übernehmen**.\
-   Oben rechts steht jetzt dein Standort, etwa „MCI I“. Am Handy ist das das Symbol mit der
-   Stecknadel.
+   Am Computer und Tablet steht er jetzt oben rechts, etwa „MCI I“, am Handy auf der Seite
+   **Konto**.
 
 Gut zu wissen:
 
 - Schließt du das Fenster ohne Wahl (**Abbrechen**, **X** oder Escape), gilt **Nicht im MCI-Netz**.
-- Die App fragt in diesem Tab nur einmal. Ändern kannst du den Standort jederzeit: oben rechts auf
-  den Standort tippen, oder im Fenster **Raum buchen** bei **Standort (Simulation)** auf **Ändern**.
+- Die App fragt in diesem Tab nur einmal. Ändern kannst du den Standort jederzeit: auf der Seite
+  **Konto** bei **Standort** auf **Standort ändern**, am Computer und Tablet auch oben rechts auf den
+  Standort, oder im Fenster **Raum buchen** bei **Standort (Simulation)** auf **Ändern**.
   Hast du **Jetzt buchen** gewählt und die Zeit nicht selbst geändert, rückt der Vorschlag dann auf
   den neuen frühesten Beginn.
 - Nach dem Abmelden, und wenn deine Sitzung abgelaufen ist, fragt die App beim nächsten Anmelden

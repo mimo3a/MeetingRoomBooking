@@ -12,6 +12,7 @@ const adminPages: SubNavItem[] = [
   { to: '/verwaltung/buchungen', label: 'Alle Buchungen' },
   { to: '/verwaltung/tuersystem', label: 'Türsystem-Simulator' },
   { to: '/verwaltung/ereignislog', label: 'Ereignislog' },
+  { to: '/verwaltung/nutzer', label: 'Nutzer' },
 ];
 
 /**

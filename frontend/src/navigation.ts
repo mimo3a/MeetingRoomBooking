@@ -45,6 +45,7 @@ export const navItems: NavItem[] = [
       { route: '/verwaltung/buchungen', title: 'Alle Buchungen' },
       { route: '/verwaltung/tuersystem', title: 'Türsystem-Simulator', shortTitle: 'Simulator' },
       { route: '/verwaltung/ereignislog', title: 'Ereignislog' },
+      { route: '/verwaltung/nutzer', title: 'Nutzer' },
     ],
   },
   { to: '/statistik', label: 'Statistik', icon: BarChart3, roles: ['ADMIN'] },
@@ -102,6 +103,8 @@ function pageFor(pathname: string, role?: Role, serverDown = false): PageName {
   if (matchPath('/display/*', pathname)) return { label: 'Türanzeige' };
   if (import.meta.env.DEV && matchPath('/ui', pathname)) return { label: 'UI-Grundlage' };
   if (serverDown) return { label: 'Server nicht erreichbar' };
+  // Eigenes Konto (INT-14): keine Navigation, erreichbar über Name und Rolle im Header
+  if (matchPath('/konto', pathname)) return { label: 'Konto' };
 
   const area = areaFor(pathname);
   if (!area) return NOT_FOUND;
@@ -122,8 +125,9 @@ export function pageTitleFor(pathname: string, role?: Role, serverDown = false):
 }
 
 /**
- * Titel im Header am Handy. Dort stehen daneben noch Zeichen, Uhrzeit und Abmelden, deshalb die
- * Kurzform, wo es eine gibt: „Buchungen“ wie in der Tab-Leiste statt „Meine Buchungen“.
+ * Titel im Header am Handy. Dort stehen daneben noch Zeichen, Uhrzeit (ab 360 px), Glocke und
+ * Konto, deshalb die Kurzform, wo es eine gibt: „Buchungen“ wie in der Tab-Leiste statt „Meine
+ * Buchungen“.
  */
 export function headerTitleFor(pathname: string, role?: Role): string {
   const page = pageFor(pathname, role);

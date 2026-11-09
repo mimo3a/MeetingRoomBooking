@@ -22,19 +22,24 @@ import { loadErrorText } from '@/lib/loadError';
  * Standort-Dialog „Wo bist du gerade?“ (INT-29, Netzwerk-Regel als Simulation): „Nicht im
  * MCI-Netz“ oder „Im MCI-Netz von …“ für jedes aktive Gebäude aus `GET /buildings`, je mit der Folge
  * für den Mindestvorlauf. Als Simulation gekennzeichnet (Schild neben dem Titel, Satz in der
- * Beschreibung): Im Betrieb erkennt das MCI-Intranet den Standort.
+ * Beschreibung): Im Betrieb erkennt das MCI-Intranet den Standort. Die Beschreibung sagt auch, wo man
+ * ihn später ändert („Konto“, Buchungsdialog): Am Handy hat der Header dafür keine Schaltfläche
+ * (INT-14), nach der Frage beim Start gäbe es dort sonst kein „hier“ mehr.
  *
  * Ein `Sheet` (Aufgabe mit Formular, wie der Buchungsdialog): Fokusfalle, Escape, Fokus zurück auf
  * den Auslöser. Vorgewählt ist die gespeicherte Wahl, ohne Wahl „Nicht im MCI-Netz“ (die App nimmt
  * nie an, dass jemand vor Ort ist, Entscheidung 21.10.2026). „Übernehmen“ speichert für den Tab
  * (`booking/network.ts`); Schließen, Escape oder „Abbrechen“ ohne gespeicherte Wahl speichert „nicht
  * im MCI-Netz“, damit der Tab nicht erneut fragt, und lässt eine gespeicherte Wahl, wie sie ist.
+ * Wohin der Fokus nach dem Schließen geht, legt mit `onCloseAutoFocus` die aufrufende Stelle fest,
+ * wenn der Auslöser nicht zu sehen ist (Standort im Header am Handy, INT-14).
  */
 export function LocationSheet({
   open,
   onClose,
   onChosen,
   onClosed,
+  onCloseAutoFocus,
   nested = false,
 }: {
   open: boolean;
@@ -47,6 +52,11 @@ export function LocationSheet({
    * hörbar (solange er offen ist, blendet Radix den Rest für Screenreader aus): Ansagen hierhin.
    */
   onClosed?: () => void;
+  /**
+   * Eigenes Fokusziel nach dem Schließen (wie bei `Sheet`): `event.preventDefault()` und selbst
+   * fokussieren. Ohne Handler geht der Fokus an das Element zurück, das ihn beim Öffnen hatte.
+   */
+  onCloseAutoFocus?: (event: Event) => void;
   /** Über dem Buchungsdialog geöffnet (`Sheet` eine Ebene höher). */
   nested?: boolean;
 }) {
@@ -102,9 +112,12 @@ export function LocationSheet({
       title="Standort"
       badge={<SimulationBadge />}
       nested={nested}
-      description="Im Betrieb erkennt das MCI-Intranet den Standort selbst. In dieser Simulation wählst du ihn hier; er gilt in diesem Tab, bis du dich abmeldest."
+      description="Im Betrieb erkennt das MCI-Intranet den Standort selbst. In dieser Simulation wählst du ihn hier; er gilt in diesem Tab, bis du dich abmeldest. Ändern kannst du ihn später auf der Seite „Konto“ und beim Buchen."
       className="md:max-w-lg!"
-      onCloseAutoFocus={() => onClosed?.()}
+      onCloseAutoFocus={(event) => {
+        onCloseAutoFocus?.(event);
+        onClosed?.();
+      }}
       footer={
         <>
           <Button variant="secondary" onClick={close}>

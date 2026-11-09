@@ -76,6 +76,22 @@ export async function signInWithForm(
   await expect(page.getByRole('heading', { level: 1, name: 'Räume' })).toBeAttached();
 }
 
+/**
+ * Abmelden wie ein Mensch: im Header zum Konto (am Handy das Zeichen der Person), dort „Abmelden“
+ * in der Randspalte des Titels; endet auf der Anmeldung. Seit INT-14 (gemeinsamer Header mit
+ * Standort und Glocke) steht „Abmelden“ nicht mehr im Header.
+ */
+export async function signOut(page: Page): Promise<void> {
+  await page
+    .getByRole('banner')
+    .getByRole('link', { name: /^Konto/ })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Konto' })).toBeAttached();
+  await page.getByRole('main').getByRole('button', { name: 'Abmelden' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Anmelden' })).toBeVisible();
+  await expect(page).toHaveURL(/\/login$/);
+}
+
 /** Anfragen an die API mit dem Token einer Rolle, etwa um Erwartungen aus den Daten abzuleiten. */
 export function authHeaders(token: string): Record<string, string> {
   return { Authorization: `Bearer ${token}` };

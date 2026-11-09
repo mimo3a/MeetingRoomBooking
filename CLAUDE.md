@@ -158,6 +158,8 @@ Raum, WCAG-konform.
     - Alle Buchungen sehen, stornieren
     - Statistiken einsehen
     - Türsystem-Simulator bedienen (nur in der Simulation)
+    - Nutzerkonten anlegen, Rolle ändern, deaktivieren und wieder aktivieren, ein neues Passwort
+      setzen (INT-14); nie das eigene Konto deaktivieren oder sich selbst die Rolle nehmen
 - **User** (Dozierende, Mitarbeitende)
     - Räume suchen und filtern, Timeline sehen
     - Buchen, spontan buchen, stornieren
@@ -167,6 +169,7 @@ Raum, WCAG-konform.
 - **Student**
     - Wie User, aber nur für Räume mit Student-Flag; alle anderen sind ausgeblendet
     - Buchungsprozess, Limits und Check-in identisch
+- **Alle Rollen:** eigenes Passwort ändern (Seite „Konto“, INT-14)
 
 ## Datenmodell – Grundzüge
 
@@ -178,7 +181,9 @@ Raum, WCAG-konform.
   `key_pickup_info` (Text, nur bei KEYBOX/OFFICE), active
 - **Tag** (name, predefined) n:m zu Room; Kernset vordefiniert (Beamer, Whiteboard,
   Videokonferenz), Admin erweitert frei
-- **User:** id, external_id (nullable), name, email, password_hash, role
+- **User:** id, external_id (nullable), name, email, password_hash, role, active (deaktiviert statt
+  gelöscht; INT-14), session_version (zählt bei jeder Änderung hoch, die Sitzungen beendet; INT-14,
+  ADR-019)
 - **Booking:** room_id, user_id, start_ts, end_ts, status
   (`RESERVED`, `CHECKED_IN`, `COMPLETED`, `CANCELLED`, `RELEASED`), door_pin (verschlüsselt,
   nur DIGITAL), door_pin_valid (false ab CANCELLED/RELEASED/COMPLETED, INT-35), checkin_deadline, checked_in_at, checkin_source
@@ -530,6 +535,56 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
 - ~~Im Team: Zutritt im echten Betrieb, PIN pro Raum oder pro Buchung.~~ Entschieden: Boxcode pro Raum
   vom Admin gepflegt, Tür-PIN pro Buchung (INT-35, Josef, 28.10.2026, siehe „Getroffene Entscheidungen“,
   ADR-016 angenommen).
+- Im Team (INT-14, Vorschläge von Julian mit KI, umgesetzt, Details in TASKS.md und ADR-019):
+  (1) Ein Login-Token gilt nur, solange das Konto aktiv ist, Rolle und Passwort dieselben sind wie
+  beim Anmelden und seither keine Änderung die Sitzungen beendet hat (Sitzungsstand, Spalte
+  `session_version`, Migration V8); sonst 401 (Prüfung im `JwtDecoder`, Stand je Konto 30 s
+  gemerkt). Eine neue Rolle gilt damit sofort, über eine neue Anmeldung; ein beendetes Token gilt
+  auch nach dem Wiederaktivieren nicht wieder. (2) Deaktivieren storniert die laufenden und künftigen
+  Buchungen der Person (PINs ungültig, Räume frei), statt es wie bei Räumen mit 409 zu verweigern.
+  (3) Passwortregel: mindestens 10 Zeichen, höchstens 72 Byte, nicht die E-Mail oder ihr Teil vor dem
+  @, keine Pflicht zu Ziffern oder Sonderzeichen; gilt nur für neue Passwörter (das Demo-Passwort ist
+  kürzer). (4) Passwort vergessen: Der Admin setzt ein neues, einen Ablauf per E-Mail gibt es nicht.
+  (5) Ein Admin darf die E-Mail eines Kontos ändern (sie ist die Anmeldung).
+- Im Team (INT-14, aus der Prüfung): (1) Das Formular „Konto bearbeiten“ speichert wie alle Sheets
+  der Verwaltung nach „wer zuletzt speichert, gewinnt“: Ändern zwei Admins dasselbe Konto
+  gleichzeitig, überschreibt der zweite Name, E-Mail und Rolle des ersten (den Status nicht mehr,
+  der geht nur über `POST …/deactivate` und `…/activate`). Optimistische Sperre (`@Version`, 409
+  „inzwischen geändert“) für alle Formulare der Verwaltung einführen? (2) Die Unternavigation der
+  Verwaltung bricht mit „Nutzer“ am Handy auf jeder Breite in zwei Zeilen um. Nach #42 und #43
+  (INT-36, INT-38) hat sie sechs Einträge (Gebäude & Räume, Tags, Alle Buchungen,
+  Türsystem-Simulator, Ereignislog, Nutzer), im Probe-Merge gemessen 4 Zeilen bei 320 px, 2 bei
+  375 px, eine erst ab 768 px: am Handy waagrecht scrollbar machen (ein Tab-Stopp je Link, aktuelle
+  Seite ins Bild) oder kürzere Namen? (3) ~~Header am Handy: Von 320 bis 359 px fehlt jetzt die Uhrzeit, damit
+  der Titel neben „Konto“ und „Abmelden“ nicht im Wort umbricht; mit Standort (INT-29) und Glocke
+  (INT-34) reicht der Platz auch darüber nicht mehr.~~ Vorschlag umgesetzt (KI, 07.11.2026, Julian hat
+  ihn in Auftrag gegeben), Team bestätigt im Review: Rechts im Header stehen Standort (ab 768 px),
+  Glocke und Konto, in dieser Reihenfolge; „Abmelden“ ist auf die Seite „Konto“ umgezogen (Randspalte
+  des Titels). Am Handy stehen neben dem Titel nur Uhr (ab 360 px), Glocke und Konto; der Standort
+  fragt dort weiter nach dem Anmelden und lässt sich auf „Konto“ und im Buchungsdialog ändern.
+  Begründung (gemessen im Probe-Merge aller offenen Branches): Mit allen vier Teilen brach am Handy
+  jeder Titel im Wort um („Buch|unge|n“), bei 320 px mit 150 % Schrift scrollte die Seite 50 bis
+  101 px seitlich, bei 768 px lag „Abmelden“ bei Admins 100 px außerhalb, bei 1024 px war „Admin Demo“
+  auf 0 px gekürzt. Danach auf 13 Breiten von 320 bis 1440 px für beide Rollen nichts davon (Zahlen
+  in TASKS.md, INT-14). Abmelden braucht man selten, die Glocke und das Konto oft; ein Schritt mehr
+  zum Abmelden kostet weniger als ein Titel, der im Wort bricht. Verworfen: ein Konto-Menü mit Konto
+  und Abmelden (neue Menü-Komponente mit eigenem Tastatur- und Screenreader-Muster, ein Tipp mehr
+  auch zum Konto), Konto als Tab in der Tab-Leiste (nur am Handy, bei Admins fünf Tabs; der Header
+  ab 768 px wäre damit nicht gelöst), Titel am Handy in einer eigenen Zeile unter dem Header (rund
+  40 px weniger Inhalt auf jeder Seite; umgesetzt nur bei vergrößerter Schrift: bei 320 px ab 104 %,
+  bei 375 px ab 122 %, bei 412 px ab 134 %).
+- Im Team (INT-14, aus der Prüfung des Headers, 07.11.): (1) Bei 200 % Schrift nehmen am Handy der
+  Header (184 px bei 320 px, Titel in eigener Zeile) und die Tab-Leiste (128 bis 145 px) zusammen
+  fast die Hälfte der Höhe ein. Den Header bei großer Schrift mitscrollen lassen statt fest oben,
+  damit mehr Inhalt sichtbar bleibt? Umgesetzt ist nur, dass nichts mehr darunter verschwindet
+  (gemessene Höhe `--header-block` für `scroll-padding-top` und Toasts). (2) Am Handy zeigt außer
+  „Konto“ und dem Buchungsdialog nichts den Standort; der Standort-Dialog sagt jetzt, wo man ihn
+  später ändert. Reicht das, oder soll am Handy ein sichtbares Zeichen den Standort zeigen?
+- Im Team (INT-53, Seitenbudget des Manuals, 08.11.): Mit allen offenen Branches hat das PDF 22
+  Seiten (dritter Probe-Merge am 08.11., mit INT-94; Grenze 20, Vorgabe INT-53), obwohl INT-14
+  gekürzt und das Layout knapper gesetzt ist; nach dem Freeze ersetzen fünf bis sechs Bilder die
+  Platzhalter. Bilder kleiner (`MM_PER_PX`), weniger oder kleinere Ausschnitte, Texte kürzen oder
+  die Grenze anheben? Zahlen in TASKS.md bei INT-53.
 - Im Team (Julian, Josef): Standort-Header `X-Simulated-Location` bei ungültigem oder leerem Wert 400 statt
   stiller Rückfall, Feld `networkBuildingId` als Rückfall bis zum Entfernen, Header an jeder Anfrage (Vorschlag
   der KI, umgesetzt in INT-29, siehe „Getroffene Entscheidungen“).

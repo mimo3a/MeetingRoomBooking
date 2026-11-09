@@ -135,6 +135,37 @@ describe('Standort im Header und beim Start (LocationControl, INT-29)', () => {
     expect(sessionStorage.getItem('mrb.network')).toBeNull();
   });
 
+  it('setzt den Fokus nach der Frage beim Start auf den Inhalt, nicht auf body', async () => {
+    const actor = userEvent.setup();
+    renderAt('/', `token-${users.USER.id}`);
+    await screen.findByRole('dialog', { name: 'Standort' });
+
+    await actor.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('main')).toHaveFocus());
+  });
+
+  // Unter 768 px ist die Schaltfläche ausgeblendet (INT-14). jsdom kennt kein CSS: hier sagt
+  // `checkVisibility` der Schaltfläche, dass sie nicht zu sehen ist (die echte Breite prüft E2E)
+  it('setzt den Fokus auf den Inhalt, wenn die Schaltfläche im Header nicht zu sehen ist', async () => {
+    const actor = userEvent.setup();
+    saveNetworkChoice('none');
+    renderAt('/', `token-${users.USER.id}`);
+    await screen.findByRole('heading', { level: 1, name: 'Räume' });
+    const button = locationButton();
+
+    await actor.click(button);
+    await screen.findByRole('dialog', { name: 'Standort' });
+    // Inzwischen schmaler geworden (Fenster gedreht): die Schaltfläche ist weg
+    Object.defineProperty(button, 'checkVisibility', { value: () => false, configurable: true });
+    await actor.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('main')).toHaveFocus());
+    expect(button).not.toHaveFocus();
+  });
+
   it('öffnet über die Schaltfläche im Header und gibt den Fokus dorthin zurück', async () => {
     const actor = userEvent.setup();
     saveNetworkChoice('none');

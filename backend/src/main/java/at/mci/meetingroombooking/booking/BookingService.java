@@ -155,6 +155,33 @@ public class BookingService {
                 booking.getStart(), booking.getEnd(), actorId));
     }
 
+    /**
+     * Ein Admin hat das Konto deaktiviert (INT-14): Alle aktiven Buchungen der Person (laufend, eingecheckt oder
+     * künftig, {@link Booking#isActiveAt}) werden storniert, als hätte der Admin sie storniert. Ihre Tür-PINs gelten
+     * damit nicht mehr, und die Räume sind frei; die Person bekommt wie bei jeder Admin-Stornierung einen Hinweis.
+     * Abgelaufene Reservierungen bleiben dem Freigabe-Job (Ghost-Rate). Läuft in der Transaktion des Deaktivierens,
+     * nach der Sperre auf der Nutzerzeile (Reihenfolge Person → Buchung wie überall).
+     *
+     * @return wie viele Buchungen storniert wurden
+     */
+    @Transactional
+    public int cancelAllActiveOf(Long userId, Long actorId) {
+        Instant now = clock.instant();
+        int cancelled = 0;
+        for (Long id : bookings.findUnfinishedIdsOfUser(userId,
+                List.of(BookingStatus.RESERVED, BookingStatus.CHECKED_IN), now)) {
+            Booking booking = lockedBooking(id);
+            if (!booking.isActiveAt(now)) {
+                continue;
+            }
+            booking.setStatus(BookingStatus.CANCELLED);
+            events.publishEvent(new BookingCancelled(booking.getId(), booking.getRoom().getId(), userId,
+                    booking.getStart(), booking.getEnd(), actorId));
+            cancelled++;
+        }
+        return cancelled;
+    }
+
     /** Beendet eine laufende Buchung der angemeldeten Person vorzeitig; der Raum ist ab sofort frei. */
     @Transactional
     public BookingResponse checkout(Long bookingId, Long userId) {

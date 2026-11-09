@@ -46,7 +46,7 @@ describe('Standort-Dialog (LocationSheet, INT-29)', () => {
     // Name, Kennzeichnung und Erklärung
     const sheet = screen.getByRole('dialog', { name: 'Standort' });
     expect(sheet).toHaveAccessibleDescription(
-      'Im Betrieb erkennt das MCI-Intranet den Standort selbst. In dieser Simulation wählst du ihn hier; er gilt in diesem Tab, bis du dich abmeldest.',
+      'Im Betrieb erkennt das MCI-Intranet den Standort selbst. In dieser Simulation wählst du ihn hier; er gilt in diesem Tab, bis du dich abmeldest. Ändern kannst du ihn später auf der Seite „Konto“ und beim Buchen.',
     );
     expect(dialog.getByText('Simulation')).toBeInTheDocument();
 

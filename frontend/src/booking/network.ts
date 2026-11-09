@@ -11,8 +11,9 @@ import { BOOKING_RULES } from '@/booking/rules';
  * im MCI-Netz ist, bucht mit dem längeren Vorlauf. Die App nimmt deshalb nie an, dass jemand vor
  * Ort ist: Ohne Wahl gilt „nicht im MCI-Netz“. Im Prototyp ist das Netz simuliert; „im MCI-Netz von
  * MCI I“ ist eine ausdrückliche Wahl im Standort-Dialog (`LocationSheet`), der nach dem Anmelden
- * fragt und über den Header jederzeit offen ist (INT-29). Die Wahl gilt für diesen Tab
- * (sessionStorage, wie das Token); schließt jemand den Dialog ohne Wahl, steht hier „nicht im
+ * fragt (INT-29); geändert wird sie ab 768 px über den Header, auf jeder Breite auf der Seite
+ * „Konto“ und im Buchungsdialog (INT-14). Die Wahl gilt für diesen Tab (sessionStorage, wie das
+ * Token); schließt jemand den Dialog ohne Wahl, steht hier „nicht im
  * MCI-Netz“, damit der Tab nicht erneut fragt. Jede Anfrage an die API trägt die Wahl als Header
  * (`api/client.ts`). Im Betrieb leitet das Backend das Netz aus der Anfrage ab (IP-Bereiche des
  * MCI-Intranets), statt dem Wert des Clients zu trauen.

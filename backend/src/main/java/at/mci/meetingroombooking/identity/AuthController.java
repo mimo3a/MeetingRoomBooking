@@ -1,6 +1,7 @@
 package at.mci.meetingroombooking.identity;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -36,5 +37,21 @@ public class AuthController {
     public UserResponse me(@AuthenticationPrincipal Jwt jwt) {
         return authService.currentUser(Long.valueOf(jwt.getSubject()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+    }
+
+    @PostMapping("/me/password")
+    @Operation(summary = "Eigenes Passwort ändern; liefert ein neues Token, alle anderen Sitzungen enden",
+            description = "Das neue Passwort: mindestens 10 Zeichen, höchstens 72 Byte, nicht die E-Mail-Adresse "
+                    + "(auch nicht ihr Teil vor dem @) und nicht das aktuelle. Tokens von vor der Änderung gelten "
+                    + "danach nicht mehr (401), auch das mitgeschickte; weiter geht es mit dem Token der Antwort.",
+            security = @SecurityRequirement(name = "bearer"),
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Geändert, neues Token in der Antwort"),
+                    @ApiResponse(responseCode = "400", description = "Aktuelles Passwort falsch (errors."
+                            + "currentPassword) oder neues erfüllt die Regeln nicht (errors.newPassword)"),
+                    @ApiResponse(responseCode = "401", description = "Nicht angemeldet oder Konto deaktiviert")})
+    public LoginResponse changePassword(@AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody ChangePasswordRequest request) {
+        return authService.changePassword(Long.valueOf(jwt.getSubject()), request);
     }
 }

@@ -16,6 +16,7 @@ import {
   navItemsFor,
   pageTitleFor,
 } from '@/navigation';
+import { headerTitleWords } from '@/components/headerTitle';
 import { installFakeApi, json, users } from '@/test/fakeApi';
 import { viennaTime } from '@/lib/zone';
 
@@ -42,6 +43,14 @@ async function signIn(user: UserEvent, email: string) {
   await user.type(await screen.findByLabelText(/^E-Mail/, { selector: 'input' }), email);
   await user.type(screen.getByLabelText(/^Passwort/, { selector: 'input' }), 'demo1234');
   await user.click(screen.getByRole('button', { name: 'Anmelden' }));
+}
+
+/** Abmelden wie ein Mensch: im Header zum Konto, dort „Abmelden“ (seit INT-14 nicht im Header). */
+async function signOut(user: UserEvent) {
+  const header = await screen.findByRole('banner');
+  await user.click(within(header).getByRole('link', { name: /^Konto/ }));
+  await screen.findByRole('heading', { level: 1, name: 'Konto' });
+  await user.click(screen.getByRole('button', { name: 'Abmelden' }));
 }
 
 describe('App', () => {
@@ -105,11 +114,11 @@ describe('App', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('meldet über den Header ab', async () => {
+  it('meldet über die Seite „Konto“ ab', async () => {
     const user = userEvent.setup();
     renderAt('/', 'token-2');
 
-    await user.click(await screen.findByRole('button', { name: 'Abmelden' }));
+    await signOut(user);
 
     expect(screen.getByRole('heading', { name: 'Anmelden' })).toBeInTheDocument();
     expect(tokenStore.get()).toBeNull();
@@ -290,18 +299,23 @@ describe('App', () => {
       await waitFor(() => expect(screen.getByRole('main')).toHaveFocus());
     });
 
-    it('führt nach Abmelden auf einer Admin-Seite und Anmelden als Studentin zu den Räumen', async () => {
+    // Seit INT-14 steht „Abmelden“ nur auf „Konto“: Ein gemerktes Ziel wäre also „Konto“, das auch
+    // Studierende öffnen dürfen. Deshalb prüft der Test zuerst, dass sie nicht dort landen
+    it('führt nach Abmelden über „Konto“ (vorher auf einer Admin-Seite) und Anmelden als Studentin zu den Räumen, nicht auf „Konto“', async () => {
       const user = userEvent.setup();
       renderAt('/verwaltung', tokenFor('ADMIN'));
       await screen.findByRole('heading', { level: 1, name: 'Verwaltung' });
 
-      await user.click(screen.getByRole('button', { name: 'Abmelden' }));
+      await signOut(user);
       await signIn(user, users.STUDENT.email);
 
       // Abmelden vergisst den Standort: Die nächste Person wird gefragt (INT-29)
       await screen.findByRole('dialog', { name: 'Standort' });
       await user.keyboard('{Escape}');
-      expect(await screen.findByRole('heading', { level: 1, name: 'Räume' })).toBeInTheDocument();
+      const heading = await screen.findByRole('heading', { level: 1 });
+      expect(heading).not.toHaveAccessibleName('Konto');
+      expect(heading).toHaveAccessibleName('Räume');
+      // Auch kein älteres Ziel aus der Verwaltung
       expect(screen.queryByText(FORBIDDEN)).not.toBeInTheDocument();
     });
 
@@ -322,18 +336,61 @@ describe('App', () => {
       vi.useRealTimers();
     });
 
-    // Eine Schaltfläche für alle Breiten: am Handy bleibt nur das Icon sichtbar, der Name bleibt
-    it('hat genau eine Schaltfläche „Abmelden“ mit Icon und Namen, und sie meldet ab', async () => {
+    // INT-14: Name und Rolle (am Handy und Tablet das Zeichen der Person) führen zum eigenen Konto
+    it.each<Role>(['STUDENT', 'ADMIN'])(
+      'führt als %s über Name und Rolle im Header zum eigenen Konto',
+      async (role) => {
+        const user = userEvent.setup();
+        renderAt('/', tokenFor(role));
+        const header = await screen.findByRole('banner');
+
+        const link = within(header).getByRole('link', { name: /^Konto/ });
+        expect(link).toHaveAttribute('href', '/konto');
+        expect(link).toHaveAttribute('title', users[role].name);
+        expect(link).toHaveTextContent(users[role].name);
+        await user.click(link);
+
+        expect(await screen.findByRole('heading', { level: 1, name: 'Konto' })).toBeInTheDocument();
+        expect(link).toHaveAttribute('aria-current', 'page');
+        await waitFor(() => expect(document.title).toBe('Konto – MCI Raumbuchung'));
+      },
+    );
+
+    // INT-14 mit INT-29 und INT-34: rechts im Header Standort, Glocke, Konto, in dieser Reihenfolge;
+    // „Abmelden“ steht auf der Seite „Konto“ (sonst passte der Header am Handy und bei 768 px nicht)
+    it.each<Role>(['ADMIN', 'USER'])(
+      'hat als %s im Header Standort, Glocke und Konto, aber kein „Abmelden“',
+      async (role) => {
+        renderAt('/', tokenFor(role));
+        const header = await screen.findByRole('banner');
+        const account = await within(header).findByRole('link', { name: /^Konto/ });
+
+        const buttons = within(header).getAllByRole('button');
+        expect(
+          buttons.map((button) => button.getAttribute('aria-label') ?? button.textContent),
+        ).toEqual(['Standort (Simulation): Nicht im MCI-Netz, ändern', 'Benachrichtigungen']);
+        expect(within(header).queryByRole('button', { name: /Abmelden/ })).toBeNull();
+        expect(within(header).queryByText('Abmelden')).toBeNull();
+        // Reihenfolge im Dokument = Reihenfolge der Tastatur: Standort, Glocke, Konto
+        const [location, bell] = buttons;
+        expect(location!.compareDocumentPosition(bell!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+        expect(bell!.compareDocumentPosition(account)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      },
+    );
+
+    it('meldet über „Abmelden“ auf der Seite „Konto“ ab: Token und Standort sind weg', async () => {
       const user = userEvent.setup();
+      saveNetworkChoice(1);
       renderAt('/', tokenFor('ADMIN'));
       const header = await screen.findByRole('banner');
+      await user.click(within(header).getByRole('link', { name: /^Konto/ }));
+      await screen.findByRole('heading', { level: 1, name: 'Konto' });
 
-      // Genau eine heißt „Abmelden“; davor stehen seit INT-29 der Standort und seit INT-34 die Glocke
-      const buttons = within(header).getAllByRole('button');
-      expect(
-        buttons.map((button) => button.getAttribute('aria-label') ?? button.textContent),
-      ).toEqual(['Standort (Simulation): Nicht im MCI-Netz, ändern', 'Benachrichtigungen', 'Abmelden']);
-      const button = within(header).getByRole('button', { name: 'Abmelden' });
+      // In der Randspalte des Titels, mit Icon (nur fürs Auge) und Text
+      const button = screen.getByRole('button', { name: 'Abmelden' });
+      expect(within(screen.getByRole('main')).getByRole('button', { name: 'Abmelden' })).toBe(
+        button,
+      );
       expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
 
       await user.click(button);
@@ -342,6 +399,32 @@ describe('App', () => {
         await screen.findByRole('heading', { level: 1, name: 'Anmelden' }),
       ).toBeInTheDocument();
       expect(tokenStore.get()).toBeNull();
+      expect(sessionStorage.getItem('mrb.network')).toBeNull();
+      expect(screen.queryByRole('banner')).not.toBeInTheDocument();
+    });
+
+    // Bei großer Schrift hat der Header am Handy zwei Zeilen und ist höher als die Tokens:
+    // scroll-padding-top und die Toasts richten sich nach seiner gemessenen Höhe (index.css)
+    it('schreibt die gemessene Höhe des Headers nach --header-block und nimmt sie beim Abmelden weg', async () => {
+      const user = userEvent.setup();
+      const measure = Element.prototype.getBoundingClientRect;
+      const spy = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: Element,
+      ) {
+        return this.tagName === 'HEADER' ? ({ height: 183.6 } as DOMRect) : measure.call(this);
+      });
+      try {
+        renderAt('/', tokenFor('USER'));
+        await screen.findByRole('banner');
+        expect(document.documentElement.style.getPropertyValue('--header-block')).toBe('184px');
+
+        await signOut(user);
+        await screen.findByRole('heading', { level: 1, name: 'Anmelden' });
+        // Ohne Header (Anmeldung) gilt wieder der gerechnete Wert aus index.css
+        expect(document.documentElement.style.getPropertyValue('--header-block')).toBe('');
+      } finally {
+        spy.mockRestore();
+      }
     });
 
     // Am Handy steht der Titel im Header, in Kurzform, wo es eine gibt. Ohne CSS ist er im Test
@@ -358,8 +441,16 @@ describe('App', () => {
         renderAt(path, tokenFor(role));
         const header = await screen.findByRole('banner');
 
-        const shownTitle = within(header).getByText(shown, { selector: 'p' });
+        // Jedes Wort in einem eigenen Kasten, längere mit weichen Trennstrichen (headerTitle.ts)
+        const shownTitle = within(header).getByText(
+          (_, element) =>
+            element?.tagName === 'P' &&
+            element.textContent?.replaceAll(String.fromCharCode(0xad), '') === shown,
+        );
         expect(shownTitle).toHaveAttribute('aria-hidden', 'true');
+        const words = [...shownTitle.querySelectorAll('span')];
+        expect(words.map((word) => word.textContent)).toEqual(headerTitleWords(shown));
+        for (const word of words) expect(word).toHaveClass('inline-block', 'max-w-full');
         // Der einzige sichtbare Titel am Handy wird nie abgeschnitten: fehlt der Platz, bricht er um
         expect(shownTitle).not.toHaveClass('truncate');
         expect(shownTitle).toHaveClass('wrap-anywhere');
@@ -383,9 +474,11 @@ describe('App', () => {
       const clock = within(header).getByText('10:42');
       // Für Screenreader ausgeblendet: die Uhr des Geräts sagt dasselbe
       expect(clock).toHaveAttribute('aria-hidden', 'true');
-      // Am Handy ab 320 px auf jeder Breite da, ab md übernimmt der Titelblock der Seite. Die
-      // Schwelle ist in rem: sie greift nur bei stark vergrößerter Schrift (ohne CSS ein Rauchtest)
-      expect(clock).toHaveClass('hidden', 'min-[20rem]:block', 'md:hidden');
+      // Am Handy ab 360 px da (darunter braucht der Titel neben Glocke und Konto den Platz,
+      // INT-14), ab md übernimmt der Titelblock der Seite. Die Schwelle ist in rem und misst den
+      // Header, damit vergrößerte Schrift mitzählt (ohne CSS ein Rauchtest; die Breiten prüft
+      // `e2e/header.spec.ts`)
+      expect(clock).toHaveClass('hidden', 'max-md:@min-[22.5rem]/header:block');
 
       act(() => {
         vi.advanceTimersByTime(30_000);
@@ -430,8 +523,8 @@ describe('App', () => {
 
       const shown = within(header).getByText(name);
       expect(shown).toHaveClass('truncate');
-      // Der volle Name bleibt erreichbar
-      expect(shown.parentElement).toHaveAttribute('title', name);
+      // Der volle Name bleibt erreichbar; seit INT-14 ist der Block ein Link zum Konto
+      expect(shown.closest('a')).toHaveAttribute('title', name);
       // Die Navigation gibt nicht nach (ohne CSS nur ein Rauchtest der Klassen)
       const nav = within(header).getByRole('navigation', { name: 'Hauptnavigation' });
       expect(nav).toHaveClass('shrink-0');
@@ -520,7 +613,7 @@ describe('App', () => {
       const user = userEvent.setup();
       renderAt('/', tokenFor('USER'));
 
-      await user.click(await screen.findByRole('button', { name: 'Abmelden' }));
+      await signOut(user);
 
       expect(
         await screen.findByRole('heading', { level: 1, name: 'Anmelden' }),
@@ -597,8 +690,10 @@ describe('pageTitleFor', () => {
     ['/verwaltung/', 'Verwaltung'],
     ['/verwaltung/tags', 'Tags'],
     ['/verwaltung/buchungen', 'Alle Buchungen'],
+    ['/verwaltung/nutzer', 'Nutzer'],
     ['/verwaltung/gebaeude', 'Seite nicht gefunden'],
     ['/statistik', 'Statistik'],
+    ['/konto', 'Konto'],
     ['/login', 'Anmelden'],
     ['/raeume/12', 'Raumdetails'],
     ['/buchungen/7', 'Seite nicht gefunden'],
@@ -610,6 +705,13 @@ describe('pageTitleFor', () => {
   it('nennt Bereiche, die die Rolle nicht sehen darf, „Kein Zugriff“', () => {
     expect(pageTitleFor('/statistik', 'STUDENT')).toBe('Kein Zugriff');
     expect(pageTitleFor('/verwaltung/gebaeude', 'USER')).toBe('Kein Zugriff');
+    expect(pageTitleFor('/verwaltung/nutzer', 'USER')).toBe('Kein Zugriff');
+  });
+
+  it('nennt das eigene Konto für jede Rolle „Konto“, ohne es in die Navigation zu stellen', () => {
+    expect(pageTitleFor('/konto', 'STUDENT')).toBe('Konto');
+    expect(headerTitleFor('/konto', 'USER')).toBe('Konto');
+    expect(navItemsFor('STUDENT').map((item) => item.to)).not.toContain('/konto');
   });
 
   it('erkennt Bereiche wie der Router auch in anderer Schreibweise', () => {
@@ -640,6 +742,7 @@ describe('headerTitleFor', () => {
     ['/buchungen', 'Buchungen'],
     ['/verwaltung/tags', 'Tags'],
     ['/verwaltung/buchungen', 'Alle Buchungen'],
+    ['/verwaltung/nutzer', 'Nutzer'],
     ['/verwaltung/gebaeude', 'Nicht gefunden'],
     ['/statistik', 'Statistik'],
     ['/raeume/12', 'Raum'],

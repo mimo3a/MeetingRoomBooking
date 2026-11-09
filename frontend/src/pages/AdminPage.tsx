@@ -4,6 +4,7 @@ import { DeviceEventsPage } from '@/admin/DeviceEventsPage';
 import { DoorSimulatorPage } from '@/admin/DoorSimulatorPage';
 import { FacilitiesPage } from '@/admin/FacilitiesPage';
 import { TagsPage } from '@/admin/TagsPage';
+import { UsersPage } from '@/admin/UsersPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 
 /**
@@ -19,6 +20,7 @@ export function AdminPage() {
       <Route path="buchungen" element={<AdminBookingsPage />} />
       <Route path="tuersystem" element={<DoorSimulatorPage />} />
       <Route path="ereignislog" element={<DeviceEventsPage />} />
+      <Route path="nutzer" element={<UsersPage />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );

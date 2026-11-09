@@ -86,12 +86,13 @@ export function FormSheet({
       onCloseAutoFocus={onCloseAutoFocus}
       footer={
         <>
-          <Button variant="secondary" disabled={pending} onClick={requestClose}>
+          <Button variant="secondary" wrap disabled={pending} onClick={requestClose}>
             Abbrechen
           </Button>
           <Button
             type="submit"
             form={formId}
+            wrap
             loading={saving}
             loadingLabel="Wird gespeichert"
             disabled={pending && !saving}
@@ -119,10 +120,10 @@ export function FormSheet({
         actions={
           // Zuerst im Dokument: Radix legt den Fokus beim Öffnen auf „Weiter bearbeiten“
           <>
-            <Button variant="secondary" onClick={() => setConfirming(false)}>
+            <Button variant="secondary" wrap onClick={() => setConfirming(false)}>
               Weiter bearbeiten
             </Button>
-            <Button variant="danger" onClick={discard}>
+            <Button variant="danger" wrap onClick={discard}>
               Verwerfen
             </Button>
           </>
