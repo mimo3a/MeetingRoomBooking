@@ -2558,3 +2558,179 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Branch mergen; danach offene Frontend-Storys (INT-34, INT-40, INT-36, INT-38, INT-29).
+
+---
+
+## 2026-11-01 · Julian · INT-36 (Türsystem-Simulator und PIN-Übergabe-Pop-up)
+
+**Dauer:** ca. 3 h · **Branch:** aj8725/int-36-tursystem-simulator-im-admin-bereich-und-pin-ubergabe-pop-up · **Commits/PR:** Part of INT-36, PR folgt
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** INT-36 in Backend und Frontend: Admin-Seite „Türsystem-Simulator“ (Raum, PIN, „An Tür eingeben“, Ereignislog der letzten 20), `POST /api/v1/admin/simulator/door-entry` mit Check-in `DOOR_SYSTEM` und klaren Fehlern, Toast „PIN … für Raum … an Tür-System übergeben (Simulation)“ nach dem Buchen.
+
+**Gemacht:**
+- Backend (`devices`): `AdminDoorSimulatorController`, `DoorSimulatorService`, `DoorEntryRequest`/`DoorEntryResponse`/`DoorEntryRejectedException`/`DoorEntry`; `SimulatedDoorSystem.enter` (Ergebnis mit Buchung) und Behandlung eines gleichzeitigen Check-ins bzw. Stornos; `DeviceBookingQueries.doorEntryBooking`; Schalter `devices.door-simulator.enabled` in `DevicesProperties`, `application.yml`, `.env.example`, `docker-compose.yml`.
+- Tests Backend: `SimulatedDoorSystemTest`, `DoorSimulatorServiceTest`, `AdminDoorSimulatorControllerTest` (ohne Docker); `DoorSimulatorIntegrationTest`, `DoorSimulatorSwitchedOffIntegrationTest` (Testcontainers).
+- Frontend: Seite `admin/DoorSimulatorPage.tsx` mit `admin/doorSimulator.ts` und `api/doorSimulator.ts`, Route, Titel, Unternavigation; Toast `booking/pinHandover.ts` in `BookingDone` (mit Live-Region im Dialog).
+- Ersatz-Backends: neues Modul `e2e/fake-api/door.cjs` (in `server.cjs` nur eingehängt, dazu `setNow`), `src/test/fakeDoorApi.ts`.
+- Tests Frontend: `admin/doorSimulator.test.ts`, `admin/DoorSimulatorPage.test.tsx`, `booking/PinHandover.test.tsx`, `admin/doorPin.backend.test.mjs`, E2E `e2e/door-simulator.spec.ts` (eigener Ersatz mit verstellbarer Uhr).
+- Doku: CLAUDE.md (Parameter, Entscheidung als Vorschlag), TASKS.md (INT-36; Hinweise bei INT-35, INT-37, INT-38, INT-45, INT-53), README (Ersatz), `docs/design/README.md` (Zeile `DoorSimulatorPage`).
+
+**Entscheidungen:**
+- Vorschlag der KI, in CLAUDE.md festgehalten, **im Review bestätigen**: Schalter `devices.door-simulator.enabled` statt `devices.simulation.enabled` aus der Story (den globalen Schalter hat INT-37 entfernt, ADR-017); Ablehnungen als Problem Details mit `code` (422 `PIN_INVALID`, 409 `CHECKIN_NOT_OPEN`, 410 `CHECKIN_EXPIRED`, 409 `NO_DOOR_SYSTEM`, 404 `ROOM_NOT_FOUND`/`SIMULATOR_DISABLED`); Log über den bestehenden `GET /admin/devices/events`; Toast aus `GET /bookings/me` statt aus `DoorPinProvisioned`; PIN-Feld mit 6 Ziffern (wie `DoorPins`), nicht 4 wie im Beispiel der Story. In CLAUDE.md eingetragen: ja.
+
+**Probleme / Erkenntnisse:**
+- `./mvnw -o` fand `web-push`, `bcprov-jdk18on`, `jose4j` 0.9.6 und `commons-codec` 1.18.0 (INT-33) nicht im lokalen Maven-Repository; einmal ohne `-o` gebaut, Maven hat sie von Maven Central geladen, danach offline.
+- Ein gerade gebuchter Termin liegt wegen des Vorlaufs immer in der Zukunft; der E2E-Test braucht deshalb einen eigenen Ersatz, dessen Uhr er vorstellt.
+- Der Spinner in Schaltflächen ist selbst eine Live-Region (`role="status"`); die Ergebnis-Region des Simulators hat deshalb einen Namen.
+
+**KI-Einsatz:**
+- Wofür: Code und Notizen lesen, Entwurf, Implementierung, Tests mit Gegenproben, Prüfung im Browser (Bildschirmfotos 1280 und 375 px), Doku.
+- Selbst geprüft/angepasst: Abweichungen von der Story als Vorschlag markiert, nicht als entschieden.
+
+**Getestet:** Backend ohne Docker 72 Tests grün (23 neu), Gegenprobe ohne Behandlung des gleichzeitigen Check-ins: 1 rot. Frontend: Prettier, `npm run lint`, `npx tsc -b`, `npm test` (1662 grün), `npm run build` (kein Paket über 500 kB), `npm run check:contrast`, `npm run e2e:fake` (53 grün, 1 neu); Gegenprobe ohne Toast: Test rot. Nicht getestet: Integrationstests mit Testcontainers (kein Docker), Docker Compose, Swagger-UI, Screenreader, echtes Handy.
+
+**Nächste Schritte:**
+- Review der Vorschläge (Schalter-Name, Statuscodes, Weg des Toasts), danach `Fixes INT-36`.
+- Integrationstests mit Docker laufen lassen (`./mvnw verify`).
+- INT-38: Ereignislog-Client und Ersatz-Route aus INT-36 übernehmen statt doppelt anlegen.
+
+---
+
+## 2026-11-01 · Julian · INT-36 (Prüfung und Nacharbeit)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-36-tursystem-simulator-im-admin-bereich-und-pin-ubergabe-pop-up · **Commits/PR:** Part of INT-36 (Nacharbeit aus der Prüfung), PR folgt
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** INT-36 als strenger Prüfer gegen Story, Backend-Code und laufende App prüfen und Befunde beheben.
+
+**Gemacht:**
+- Geprüft: nur ADMIN (`/api/v1/admin/**`), Schalter aus → 404, Regeln über `SimulatedDoorSystem` und `CheckInService` (Fenster, Frist, schon eingecheckt, storniert), PIN-Vergleich in konstanter Zeit, Log ohne PIN, Meldungen, Toast nur für die buchende Person und nur mit PIN, Wiener Zeit, Live-Regionen, 375/768/1280 px, Forced Colors, Startpaket.
+- Befund und Behebung: Nach dem Lauf des Freigabe-Jobs (alle 30 s) sagte der Simulator „PIN ungültig“ statt „Frist abgelaufen“, anders als der Check-in in der App (410 auch bei RELEASED). Jetzt: `DeviceBookingQueries.releasedDoorPins`, `DoorEntry.released`, 410 „Frist abgelaufen: … der Raum wurde freigegeben.“, solange der Zeitraum läuft; die Tür (`enterPin`) bleibt bei `REJECTED_INVALID`.
+- Befund und Behebung: `DoorEntryRequest.toString` gab den PIN aus (Spring loggt den Body mit DEBUG); jetzt `pin=***`.
+- Befund und Behebung: Die Live-Region „Ergebnis an der Tür“ sagte ein gleiches Ergebnis (zweimal falscher PIN) nicht erneut an; sie leert sich jetzt beim Senden.
+- Ersatz-Backends `e2e/fake-api/door.cjs` und `src/test/fakeDoorApi.ts` nachgezogen; Swagger-Texte zu 410/422; CLAUDE.md (Entscheidung INT-36), TASKS.md (INT-36, Hinweis bei INT-35).
+
+**Entscheidungen:**
+- Keine neuen. Der Schalter-Name `devices.door-simulator.enabled` bleibt ein Vorschlag, den das Team bestätigen muss; deshalb weiter `Part of`. In CLAUDE.md eingetragen: ja (nur die Meldung bei freigegebenen Buchungen ergänzt).
+
+**Probleme / Erkenntnisse:**
+- Das Ersatz-Backend hat keinen Freigabe-Job im Takt, deshalb fiel der Unterschied in E2E nicht auf.
+- `TaskStop` beendet unter Windows nur die Shell; die Node-Prozesse von `dev:fake` mussten einzeln beendet werden.
+
+**KI-Einsatz:**
+- Wofür: Prüfung von Code und App, Korrekturen, Tests mit Gegenproben, Bildschirmfotos über Playwright, Doku.
+- Selbst geprüft/angepasst: Gegenproben (je ein Test rot ohne Korrektur), Ersatz im Prozess mit verstellter Uhr für den freigegebenen PIN.
+
+**Getestet:** Backend ohne Docker 76 grün (4 neu), Gegenproben rot ohne Korrektur. Frontend: Prettier, `npm run lint`, `npx tsc -b`, `npm test` (1664 grün), `npm run build` (kein Paket über 500 kB, Startpaket unverändert), `npm run check:contrast`, `npm run e2e:fake` (53 grün); Chrome über Playwright bei 375/768/1280 px. Nicht getestet: Integrationstests mit Testcontainers (auch der neue Fall in `DoorSimulatorIntegrationTest`; kein Docker), Docker Compose, Swagger-UI, Screenreader (NVDA, VoiceOver), echtes Handy.
+
+**Nächste Schritte:**
+- Team: Schalter-Name bestätigen, dann `Fixes INT-36`.
+- `./mvnw verify` mit Docker (Integrationstests INT-36).
+
+---
+
+## 2026-11-08 · Julian · INT-36 (Integrationstest Reihenfolge im Log, große Schrift)
+
+**Dauer:** ca. 2 h · **Branch:** aj8725/int-36-tursystem-simulator-im-admin-bereich-und-pin-ubergabe-pop-up · **Commits/PR:** Part of INT-36 (Reihenfolge im Ereignislog, Raster bei großer Schrift), PR #42
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Den roten Integrationstest `DoorSimulatorIntegrationTest.validPinInTheWindowChecksInFromTheDoorSystem` (Lauf vom 08.11. gegen PostgreSQL 17) nachstellen und beheben; das seitliche Scrollen des Türsystem-Simulators bei 320 px und 150 % (gemessen in INT-46) untersuchen.
+
+**Gemacht:**
+- Fehler nachgestellt auf f3ee029 allein (PostgreSQL 17 lokal, SQL-Log): `UNLOCK`, `ON`, `ON` wurden vor `PIN_ACCEPTED` eingefügt, alle mit derselben Zeit; sortiert nach `at desc, id desc` stand `PIN_ACCEPTED` oben.
+- `devices/SimulatedDoorSystem`: „PIN angenommen“ beim Check-in an der Tür in dessen Transaktion (`checkInTx`); `devices/DoorEventLog.recordInCurrentTransaction` (MANDATORY). Abgelehnte und erneute Eingaben wie bisher in eigener Transaktion.
+- Tests: `DoorSimulatorIntegrationTest` (Vorbedingung gleiche Zeit, Eingabe ältester Eintrag), `SimulatedDoorSystemTest` (Transaktion, Reihenfolge, Rollback).
+- `admin/DoorSimulatorPage.tsx`: Raster am Handy `grid-cols-[minmax(0,1fr)]`; neuer E2E-Test in `e2e/door-simulator.spec.ts` (320 px, 150 %).
+- TASKS.md (INT-36).
+
+**Entscheidungen:**
+- Behebung im Code statt im Test (Geräte im Test erst nach der Eingabe laufen lassen): Die Reihenfolge hängt jetzt an der Transaktion, nicht am Zeitpunkt des Geräte-Threads, im Test wie im Betrieb. Vorschlag der KI, im Review bestätigen. In CLAUDE.md eingetragen: nein (keine Entscheidung zu Architektur, API oder Scope).
+- Die Tabelle des Logs (`EventTable`) nicht angefasst: INT-38 ersetzt sie, eine Änderung gäbe einen Konflikt.
+
+**Probleme / Erkenntnisse:**
+- Mit fester Uhr entscheidet bei gleicher Zeit die ID; im Betrieb stimmte die Anzeige bisher nur, weil die Geräte eine spätere Zeit bekommen.
+- Eine Spalte `auto` im Raster wird so breit wie das längste Wort oder die breiteste Auswahl darin; bei großer Schrift sprengt das die Seite.
+- Mit INT-38 scrollt die Seite nach einem Check-in bei 150 % weiter (137 px, `DeviceEventTable`, gemessen am Probe-Merge); nach den Merges beheben (TASKS.md INT-36, „Achtung (Merge)“).
+
+**KI-Einsatz:**
+- Wofür: Nachstellen mit SQL-Log, Ursache, Behebung, Tests mit Gegenproben, Messung mit Playwright (vorher, nachher, Probe-Merge mit INT-38), Doku.
+- Selbst geprüft/angepasst: Transaktionsgrenzen im Log von `JpaTransactionManager` nachgelesen (Eintrag und `update booking` in einer Transaktion, Geräte danach in eigenen).
+
+**Getestet:** Backend: `./mvnw -o -q test-compile`, `./mvnw -o test` (271 Tests, 76 grün, 195 Fehler nur in den 22 Klassen mit Testcontainers, kein Docker); gegen PostgreSQL 17.11 lokal (nicht Testcontainers mit PostgreSQL 16 wie in der CI): `DoorSimulatorIntegrationTest`, `DoorSimulatorSwitchedOffIntegrationTest`, `DoorPinIntegrationTest`, `DevicesIntegrationTest`, `CheckInIntegrationTest`, `AccessTypeChangeIntegrationTest` (41 grün). Gegenproben: alter Code mit neuen Tests und Eintrag nach dem Commit, je Integrationstest rot und Unit-Tests rot (3 bzw. 1). Frontend: Prettier, `npm run lint`, `npx tsc -b`, `npm test` (1664 grün), `npm run build`, `npm run check:contrast`, `npm run e2e:fake -- e2e/door-simulator.spec.ts` (2 grün); Gegenprobe ohne die Spalte: neuer Test rot (18 px). Nicht getestet: Testcontainers mit PostgreSQL 16, die übrigen Klassen mit Testcontainers, Docker Compose, ganze E2E-Suite, `npm run manual:pdf`, echte Handys.
+
+**Nächste Schritte:**
+- Team: Schalter-Name bestätigen, dann `Fixes INT-36`.
+- `./mvnw verify` mit Docker (alle Integrationstests).
+- Nach dem Merge von INT-38 und INT-46: Log-Tabelle bei großer Schrift beheben, „An Tür eingeben“ mit `wrap`.
+
+---
+
+## 2026-11-08 · Julian · INT-36 (Nacharbeit nach Probe-Merge 3: große Schrift, Merge-Hinweise)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-36-tursystem-simulator-im-admin-bereich-und-pin-ubergabe-pop-up · **Commits/PR:** Part of INT-36 (große Schrift: `wrap`, Merge-Hinweise), PR #42
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die drei Notizen zu INT-36 aus Probe-Merge 3 nachstellen und erledigen: roter Integrationstest am Probe-Merge, seitliches Scrollen des Simulators bei 320 px und großer Schrift, fehlende Merge-Hinweise zu den Testfixes nach INT-29.
+
+**Gemacht:**
+- Integrationstest: auf Probe-Merge 3 (4717767) rot wie gemeldet, mit dda7cef zusammengeführt (8883fe1) grün, dazu sechs weitere Klassen rund um Tür und Geräte; keine Änderung am Code.
+- Simulator bei großer Schrift am Probe-Merge und auf dem Branch gemessen (Playwright, leeres Log und nach einem Check-in). Ursachen getrennt: Beschriftung von „An Tür eingeben“ (INT-36), `DeviceEventTable` (INT-38), Unternavigation und Innenabstand (INT-46), Raumauswahl (natives `<select>`).
+- `admin/DoorSimulatorPage.tsx`: `wrap` an „An Tür eingeben“ und „Zu Gebäude & Räume“. `Button` `wrap` dafür zeilengleich aus INT-41 (`Button.tsx`, `Button.test.tsx`, Zeile im Gestaltungs-README).
+- `e2e/door-simulator.spec.ts`: „Große Schrift am Handy“ prüft auch, dass die Beschriftung nicht aus „An Tür eingeben“ ragt.
+- TASKS.md (INT-36): Erledigt, Getestet, Nicht getestet, Annahmen (Raumauswahl mit Zahlen, `wrap` als Kopie), Merge-Hinweise zu `wrap`, `DeviceEventTable`, der alten Zahl in INT-46 und den Testfixes nach INT-29.
+
+**Entscheidungen:**
+- `wrap` hier mitgebracht statt nur als Merge-Hinweis: Die Zeilen sind dieselben wie in INT-41, INT-14 und INT-46, Git nimmt sie beim Merge einmal. Vorschlag der KI, im Review bestätigen. In CLAUDE.md eingetragen: nein (keine Entscheidung zu Architektur, API oder Scope).
+- `DeviceEventTable` nicht angefasst (gehört INT-38), nur als Merge-Hinweis mit Zahlen.
+- Raumauswahl: kein Umbau; ein natives Auswahlfeld bricht nicht um, INT-14 ändert `SelectField` gerade; als Annahme mit Zahlen festgehalten.
+
+**Probleme / Erkenntnisse:**
+- Die Prüfung „seitliches Scrollen der Seite“ allein sah nicht, dass die Beschriftung bei 150 % aus der Schaltfläche ragte; der Test misst das jetzt eigens.
+- `DeviceEventTable` ohne `showRoom` ragt am Probe-Merge schon bei 100 % 4 px über 320 px hinaus, sobald Geräte im Log stehen.
+- Die Ports 8734 und 5734 belegte ein anderer Lauf; der Ersatz lief deshalb auf 8746/5746 (Probe-Merge) und 8747/5747 (Branch).
+
+**KI-Einsatz:**
+- Wofür: Nachstellen am Probe-Merge (Datenbank und Browser), Messskripte, Behebung, Gegenproben, Merge-Prüfung mit `git merge-tree`, Doku.
+- Selbst geprüft/angepasst: `Button.tsx` und `Button.test.tsx` byte-gleich mit 4000ee5 nach jeder Gegenprobe; Konfliktstellen je Branch vor und nach der Änderung gezählt.
+
+**Getestet:** Backend gegen PostgreSQL 17.11 lokal (nicht Testcontainers mit PostgreSQL 16 wie in der CI): 4717767 `DoorSimulatorIntegrationTest` 1 von 4 rot; 8883fe1 sieben Klassen, 46 Tests grün. Frontend: Prettier (geänderte Code-Dateien), `npm run lint`, `npx tsc -b`, `npm test` (1672 grün), `npm run build`, `npm run check:contrast`, `npm run e2e:fake` (53 von 54, rot nur der bekannte INT-32-Test, allein grün), `npm run manual:pdf` (19 Seiten). Gegenproben: ohne `wrap` an „An Tür eingeben“ E2E rot; `wrap` ohne Wirkung 6 Vitest-Tests rot; ohne Standard `whitespace-nowrap` 2 rot; am Probe-Merge ohne die Fixes aus 250e1b3 bzw. e5056f7 die Tests von INT-36 rot. Nicht getestet: Testcontainers mit PostgreSQL 16, `SelectField` nach INT-14, echte Handys, Safari, Firefox, Screenreader.
+
+**Nächste Schritte:**
+- Team: Schalter-Name bestätigen, dann `Fixes INT-36`.
+- Nach dem Merge von INT-38: `DeviceEventTable` am Handy (Kasten oder Stapeln), dann mit `large-text.spec.ts` (INT-46) messen.
+- Nach dem Merge von INT-14: Raumauswahl bei großer Schrift neu messen.
+
+---
+
+## 2026-11-08 · Julian · INT-36 (Gegenprüfung vor dem PR: Ursache und Zahlen bei großer Schrift, Merge-Hinweise)
+
+**Dauer:** ca. 2 h · **Branch:** aj8725/int-36-tursystem-simulator-im-admin-bereich-und-pin-ubergabe-pop-up · **Commits/PR:** Part of INT-36 (Gegenprüfung: Doku und Kommentare), PR #42
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die übrigen Befunde der unabhängigen Prüfung zu INT-36 und die Notizen aus Probe-Merge 4 nachstellen und erledigen, bevor der PR kommt; nur Doku, Kommentare und Merge-Hinweise, keine neue Arbeit.
+
+**Gemacht:**
+- Mit geprüfter Schrift der App (Noto Sans Variable, eigene Kopien mit `npm ci --offline`) nachgemessen: f3ee029, dda7cef, dieser Stand, dieser Stand ohne das Raster, Probe-Merge 4 (2f539c7). Im Browser umgestellt, was die Spalte breit macht, und mit blockierter Schrift gegengeprüft.
+- Berichtigung zu den beiden Einträgen vom 08.11. darüber (die bleiben, wie sie sind): Nicht die Raumauswahl, sondern „An Tür eingeben“ ohne Umbruch gab der Spalte die Breite. Mit der Schrift der App scrollte f3ee029 bei 150 % 32 px (leeres Log), 43 px (ein abgelehnter PIN) und 88 px (nach dem Check-in), nicht 18, 25 und 67 px; dda7cef bei 200 % 66 px, nicht 48 px. Die Gegenprobe „ohne Raster rot“ gilt nur für dda7cef (32 px, nicht 18); seit `wrap` bleibt der Test ohne das Raster grün. Die Beschriftung ragte bei 150 % 26 px aus der Schaltfläche, nicht 25 (so misst der Test). Die alten Zahlen kamen aus einer Ersatzschrift.
+- `admin/DoorSimulatorPage.tsx` und `e2e/door-simulator.spec.ts`: nur Kommentare berichtigt.
+- TASKS.md (INT-36): Einträge vom 08.11. berichtigt; Messung bei 200 % nach dem Check-in ergänzt (224 px, auch „Gebäude & Räume“ der Unternavigation); Hashes im Merge-Hinweis zu `wrap` (339ab07 und f60555c statt be355ca und e5f5af3); „Achtung (Merge, INT-46)“ erledigt; Raumauswahl und `DeviceEventTable` am Probe-Merge 4 nachgetragen; neue Einträge Erledigt, Getestet, Nicht getestet (Gegenprüfung); „Offen“ um die späteren Punkte ergänzt.
+
+**Entscheidungen:**
+- Alte Einträge in SESSIONS.md nicht geändert (Regel der Datei), die Berichtigung steht hier. In TASKS.md direkt berichtigt und als „berichtigt“ markiert. In CLAUDE.md eingetragen: nein (keine Entscheidung zu Architektur, API oder Scope).
+- Kein Verhalten geändert: Die Befunde betrafen nur Doku. Die späteren Punkte (Prüfung der Schrift im E2E-Test, `DeviceEventTable` nach INT-38, 200 % vor INT-46, Annahme (2), Schalter-Name) stehen in TASKS.md unter „Offen“.
+
+**Probleme / Erkenntnisse:**
+- Mit blockierter Schrift ergab die Messung genau die alten Zahlen (18, 25, 67 und 48 px, dazu 137 px am Probe-Merge mit INT-38 und 4 px an „Ereignislog“). Ohne `document.fonts.check` sind gemessene Breiten nicht vergleichbar.
+- Eine Auswahl mit `w-full` gibt einer Spalte `auto` keine Mindestbreite vor; eine Beschriftung, die nicht umbricht, schon.
+
+**KI-Einsatz:**
+- Wofür: Messskripte (Playwright, Schrift geprüft), Eingriffe per CSS im Browser zur Ursache, Gegenprobe mit blockierter Schrift, Integrationstest am Probe-Merge 4, Zählung der Konfliktstellen mit `git merge-tree`, Doku.
+- Selbst geprüft/angepasst: Zahlen mit Schrift des Browsers und der Seite gleich; Konfliktstellen je Datei vor und nach der Änderung gezählt.
+
+**Getestet:** Messungen siehe TASKS.md „Getestet (08.11., Gegenprüfung)“. E2E-Test „Große Schrift am Handy“ gegen die Seite von f3ee029 rot („Received: 32“), auf diesem Stand ohne das Raster grün. Probe-Merge 4: `DoorSimulatorIntegrationTest` 4 und `DoorSimulatorSwitchedOffIntegrationTest` 1 grün gegen PostgreSQL 17.11 lokal (nicht Testcontainers mit PostgreSQL 16 wie in der CI). Nach der Änderung: Prettier, `npm run lint`, `npx tsc -b`, `npm test` (1672 grün), `npm run build`, `npm run check:contrast`, E2E 52 von 54 (rot der bekannte INT-32-Test und einmal `connect EADDRINUSE` beim Anmelden, beide allein grün), `npm run manual:pdf` (19 Seiten). Nicht getestet: Testcontainers mit PostgreSQL 16, Backend dieses Branches (nicht geändert), echte Handys, Safari, Firefox, Screenreader.
+
+**Nächste Schritte:**
+- Team: Schalter-Name bestätigen, dann `Fixes INT-36`; Annahmen vom 08.11. im Review.
+- Push auf PR #42 (Julian).
+- Nach dem Merge von INT-38 und INT-46: `DeviceEventTable` am Handy, dann mit `large-text.spec.ts` messen.

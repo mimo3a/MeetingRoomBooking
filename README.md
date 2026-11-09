@@ -160,9 +160,10 @@ Was er kann: Anmeldung, Raumsuche mit Status, Raumseite, Timelines, Türanzeige,
 (Gebäude, Stockwerke, Räume, Tags) und die Buchungs-API von INT-24 und INT-26 (anlegen mit allen
 Regeln, Meine Buchungen mit Zutritt, Stornieren, Auschecken, Admin-Liste). Neue Buchungen stehen
 sofort in Status, Timelines und Türanzeige; Tür-PIN, Beispiel-Boxcodes und `GET /bookings/{id}` wie
-seit INT-35. Was das Backend noch nicht hat (Alternativen INT-25), hat auch der Ersatz nicht, ebenso
-wenig den Türsystem-Simulator; vom Freigabe-Job (INT-30) nur die Freigabe abgelaufener
-Reservierungen beim Buchen, keinen Lauf im Takt. Für Tests gibt
+seit INT-35; der Türsystem-Simulator mit Ereignislog (INT-36, `e2e/fake-api/door.cjs`; im Log nur
+Vorgänge am Türsystem und die Geräte nach einem Check-in an der Tür). Was das Backend noch nicht hat
+(Alternativen INT-25), hat auch der Ersatz nicht; vom Freigabe-Job (INT-30) nur die Freigabe
+abgelaufener Reservierungen beim Buchen, keinen Lauf im Takt. Für Tests gibt
 es außerhalb von `/api` eine Steuerung, die die App nie erreicht: `POST /__fake/reset` (frische
 Daten), `GET /__fake/clock` (Uhr des Ersatzes) und `POST /__fake/bookings` (Buchung ohne
 Regelprüfung, etwa eine laufende eingecheckte); `e2e:fake` gibt die Adresse als `E2E_FAKE_API_URL`

@@ -65,6 +65,10 @@ devices:
     room-id: ${DEVICES_KNX_ROOM_ID:}
     connect-timeout: ${DEVICES_KNX_CONNECT_TIMEOUT:2s}
     read-timeout: ${DEVICES_KNX_READ_TIMEOUT:15s}
+  # Türsystem-Simulator im Admin-Bereich (INT-36): PIN-Eingabe an der Tür eines DIGITAL-Raums nachspielen.
+  # Erst ausschalten, wenn ein echtes Türsystem angebunden ist; die PINs gehen trotzdem ans Türsystem.
+  door-simulator:
+    enabled: ${DEVICES_DOOR_SIMULATOR_ENABLED:true}
 
 # JWT: INT-12, AES: INT-35, Mail-Absender: später. VAPID (Web Push, INT-33): ohne Schlüssel kein Push, nur In-App;
 # die Erinnerungen (booking.reminder-*) verschickt ein eigener Job im Takt von booking.release-job-interval-seconds.

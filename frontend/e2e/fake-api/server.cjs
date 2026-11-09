@@ -20,8 +20,9 @@
  * Quelle der Wahrheit bleibt das Backend (`backend/src/main/java/at/mci/meetingroombooking`). Wer
  * dort eine Regel, ein DTO oder eine Meldung ändert, zieht sie hier nach (TASKS.md, INT-45). Was
  * es im Backend noch nicht gibt, gibt es hier auch nicht: Alternativen bei 409 (INT-25). Tür-PIN
- * (DIGITAL) und Boxcode (KEYBOX) gibt es seit INT-35, ohne Türsystem-Simulator (INT-36). Vom
- * Freigabe-Job (INT-30) gibt es nur die Freigabe beim Buchen, keinen Lauf im Takt.
+ * (DIGITAL) und Boxcode (KEYBOX) gibt es seit INT-35, den Türsystem-Simulator mit Ereignislog seit
+ * INT-36 (`door.cjs`). Vom Freigabe-Job (INT-30) gibt es nur die Freigabe beim Buchen, keinen Lauf
+ * im Takt.
  *
  * Nur für Tests gibt es außerhalb von `/api` (Vite leitet es nicht weiter, die App erreicht es
  * nie) eine Steuerung: `POST /__fake/reset` (frische Demo-Daten), `GET /__fake/clock` (Uhr des
@@ -39,6 +40,7 @@
 const http = require('node:http');
 const time = require('./time.cjs');
 const { DEMO_PASSWORD, createSeed, newDoorPin } = require('./seed.cjs');
+const { createDoorSystem } = require('./door.cjs');
 
 const { MS_PER_MINUTE, MS_PER_DAY, WEEKDAYS, instantJson: iso } = time;
 
@@ -302,11 +304,15 @@ function maxConcurrent(slots, window) {
 
 /**
  * Baut den Ersatz. `start` stellt seine Uhr (sie läuft von dort weiter); ohne Angabe die echte
- * Zeit. Liefert den HTTP-Server (noch nicht gestartet), die Uhr und `reset`.
+ * Zeit. Liefert den HTTP-Server (noch nicht gestartet), die Uhr, `reset` und `setNow` (stellt die
+ * Uhr im laufenden Betrieb, nur für Tests mit eigenem Ersatz im selben Prozess, INT-36).
  */
 function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
-  const offset = start ? start.getTime() - Date.now() : 0;
+  let offset = start ? start.getTime() - Date.now() : 0;
   const now = () => new Date(Date.now() + offset);
+  const setNow = (date) => {
+    offset = date.getTime() - Date.now();
+  };
   let db = createSeed(now(), RULES.checkinWindowMinutes);
 
   // ----- Anmeldung -----
@@ -878,6 +884,7 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
       createdAt: at,
     };
     db.bookings.push(booking);
+    door.provisioned(booking);
     return created(bookingResponse(booking));
   }
 
@@ -1426,10 +1433,29 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     db = createSeed(now(), RULES.checkinWindowMinutes);
   }
 
+  // ----- Türsystem-Simulator und Ereignislog (INT-36, eigenes Modul) -----
+
+  const door = createDoorSystem({
+    db: () => db,
+    now,
+    iso,
+    Problem,
+    invalid,
+    invalidField,
+    ok,
+    roomById,
+    userById,
+    readInteger,
+    readString,
+    optionalLongParam,
+    intParam,
+  });
+
   // ----- Routen -----
 
   // Zugriff wie `SecurityConfig`: public, user (angemeldet), admin, fake (Steuerung, ohne Anmeldung)
   const routes = [
+    ...door.routes,
     ['GET', /^\/actuator\/health$/, 'public', () => ok({ status: 'UP' })],
     ['POST', /^\/api\/v1\/auth\/login$/, 'public', login],
     ['GET', /^\/api\/v1\/display\/rooms\/([^/]+)$/, 'public', displayRoute],
@@ -1539,6 +1565,7 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     createRoom,
     updateRoom,
     insertBooking,
+    ...door.withBody,
   ]);
 
   /** Wer darf auf den Pfad, unabhängig von der Methode (`SecurityConfig`). */
@@ -1592,7 +1619,7 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
       });
   });
 
-  return { server, now, reset };
+  return { server, now, reset, setNow };
 }
 
 // ---------- Antworten ----------
