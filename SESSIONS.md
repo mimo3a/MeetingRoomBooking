@@ -3290,3 +3290,221 @@ und Installation als PWA in einem echten Browser.
 - **KI-Nutzung:** Claude Code (Opus 5.5): Messung erweitert und als Funktion testbar gemacht, Layout probiert und jedes geänderte Bild angesehen, Tests mit Gegenproben, PowerPoint-Probe per COM, Manual-Seite als Bild, Texte. Selbst geprüft: die vier geänderten PNG, die Stelle im Status vergrößert, die vier SVG in PowerPoint, Seite 7 des Manual-PDFs.
 - **Getestet:** 17 Bilder ohne Fehler, zwei weitere Läufe byteweise gleich; `npm run lint`, `npx tsc -b`, `npm test` (120 Dateien, 1948 grün, davon 328 in `diagrams.test.mjs`, 164 je Zone), `npm run build`, `npm run check:contrast`, Prettier für die geänderten Skripte und `docs/diagrams/README.md`, `npm run e2e:fake` (52 grün), `npm run manual:pdf` (20 Seiten, Seite 7 angesehen), Backend `./mvnw -o -q test-compile` und `./mvnw -o test` (nur die Klassen mit Docker rot, kein Backend-Code geändert). Gegenproben und Zahlen in TASKS.md (INT-91). Nicht getestet: Screenreader mit dem eingebetteten SVG, Word und LibreOffice, Gitea-Darstellung, Beamer.
 - **Nächste Schritte:** Julian bestätigt die Annahmen (16) bis (19); nach dem Merge von INT-36 die Liste „Achtung (Merge)“ in TASKS.md abarbeiten; INT-51 und INT-52 nutzen die Bilder, dann „Fixes INT-91“.
+## 2026-11-08 · Julian · INT-46 (Zoom-Teil: große Schrift am Handy)
+
+**Dauer:** ca. 4 h · **Branch:** aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit (vorher per Fast-Forward auf a80279c, INT-97) · **Commits/PR:** „Part of INT-46: Große Schrift am Handy: Tab-Leiste, Räume, Verwaltung, Meine Buchungen, Bestätigung“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Von 320 bis 414 px und bis 200 % Schrift (viele Android-Handys stehen auf 115 bis 130 %): kein seitliches Scrollen, nichts abgeschnitten, Wörter brechen nur zwischen Wörtern oder mit sichtbarem Trennstrich. Ausgangspunkt waren Messungen auf a80279c: Namen der Tab-Leiste brachen bei Admins ab 106 bis 110 % (320 px) mitten im Wort um, bei 200 % scrollten Räume (102 px), Verwaltung (107 px) und „Buchung bestätigt“ seitlich, der Status in „Meine Buchungen“ schrumpfte auf 19 px. Bei 100 % darf sich nichts ändern.
+
+**Gemacht:**
+- Messskripte (Playwright, Chrome 156, außerhalb des Repos) gegen den Ersatz der API (Port 8721, Uhr ab Montag 09.11., 09:50) und Vite (Port 5721): 320/360/375/390/414 px, Schrift 100 bis 200 % auf zwei Wegen (`html { font-size }` und `Page.setFontSizes`), alle Seiten des Frontends auf `main` dieses Stands, dazu „Aktuell“ mit laufender und eingecheckter Buchung, Tags mit eigenem Tag, Raumliste nach Schluss; je Wort und Zeichen, in welcher Zeile es steht. Dabei mehr gefunden als bekannt war (Belegung ab 120 %, Raumseite, Tags, Alle Buchungen, „Aktuell“, Raumliste nach Schluss schon bei 100 %).
+- Tab-Leiste mit weichen Trennstrichen an den Silben (`components/tabLabel.ts`, vorgelesen ohne), Umschalter und Schaltflächenreihen mit `flex-wrap`, Zeilen mit Spalten über Container Queries in rem (Raumzeile, Gebäude der Liste, Buchungszeilen, Alle Buchungen, Fläche „Aktuell“, Angaben der Raumseite), Schaltflächen mit `wrap`, `Surface lg` sowie Kopf und Fußzeile der Sheets mit Innenabstand höchstens 6,25 % der Breite (berichtigt: der Inhalt der Sheets noch nicht, siehe Eintrag „Nacharbeit nach der Gegenprüfung“), Text neben Icons (`Notice`, Zugang) darunter, wenn daneben keine 8 em bleiben. Einzelheiten in TASKS.md und `docs/design/README.md` („Große Schrift am Handy“).
+- Zeilengleich übernommen, damit die Merges ohne Konflikt gehen: `Button` mit `wrap` und seine Tests aus INT-41, `SubNav` und die Zeilen des Sheet-Kopfs aus INT-14 (INT-14 hatte in dieser Nacht dieselben Stellen angefasst; meine eigene Lösung für den Sheet-Kopf kollidierte damit und ist ersetzt).
+- Tests: neu `e2e/large-text.spec.ts` (5) mit `e2e/support/textScale.ts`, neu `components/tabLabel.test.ts`, `App.test.tsx` (Tab-Leiste) angepasst, weil sie absichtlich anders rendert.
+- Doku: `docs/wcag-pruefung.md` (Abschnitt „Große Schrift am Handy“ mit Befunden vorher und nachher, Zeilen 1.4.4 und 1.4.10), `docs/design/README.md`, TASKS.md bei INT-46.
+
+**Entscheidungen:**
+- Keine Entscheidung im Team nötig. Annahmen der KI, im Review bestätigen (TASKS.md INT-46, „Achtung: Annahmen der KI“): Wörter aus Daten, die länger als ihre Zeile sind, brechen weiter irgendwo um; Schwellen aus dem Seed gemessen; „Einchecken“ eine Stufe kleiner bei großer Schrift in schmaler Fläche; Innenabstände von `Surface lg` sowie Kopf und Fußzeile der Sheets wachsen am Handy nicht mit (berichtigt: der Inhalt der Sheets wuchs noch mit); kein eigenes Bug-Issue in Linear. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Chrome unter Windows trennt Deutsch nicht, auch Chrome 156 nicht; `hyphens-auto` hilft dort nichts. Weiche Trennstriche wirken in jedem Browser, landen aber in Chrome im vorgelesenen Namen; deshalb sichtbar `aria-hidden` und vorgelesen `sr-only` wie bei `PageTitle`.
+- `overflow-wrap: anywhere` macht die kleinste Breite eines Elements winzig: Grid- und Flex-Spalten schrumpfen dann bis auf einen Buchstaben, statt umzubrechen. Untereinander stellen (Container Query) hilft, `min-width` allein nicht.
+- Media Queries in rem sehen nur die Schrift des Browsers, Container Queries in rem auch die der Seite. Die Uhr im Header (Media Query) verschwindet deshalb nur mit der Einstellung im Browser.
+- Gegenproben müssen den alten Stand ganz herstellen: Nur die Hälfte einer Behebung zurückzubauen (`flex-wrap` bleibt, Basis weg) ließ zwei Tests grün.
+- Der Ersatz der API sammelt stornierte Buchungen; für Bildvergleiche vorher und nachher `POST /__fake/reset` vor jedem Lauf.
+
+**KI-Einsatz:**
+- Wofür: Messskripte und Auswertung, Umsetzung, E2E- und Vitest-Tests mit Gegenproben, Bildvergleich bei 100 %, Prüfung der Merges mit `git merge-tree`, Doku.
+- Selbst geprüft/angepasst: Jede Behebung einzeln zurückgebaut (Test rot) und wiederhergestellt; eine Behebung ohne Wirkung (Spalte der Raumseite) wieder entfernt; Bilder bei 320 px angesehen.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (1646 grün), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Dateien, `npm run e2e:fake` (57 grün). Messung nachher in den gemessenen Ansichten ohne seitliches Scrollen und ohne Umbruch mitten in Wörtern der App (berichtigt nach der Gegenprüfung: nicht gemessen waren Filter, die zweite Seite von „Alle Buchungen“, 404 und „Kein Zugriff“, und im Sheet „Raum buchen“ waren die Umschalter „Dauer“ ab 125 % schmaler als ihre Beschriftung; siehe Eintrag „Nacharbeit nach der Gegenprüfung“); bei 100 % (320 bis 1280 px) Pixel für Pixel gleich wie vorher bis auf die Tür-PINs. `git merge-tree` gegen die damals genannten offenen Branches ohne Konflikt (INT-93 und INT-94 waren nicht dabei; gegen den späteren Stand von INT-94, 9a2a623, hat schon 1ec23a5 einen Konflikt in `BookingSheet.tsx`). Nicht getestet: echte Handys, Safari und Firefox, Screenreader, Chrome unter Android mit seiner eigenen Textgröße, Seiten der offenen Branches nach dem Merge, echtes Backend und Docker.
+
+**Nächste Schritte:**
+- Julian: Diff gegenlesen, besonders die Schwellen und die übernommenen Zeilen aus INT-41 und INT-14; Annahmen in TASKS.md bestätigen.
+- Nach den Merges: Statistik (INT-40) und Türsystem-Simulator (INT-36) bei 320 px und 150 % beheben, Titel im Header (INT-14) und Höhe von Sheets bei 200 % (INT-29, `low:`) neu messen, `e2e/large-text.spec.ts` laufen lassen.
+- Screenreader-Prüfung nach der Checkliste (offen seit 16.10.), danach PR.
+
+---
+
+## 2026-11-08 · Julian · INT-46 (Zoom-Teil: Nacharbeit nach der Gegenprüfung)
+
+**Dauer:** ca. 4 h · **Branch:** aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit (auf 1ec23a5) · **Commits/PR:** „Part of INT-46: Große Schrift am Handy, Nacharbeit: Raum buchen, Blättern, Filter, 404“ (b589e03), „Part of INT-46: Merge-Notiz auf die neuen Stände von INT-93 und INT-94“ (88128c7; nachgetragen nach der zweiten Gegenprüfung), noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Befunde einer unabhängigen Gegenprüfung von 1ec23a5 nachstellen und beheben: Umschalter „Dauer“ im Sheet „Raum buchen“ schmaler als ihre Beschriftung, „Vorherige Seite“ in „Alle Buchungen“ mit zwei Seiten und „Zu den Räumen“ auf der 404-Seite über dem Rand, Innenabstand des Sheet-Inhalts anders als Kopf und Fußzeile; Tests dafür; überzogene Aussagen in Prüfprotokoll, TASKS.md und SESSIONS.md berichtigen; Konflikte mit den offenen Branches auflisten.
+
+**Gemacht:**
+- Alle vier Befunde auf 1ec23a5 nachgestellt (Zahlen in TASKS.md und `docs/wcag-pruefung.md`, „Nacharbeit nach der Gegenprüfung“). Beim Nachmessen mehr gefunden: Beginn und Ende im Sheet „Raum buchen“ schnitten die Minuten ab, „Kein Zugriff“ wie die 404-Seite, „Filter zurücksetzen“ an drei Stellen und „6 Räume anzeigen“, das Datumsfeld im Filter-Sheet, der Platzhalter des Zugangs in „Buchung bestätigt“.
+- Behoben: Formulare im Sheet unter 20 rem (Beginn/Ende untereinander, „Dauer“ in zwei Spalten), Inhalt der Sheets mit demselben Innenabstand wie Kopf und Fußzeile (Zeile zeilengleich wie INT-14), `wrap` an den Schaltflächen, fieldset mit `min-w-0`, `Skeleton` mit `max-w-full`.
+- Tests: `e2e/large-text.spec.ts` von 5 auf 8 Tests (Alle Buchungen mit zwei Seiten und Raumfilter, 404 und „Kein Zugriff“, Räume mit Filter), „Buchung bestätigt“ erweitert um das Sheet „Raum buchen“ und eine Prüfung am Dialog selbst, auch während der Zugang lädt; neue Helfer `overflowInDialog` und `fieldsNarrowerThanContent`.
+- Messung nachher: 760 Messungen (320 bis 414 px, 100 bis 200 %, beide Wege, 19 Ansichten) am gebauten Stand, Bildvergleich bei 100 % (85 Bilder) gegen 1ec23a5; Probe-Merges mit INT-14 und mit der Kette INT-29 → INT-46 → INT-93 → INT-94 in einem Klon außerhalb des Repos.
+- Doku: berichtigt „keine Schaltfläche ist breiter als ihr Rahmen“, „in allen Messungen“, „Alle Buchungen 0 px“, „Sheets wachsen nicht mehr mit“, „Raum buchen“ als behoben, „Buchen“ auch bei 360 × 640 px (23 px); neu der Abschnitt „Nacharbeit nach der Gegenprüfung“ im Prüfprotokoll, Regeln in `docs/design/README.md`, Konflikte mit Lösung in TASKS.md („Achtung (08.11., Merge, Nacharbeit)“).
+
+**Entscheidungen:**
+- Keine Entscheidung im Team nötig. Annahmen der KI, im Review bestätigen (TASKS.md INT-46, „Achtung: Annahmen der KI … Nacharbeit“): Schwelle 20 rem, Zeile des Sheet-Inhalts zeilengleich mit INT-14 samt `low:`-Klassen, `Skeleton` überall mit `max-w-full`. Offen für Julian: ein eigenes Auswahlfeld, weil `select` bei großer Schrift den Text abschneidet. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Ein Dialog liegt mit fester Position über der Seite; was an ihm übersteht, sieht das seitliche Scrollen des Dokuments nicht. Gemessen werden muss am Dialog selbst (Elemente, Text, Bereiche, die seitlich scrollen).
+- Ein Zeitfeld schneidet seinen Inhalt ab, ohne dass `scrollWidth` etwas merkt; nur der Vergleich mit einer Kopie mit `width: auto` zeigt es. Das Format kommt von der Sprache des Browsers (Chrome ohne Fenster: englisch, „11:30 AM“).
+- Der Konflikt in `BookingForm.tsx` mit INT-29/INT-25/INT-14/INT-93/INT-94 lässt sich nicht vermeiden: INT-29 rückt das ganze Formular ein. Die Lösung (zwei Zeilen wieder setzen) steht in TASKS.md.
+- Ein Probe-Merge mit Vite aus einem Ordner, dessen `node_modules` nur verlinkt ist, lädt die Schrift nicht (Vite liefert Dateien außerhalb des Ordners nicht aus); die Ersatzschrift ist breiter und machte zwei Tests falsch rot. Gegen den gebauten Stand gemessen, waren sie grün.
+- Ein Messlauf ging zuerst an Port 5735/8735, der einem anderen Agenten gehörte (mein Server konnte dort nicht starten); dabei landeten Testbuchungen und ein Tag in dessen Ersatz der API, der danach beendet war. Die Zahlen daraus sind verworfen, gemessen wurde danach nur noch auf den zugeteilten Ports 5732/8732 mit Abbruch, wenn sie belegt sind.
+
+**KI-Einsatz:**
+- Wofür: Nachstellen der Befunde, Messskripte und Auswertung, Umsetzung, E2E-Tests mit Gegenproben, Bildvergleich, Probe-Merges, Doku.
+- Selbst geprüft/angepasst: jede Behebung einzeln zurückgebaut (13 Gegenproben, alle rot) und wiederhergestellt; Bilder bei 320 px angesehen (Raum buchen, Filter-Sheet, Datumsfelder deutsch und englisch, 404).
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (1646 grün), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Dateien, `npm run manual:pdf` (19 Seiten), `npm run e2e:fake` (60 Tests, 59 grün, rot nur der bekannt unzuverlässige INT-32-Test; berichtigt nach der zweiten Gegenprüfung: dort nicht wiederholbar, siehe nächster Eintrag), Backend `test-compile`. Nicht getestet: echte Handys, Safari und Firefox, Screenreader, die neuen E2E-Tests gegen Docker Compose, der Merge in der geplanten Reihenfolge als Ganzes.
+
+**Nächste Schritte:**
+- Julian: Diff gegenlesen, Annahmen bestätigen, über ein eigenes Auswahlfeld entscheiden.
+- Beim Merge nach INT-14: `BookingForm.tsx` wie in TASKS.md auflösen, „Erinnerungen aktivieren“ (INT-34) `wrap` geben, `e2e/large-text.spec.ts` laufen lassen; nach INT-94 den Konflikt in `BookingSheet.tsx` (beides behalten).
+- Screenreader-Prüfung nach der Checkliste, danach PR.
+
+---
+
+## 2026-11-08 · Julian · INT-46 (Zoom-Teil: zweite Gegenprüfung und Probe-Merges)
+
+**Dauer:** ca. 3 h · **Branch:** aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit (auf 88128c7) · **Commits/PR:** „Part of INT-46: Zugang der Schlüsselbox bei großer Schrift, large-text.spec robuster“ (a813bd4), „Part of INT-46: Zugang auf der Raumseite, flex-wrap wieder gesetzt“ (76a4672), „Part of INT-46: large-text.spec, zwei Seiten auch gegen eine bleibende Datenbank“ (e4506c8), „Part of INT-46: Doku nach der zweiten Gegenprüfung“ (3e4bfcb), „Part of INT-46: Merge-Notiz auf den neuen Stand von INT-14“ (2359095; beide Hashes nachgetragen nach der dritten Gegenprüfung), noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Befunde einer zweiten unabhängigen Gegenprüfung (Stand 88128c7) und die Notizen aus Probe-Merge 3 aller Branches nachstellen, echte Mängel beheben, falsche begründet ablehnen, Merge-Notizen ergänzen.
+
+**Gemacht:**
+- Behoben: Zugang auf der Raumseite eines Raums mit Schlüsselbox (Text unter dem Zeichen, wenn daneben keine 8 em bleiben; vorher „Schlüsselbo|x.“ bei 320 px und 200 %). Dazu in `e2e/large-text.spec.ts`: „Buchung bestätigt“ prüft diesen Zugang, „Räume mit Filter“ ohne feste Uhr (mit `page.clock` zog sich das Schließen des Sheets bis über das Zeitlimit), „Aktuell“ zählt nur die Karten (mit INT-38 hat die eingecheckte Karte eigene Listeneinträge, wie Integrationsfix 97aca7b), „zwei Seiten“ verlangt mindestens zwei Seiten statt genau zwei (stornierte Buchungen früherer Läufe bleiben in der Liste).
+- Abgelehnt mit Grund: „h2 „Buchungen“ +9 px“ (nur mit der Ersatzschrift, gemessen mit und ohne Webschrift), Raumcode am Bindestrich (erlaubt).
+- Gemessen: Kopf und „Raum buchen“ bei 200 % auf diesem Stand allein, auf a80279c (Kopf gleich) und im Probe-Merge mit INT-14; Statistik mit INT-40; Simulator und Gerätepanel mit INT-36 und INT-38; Zeitfelder mit englischer und deutscher Oberfläche im Probe-Merge mit INT-14. Zahlen in TASKS.md und `docs/wcag-pruefung.md` („Zweite Gegenprüfung“).
+- Doku berichtigt: „bei 568 px fast ganz“ und „bei 375 bis 414 px ganz zu sehen“ (galt nur für „Buchen“), „Kopf mit INT-14 184 px“ (184 bis 236 px), alte Zahlen zu Statistik und Simulator, die Aussage „60 Tests, 59 grün“, der fehlende Commit 88128c7 im Eintrag davor. Merge-Notizen: Gerätepanel (INT-38), Notiz von INT-36 zu „32 px“ erledigt.
+
+**Entscheidungen:**
+- Keine Entscheidung im Team nötig. Annahmen der KI, im Review bestätigen (TASKS.md INT-46, „Achtung: Annahmen der KI … zweite Gegenprüfung“): Schrift der Seite bleibt Prüfweg (mit ihr bleibt „Raum buchen“ auf kleinen Handys auch nach INT-29 teils unerreichbar), „Räume mit Filter“ ohne feste Uhr, Raumcode darf am Bindestrich umbrechen. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- `page.clock.setFixedTime` lässt auch die Animationen von `motion` auf der Ersatzuhr von Playwright laufen; das Schließen eines Sheets dauerte damit ein Vielfaches und unter Last über 10 s. Tests, die nicht am Wochentag hängen, brauchen keine feste Uhr.
+- Eine Gegenprobe mit zwei Änderungen an derselben Datei hat die Sicherung der halb geänderten Datei zurückgeschrieben; so fehlte `flex-wrap` im ersten Commit. Gefunden hat es erst der Probe-Merge mit INT-14 (rot). Seitdem sichert das Skript jede Datei nur einmal.
+- Die Liste „Alle Buchungen“ zeigt stornierte Buchungen; Tests, die dort Seiten zählen, dürfen keine feste Zahl erwarten, wenn die Datenbank zwischen den Läufen bleibt.
+- Auf den Ports 5732/8732 liefen bei Beginn verwaiste Server der vorigen Runde (Eltern-Prozesse beendet); beendet, danach eigene Server gestartet.
+
+**KI-Einsatz:**
+- Wofür: Nachstellen der Befunde, Messskripte, Behebung, Gegenproben, Probe-Merges, Doku.
+- Selbst geprüft/angepasst: Bilder des Zugangs bei 320 px und 200 % angesehen; jede Gegenprobe rot bzw. wie erwartet grün; den eigenen Fehler (fehlendes `flex-wrap`) im Probe-Merge gefunden und behoben.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (1646 grün), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Dateien unter `frontend/`, `npm run manual:pdf` (19 Seiten), `npm run e2e:fake` zweimal (60 von 60, dann 59 von 60, rot nur der INT-32-Test), Backend `test-compile`; Probe-Merges mit INT-14, mit INT-36 und INT-38 und mit INT-40 gebaut und gemessen, `large-text.spec.ts` mit INT-14 und mit INT-36/INT-38 grün. Nicht getestet: Simulator nach einem Check-in, der Merge in der geplanten Reihenfolge als Ganzes, Compose mit echtem Backend, echte Handys, Safari, Firefox, Screenreader.
+
+**Nächste Schritte:**
+- Julian: Diff gegenlesen, Annahmen bestätigen.
+- Nach den Merges: Statistik (INT-40) und Gerätepanel (INT-38) beheben, Kopf und „Raum buchen“ am gemergten Stand neu messen, `e2e/large-text.spec.ts` laufen lassen.
+- Screenreader-Prüfung nach der Checkliste, danach PR.
+
+---
+
+## 2026-11-08 · Julian · INT-46 (Zoom-Teil: dritte Gegenprüfung, nur Doku)
+
+**Dauer:** ca. 2 h · **Branch:** aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit (auf 2359095) · **Commits/PR:** „Part of INT-46: Doku nach der dritten Gegenprüfung“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Befunde einer dritten unabhängigen Gegenprüfung (Stand 2359095, alle Doku) und die Notizen aus Probe-Merge 4 aller Branches nachstellen, die Doku berichtigen, Merge-Notizen ergänzen, Punkte für später unter „Offen“ festhalten.
+
+**Gemacht:**
+- „Raum buchen“ bei großer Schrift neu gemessen, diesmal mit dem Ausschnitt des scrollenden Inhalts: Bei 200 % ist der Inhalt bei 640 und 568 px Höhe auf allen Breiten nur 32 px hoch, die Felder bleiben zum größten Teil verdeckt; bei 175 % und 640 px Höhe bis 390 px Breite. Berichtigt in TASKS.md, `docs/wcag-pruefung.md` (Zeile 1.4.4, „Offen“, neuer Abschnitt „Dritte Gegenprüfung“) und `docs/design/README.md`. Im Probe-Merge mit INT-14 (enthält INT-29) mit Schrift des Browsers nichts verdeckt.
+- Den Hash des Probe-Merges von INT-36 in TASKS.md ersetzt: Er ist in git ein Baum, kein Commit (Verweis jetzt auf INT-36 in 4e32d5e).
+- Im Eintrag davor die Hashes 3e4bfcb und 2359095 nachgetragen; Merge-Notiz „44da04f, nur Doku“ berichtigt (gleicher Baum wie 41649fd; 6b8056a ändert auch Code, gleiches Ergebnis bei `git merge-tree`).
+- Raumseite von IV-1.02: der Titel „Raum“ im Header bricht um, in „Getestet (… zweite Gegenprüfung)“ ergänzt.
+- Probe-Merge 4: neu der Hinweis auf das Auto-Storno (INT-94), „hintereinande|r“ bei 320 px und 200 %; in einem eigenen Probe-Merge mit INT-94 nachgestellt, Merge-Notiz mit Vorschlag (weicher Trennstrich, gemessen) und dem Hinweis, dass `large-text.spec.ts` „Kommend“ keine Serie hat.
+- Unter „Offen“: zitierte Hashes, die auf keinem Branch liegen (auch die heute umbenannten Tips von INT-14, INT-93 und INT-94).
+
+**Entscheidungen:**
+- Keine Entscheidung im Team nötig. Kein Code geändert: Die Höhe von „Raum buchen“ behebt INT-29 (mit Schrift des Browsers), der Hinweis auf das Auto-Storno gehört zu INT-94 bzw. zum Merge. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- „Lässt sich ins Bild scrollen“ reicht als Messung nicht, wenn ein Element in einem eigenen scrollenden Bereich liegt: Der Bereich kann es abschneiden, obwohl es im Fenster liegt. Gemessen werden muss gegen jeden Vorfahren, der seinen Inhalt abschneidet.
+- Mehrere Ports meines Blocks waren von fremden Prozessen belegt (5923, 5924, 5926, 8923, 8924, 8925). Ein erster Messlauf gegen 5923 traf einen fremden Server (nur Anmeldungen und Lesen, nichts gebucht); die Zahlen daraus sind verworfen. Danach jeden Port vorher per Bind geprüft und vor jeder Messung verglichen, ob der Server die eigene `index.html` ausliefert.
+- Die Branches von INT-14, INT-93 und INT-94 wurden heute umbenannt (gleiche Bäume); 6b8056a, 339ab07 und f60555c liegen dadurch auf keinem Branch mehr.
+
+**KI-Einsatz:**
+- Wofür: Nachstellen der Befunde, Messskripte, zwei Probe-Merges in einem Klon, Doku.
+- Selbst geprüft/angepasst: Bild von „Raum buchen“ bei 375 × 640 px und 200 % angesehen (vom Feld „Beginn“ ist nur ein Streifen zu sehen); jede Zahl in der Doku gegen die Messung; jeder Hash in den geänderten Zeilen mit `git cat-file -t`.
+
+**Getestet:** Messungen mit geladener Webschrift (Noto Sans, keine Anfrage gescheitert): „Raum buchen“ auf 2359095 und im Probe-Merge mit INT-14 (je 60 Messungen, 320 bis 414 px × 640 und 568 px × 150, 175 und 200 % × beide Wege), Header der Raumseite, „Kommend“ im Probe-Merge mit INT-94 (50 Messungen, dazu der weiche Trennstrich). `git merge-tree` gegen alle Tips laut Plan und gegen die umbenannten. Prettier auf den geänderten Doku-Dateien (scheitern wie auf 2359095, nicht umformatiert), `git diff --check`. Nicht getestet: Vitest, Build, E2E (kein Code geändert); der Merge in der geplanten Reihenfolge als Ganzes; echte Handys, Safari, Firefox, Screenreader.
+
+**Nächste Schritte:**
+- Julian: Doku gegenlesen; beim Merge von INT-94 den Hinweis auf das Auto-Storno und `large-text.spec.ts` „Kommend“ wie in TASKS.md.
+- Vor dem PR: Hashes, die auf keinem Branch liegen, ersetzen (TASKS.md, „Offen (08.11., dritte Gegenprüfung)“).
+- Screenreader-Prüfung nach der Checkliste, danach PR.
+
+---
+
+## 2026-11-08 · Julian · INT-46 (Fokus beim Umlauf und Rest der Zoom-Prüfung)
+
+**Dauer:** ca. 4 h · **Branch:** aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit (auf 87778e3) · **Commits/PR:** dfe37e3, 1925906, 6b84459, 1c163fc und „Part of INT-46: Doku zum Fokus beim Umlauf und zum Rest der Zoom-Prüfung“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die restlichen Befunde zu Zoom und Tastatur aus INT-46: Fokus beim Umlauf in Sheets und Rückfragen bei großer Schrift (WCAG 2.4.7, 2.4.11, gemeldet von INT-94), Beschriftungen in Rückfragen, die bisher nicht gemessenen Seiten; jeweils zuerst auf diesem Branch allein und im Merge aller offenen Branches nachstellen.
+
+**Gemacht:**
+- Nachgestellt im Merge (Probe-Merge aller offenen Tips in der geplanten Reihenfolge, nur lokal, eigener Worktree mit `npm ci`) und auf 87778e3: Die Fokusfalle von Radix setzt den Fokus beim Umlauf mit `preventScroll`. Im Merge, wo bei großer Schrift das ganze Sheet scrollt (`low:`, INT-29), lag das Ziel in allen sieben Sheets 200 bis 4 344 px außerhalb des Bildes, mit „Jede Woche“ bis 5 768 px; in Rückfragen bis 1 232 px, bei 100 % und 320 × 568 px 34 px. Auf diesem Branch allein waren nur die Rückfragen betroffen.
+- Neu `ui/useRevealFocus.ts`, eingebunden in `Sheet` und `Dialog`: scrollt ein Element, das per Tastatur aus dem Fenster selbst den Fokus bekommt und nicht ganz zu sehen ist, im nächsten Frame in jeden Scrollbereich des Fensters. Autofokus beim Öffnen, Maus und Finger und ein gewöhnlicher Tab bleiben wie vorher; die erste Fassung scrollte bei 100 % 5 px weiter als der Browser (Fokusrahmen), behoben in 1925906.
+- Rückfragen: `BookingActionDialog` mit `wrap` und kleinerem Innenabstand wie `UserStatusDialog` (INT-14), `DeleteTagDialog` und die Rückfrage in `FloorSheet` mit `wrap`, `ui/Dialog.tsx` mit den Zeilen von INT-14.
+- Verwaltung mit aufgeklapptem Gebäude scrollte bei 320 px seitlich (150 %: 47 px, 200 %: 169 px): `admin/FacilityTree.tsx` mit begrenzter Einrückung, `wrap` an „Stockwerk anlegen“ und „Raum anlegen“, „Stock-werk“ mit weichem Trennstrich (Name über `sr-only`, nachdem axe das `aria-label` daneben meldete, 6b84459), Plätze und Zugangsart umbrechend.
+- Tags, Konto, Ereignislog und „Aktuell“ im Merge gemessen; was zu INT-38 und INT-40 gehört, steht mit Zahlen unter „Offen (08.11., Fokus beim Umlauf, nach den Merges)“.
+- Tests: `useRevealFocus.test.tsx` (5), `large-text.spec.ts` von 8 auf 10 Tests und zwei erweitert; im vollen Lauf war die neue Prüfung der Raumzeilen einmal rot, weil `admin-room.spec.ts` gleichzeitig einen eigenen Raum anlegt, jetzt nur die Räume des Seeds (1c163fc).
+- Doku: TASKS.md (INT-46), `docs/wcag-pruefung.md` (Abschnitt „Fokus beim Umlauf und Rest der Zoom-Prüfung“, Zeilen 1.4.4, 1.4.10, 2.4.7, 2.4.11, „Offen“, „Ergebnis in Kürze“), `docs/design/README.md` („Große Schrift am Handy“).
+
+**Entscheidungen:**
+- Der Autofokus beim Öffnen bleibt wie bisher (so verlangt); dass er in Rückfragen bei großer Schrift unter dem Bild liegt, ist als offene Entscheidung für Julian notiert. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Mit Schrift des Browsers greift `low:` schon ab 150 % auf 640 px hohen Handys (30 rem sind 720 px); erst damit liegen Kopf und Fußzeile im Scrollbereich, und der Umlauf führt ins Unsichtbare. Auf dem Branch allein war davon nichts zu sehen.
+- `npm run e2e:fake` nimmt freie Ports vom System; gelaufen ist dasselbe mit Vite und Ersatz auf festen Ports des eigenen Blocks. „Einchecken mit Countdown“ (INT-32) ist auch auf 87778e3 allein unzuverlässig (4 von 6). `users.spec.ts` (INT-14) wird gegen einen Ersatz ohne Neustart rot.
+- Bilder als ganze Seite mit vergrößerter Schrift des Browsers taugen nicht: Playwright misst dafür die Seite neu, die Schrift stimmt dann nicht. Gemessen wurde im Fenster.
+
+**KI-Einsatz:**
+- Wofür: Nachstellen, Messskripte (Tab rundherum in 14 Fenstern, Schaltflächen, Seiten), Umsetzung, Tests mit Gegenprobe, Bildvergleich bei 100 %, Probe-Merge, Doku.
+- Selbst geprüft/angepasst: jede Gegenprobe rot gesehen; die eigene Änderung bei 100 % mit und ohne Hook verglichen und danach zurückgenommen, was sich änderte; den eigenen Fehler (axe, `aria-label` mit Trennstrich) im vollen Lauf gefunden und behoben.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (1656 grün in 122 Dateien), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Dateien unter `frontend/`; E2E voll zweimal (62 von 62, dann 61 von 62, rot nur INT-32), im Merge 132 von 132; Messungen wie in TASKS.md. Nicht getestet: Screenreader, echte Handys, Safari, Firefox, Compose mit echtem Backend.
+
+**Nächste Schritte:**
+- Julian: Autofokus der Rückfragen entscheiden (beim Öffnen scrollen oder Aktionen kleben lassen).
+- Nach den Merges: Gerätepanel und Ereignislog (INT-38), Statistik (INT-40) wie unter „Offen“.
+- Screenreader-Prüfung nach der Checkliste, danach PR.
+
+---
+
+## 2026-11-08 · Julian · INT-46 (vierte Gegenprüfung: Verwaltung bei großer Schrift, Test „Raum buchen“)
+
+**Dauer:** ca. 3 h · **Branch:** aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit (auf 4dda9e9) · **Commits/PR:** 0170ed8, 94d58dc und „Part of INT-46: Doku nach der vierten Gegenprüfung“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Befunde einer Gegenprüfung des Schritts „Fokus beim Umlauf“ abarbeiten: jeden auf 4dda9e9 und im Merge aller offenen Branches nachstellen, echte Mängel klein beheben, Doku berichtigen, Punkte für später in TASKS.md festhalten.
+
+**Gemacht:**
+- Nachgestellt und behoben: Gefahr-Schaltflächen in den Sheets der Verwaltung ohne `wrap` („Gebäude deaktivieren“ bei 320 px und 200 % 105 px über dem Sheet, „Raum deaktivieren“ 58 px, „Stockwerk löschen“ 55 px, dazu „Wieder aktivieren“ 41 px); jetzt `wrap` in `BuildingSheet`, `RoomSheet`, `FloorSheet`.
+- Nachgestellt und behoben: In den Öffnungszeiten lag der Tag unter dem Haken (Gebäude ab 150 %, Raum mit „Wie das Gebäude“ ab 125 %); `OpeningHoursField` mit `flex-wrap`, ab `sm:` das Raster wie bisher. Bei 100 % 74 Bilder Pixel für Pixel wie vorher.
+- `large-text.spec.ts`: „Raum buchen“ war unzuverlässig (zwei Größen in einer Seite unter der Uhr von Playwright, im Merge dazu die Belegung nach dem Umlauf); jetzt ein Test je Größe, ohne Escape am Ende, mit Warten auf die Belegung. Neu ein Test für „Gebäude bearbeiten“ und „Raum bearbeiten“ bei 125 und 200 %.
+- Doku berichtigt: Aussage „jeder Tab-Stopp ganz im Bild“, „bei 100 % unverändert“ (auch der Kommentar in `useRevealFocus.ts`), Gerätepanel, Konto und Ereignislog. Merge-Schritte notiert: `PushSettings` braucht `wrap` (INT-34), „Neuen Link erstellen?“ (INT-41) braucht `sm:flex-wrap` in `ui/Dialog.tsx`.
+- Für später in TASKS.md: Testlücke ohne INT-29, nachwachsender Inhalt nach dem Scrollen des Hooks, Fokusrahmen gedrückter Umschalter im Kontrastmodus, Abbruchbedingung in `revealInside`.
+
+**Entscheidungen:**
+- `ui/Dialog.tsx` bleibt zeilengleich mit INT-14; die Lösung für die Rückfrage aus INT-41 steht als Vorschlag in TASKS.md statt als Änderung hier (sonst ein neuer Konflikt beim Merge). In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Der Ersatz braucht für `calendar.spec.ts` (INT-41) `FAKE_API_APP_URL` auf die Adresse von Vite, wie `launch.cjs` es setzt; ein eigener Starter ohne sie macht den Test rot.
+- Unter der Uhr von Playwright hängen Sheets nach Escape eher, wenn dieselbe Seite eine zweite Größe lädt; Tests mit `page.clock` besser je Größe trennen.
+
+**KI-Einsatz:**
+- Wofür: Nachstellen mit Messskripten (Sheets der Verwaltung, Umlauf, Gerätepanel), Ursache der unzuverlässigen Tests, Umsetzung, Tests mit Gegenprobe, Bildvergleich bei 100 %, Probe-Merge, Doku.
+- Selbst geprüft/angepasst: jede Gegenprobe rot gesehen; die neue Ursache im Merge (Belegung nach dem Umlauf) erst gefunden, als der geteilte Test im Merge 3 von 60 Mal rot war.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (1656 grün in 122 Dateien), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Dateien unter `frontend/`; E2E voll zweimal je 63 von 64 (rot nur INT-32, allein grün), im Merge 134 von 134; Messungen wie in TASKS.md. Nicht getestet: E2E für „Stockwerk löschen“ und „Wieder aktivieren“ (nur gemessen), Screenreader, echte Handys, Safari, Firefox, Compose mit echtem Backend.
+
+**Nächste Schritte:**
+- Beim Merge: `PushSettings` mit `wrap` (INT-34), `sm:flex-wrap` für die Aktionen in `ui/Dialog.tsx` (INT-41/INT-14), wie in TASKS.md.
+- Julian: Autofokus der Rückfragen entscheiden; Screenreader-Prüfung nach der Checkliste, danach PR.
+
+**Nachtrag (08.11. abends, Durchsicht vor dem Push):**
+- Ziel: Die Gegenprüfung „Tastatur und Fokus“ hatte zehn Befunde zum Beheben; die Liste für die Nacharbeit brach nach dem neunten ab. Der zehnte (axe `scrollable-region-focusable` in Sheets ohne Bedienelement im Inhalt) fehlte deshalb in TASKS.md und im Prüfprotokoll.
+- Ergebnis: in TASKS.md INT-46 „Offen (08.11., vierte Gegenprüfung, für später)“ als (5) und im Prüfprotokoll unter „Offen“ eingetragen, nicht nachgemessen. Die Rückfrage „Neuen Link erstellen?“ behebt INT-41 selbst (Aktion „Behalten“); der Merge-Schritt `sm:flex-wrap` in `ui/Dialog.tsx` aus dem Eintrag davor ist damit nicht mehr nötig (TASKS.md und Prüfprotokoll angepasst).
+- KI-Nutzung: Claude Code (Opus 5.5) hat die Ergebnisse der Gegenprüfung mit der Liste der Nacharbeit verglichen und die Doku ergänzt; die Rückfrage aus INT-41 im Browser auf dem Branch von INT-41 nachgemessen (22 px links über dem Dialog bei 1280 × 800 px).
+- Getestet: nur Doku geändert.

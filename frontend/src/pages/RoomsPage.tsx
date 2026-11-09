@@ -325,8 +325,10 @@ export function RoomsPage() {
       }
     />
   );
+  // `wrap` hier und bei den übrigen Schaltflächen der Filter: Bei 320 px und 200 % Schrift ragten
+  // „Filter zurücksetzen“ und „6 Räume anzeigen“ sonst über ihren Rahmen oder den Rand (INT-46)
   const resetButton = activeCount > 0 && (
-    <Button variant="ghost" size="sm" onClick={resetFilters}>
+    <Button variant="ghost" size="sm" wrap onClick={resetFilters}>
       Filter zurücksetzen
     </Button>
   );
@@ -395,12 +397,14 @@ export function RoomsPage() {
 
         <div>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               {/* Am Handy ohne sichtbare Beschriftung: sonst passt „Filter“ nicht mehr in die Zeile */}
               <span aria-hidden="true" className="hidden text-sm font-medium text-ink md:inline">
                 Ansicht
               </span>
-              <div role="group" aria-label="Ansicht" className="flex gap-2">
+              {/* Bei großer Schrift steht „Belegung“ unter „Räume“, statt dass die Seite seitlich
+                  scrollt (320 px und 200 %: 102 px, INT-46) */}
+              <div role="group" aria-label="Ansicht" className="flex flex-wrap gap-2">
                 <ToggleButton pressed={view === 'list'} onClick={() => setView('list')}>
                   Räume
                 </ToggleButton>
@@ -545,7 +549,7 @@ export function RoomsPage() {
               }
               action={
                 activeCount > 0 && (
-                  <Button variant="secondary" onClick={resetFilters}>
+                  <Button variant="secondary" wrap onClick={resetFilters}>
                     Filter zurücksetzen
                   </Button>
                 )
@@ -586,6 +590,7 @@ export function RoomsPage() {
               {/* Solange ein neuer Filter lädt, keine alte Zahl: sonst stand „26 Räume anzeigen“ da,
                   und es kam ein Raum */}
               <Button
+                wrap
                 aria-busy={rooms.isPlaceholderData || undefined}
                 onClick={() => setSheetOpen(false)}
               >

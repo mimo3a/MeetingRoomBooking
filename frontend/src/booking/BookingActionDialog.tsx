@@ -57,6 +57,12 @@ function description({ action, booking }: BookingRequest, now: Date): string {
   return `${summary}. Der Raum ist danach sofort wieder für andere frei. ${FINAL}`;
 }
 
+// Große Schrift am Handy (INT-46): Die Aktionen brechen um (`wrap`), ihr Innenabstand ist höchstens
+// 6,25 % der Fensterbreite wie in `UserStatusDialog` (INT-14). Vorher ragte bei 320 px und 200 %
+// „Weiter nutzen“ 40 px und „Auschecken“ 9 px in den rechten Innenabstand und stand schief; ein
+// einzelnes Wort bricht nicht um
+const ACTION_PADDING = 'px-[min(1.25rem,6.25vw)]!';
+
 /**
  * Rückfrage vor Stornieren und Auschecken: beides lässt sich nicht rückgängig machen, der Raum ist
  * danach frei und kann sofort von jemand anderem gebucht werden. Der Fokus landet auf der harmlosen
@@ -84,11 +90,19 @@ export function BookingActionDialog({
       onCloseAutoFocus={onCloseAutoFocus}
       actions={
         <>
-          <Button variant="ghost" disabled={pending} onClick={() => onOpenChange(false)}>
+          <Button
+            variant="ghost"
+            wrap
+            className={ACTION_PADDING}
+            disabled={pending}
+            onClick={() => onOpenChange(false)}
+          >
             {checkout ? 'Weiter nutzen' : 'Behalten'}
           </Button>
           <Button
             variant={checkout ? 'primary' : 'danger'}
+            wrap
+            className={ACTION_PADDING}
             loading={pending}
             loadingLabel={checkout ? 'Wird ausgecheckt' : 'Buchung wird storniert'}
             onClick={onConfirm}

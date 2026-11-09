@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { ReactNode } from 'react';
 import { Scrim } from '@/components/ui/Scrim';
 import { useFocusReturn } from '@/components/ui/useFocusReturn';
+import { useRevealFocus } from '@/components/ui/useRevealFocus';
 import { cn } from '@/lib/cn';
 
 export interface DialogProps {
@@ -44,6 +45,8 @@ export function Dialog({
   const { contentRef, onCloseAutoFocus: returnFocusOnClose } = useFocusReturn(open, (event) =>
     onCloseAutoFocus?.(event),
   );
+  // Fokus beim Umlauf der Fokusfalle ins Bild holen, wenn der Dialog in sich scrollt (WCAG 2.4.11)
+  useRevealFocus(open, contentRef);
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>

@@ -66,6 +66,7 @@ export function PushSettings() {
       {hasButton && (
         <Button
           variant="secondary"
+          wrap
           loading={status === 'enabling' || status === 'disabling'}
           loadingLabel={
             switchedOn ? 'Erinnerungen werden ausgeschaltet' : 'Erinnerungen werden aktiviert'
@@ -119,6 +120,7 @@ export function PushOffer() {
       {offer && (
         <Button
           variant="secondary"
+          wrap
           className="mt-1"
           loading={status === 'enabling'}
           loadingLabel="Erinnerungen werden aktiviert"

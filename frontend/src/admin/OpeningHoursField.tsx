@@ -32,6 +32,11 @@ interface OpeningHoursFieldProps {
  * Zeitfelder „von“ und „bis“. Ein Intervall pro Tag, wie im Datenmodell. Am Handy stehen die
  * Zeitfelder unter Tag und Haken, ab 640 px in derselben Zeile. Die Reihenfolge im Dokument ist
  * auf jeder Breite die sichtbare.
+ *
+ * Große Schrift am Handy (INT-46): Passen Tag und Haken nicht nebeneinander, rutscht der Haken in
+ * die nächste Zeile (`flex-wrap`). Vorher, im Raster mit `minmax(0,1fr)` für den Tag, lag der Tag
+ * dann unter dem Haken, bei 320 px und 200 % „Donnerstag“ 149 px, beim Raum („Wie das Gebäude“)
+ * schon ab 125 %.
  */
 export function OpeningHoursField({
   idPrefix,
@@ -84,9 +89,9 @@ export function OpeningHoursField({
           return (
             <li
               key={row.weekday}
-              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-t border-line py-2 sm:grid-cols-[6.5rem_auto_minmax(0,1fr)]"
+              className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line py-2 sm:grid sm:grid-cols-[6.5rem_auto_minmax(0,1fr)]"
             >
-              <span className="text-base font-medium text-ink">{name}</span>
+              <span className="grow text-base font-medium text-ink">{name}</span>
               <Checkbox
                 // Leerzeichen außerhalb des versteckten Teils: sonst klebt der Name zusammen
                 label={
@@ -98,7 +103,7 @@ export function OpeningHoursField({
                 onChange={(event) => update(index, { set: !event.target.checked })}
               />
               {(row.set || unsetText) && (
-                <div className="col-span-2 flex min-h-12 flex-wrap items-center gap-2 sm:col-span-1 md:min-h-11">
+                <div className="flex min-h-12 basis-full flex-wrap items-center gap-2 md:min-h-11">
                   {row.set ? (
                     <>
                       <input
@@ -130,7 +135,10 @@ export function OpeningHoursField({
                 </div>
               )}
               {dayError && (
-                <p id={dayErrorId} className="col-span-full text-sm font-medium text-danger">
+                <p
+                  id={dayErrorId}
+                  className="col-span-full basis-full text-sm font-medium text-danger"
+                >
                   {dayError}
                 </p>
               )}

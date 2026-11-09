@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useDragControls, useReducedMotion } from 'moti
 import { useRef, type ReactNode } from 'react';
 import { Scrim } from '@/components/ui/Scrim';
 import { useFocusReturn } from '@/components/ui/useFocusReturn';
+import { useRevealFocus } from '@/components/ui/useRevealFocus';
 import { cn } from '@/lib/cn';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 
@@ -76,6 +77,8 @@ export function Sheet({
     event.preventDefault();
     if (target?.isConnected) target.focus();
   });
+  // Fokus beim Umlauf der Fokusfalle ins Bild holen, auch wenn das ganze Sheet scrollt (WCAG 2.4.11)
+  useRevealFocus(open, contentRef);
 
   const hidden = reduceMotion
     ? { opacity: 0 }

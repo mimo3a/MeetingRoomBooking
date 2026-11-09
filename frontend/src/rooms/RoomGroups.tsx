@@ -67,14 +67,16 @@ function BuildingPanel({
   children: ReactNode;
 }) {
   return (
-    <div role="group" aria-labelledby={`${id}-title`} className="pt-5 first:pt-1">
+    // Container: Bei großer Schrift am Handy (schmaler als 15 rem) steht die Zahl der Räume unter
+    // dem Namen, sonst brach „MCI I“ bei 320 px und 150 % mitten im Wort um (INT-46)
+    <div role="group" aria-labelledby={`${id}-title`} className="@container pt-5 first:pt-1">
       <h2>
         <button
           type="button"
           aria-expanded={open}
           aria-controls={`${id}-content`}
           onClick={onToggle}
-          className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-control text-left"
+          className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-control text-left @max-[15rem]:flex-wrap"
         >
           <ChevronDown
             className={cn(
@@ -89,7 +91,10 @@ function BuildingPanel({
           >
             {title}
           </span>{' '}
-          <span className="tnum shrink-0 text-sm font-normal text-ink-2">{meta}</span>
+          {/* Untereinander eingerückt wie der Name (Winkel 1,25 rem und Abstand 0,5 rem) */}
+          <span className="tnum shrink-0 text-sm font-normal text-ink-2 @max-[15rem]:basis-full @max-[15rem]:pl-7">
+            {meta}
+          </span>
         </button>
       </h2>
       {open && (

@@ -28,7 +28,7 @@ export function Notice({ variant = 'info', icon, className, children, ...rest }:
     <p
       className={cn(
         // Hinweise nennen oft Namen (Gebäude, Raum): lange ohne Leerzeichen brechen um
-        'flex items-start gap-2.5 rounded-card p-3.5 text-label text-ink wrap-anywhere',
+        'flex flex-wrap items-start gap-2.5 rounded-card p-3.5 text-label text-ink wrap-anywhere',
         classes.panel,
         className,
       )}
@@ -37,7 +37,9 @@ export function Notice({ variant = 'info', icon, className, children, ...rest }:
       <span className={cn('mt-px shrink-0', classes.icon)} aria-hidden="true">
         {icon ?? <Icon className="size-4.5" />}
       </span>
-      <span>{children}</span>
+      {/* Neben dem Icon mindestens 8 em breit; sonst (große Schrift am Handy) steht der Text unter
+          dem Icon über die volle Breite, statt dass „Vordefinierte“ mitten im Wort umbricht (INT-46) */}
+      <span className="min-w-0 flex-[1_1_8em]">{children}</span>
     </p>
   );
 }

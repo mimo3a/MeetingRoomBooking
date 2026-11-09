@@ -52,7 +52,9 @@ export function TagRow({ tag, usage, usageStatus, onRename, onDelete }: TagRowPr
           Vordefiniert
         </p>
       ) : (
-        <div className="flex w-full gap-2 md:w-auto">
+        // Bei großer Schrift steht „Löschen“ unter „Umbenennen“, statt über den Rand zu ragen (320 px,
+        // 150 %: 80 px, INT-46)
+        <div className="flex w-full flex-wrap gap-2 md:w-auto">
           {/* Name mit Tag, damit Screenreader in der Liste wissen, welche Zeile gemeint ist */}
           <Button
             id={tagActionId(tag.id, 'rename')}
@@ -187,8 +189,9 @@ export function TagEditRow({ tag, onDone }: TagEditRowProps) {
             onKeyDown={cancelOnEscape}
             className="md:w-80"
           />
-          {/* Ab 768 px neben dem Feld, um Beschriftung und Abstand nach unten gerückt */}
-          <div className="flex gap-2 md:mt-6.5">
+          {/* Ab 768 px neben dem Feld, um Beschriftung und Abstand nach unten gerückt; bei großer
+              Schrift untereinander */}
+          <div className="flex flex-wrap gap-2 md:mt-6.5">
             <Button
               type="submit"
               variant="secondary"

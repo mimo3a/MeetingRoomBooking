@@ -135,7 +135,9 @@ export function AdminBookingsPage() {
           onSubmit={(event) => event.preventDefault()}
           className="flex flex-col gap-4"
         >
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-[minmax(0,22rem)_minmax(0,12rem)_minmax(0,12rem)_auto] lg:items-start">
+          {/* Am Handy eine Spalte, die schmaler als die längste Raumauswahl sein darf: sonst gab die
+              Auswahl bei 320 px und 200 % Schrift die Breite vor, 37 px seitlich (INT-46) */}
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2 lg:grid-cols-[minmax(0,22rem)_minmax(0,12rem)_minmax(0,12rem)_auto] lg:items-start">
             <SelectField
               label="Raum"
               value={search.room === undefined ? '' : String(search.room)}
@@ -170,8 +172,10 @@ export function AdminBookingsPage() {
               error={'error' in query ? query.error : undefined}
             />
             {!isDefaultSearch(search, today) && (
+              // `wrap`: bei 320 px und 200 % Schrift sonst 31 px über dem Rand (INT-46)
               <Button
                 variant="ghost"
+                wrap
                 className="self-start lg:mt-6.5"
                 onClick={() => {
                   change({ raum: null, person: null, von: null, bis: null });
@@ -300,8 +304,10 @@ export function AdminBookingsPage() {
 
           {filter && page && page.totalPages > 1 && (
             <nav aria-label="Seiten" className="flex flex-wrap items-center gap-x-4 gap-y-3 pt-4">
+              {/* `wrap`: Bei 320 px und 200 % Schrift ragte „Vorherige Seite“ 18 px über den Rand */}
               <Button
                 variant="secondary"
+                wrap
                 disabled={page.page === 0}
                 onClick={() => goToPage(page.page - 1)}
               >
@@ -312,6 +318,7 @@ export function AdminBookingsPage() {
               </p>
               <Button
                 variant="secondary"
+                wrap
                 disabled={page.page + 1 >= page.totalPages}
                 onClick={() => goToPage(page.page + 1)}
               >

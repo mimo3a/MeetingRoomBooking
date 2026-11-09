@@ -82,7 +82,9 @@ export function RoomFilterForm({
         ))}
       </SelectField>
 
-      <fieldset className="flex flex-col gap-3">
+      {/* `min-w-0` wie im Buchungsdialog: Ein fieldset ist sonst mindestens so breit wie sein Inhalt,
+          das Datumsfeld ragte bei 320 px und 200 % Schrift 16 px über das Filter-Sheet (INT-46) */}
+      <fieldset className="flex min-w-0 flex-col gap-3">
         <legend className="mb-1.5 text-sm font-medium text-ink">Frei im Zeitraum</legend>
         <TextField
           label="Datum"

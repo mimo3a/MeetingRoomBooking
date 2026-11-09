@@ -15,9 +15,21 @@ import { splitRoomName } from '@/timeline/labels';
  * Tagesleiste über die volle Breite; ab 768 px rechts zusätzlich die Aktion; ab 1280 px alles in
  * einer Zeile (Angaben, Status, Tagesleiste, Aktion). Die Kopfzeile mit den Stunden nimmt dieselben
  * Spalten (`RoomGroups`).
+ *
+ * Am Handy ist der Status höchstens 8 rem breit (`fit-content`), „öffnet morgen um 07:00“ bricht
+ * dann zwischen den Wörtern um: Mit der ganzen Zeit daneben blieb dem Namen nach Schluss schon bei
+ * 320 px und Standardschrift zu wenig, „Besprechun|g“ (INT-46). Große Schrift: Ist die Zeile
+ * schmaler als 16 rem (320 px ab 115 %, 390 px ab 140 %), steht der Status unter dem Namen, der dann
+ * die volle Breite hat; daneben brach der Name ab 150 % mitten im Wort um, bei 200 % Buchstabe für
+ * Buchstabe. Das längste Wort der Namen im Seed („Gruppenraum“) ist 6,8 rem breit, dazu 1 rem
+ * Abstand und 8 rem Status. Die Zeile ist dafür ein Container; die Schwelle in rem wächst mit der
+ * Schrift, egal ob Seite oder Browser sie vergrößert.
  */
 export const roomRowGrid =
-  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 md:grid-cols-[minmax(0,1fr)_auto_auto] md:gap-x-6 xl:grid-cols-[minmax(0,17rem)_9.5rem_minmax(0,1fr)_6rem]';
+  '@container grid grid-cols-[minmax(0,1fr)_fit-content(8rem)] items-center gap-x-4 gap-y-2 md:grid-cols-[minmax(0,1fr)_auto_auto] md:gap-x-6 xl:grid-cols-[minmax(0,17rem)_9.5rem_minmax(0,1fr)_6rem]';
+
+/** Name und Status einer Zeile über die volle Breite, wenn die Zeile schmaler als 16 rem ist. */
+const stackedCell = '@max-[16rem]:col-[1/-1]';
 
 export interface RoomRowDay {
   blocks: DayTrackBlock[];
@@ -88,7 +100,7 @@ export function RoomRow({
       aria-labelledby={headingId}
       className={cn('group relative border-t border-line py-3 wrap-anywhere', roomRowGrid)}
     >
-      <div className="min-w-0">
+      <div className={cn('min-w-0', stackedCell)}>
         <h3 id={headingId} className="flex flex-wrap items-baseline gap-x-2 text-ink">
           <Link
             to={`/raeume/${room.id}`}
@@ -112,7 +124,7 @@ export function RoomRow({
         <MetaLine room={room} />
       </div>
 
-      <ListStatusBadge status={status} className="justify-self-start" />
+      <ListStatusBadge status={status} className={cn('justify-self-start', stackedCell)} />
 
       {day && (
         <DayTrack

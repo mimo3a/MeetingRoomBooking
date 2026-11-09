@@ -370,6 +370,110 @@ Dazu gilt auf jeder Breite:
   Beschreibung), `Notice`, `EmptyState`, Toasts und `PageTitle` erledigen das selbst; ein
   `ToggleButton` mit Namen bekommt `wrap`. Geprüft bei 320 px mit `e2e/long-names.spec.ts`.
 
+### Große Schrift am Handy (INT-46)
+
+Ziel: Von 320 bis 414 px Breite und bis 200 % Schrift (egal ob der Browser oder die Seite sie
+vergrößert; viele Android-Handys stehen auf 115 bis 130 %) scrollt keine Seite seitlich, nichts wird
+abgeschnitten, und Wörter der App brechen nur zwischen Wörtern oder an einer Silbe mit Trennstrich
+um. Was davon gemessen ist und was noch fehlt, steht in [../wcag-pruefung.md](../wcag-pruefung.md)
+(„Große Schrift am Handy“). Chrome unter Windows trennt Deutsch nicht (`hyphens-auto` wirkt dort
+nicht), deshalb gilt:
+
+- Was nebeneinander steht und zusammen nicht mehr passt, rutscht untereinander. Reihen von
+  Umschaltern und Schaltflächen haben `flex-wrap` („Ansicht“, „Darstellung“, „Zeitraum“,
+  „Umbenennen“ und „Löschen“ bei Tags); Einträge der `SubNav` brechen zusätzlich zwischen ihren
+  Wörtern um (zeilengleich wie in INT-14). Zeilen mit Spalten stapeln über eine Container Query in rem, deren Schwelle mit der
+  Schrift wächst: Raumzeile (Status unter dem Namen, wenn die Zeile schmaler als 16 rem ist),
+  Gebäude der Raumliste (Zahl der Räume unter dem Namen, 15 rem), Zeilen in „Meine Buchungen“ und
+  „Alle Buchungen“ (Status und „Stornieren“ untereinander, 15 rem), Aktionen der Fläche „Aktuell“
+  (je eine Zeile, 15 rem), Angaben der Raumseite (eine Spalte, 17 rem). Am Handy ist der Status
+  einer Raumzeile höchstens 8 rem breit (`fit-content`): Nach Schluss nahm „öffnet morgen um 07:00“
+  sonst so viel Platz, dass schon bei Standardschrift „Besprechun|g“ umbrach.
+- Text neben einem Icon (`Notice`, Zugang in der Fläche „Aktuell“ und auf der Raumseite) ist
+  mindestens 8 em breit (`flex-wrap` an der Zeile, `flex-[1_1_8em]` am Text), sonst steht er unter
+  dem Icon über die volle Breite. Auf der Raumseite brach ohne das „Schlüsselbo|x.“ bei 320 px und
+  200 %.
+- Schaltflächen mit langer Beschriftung bekommen `wrap` („Gebäude anlegen“, „Jetzt buchen“, „Zeit
+  wählen“, „Zu meinen Buchungen“, „Vorherige Seite“/„Nächste Seite“, „Filter zurücksetzen“, „6 Räume
+  anzeigen“, „Zu den Räumen“ auf der 404-Seite und auf „Kein Zugriff“, „Stockwerk anlegen“ und
+  „Raum anlegen“ in der Verwaltung, „Gebäude deaktivieren“, „Raum deaktivieren“, „Stockwerk
+  löschen“ und „Wieder aktivieren“ in ihren Sheets, die Aktionen jeder Rückfrage). Bei 320 px und
+  200 % ragte ohne `wrap` schon „Zeit wählen“ 6 px hinaus, „Gebäude deaktivieren“ 105 px. Passt die
+  Hauptaktion auch so nicht („Einchecken“ bei 200 %), bekommt sie unter 11 rem Breite weniger
+  Innenabstand und die Schrift der mittleren Größe.
+- Öffnungszeiten der Verwaltung: Tag und Haken stehen in einer Zeile mit `flex-wrap`; passt beides
+  nicht nebeneinander, rutscht der Haken unter den Tag. Im Raster mit `minmax(0,1fr)` für den Tag
+  lag der Tag sonst unter dem Haken („Donnerstag“ bei 320 px und 200 % 149 px, beim Raum mit „Wie
+  das Gebäude“ schon ab 125 %).
+- Formulare im Sheet: Ist das Sheet schmaler als 20 rem (`@max-[20rem]/sheet:`; bei 320 px, sobald
+  die Schrift größer als 100 % ist), stehen Beginn und Ende untereinander und die vier Umschalter
+  „Dauer“ in zwei Spalten statt vier. Ein Zeitfeld ist so breit, wie die Sprache des Browsers es
+  formatiert (gemessen bei 200 %: „11:30“ rund 180 px, „11:30 AM“ rund 240 px); zwei passten nicht
+  mehr nebeneinander und schnitten die Minuten ab, die Umschalter waren schmaler als „120 Min“. Ein
+  `fieldset` um Felder bekommt `min-w-0` (wie im Buchungsdialog): Sonst ist es mindestens so breit
+  wie sein breitestes Datumsfeld und ragte im Filter-Sheet über den Rand.
+- `Skeleton` ist nie breiter als sein Platz (`max-w-full`): Breiten in rem wachsen mit der Schrift
+  (`w-40` sind bei 200 % 320 px).
+- `Surface` mit `padding="lg"` hat am Handy höchstens ein Sechzehntel der Fensterbreite als
+  Innenabstand: bei Standardschrift 20 px wie gezeichnet, bei 320 px und 200 % ebenfalls 20 statt
+  40 px.
+- `Sheet`: Seitenränder von Kopf, Inhalt und Fußzeile höchstens 6,25 % der Fensterbreite (bei
+  320 px 20 px wie gezeichnet; vorher wuchs der Inhalt mit der Schrift mit, bei 200 % 40 px, und
+  begann 20 px weiter innen als Titel und Fußzeile); ist das Sheet schmaler als 13 rem
+  (`@container/sheet`), bricht der Kopf um, und der Titel bekommt die volle Breite („Buchung
+  bestätigt“ brach bei 200 % sonst als „Buch|ung bestä|tigt“ um). Die Zeilen sind zeilengleich aus
+  INT-14 übernommen, ohne die Zeile des Titels (sie grenzt an `badge` aus INT-29): Bis INT-14
+  gemergt ist, steht „Schließen“ dann unter dem Titel, danach darüber. Die Zeile des Inhalts trägt
+  deshalb auch schon `low:flex-none low:overflow-visible` aus INT-29; die Variante `low` gibt es
+  erst mit INT-29, bis dahin erzeugen die zwei Klassen nichts.
+- `Dialog` (Rückfrage): Ränder höchstens 5 bzw. 6,25 % der Fensterbreite, Titel und Aktionen
+  zeilengleich aus INT-14. Passt ein einzelnes Wort einer Aktion samt Innenabstand nicht in die
+  Schaltfläche („Auschecken“ bei 320 px und 200 %: 175 px Text, 166 px Platz), bekommt sie
+  `px-[min(1.25rem,6.25vw)]!` wie in `UserStatusDialog` (INT-14); bei 100 % sind das 20 px wie
+  `px-5`.
+- Fokus beim Umlauf: `Sheet` und `Dialog` holen ein Element, das per Tastatur den Fokus bekommt und
+  nicht ganz zu sehen ist, ins Bild (`ui/useRevealFocus`). Die Fokusfalle von Radix setzt den Fokus
+  beim Umlauf (Tab vom letzten, Umschalt+Tab vom ersten Bedienelement) ohne zu scrollen; bei großer
+  Schrift scrollt das Sheet als Ganzes (`low:`) und die Rückfrage in sich, das Ziel lag dann bis
+  5 768 px außerhalb des Bildes. Eigene Fenster nutzen `Sheet` oder `Dialog`. Klebt in einem
+  Scrollbereich etwas (Kopf, Fußzeile), gehört seine Höhe als `scroll-padding` an den Bereich; der
+  Hook zieht sie ab. Der Autofokus beim Öffnen scrollt nicht (offen, siehe Prüfprotokoll). Bei
+  Datums- und Zeitfeldern holt Chrome auch bei einem gewöhnlichen Tab nur das Segment ins Bild; dort
+  scrollt der Hook auch bei 100 % den Rest nach.
+- Baum der Verwaltung: Einrückungen höchstens 8,75 bzw. 6,25 % der Fensterbreite (bei 320 px 28 und
+  20 px wie gezeichnet; bei 200 % sonst 56 und 40 px, Raumnamen brachen dann mitten im Wort), Plätze
+  und Zugangsart einer Raumzeile brechen um (`max-w-full`).
+- Ein Wort der App, das bei 320 px und 200 % allein nicht in seine Zeile passt, bekommt weiche
+  Trennstriche (U+00AD) an den Silben: die Namen der Tab-Leiste und „Öffnungs-zeiten“ auf der
+  Raumseite. Die Silben der Tab-Leiste stehen in `components/tabLabel.ts`, je Silbe höchstens vier
+  Buchstaben, denn ein Viertel von 320 px fasst bei 200 % gerade „chun-“; ein neuer Eintrag der
+  Tab-Leiste braucht dort seine Silben (`tabLabel.test.ts` prüft das). Die Namen haben dafür nur
+  2 px Innenabstand je Seite. Sichtbar steht die Form mit Trennstrichen (`aria-hidden`), vorgelesen
+  wird der Name ohne (`sr-only`), wie bei `PageTitle` mit `heading`: Chrome nähme U+00AD sonst in
+  den Namen auf. Ebenso „Stock-werk anlegen“ in der Verwaltung (Name „Stockwerk anlegen in …“ in
+  `sr-only`): Ein `aria-label` neben dem sichtbaren Text mit Trennstrich geht nicht, axe meldet dann,
+  dass der sichtbare Text nicht im Namen steht (`label-content-name-mismatch`).
+- Wörter aus Daten (Namen von Räumen und Gebäuden, Adressen, E-Mail, Tags, Abholhinweis), die
+  länger als ihre ganze Zeile sind, brechen weiter mit `wrap-anywhere` irgendwo um, etwa
+  „Universitätsstraße“ in der Verwaltung ab 175 % oder „Besprechung“ in der Fläche „Aktuell“ und im
+  Titel der Raumseite bei 200 %. Ein Raumcode darf am Bindestrich umbrechen („IV-|1.02“). Wo der
+  Browser Deutsch trennen kann (laut Herstellern Safari, Firefox, Chrome unter Android und macOS;
+  nicht geprüft), setzt `hyphens-auto` dort einen Trennstrich.
+
+Geprüft in `e2e/large-text.spec.ts` (320 px, Schrift des Browsers auf 125 bis 200 %). Offen
+(TASKS.md, INT-46): der Titel im Header am Handy (kommt mit INT-14; bis dahin verdeckt der Kopf
+mit Schrift der Seite bei 200 % den Inhalt) und die Höhe von Sheets bei 175 und 200 % auf kleinen
+Handys: Bei 320 × 640 px und 200 % sind Kopf (408 px) und Fußzeile (257 px) von „Raum buchen“
+zusammen höher als das Sheet (576 px). Der scrollende Inhalt dazwischen ist bei 200 % auf allen
+Breiten (640 und 568 px Höhe) nur 32 px hoch, Felder und Umschalter bleiben zum größten Teil
+verdeckt (Datum, Beginn, Ende je 64 von 96 px); „Buchen“ ragt unten 21 px hinaus (360 × 640 px:
+23 px), „Abbrechen“ auf allen Breiten. Bei 175 % und 640 px Höhe sind die Felder bis 390 px Breite
+41 bis 56 px verdeckt, bei 568 px Höhe auf allen Breiten. INT-29 lässt bei wenig Höhe das ganze
+Sheet scrollen (`low:`, nur mit Schrift des Browsers; im Probe-Merge mit INT-14 dann alles
+erreichbar); danach neu messen. Auswahlfelder (`select`) brechen nicht um, ihr gewählter Text ist
+bei 200 % abgeschnitten („Nicht im MCI-Netz“, „Alle Räume“); ein eigenes Auswahlfeld wäre die
+Lösung.
+
 ## Komponenten
 
 Die Basiskomponenten liegen in `frontend/src/components/ui/`. Neue Komponenten nutzen diese, statt

@@ -7,7 +7,10 @@ export interface SurfaceProps extends HTMLAttributes<HTMLDivElement> {
   padding?: 'none' | 'sm' | 'md' | 'lg';
 }
 
-const paddings = { none: '', sm: 'p-3', md: 'p-4', lg: 'p-5 sm:p-6' };
+// `lg` am Handy höchstens ein Sechzehntel der Fensterbreite: bei Standardschrift 20 px wie gezeichnet,
+// bei großer Schrift (320 px, 200 %) 20 statt 40 px je Seite. Sonst blieben „Buchen“ und „Jetzt
+// buchen“ zu wenig Platz, und beide brachen mitten im Wort um (INT-46).
+const paddings = { none: '', sm: 'p-3', md: 'p-4', lg: 'p-[min(1.25rem,6.25vw)] sm:p-6' };
 
 /**
  * Fläche. Listen sind Zeilen mit Haarlinien, keine Karten: eine umrandete Fläche bekommt nur das

@@ -73,6 +73,9 @@ function RoomName({
   );
 }
 
+/** Aktionen der Fläche „Aktuell“: zwei je Zeile, bei großer Schrift jede in einer eigenen Zeile. */
+const cardAction = 'sm:min-w-36 @max-[15rem]:col-span-2 @max-[15rem]:px-2';
+
 /**
  * Was gerade läuft, als die eine umrandete Fläche der Seite (Zeichenfläche „Meine Buchungen“, „Als
  * Nächstes“): die Zeit groß, darunter Raum und Zutritt (Code als Schild), dann Check-in und die
@@ -177,19 +180,21 @@ export function CurrentBookingCard({
                 Gehst du früher, checke aus: Dann ist der Raum gleich wieder frei.
               </p>
             )}
-            <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
+            {/* Bei großer Schrift (schmaler als 15 rem) untereinander und mit weniger Innenabstand:
+                In zwei Spalten wurden „Auschecken“ und „Zum Raum“ abgeschnitten (INT-46) */}
+            <div className="@container grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
               {checkout && (
                 <Button
                   id={bookingActionId(booking.id, 'checkout')}
                   variant="secondary"
                   aria-label={checkoutButtonLabel(booking)}
-                  className="sm:min-w-36"
+                  className={cardAction}
                   onClick={() => onAction('checkout', booking)}
                 >
                   Auschecken
                 </Button>
               )}
-              <Button variant="secondary" asChild className="sm:min-w-36">
+              <Button variant="secondary" asChild className={cardAction}>
                 <Link to={`/raeume/${booking.roomId}`}>Zum Raum</Link>
               </Button>
               {cancel && (
@@ -197,7 +202,7 @@ export function CurrentBookingCard({
                   id={bookingActionId(booking.id, 'cancel')}
                   variant="danger"
                   aria-label={cancelButtonLabel(booking, now)}
-                  className="sm:min-w-36"
+                  className={cardAction}
                   onClick={() => onAction('cancel', booking)}
                 >
                   Stornieren
@@ -216,18 +221,25 @@ export function CurrentBookingCard({
  * Status und Aktion in einer Zeile), am Tablet Tag, Zeit und Raum links, Status und Aktion rechts,
  * ab 1280 px eine Zeile (Tag und Zeit, Raum, Gebäude, Status, Aktion). Die Admin-Liste nimmt
  * dieselben Spalten mit der Person statt des Gebäudes.
+ *
+ * Große Schrift am Handy (INT-46): Ist die Zeile schmaler als 15 rem (320 px ab 125 %, 414 px ab
+ * 175 %), stehen Status und „Stornieren“ untereinander. Daneben blieben dem Status sonst 51 px
+ * (150 %) bzw. 19 px (200 %), und „Reserviert“ brach Buchstabe für Buchstabe um. Die Zeile ist dafür
+ * ein Container; die Schwelle in rem wächst mit der Schrift, egal ob Seite oder Browser sie
+ * vergrößert.
  */
 const bookingRowGrid =
-  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 md:grid-cols-[minmax(0,1fr)_minmax(10rem,auto)_7rem] md:gap-x-6 xl:grid-cols-[minmax(0,19.5rem)_minmax(0,1fr)_minmax(0,9rem)_13rem_7rem]';
+  '@container grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 md:grid-cols-[minmax(0,1fr)_minmax(10rem,auto)_7rem] md:gap-x-6 xl:grid-cols-[minmax(0,19.5rem)_minmax(0,1fr)_minmax(0,9rem)_13rem_7rem]';
 
 /** Platzierung der Zellen in `bookingRowGrid`. */
 const bookingRowCells = {
   when: 'col-span-2 md:col-span-1 md:col-start-1 md:row-start-1 xl:col-start-1',
   main: 'col-span-2 md:col-span-1 md:col-start-1 md:row-start-2 xl:col-start-2 xl:row-start-1',
   side: 'hidden xl:col-start-3 xl:row-start-1 xl:block',
-  status: 'col-start-1 md:col-start-2 md:row-span-2 md:row-start-1 xl:col-start-4 xl:row-span-1',
+  status:
+    'col-start-1 md:col-start-2 md:row-span-2 md:row-start-1 xl:col-start-4 xl:row-span-1 @max-[15rem]:col-[1/-1]',
   action:
-    'col-start-2 justify-self-end md:col-start-3 md:row-span-2 md:row-start-1 md:w-full xl:col-start-5 xl:row-span-1',
+    'col-start-2 justify-self-end md:col-start-3 md:row-span-2 md:row-start-1 md:w-full xl:col-start-5 xl:row-span-1 @max-[15rem]:col-[1/-1] @max-[15rem]:justify-self-start @max-[15rem]:empty:hidden',
 };
 
 /**

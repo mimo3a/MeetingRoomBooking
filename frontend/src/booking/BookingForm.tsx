@@ -788,7 +788,7 @@ export function BookingForm({
             hint={times.day ? dateFormat.format(times.day) : undefined}
             error={fieldError('date')}
           />
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 @max-[20rem]/sheet:grid-cols-1">
             <TextField
               id={ids.start}
               label="Beginn"
@@ -816,14 +816,17 @@ export function BookingForm({
             <span id={durationId} className="text-sm font-medium text-ink">
               Dauer
             </span>
-            <div role="group" aria-labelledby={durationId} className="flex gap-1.5">
+            <div
+              role="group"
+              aria-labelledby={durationId}
+              className="grid grid-cols-4 gap-1.5 @max-[20rem]/sheet:grid-cols-2"
+            >
               {DURATIONS.map((minutes) => {
                 const blocked = !fits(minutes);
                 return (
                   <ToggleButton
                     key={minutes}
                     compact
-                    className="flex-1"
                     pressed={duration === minutes}
                     aria-disabled={blocked || undefined}
                     onClick={() => {
