@@ -11,6 +11,11 @@ export interface AuthContextValue {
   logout: () => void;
   /** Wiederholt die Prüfung beim Start; wirkt nur im Status `error`. */
   retry: () => void;
+  /**
+   * Neue Angaben zur laufenden Sitzung (INT-14): das eigene Konto in der Verwaltung geändert (Name,
+   * E-Mail) oder ein neues Token nach dem Passwortwechsel. Wirkt nur, solange jemand angemeldet ist.
+   */
+  updateSession: (next: { user: User; accessToken?: string }) => void;
   hasRole: (...roles: Role[]) => boolean;
 }
 

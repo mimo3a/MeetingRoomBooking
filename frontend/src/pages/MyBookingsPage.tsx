@@ -3,6 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { MyBooking } from '@/api/bookings';
 import { BookingActionDialog } from '@/booking/BookingActionDialog';
+import { CalendarSubscription } from '@/booking/CalendarSubscription';
 import { dayPhrase, groupByPhase, type BookingPhase } from '@/booking/bookingState';
 import {
   BookingRowSkeleton,
@@ -11,6 +12,8 @@ import {
   type OnBookingAction,
 } from '@/booking/MyBookingItems';
 import { ReleasedNotices } from '@/booking/CheckIn';
+import { SeriesRuleNotice } from '@/booking/SeriesBadge';
+import { followingOccurrences } from '@/booking/series';
 import { useBookingActions } from '@/booking/useBookingActions';
 import { useCheckIn } from '@/booking/useCheckIn';
 import { useReleasedNotices } from '@/booking/useReleasedNotices';
@@ -105,7 +108,8 @@ function EmptyTab({ tab, next, now }: { tab: TabId; next?: MyBooking; now: Date 
  * offen) als umrandete Fläche mit Zutritt, Check-in und Aktionen, „Kommend“ und „Vergangen“ als
  * Zeilen. Welcher Reiter offen ist, steht in der Adresse (`?ansicht=kommend`); ohne Angabe der erste
  * mit Einträgen. Stornieren und Auschecken fragen nach (`useBookingActions`). Gerechnet wird mit der
- * Uhr der Seite (`bookingState.ts`), weil `/bookings/me` den gespeicherten Status liefert.
+ * Uhr der Seite (`bookingState.ts`), weil `/bookings/me` den gespeicherten Status liefert. Unter
+ * den Reitern das Kalender-Abo (INT-41, `CalendarSubscription`).
  */
 export function MyBookingsPage() {
   const now = useMinuteClock();
@@ -139,7 +143,15 @@ export function MyBookingsPage() {
     fallbackFocus: () => document.getElementById(tabIds(ID_BASE, tab).tab),
   });
   const onAction: OnBookingAction = (action, booking) =>
-    actions.ask(action, { ...booking, accessType: booking.access.type });
+    actions.ask(action, {
+      ...booking,
+      accessType: booking.access.type,
+      // Termin einer Serie (INT-94): „Diesen und alle folgenden“ zählt die geladenen Termine
+      following:
+        action === 'cancel'
+          ? followingOccurrences(booking, bookings.data ?? [], new Date())
+          : undefined,
+    });
   const checkIn = useCheckIn();
   const released = useReleasedNotices(bookings.data, now);
 
@@ -209,6 +221,11 @@ export function MyBookingsPage() {
 
         {groups && list.length > 0 && tab !== 'aktuell' && (
           <>
+            {/* Hinweis auf das Auto-Storno (INT-94), sobald eine kommende Buchung zu einer Serie
+              gehört: zwei verpasste Check-ins hintereinander stornieren die übrigen Termine */}
+            {tab === 'kommend' && list.some((booking) => booking.series) && (
+              <SeriesRuleNotice className="mb-4" />
+            )}
             {tab === 'vergangen' && (
               <p className="pb-3 text-sm text-ink-2">
                 Beendete, stornierte und freigegebene Buchungen der letzten {PAST_DAYS} Tage, die
@@ -223,6 +240,8 @@ export function MyBookingsPage() {
           </>
         )}
       </TabPanel>
+
+      <CalendarSubscription now={now} />
 
       <BookingActionDialog {...actions.dialog} />
     </section>

@@ -4,11 +4,12 @@ import { RequireAuth } from '@/auth/RequireAuth';
 import { Layout } from '@/components/Layout';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { RouteAnnouncer } from '@/components/RouteAnnouncer';
+import { ServiceWorkerBridge } from '@/notifications/ServiceWorkerBridge';
+import { AccountPage } from '@/pages/AccountPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { MyBookingsPage } from '@/pages/MyBookingsPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { RoomsPage } from '@/pages/RoomsPage';
-import { StatisticsPage } from '@/pages/StatisticsPage';
 
 // Die Raumseite lädt beim ersten Öffnen nach: Sie bringt Rechnen und Buchungsdialog der Timeline
 // mit, die Startseite (Raumliste) bleibt schlank. Die installierte App hat sie im Cache.
@@ -29,10 +30,17 @@ const AdminPage = lazy(() =>
   import('@/pages/AdminPage').then((module) => ({ default: module.AdminPage })),
 );
 
+// Ebenso die Statistik, und mit ihr Recharts (eigenes Paket „charts“, vite.config.ts)
+const StatisticsPage = lazy(() =>
+  import('@/pages/StatisticsPage').then((module) => ({ default: module.StatisticsPage })),
+);
+
 export function App() {
   return (
     <>
       <RouteAnnouncer />
+      {/* Push und Tipp auf eine Mitteilung aus dem Service Worker (INT-34) */}
+      <ServiceWorkerBridge />
       <Routes>
         <Route path="login" element={<LoginPage />} />
         {/* Außerhalb von RequireAuth und Layout: kein Login, kein Header, keine Weiterleitung. Alles
@@ -75,6 +83,7 @@ export function App() {
             }
           />
           <Route path="buchungen" element={<MyBookingsPage />} />
+          <Route path="konto" element={<AccountPage />} />
           <Route
             path="verwaltung/*"
             element={
@@ -89,7 +98,9 @@ export function App() {
             path="statistik"
             element={
               <RequireAuth roles={['ADMIN']}>
-                <StatisticsPage />
+                <Suspense fallback={null}>
+                  <StatisticsPage />
+                </Suspense>
               </RequireAuth>
             }
           />

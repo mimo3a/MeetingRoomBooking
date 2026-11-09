@@ -1,0 +1,272 @@
+{
+  "_comment": "Gemeinsame Fälle der Serienbuchungen (INT-93, INT-94, Entwurf docs/serienbuchungen.md). Geprüft gegen die Regeln im Backend (Plan und Status je Termin, ohne Datenbank) und gegen beide Ersatz-Backends des Frontends (frontend/src/booking/series.backend.test.mjs). Zeiten in UTC; request.until ist ein Kalendertag in Wiener Zeit (einschließlich); room.open/close ist die Öffnungszeit am Wochentag der Serie in Wiener Zeit, null = geschlossen; busy = Buchungen, die den Raum halten; own = aktive Buchungen der Person (auch in anderen Räumen). expected.error = der erste Regelverstoß der Anfrage (400 mit errors[field]); sonst expected.occurrences = jeder Termin des Plans mit status (FREE, TAKEN, NOT_POSSIBLE), bei TAKEN und NOT_POSSIBLE mit reason und message. Alternativvorschläge prüfen diese Fälle nicht (dafür alternatives-cases.json).",
+  "rules": {"gridMinutes": 15, "maxDurationMinutes": 240, "maxAdvanceDays": 30, "minLeadMinutesRemote": 60, "maxParallelPerUser": 2, "seriesMaxWeeks": 16},
+  "cases": [
+    {
+      "name": "wöchentlich, alle frei: 16 Termine bis zum letzten erlaubten Enddatum (erster Tag + 111 Tage), über die 30 Tage und den Jahreswechsel hinaus",
+      "now": "2026-11-09T08:50:00Z",
+      "location": "building:1",
+      "request": {"roomId": 1, "start": "2026-11-10T09:00:00Z", "end": "2026-11-10T10:00:00Z", "rhythm": "WEEKLY", "until": "2027-03-01"},
+      "room": {"id": 1, "name": "I-0.12 Besprechung", "buildingId": 1, "buildingName": "MCI I", "walkMinutes": 2, "open": "07:00", "close": "22:00"},
+      "busy": [],
+      "own": [],
+      "expected": {
+        "occurrences": [
+          {"number": 1, "start": "2026-11-10T09:00:00Z", "end": "2026-11-10T10:00:00Z", "status": "FREE"},
+          {"number": 2, "start": "2026-11-17T09:00:00Z", "end": "2026-11-17T10:00:00Z", "status": "FREE"},
+          {"number": 3, "start": "2026-11-24T09:00:00Z", "end": "2026-11-24T10:00:00Z", "status": "FREE"},
+          {"number": 4, "start": "2026-12-01T09:00:00Z", "end": "2026-12-01T10:00:00Z", "status": "FREE"},
+          {"number": 5, "start": "2026-12-08T09:00:00Z", "end": "2026-12-08T10:00:00Z", "status": "FREE"},
+          {"number": 6, "start": "2026-12-15T09:00:00Z", "end": "2026-12-15T10:00:00Z", "status": "FREE"},
+          {"number": 7, "start": "2026-12-22T09:00:00Z", "end": "2026-12-22T10:00:00Z", "status": "FREE"},
+          {"number": 8, "start": "2026-12-29T09:00:00Z", "end": "2026-12-29T10:00:00Z", "status": "FREE"},
+          {"number": 9, "start": "2027-01-05T09:00:00Z", "end": "2027-01-05T10:00:00Z", "status": "FREE"},
+          {"number": 10, "start": "2027-01-12T09:00:00Z", "end": "2027-01-12T10:00:00Z", "status": "FREE"},
+          {"number": 11, "start": "2027-01-19T09:00:00Z", "end": "2027-01-19T10:00:00Z", "status": "FREE"},
+          {"number": 12, "start": "2027-01-26T09:00:00Z", "end": "2027-01-26T10:00:00Z", "status": "FREE"},
+          {"number": 13, "start": "2027-02-02T09:00:00Z", "end": "2027-02-02T10:00:00Z", "status": "FREE"},
+          {"number": 14, "start": "2027-02-09T09:00:00Z", "end": "2027-02-09T10:00:00Z", "status": "FREE"},
+          {"number": 15, "start": "2027-02-16T09:00:00Z", "end": "2027-02-16T10:00:00Z", "status": "FREE"},
+          {"number": 16, "start": "2027-02-23T09:00:00Z", "end": "2027-02-23T10:00:00Z", "status": "FREE"}
+        ]
+      }
+    },
+    {
+      "name": "alle 2 Wochen: höchstens 8 Termine",
+      "now": "2026-11-09T08:50:00Z",
+      "location": "building:1",
+      "request": {"roomId": 1, "start": "2026-11-10T09:00:00Z", "end": "2026-11-10T10:00:00Z", "rhythm": "BIWEEKLY", "until": "2027-03-01"},
+      "room": {"id": 1, "name": "I-0.12 Besprechung", "buildingId": 1, "buildingName": "MCI I", "walkMinutes": 2, "open": "07:00", "close": "22:00"},
+      "busy": [],
+      "own": [],
+      "expected": {
+        "occurrences": [
+          {"number": 1, "start": "2026-11-10T09:00:00Z", "end": "2026-11-10T10:00:00Z", "status": "FREE"},
+          {"number": 2, "start": "2026-11-24T09:00:00Z", "end": "2026-11-24T10:00:00Z", "status": "FREE"},
+          {"number": 3, "start": "2026-12-08T09:00:00Z", "end": "2026-12-08T10:00:00Z", "status": "FREE"},
+          {"number": 4, "start": "2026-12-22T09:00:00Z", "end": "2026-12-22T10:00:00Z", "status": "FREE"},
+          {"number": 5, "start": "2027-01-05T09:00:00Z", "end": "2027-01-05T10:00:00Z", "status": "FREE"},
+          {"number": 6, "start": "2027-01-19T09:00:00Z", "end": "2027-01-19T10:00:00Z", "status": "FREE"},
+          {"number": 7, "start": "2027-02-02T09:00:00Z", "end": "2027-02-02T10:00:00Z", "status": "FREE"},
+          {"number": 8, "start": "2027-02-16T09:00:00Z", "end": "2027-02-16T10:00:00Z", "status": "FREE"}
+        ]
+      }
+    },
+    {
+      "name": "Enddatum einen Tag nach dem letzten erlaubten: 400 an until mit dem spätesten Enddatum",
+      "now": "2026-11-09T08:50:00Z",
+      "location": "building:1",
+      "request": {"roomId": 1, "start": "2026-11-10T09:00:00Z", "end": "2026-11-10T10:00:00Z", "rhythm": "WEEKLY", "until": "2027-03-02"},
+      "room": {"id": 1, "name": "I-0.12 Besprechung", "buildingId": 1, "buildingName": "MCI I", "walkMinutes": 2, "open": "07:00", "close": "22:00"},
+      "busy": [],
+      "own": [],
+      "expected": {"error": {"field": "until", "message": "Eine Serie läuft höchstens 16 Wochen ab dem ersten Termin, also bis spätestens Montag, 1. März 2027."}}
+    },
+    {
+      "name": "Enddatum am Tag eines Termins zählt mit; Zeitumstellung im Herbst: 10:00 Wiener Zeit bleibt 10:00 (08:00Z, danach 09:00Z)",
+      "now": "2026-10-19T06:00:00Z",
+      "location": "building:1",
+      "request": {"roomId": 1, "start": "2026-10-20T08:00:00Z", "end": "2026-10-20T09:00:00Z", "rhythm": "WEEKLY", "until": "2026-11-03"},
+      "room": {"id": 1, "name": "I-0.12 Besprechung", "buildingId": 1, "buildingName": "MCI I", "walkMinutes": 2, "open": "07:00", "close": "22:00"},
+      "busy": [],
+      "own": [],
+      "expected": {
+        "occurrences": [
+          {"number": 1, "start": "2026-10-20T08:00:00Z", "end": "2026-10-20T09:00:00Z", "status": "FREE"},
+          {"number": 2, "start": "2026-10-27T09:00:00Z", "end": "2026-10-27T10:00:00Z", "status": "FREE"},
+          {"number": 3, "start": "2026-11-03T09:00:00Z", "end": "2026-11-03T10:00:00Z", "status": "FREE"}
+        ]
+      }
+    },
+    {
+      "name": "Zeitumstellung im Frühling, alle 2 Wochen: 10:00 Wiener Zeit bleibt 10:00 (09:00Z, danach 08:00Z)",
+      "now": "2027-03-15T08:00:00Z",
+      "location": "building:1",
+      "request": {"roomId": 1, "start": "2027-03-16T09:00:00Z", "end": "2027-03-16T10:00:00Z", "rhythm": "BIWEEKLY", "until": "2027-04-13"},
+      "room": {"id": 1, "name": "I-0.12 Besprechung", "buildingId": 1, "buildingName": "MCI I", "walkMinutes": 2, "open": "07:00", "close": "22:00"},
+      "busy": [],
+      "own": [],
+      "expected": {
+        "occurrences": [
+          {"number": 1, "start": "2027-03-16T09:00:00Z", "end": "2027-03-16T10:00:00Z", "status": "FREE"},
+          {"number": 2, "start": "2027-03-30T08:00:00Z", "end": "2027-03-30T09:00:00Z", "status": "FREE"},
+          {"number": 3, "start": "2027-04-13T08:00:00Z", "end": "2027-04-13T09:00:00Z", "status": "FREE"}
+        ]
+      }
+    },
+    {
+      "name": "belegt, angrenzend und Limit: Überschneidung ist TAKEN, angrenzende Buchung ist frei, Limit geht vor belegt",
+      "now": "2026-11-09T08:50:00Z",
+      "location": "building:1",
+      "request": {"roomId": 1, "start": "2026-11-10T09:00:00Z", "end": "2026-11-10T10:00:00Z", "rhythm": "WEEKLY", "until": "2026-12-01"},
+      "room": {"id": 1, "name": "I-0.12 Besprechung", "buildingId": 1, "buildingName": "MCI I", "walkMinutes": 2, "open": "07:00", "close": "22:00"},
+      "busy": [
+        {"start": "2026-11-17T09:30:00Z", "end": "2026-11-17T10:30:00Z"},
+        {"start": "2026-11-24T10:00:00Z", "end": "2026-11-24T11:00:00Z"},
+        {"start": "2026-12-01T09:00:00Z", "end": "2026-12-01T10:00:00Z"}
+      ],
+      "own": [
+        {"start": "2026-12-01T08:30:00Z", "end": "2026-12-01T09:30:00Z"},
+        {"start": "2026-12-01T09:15:00Z", "end": "2026-12-01T10:00:00Z"}
+      ],
+      "expected": {
+        "occurrences": [
+          {"number": 1, "start": "2026-11-10T09:00:00Z", "end": "2026-11-10T10:00:00Z", "status": "FREE"},
+          {"number": 2, "start": "2026-11-17T09:00:00Z", "end": "2026-11-17T10:00:00Z", "status": "TAKEN", "reason": "ROOM_TAKEN", "message": "Der Raum ist in diesem Zeitraum bereits gebucht."},
+          {"number": 3, "start": "2026-11-24T09:00:00Z", "end": "2026-11-24T10:00:00Z", "status": "FREE"},
+          {"number": 4, "start": "2026-12-01T09:00:00Z", "end": "2026-12-01T10:00:00Z", "status": "NOT_POSSIBLE", "reason": "LIMIT_REACHED", "message": "In diesem Zeitraum sind höchstens 2 Buchungen gleichzeitig möglich."}
+        ]
+      }
+    },
+    {
+      "name": "Limit pro Zeitpunkt: zwei eigene Buchungen nacheinander (nicht gleichzeitig) sperren nicht",
+      "now": "2026-11-09T08:50:00Z",
+      "location": "building:1",
+      "request": {"roomId": 1, "start": "2026-11-10T09:00:00Z", "end": "2026-11-10T10:00:00Z", "rhythm": "WEEKLY", "until": "2026-11-17"},
+      "room": {"id": 1, "name": "I-0.12 Besprechung", "buildingId": 1, "buildingName": "MCI I", "walkMinutes": 2, "open": "07:00", "close": "22:00"},
+      "busy": [],
+      "own": [
+        {"start": "2026-11-10T08:30:00Z", "end": "2026-11-10T09:30:00Z"},
+        {"start": "2026-11-10T09:30:00Z", "end": "2026-11-10T10:30:00Z"}
+      ],
+      "expected": {
+        "occurrences": [
+          {"number": 1, "start": "2026-11-10T09:00:00Z", "end": "2026-11-10T10:00:00Z", "status": "FREE"},
+          {"number": 2, "start": "2026-11-17T09:00:00Z", "end": "2026-11-17T10:00:00Z", "status": "FREE"}
+        ]
+      }
+    },
+    {
+      "name": "Mindestvorlauf greift nur am ersten Termin: nicht im MCI-Netz 60 Minuten",
+      "now": "2026-11-10T08:30:00Z",
+      "location": "remote",
+      "request": {"roomId": 1, "start": "2026-11-10T09:00:00Z", "end": "2026-11-10T10:00:00Z", "rhythm": "WEEKLY", "until": "2026-11-24"},
+      "room": {"id": 1, "name": "I-0.12 Besprechung", "buildingId": 1, "buildingName": "MCI I", "walkMinutes": 2, "open": "07:00", "close": "22:00"},
+      "busy": [],
+      "own": [],
+      "expected": {
+        "occurrences": [
+          {"number": 1, "start": "2026-11-10T09:00:00Z", "end": "2026-11-10T10:00:00Z", "status": "NOT_POSSIBLE", "reason": "LEAD_TIME", "message": "Nicht im MCI-Netz frühestens ab 10:30 buchbar (60 Minuten Vorlauf)."},
+          {"number": 2, "start": "2026-11-17T09:00:00Z", "end": "2026-11-17T10:00:00Z", "status": "FREE"},
+          {"number": 3, "start": "2026-11-24T09:00:00Z", "end": "2026-11-24T10:00:00Z", "status": "FREE"}
+        ]
+      }
+    },
+    {
+      "name": "Mindestvorlauf im Netz des Gebäudes: Gehzeit des Raums, frühester Beginn am Raster",
+      "now": "2026-11-10T08:55:00Z",
+      "location": "building:1",
+      "request": {"roomId": 1, "start": "2026-11-10T09:00:00Z", "end": "2026-11-10T10:00:00Z", "rhythm": "WEEKLY", "until": "2026-11-17"},
+      "room": {"id": 1, "name": "I-0.12 Besprechung", "buildingId": 1, "buildingName": "MCI I", "walkMinutes": 7, "open": "07:00", "close": "22:00"},
+      "busy": [],
+      "own": [],
+      "expected": {
+        "occurrences": [
+          {"number": 1, "start": "2026-11-10T09:00:00Z", "end": "2026-11-10T10:00:00Z", "status": "NOT_POSSIBLE", "reason": "LEAD_TIME", "message": "Im Netz von MCI I frühestens ab 10:15 buchbar (7 Minuten Gehzeit)."},
+          {"number": 2, "start": "2026-11-17T09:00:00Z", "end": "2026-11-17T10:00:00Z", "status": "FREE"}
+        ]
+      }
+    },
+    {
+      "name": "Raum an diesem Wochentag geschlossen: jeder Termin NOT_POSSIBLE CLOSED",
+      "now": "2026-11-09T08:50:00Z",
+      "location": "building:1",
+      "request": {"roomId": 1, "start": "2026-11-14T09:00:00Z", "end": "2026-11-14T10:00:00Z", "rhythm": "WEEKLY", "until": "2026-11-28"},
+      "room": {"id": 1, "name": "I-0.12 Besprechung", "buildingId": 1, "buildingName": "MCI I", "walkMinutes": 2, "open": null, "close": null},
+      "busy": [],
+      "own": [],
+      "expected": {
+        "occurrences": [
+          {"number": 1, "start": "2026-11-14T09:00:00Z", "end": "2026-11-14T10:00:00Z", "status": "NOT_POSSIBLE", "reason": "CLOSED", "message": "Der Raum ist an diesem Tag geschlossen."},
+          {"number": 2, "start": "2026-11-21T09:00:00Z", "end": "2026-11-21T10:00:00Z", "status": "NOT_POSSIBLE", "reason": "CLOSED", "message": "Der Raum ist an diesem Tag geschlossen."},
+          {"number": 3, "start": "2026-11-28T09:00:00Z", "end": "2026-11-28T10:00:00Z", "status": "NOT_POSSIBLE", "reason": "CLOSED", "message": "Der Raum ist an diesem Tag geschlossen."}
+        ]
+      }
+    },
+    {
+      "name": "über den Schluss: NOT_POSSIBLE OPENING_HOURS mit der Öffnungszeit",
+      "now": "2026-11-09T08:50:00Z",
+      "location": "building:1",
+      "request": {"roomId": 1, "start": "2026-11-10T16:30:00Z", "end": "2026-11-10T17:30:00Z", "rhythm": "WEEKLY", "until": "2026-11-17"},
+      "room": {"id": 1, "name": "I-0.12 Besprechung", "buildingId": 1, "buildingName": "MCI I", "walkMinutes": 2, "open": "07:00", "close": "18:00"},
+      "busy": [],
+      "own": [],
+      "expected": {
+        "occurrences": [
+          {"number": 1, "start": "2026-11-10T16:30:00Z", "end": "2026-11-10T17:30:00Z", "status": "NOT_POSSIBLE", "reason": "OPENING_HOURS", "message": "Der Raum ist an diesem Tag von 07:00 bis 18:00 Uhr geöffnet."},
+          {"number": 2, "start": "2026-11-17T16:30:00Z", "end": "2026-11-17T17:30:00Z", "status": "NOT_POSSIBLE", "reason": "OPENING_HOURS", "message": "Der Raum ist an diesem Tag von 07:00 bis 18:00 Uhr geöffnet."}
+        ]
+      }
+    },
+    {
+      "name": "nur ein Termin bis zum Enddatum: 400 an until",
+      "now": "2026-11-09T08:50:00Z",
+      "location": "building:1",
+      "request": {"roomId": 1, "start": "2026-11-10T09:00:00Z", "end": "2026-11-10T10:00:00Z", "rhythm": "BIWEEKLY", "until": "2026-11-20"},
+      "room": {"id": 1, "name": "I-0.12 Besprechung", "buildingId": 1, "buildingName": "MCI I", "walkMinutes": 2, "open": "07:00", "close": "22:00"},
+      "busy": [],
+      "own": [],
+      "expected": {"error": {"field": "until", "message": "Bis zu diesem Enddatum gibt es nur einen Termin. Eine Serie hat mindestens zwei."}}
+    },
+    {
+      "name": "Enddatum vor dem ersten Termin, gerechnet mit dem Wiener Tag (00:30 in Wien ist 23:30Z am Vortag)",
+      "now": "2026-11-09T08:50:00Z",
+      "location": "building:1",
+      "request": {"roomId": 1, "start": "2026-11-09T23:30:00Z", "end": "2026-11-10T00:30:00Z", "rhythm": "WEEKLY", "until": "2026-11-09"},
+      "room": {"id": 1, "name": "I-0.12 Besprechung", "buildingId": 1, "buildingName": "MCI I", "walkMinutes": 2, "open": "00:00", "close": "23:45"},
+      "busy": [],
+      "own": [],
+      "expected": {"error": {"field": "until", "message": "Das Enddatum liegt vor dem ersten Termin."}}
+    },
+    {
+      "name": "erster Termin in der Vergangenheit: 400 an start",
+      "now": "2026-11-10T09:30:00Z",
+      "location": "building:1",
+      "request": {"roomId": 1, "start": "2026-11-10T09:00:00Z", "end": "2026-11-10T10:00:00Z", "rhythm": "WEEKLY", "until": "2026-11-24"},
+      "room": {"id": 1, "name": "I-0.12 Besprechung", "buildingId": 1, "buildingName": "MCI I", "walkMinutes": 2, "open": "07:00", "close": "22:00"},
+      "busy": [],
+      "own": [],
+      "expected": {"error": {"field": "start", "message": "Der erste Termin liegt in der Vergangenheit."}}
+    },
+    {
+      "name": "erster Termin mehr als 30 Tage voraus: 400 an start wie POST /bookings",
+      "now": "2026-11-09T08:50:00Z",
+      "location": "building:1",
+      "request": {"roomId": 1, "start": "2026-12-15T09:00:00Z", "end": "2026-12-15T10:00:00Z", "rhythm": "WEEKLY", "until": "2027-01-12"},
+      "room": {"id": 1, "name": "I-0.12 Besprechung", "buildingId": 1, "buildingName": "MCI I", "walkMinutes": 2, "open": "07:00", "close": "22:00"},
+      "busy": [],
+      "own": [],
+      "expected": {"error": {"field": "start", "message": "Höchstens 30 Tage im Voraus buchbar."}}
+    },
+    {
+      "name": "Form vor allem anderen: Beginn nicht auf der Viertelstunde",
+      "now": "2026-11-10T09:30:00Z",
+      "location": "building:1",
+      "request": {"roomId": 1, "start": "2026-11-10T09:10:00Z", "end": "2026-11-10T10:10:00Z", "rhythm": "WEEKLY", "until": "2026-11-03"},
+      "room": {"id": 1, "name": "I-0.12 Besprechung", "buildingId": 1, "buildingName": "MCI I", "walkMinutes": 2, "open": "07:00", "close": "22:00"},
+      "busy": [],
+      "own": [],
+      "expected": {"error": {"field": "start", "message": "Beginn muss auf einer vollen Viertelstunde liegen."}}
+    },
+    {
+      "name": "Form: länger als 240 Minuten",
+      "now": "2026-11-09T08:50:00Z",
+      "location": "building:1",
+      "request": {"roomId": 1, "start": "2026-11-10T08:00:00Z", "end": "2026-11-10T12:15:00Z", "rhythm": "WEEKLY", "until": "2026-11-24"},
+      "room": {"id": 1, "name": "I-0.12 Besprechung", "buildingId": 1, "buildingName": "MCI I", "walkMinutes": 2, "open": "07:00", "close": "22:00"},
+      "busy": [],
+      "own": [],
+      "expected": {"error": {"field": "end", "message": "Eine Buchung dauert höchstens 240 Minuten."}}
+    },
+    {
+      "name": "Form: Ende nicht auf einer vollen Minute (die Serie speichert die Dauer in Minuten), vor dem Enddatum geprüft",
+      "now": "2026-11-09T08:50:00Z",
+      "location": "building:1",
+      "request": {"roomId": 1, "start": "2026-11-10T09:00:00Z", "end": "2026-11-10T10:00:30Z", "rhythm": "WEEKLY", "until": "2027-03-02"},
+      "room": {"id": 1, "name": "I-0.12 Besprechung", "buildingId": 1, "buildingName": "MCI I", "walkMinutes": 2, "open": "07:00", "close": "22:00"},
+      "busy": [],
+      "own": [],
+      "expected": {"error": {"field": "end", "message": "Ende muss auf einer vollen Minute liegen."}}
+    }
+  ]
+}

@@ -18,18 +18,27 @@ import org.springframework.data.repository.query.Param;
 
 public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpecificationExecutor<Booking> {
 
-    /** Listen laden Raum, Stockwerk, Gebäude und Nutzer in derselben Abfrage (kein N+1). */
+    /** Listen laden Raum, Stockwerk, Gebäude, Nutzer und Serie (INT-93) in derselben Abfrage (kein N+1). */
     @Override
-    @EntityGraph(attributePaths = {"room.floor.building", "user"})
+    @EntityGraph(attributePaths = {"room.floor.building", "user", "series"})
     List<Booking> findAll(Specification<Booking> spec, Sort sort);
 
     @Override
-    @EntityGraph(attributePaths = {"room.floor.building", "user"})
+    @EntityGraph(attributePaths = {"room.floor.building", "user", "series"})
     Page<Booking> findAll(Specification<Booking> spec, Pageable pageable);
 
-    /** Einzelne Buchung mit Raum, Stockwerk, Gebäude und Nutzer ({@code GET /bookings/{id}}). */
-    @EntityGraph(attributePaths = {"room.floor.building", "user"})
+    /** Einzelne Buchung mit Raum, Stockwerk, Gebäude, Nutzer und Serie ({@code GET /bookings/{id}}). */
+    @EntityGraph(attributePaths = {"room.floor.building", "user", "series"})
     Optional<Booking> findWithRoomById(Long id);
+
+    /**
+     * Kalender-Abo (INT-41): alle Buchungen der Person in jedem Status, die nach {@code endsAfter} enden,
+     * chronologisch, mit Raum, Stockwerk und Gebäude. Eine eigene Abfrage statt einer Specification, damit die Tests
+     * ohne Datenbank sehen, für wen und ab wann das Abo liest.
+     */
+    @EntityGraph(attributePaths = {"room.floor.building", "user"})
+    @Query("select b from Booking b where b.user.id = :userId and b.end > :endsAfter order by b.start, b.id")
+    List<Booking> findForCalendarFeed(@Param("userId") Long userId, @Param("endsAfter") Instant endsAfter);
 
     /**
      * Sperrt die Buchung bis zum Ende der Transaktion ({@code SELECT … FOR UPDATE}), damit Stornieren,
@@ -121,4 +130,13 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
     List<TimeSlot> findActiveSlotsOfUser(@Param("userId") Long userId, @Param("rangeStart") Instant rangeStart,
             @Param("rangeEnd") Instant rangeEnd, @Param("now") Instant now,
             @Param("reserved") BookingStatus reserved, @Param("checkedIn") BookingStatus checkedIn);
+
+    /**
+     * Buchungen einer Person mit einem der Status, die noch nicht zu Ende sind, nach Beginn sortiert. Nur IDs; wer
+     * sie ändert, sperrt und prüft jede danach einzeln (Konto deaktiviert, INT-14).
+     */
+    @Query("select b.id from Booking b where b.user.id = :userId and b.status in :statuses and b.end > :now"
+            + " order by b.start")
+    List<Long> findUnfinishedIdsOfUser(@Param("userId") Long userId,
+            @Param("statuses") Collection<BookingStatus> statuses, @Param("now") Instant now);
 }

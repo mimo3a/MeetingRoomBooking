@@ -126,11 +126,13 @@ export function AccessPanel({
       ? { title: 'Der Raum ist offen zugänglich.', text: 'Die Tür ist nicht versperrt.' }
       : missingLong[type];
   return (
-    <div className={cn('flex items-start gap-2.5', className)}>
+    // Neben dem Zeichen mindestens 8 em Text; sonst (große Schrift am Handy) steht der Text darunter
+    // über die volle Breite, statt dass „zugänglich.“ mitten im Wort umbricht (INT-46)
+    <div className={cn('flex flex-wrap items-start gap-2.5', className)}>
       <span className="mt-0.5 shrink-0 text-ink" aria-hidden="true">
         {icons[type]}
       </span>
-      <p className="min-w-0 text-label text-ink-2 wrap-anywhere">
+      <p className="min-w-0 flex-[1_1_8em] text-label text-ink-2 wrap-anywhere">
         <span className="font-semibold text-ink">{text.title}</span> {text.text}
         {type === 'KEYBOX' && keyPickupInfo && (
           <>

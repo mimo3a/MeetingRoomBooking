@@ -13,15 +13,21 @@
  *   `DisplayController`)
  * - Verwaltung von Gebäuden, Stockwerken, Räumen und Tags (`Admin…Controller`)
  * - Buchungen (`BookingController`, `AdminBookingController`, INT-24 und INT-26): anlegen mit allen
- *   Regeln aus `BookingService`, eigene Buchungen mit Zutrittsinformation, stornieren, vorzeitig
- *   auschecken, Admin-Liste mit Filtern und Seiten. Neue Buchungen erscheinen sofort in Status,
- *   Timelines und Türanzeige.
+ *   Regeln aus `BookingService` (Standort für den Mindestvorlauf aus dem Header
+ *   `X-Simulated-Location`, Rückfall `networkBuildingId`, INT-29), eigene Buchungen mit
+ *   Zutrittsinformation, stornieren, vorzeitig auschecken, Admin-Liste mit Filtern und Seiten. Neue
+ *   Buchungen erscheinen sofort in Status, Timelines und Türanzeige.
+ * - Nutzerverwaltung und eigenes Passwort (INT-14, `users.cjs`). Ein Token gilt wie im Backend nur,
+ *   solange das Konto aktiv ist, Rolle und Passwort dieselben sind wie beim Anmelden und der
+ *   Sitzungsstand (`sv`) noch derselbe ist (`userFromToken`, wie `AccountTokenValidator`).
  *
  * Quelle der Wahrheit bleibt das Backend (`backend/src/main/java/at/mci/meetingroombooking`). Wer
  * dort eine Regel, ein DTO oder eine Meldung ändert, zieht sie hier nach (TASKS.md, INT-45). Was
- * es im Backend noch nicht gibt, gibt es hier auch nicht: Alternativen bei 409 (INT-25). Tür-PIN
- * (DIGITAL) und Boxcode (KEYBOX) gibt es seit INT-35, ohne Türsystem-Simulator (INT-36). Vom
- * Freigabe-Job (INT-30) gibt es nur die Freigabe beim Buchen, keinen Lauf im Takt.
+ * es im Backend noch nicht gibt, gibt es hier auch nicht. Tür-PIN (DIGITAL) und Boxcode (KEYBOX)
+ * gibt es seit INT-35, den Türsystem-Simulator seit INT-36 (`door.cjs`), Geräte mit
+ * Lüftungsschalter und Ereignislog seit INT-38 (`devices.cjs`), Alternativvorschläge bei 409 und
+ * `GET /bookings/alternatives` seit INT-25 (`alternatives.cjs`). Vom Freigabe-Job (INT-30) gibt es
+ * nur die Freigabe beim Buchen, keinen Lauf im Takt.
  *
  * Nur für Tests gibt es außerhalb von `/api` (Vite leitet es nicht weiter, die App erreicht es
  * nie) eine Steuerung: `POST /__fake/reset` (frische Demo-Daten), `GET /__fake/clock` (Uhr des
@@ -39,8 +45,18 @@
 const http = require('node:http');
 const time = require('./time.cjs');
 const { DEMO_PASSWORD, createSeed, newDoorPin } = require('./seed.cjs');
+const { createDevices } = require('./devices.cjs');
+const { createDoorSystem } = require('./door.cjs');
+const { createUserAdmin } = require('./users.cjs');
+const { createPushRoutes } = require('./push.cjs');
+const { statsRoutes } = require('./stats.cjs');
+const { createAlternatives } = require('./alternatives.cjs');
+const bookingRules = require('./booking-rules.cjs');
+const { createSeries } = require('./series.cjs');
 
-const { MS_PER_MINUTE, MS_PER_DAY, WEEKDAYS, instantJson: iso } = time;
+const { MS_PER_MINUTE, WEEKDAYS, instantJson: iso } = time;
+// Kalenderexport (INT-41) in calendar.cjs
+const { createCalendar } = require('./calendar.cjs');
 
 /** Buchungsregeln wie `application.yml` (`booking.*`) mit den Standardwerten. */
 const RULES = {
@@ -49,9 +65,16 @@ const RULES = {
   maxDurationMinutes: 240,
   maxAdvanceDays: 30,
   minLeadMinutesRemote: 60,
+  /** `booking.series-max-weeks`: Serien höchstens so viele Wochen ab dem ersten Termin (INT-93) */
+  seriesMaxWeeks: 16,
 };
-/** Buchungen beginnen zur vollen Viertelstunde (`BookingService.GRID`). */
-const GRID_MS = 15 * MS_PER_MINUTE;
+/** Höchste Zahl gleichzeitig laufender Zeiträume (`TimeSlot.maxConcurrent`). */
+const { maxConcurrent } = bookingRules;
+/** Header mit dem simulierten Standort (`SimulatedLocation.HEADER`, INT-29); Node liefert ihn klein. */
+const LOCATION_HEADER = 'x-simulated-location';
+/** Meldung bei einem ungültigen Wert (`SimulatedLocation.INVALID_MESSAGE`). */
+const INVALID_LOCATION =
+  'Der Standort muss „remote“ (nicht im MCI-Netz) oder „building:<ID>“ (im Netz eines Gebäudes) sein.';
 /** `app.jwt.expiration-minutes` */
 const TOKEN_MINUTES = 720;
 /** Türanzeige: so weit sucht „öffnet …“ voraus (`DisplayService.AHEAD_DAYS`). */
@@ -109,12 +132,32 @@ const BOOKING_TITLES = {
   LIMIT_REACHED: 'Buchungslimit erreicht',
   INVALID_STATUS: 'Im aktuellen Status nicht möglich',
   CHECKIN_NOT_OPEN: 'Check-in noch nicht möglich',
+  SERIES_NOTHING_FREE: 'Kein Termin frei',
 };
-/** `BookingConflictException` über `BookingExceptionHandler`: 409 mit `code`. */
-const bookingConflict = (code, detail) =>
-  new Problem(409, detail, { title: BOOKING_TITLES[code], code });
+/**
+ * `BookingConflictException` über `BookingExceptionHandler`: 409 mit `code`; bei `ROOM_TAKEN` und
+ * `LIMIT_REACHED` von `POST /bookings` dazu `alternatives` (INT-25).
+ */
+const bookingConflict = (code, detail, extra = {}) =>
+  new Problem(409, detail, { title: BOOKING_TITLES[code], code, ...extra });
 
 // ---------- Werte aus Body und Adresse lesen, wie Jackson und Spring sie umwandeln ----------
+
+/**
+ * Standort für die Netzwerk-Regel wie `SimulatedLocation.resolve` (INT-29): der Header, wenn er da
+ * ist (`remote` oder `building:<id>`, sonst 400 an `X-Simulated-Location`); ohne Header das
+ * veraltete Feld `networkBuildingId` als Rückfall; ohne beides nicht im MCI-Netz. Liefert die
+ * Gebäude-ID oder `null`.
+ */
+function simulatedLocation(header, bodyBuildingId) {
+  if (header === undefined) return bodyBuildingId;
+  // Mehrfach gesendet: Spring verbindet die Werte mit Komma, das ist dann ungültig
+  const value = (Array.isArray(header) ? header.join(',') : header).trim();
+  if (value === 'remote') return null;
+  const building = /^building:([1-9][0-9]{0,17})$/.exec(value);
+  if (building) return Number(building[1]);
+  throw invalidField('X-Simulated-Location', INVALID_LOCATION);
+}
 
 const isBlank = (value) => value == null || String(value).trim() === '';
 const blankToNull = (value) => (isBlank(value) ? null : String(value).trim());
@@ -264,9 +307,6 @@ function throwIfInvalid(errors) {
   if (Object.keys(errors).length > 0) throw invalid(errors);
 }
 
-/** `LocalTime.toString()`: ohne Sekunden, wenn sie null sind. */
-const clockText = (value) => (value.endsWith(':00') ? value.slice(0, 5) : value);
-
 /** Sortierung der Datenbank (`ORDER BY name`, PostgreSQL mit `en_US.utf8`), angenähert. */
 const byName = (a, b) => a.localeCompare(b, 'en');
 
@@ -277,60 +317,75 @@ function ignoringCase(a, b) {
   return x < y ? -1 : x > y ? 1 : 0;
 }
 
-/**
- * Höchste Zahl gleichzeitig laufender Zeiträume innerhalb von `window` (`TimeSlot.maxConcurrent`).
- * Angrenzende Zeiträume laufen nicht gleichzeitig: bei gleichem Zeitpunkt zuerst die Enden.
- */
-function maxConcurrent(slots, window) {
-  const changes = [];
-  for (const slot of slots) {
-    const from = Math.max(slot.start.getTime(), window.start.getTime());
-    const to = Math.min(slot.end.getTime(), window.end.getTime());
-    if (from < to) changes.push([from, 1], [to, -1]);
-  }
-  changes.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  let running = 0;
-  let max = 0;
-  for (const [, delta] of changes) {
-    running += delta;
-    max = Math.max(max, running);
-  }
-  return max;
-}
-
 // ---------- Der Server ----------
 
 /**
  * Baut den Ersatz. `start` stellt seine Uhr (sie läuft von dort weiter); ohne Angabe die echte
- * Zeit. Liefert den HTTP-Server (noch nicht gestartet), die Uhr und `reset`.
+ * Zeit. Liefert den HTTP-Server (noch nicht gestartet), die Uhr, `reset` und `setNow` (stellt die
+ * Uhr im laufenden Betrieb, nur für Tests mit eigenem Ersatz im selben Prozess, INT-36).
  */
 function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
-  const offset = start ? start.getTime() - Date.now() : 0;
+  let offset = start ? start.getTime() - Date.now() : 0;
   const now = () => new Date(Date.now() + offset);
+  const setNow = (date) => {
+    offset = date.getTime() - Date.now();
+  };
   let db = createSeed(now(), RULES.checkinWindowMinutes);
+  // Benachrichtigungen und Web Push (INT-34) in push.cjs
+  const push = createPushRoutes({ now, db: () => db, invalid, Problem });
 
   // ----- Anmeldung -----
 
-  /** Token dieses Ersatzes (kein JWT): Nutzer-ID und Ablauf, Base64url. */
+  /**
+   * Token dieses Ersatzes (kein JWT): Nutzer-ID, Ablauf, Rolle, Stand des Passworts
+   * (`passwordVersion`, wie der Claim `pwv` im Backend) und Sitzungsstand (`sessionVersion`, wie
+   * `sv`), Base64url.
+   */
   function issueToken(user) {
     const expiresAt = new Date(now().getTime() + TOKEN_MINUTES * MS_PER_MINUTE);
-    const payload = Buffer.from(JSON.stringify({ sub: user.id, exp: expiresAt.getTime() }));
+    const payload = Buffer.from(
+      JSON.stringify({
+        sub: user.id,
+        exp: expiresAt.getTime(),
+        role: user.role,
+        pwv: user.passwordVersion ?? 0,
+        sv: user.sessionVersion ?? 0,
+      }),
+    );
     return { token: `fake.${payload.toString('base64url')}`, expiresAt };
   }
 
+  /**
+   * Wie `AccountTokenValidator`: nur aktive Konten mit derselben Rolle, demselben Passwort und
+   * demselben Sitzungsstand (sonst gälte ein Token nach dem Wiederaktivieren wieder).
+   */
   function userFromToken(token) {
     const match = /^fake\.([A-Za-z0-9_-]+)$/.exec(token);
     if (!match) return null;
     try {
-      const { sub, exp } = JSON.parse(Buffer.from(match[1], 'base64url').toString());
+      const { sub, exp, role, pwv, sv } = JSON.parse(Buffer.from(match[1], 'base64url').toString());
       if (typeof exp !== 'number' || exp <= now().getTime()) return null;
-      return db.users.find((user) => user.id === sub) ?? null;
+      const user = db.users.find((candidate) => candidate.id === sub);
+      if (!user || !user.active || user.role !== role) return null;
+      if (sv !== (user.sessionVersion ?? 0)) return null;
+      return pwv === (user.passwordVersion ?? 0) ? user : null;
     } catch {
       return null;
     }
   }
 
   const userResponse = ({ id, name, email, role }) => ({ id, name, email, role });
+
+  /** Antwort einer Anmeldung (`LoginResponse`), auch nach dem Ändern des Passworts. */
+  function issueLogin(user) {
+    const { token, expiresAt } = issueToken(user);
+    return {
+      accessToken: token,
+      tokenType: 'Bearer',
+      expiresAt: iso(expiresAt),
+      user: userResponse(user),
+    };
+  }
 
   function login({ body }) {
     const errors = {};
@@ -341,18 +396,13 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     if (isBlank(pass)) errors.password = 'darf nicht leer sein';
     throwIfInvalid(errors);
     const user = db.users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
-    if (!user || pass !== password || !user.active) {
+    // Eigenes Passwort, sobald es eins gibt (neues Konto, geändert); sonst das der Testnutzer
+    if (!user || pass !== userAdmin.passwordOf(user) || !user.active) {
       throw new Problem(401, 'E-Mail oder Passwort ist falsch.', {
         title: 'Anmeldung fehlgeschlagen',
       });
     }
-    const { token, expiresAt } = issueToken(user);
-    return ok({
-      accessToken: token,
-      tokenType: 'Bearer',
-      expiresAt: iso(expiresAt),
-      user: userResponse(user),
-    });
+    return ok(issueLogin(user));
   }
 
   // ----- Lesen -----
@@ -706,6 +756,7 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
       status: booking.status,
       checkinDeadline: iso(booking.checkinDeadline),
       ...(booking.checkedInAt ? { checkedInAt: iso(booking.checkedInAt) } : {}),
+      ...series.bookingSeriesId(booking),
     };
   }
 
@@ -740,6 +791,7 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
       checkinDeadline: iso(booking.checkinDeadline),
       ...(booking.checkedInAt ? { checkedInAt: iso(booking.checkedInAt) } : {}),
       access,
+      ...series.seriesRef(booking),
     };
   }
 
@@ -762,70 +814,59 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
       ...(booking.checkedInAt ? { checkedInAt: iso(booking.checkedInAt) } : {}),
       ...(booking.checkinSource ? { checkinSource: booking.checkinSource } : {}),
       createdAt: iso(booking.createdAt),
+      ...series.bookingSeriesId(booking),
     };
   }
 
-  /** `BookingService.checkTimes`: Reihenfolge, Raster, Dauer, Vorlauf. */
+  /**
+   * `BookingService.checkTimes`: Reihenfolge, Raster, Dauer, 30 Tage; die Regel steht in
+   * `booking-rules.cjs` (dieselbe prüft jeden Alternativvorschlag).
+   */
   function checkTimes(start, end, at) {
-    if (end.date <= start.date) throw invalidField('end', 'Ende muss nach dem Beginn liegen.');
-    if (start.date.getTime() % GRID_MS !== 0 || start.subMillis) {
-      throw invalidField('start', 'Beginn muss auf einer vollen Viertelstunde liegen.');
-    }
-    if (end.date - start.date > RULES.maxDurationMinutes * MS_PER_MINUTE) {
-      throw invalidField(
-        'end',
-        `Eine Buchung dauert höchstens ${RULES.maxDurationMinutes} Minuten.`,
-      );
-    }
-    if (start.date > new Date(at.getTime() + RULES.maxAdvanceDays * MS_PER_DAY)) {
-      throw invalidField('start', `Höchstens ${RULES.maxAdvanceDays} Tage im Voraus buchbar.`);
-    }
+    const violation = bookingRules.timesViolation(start.date, end.date, at, RULES, start.subMillis);
+    if (violation) throw invalidField(violation.field, violation.message);
   }
 
   /**
-   * Netzwerk-Regel (simuliert, `checkLeadTime`): Im Netz des Gebäudes, in dem der Raum liegt, reicht
-   * die Gehzeit als Vorlauf; sonst (anderes Gebäude oder leer) `min-lead-minutes-remote`.
+   * Netzwerk-Regel (simuliert, `checkLeadTime` mit `LeadTime`): Im Netz des Gebäudes, in dem der Raum
+   * liegt, reicht die Gehzeit als Vorlauf; sonst (anderes Gebäude oder nicht im MCI-Netz)
+   * `min-lead-minutes-remote`. Die Meldung nennt den frühesten Beginn (jetzt plus Vorlauf, auf die
+   * Viertelstunde aufgerundet) in Wiener Zeit, an einem anderen Tag als dem Beginn mit dem Tag.
    */
   function checkLeadTime(room, networkBuildingId, start, at) {
-    const inBuilding = networkBuildingId === buildingOf(room).id;
-    const lead = inBuilding ? room.walkMinutes : RULES.minLeadMinutesRemote;
-    if (start < new Date(at.getTime() + lead * MS_PER_MINUTE)) {
-      throw invalidField(
-        'start',
-        inBuilding
-          ? `Beginn frühestens in ${lead} Minuten (Gehzeit zum Raum).`
-          : `Außerhalb des Gebäudenetzes frühestens ${lead} Minuten im Voraus buchbar.`,
-      );
-    }
+    const building = buildingOf(room);
+    const lead = bookingRules.leadMinutes(building.id, room.walkMinutes, networkBuildingId, RULES);
+    if (bookingRules.leadAllows(start, at, lead)) return;
+    // Die Meldung baut `booking-rules.cjs`, damit die Termine einer Serie dieselbe sagen (INT-94)
+    const basis =
+      networkBuildingId === null
+        ? 'remote'
+        : networkBuildingId === building.id
+          ? 'walk'
+          : 'otherBuilding';
+    throw invalidField('start', bookingRules.leadMessage(at, start, lead, basis, building.name));
   }
 
   /** Öffnungszeiten: Raum vor Gebäude, kein Eintrag = geschlossen, Buchung am selben Tag im Intervall. */
   function checkOpeningHours(room, start, end) {
-    const day = time.dayOf(start);
-    const hours = hoursFor(room, time.weekdayOf(day));
-    if (!hours) throw invalidField('start', 'Der Raum ist an diesem Tag geschlossen.');
-    const inside =
-      time.dayOf(end) === day &&
-      time.secondsOfDay(start) >= time.clockSeconds(hours.open) &&
-      time.secondsOfDay(end) <= time.clockSeconds(hours.close);
-    if (!inside) {
-      throw invalidField(
-        'start',
-        `Der Raum ist an diesem Tag von ${clockText(hours.open)} bis ${clockText(hours.close)} Uhr geöffnet.`,
-      );
-    }
+    const hours = hoursFor(room, time.weekdayOf(time.dayOf(start)));
+    const message = bookingRules.openingViolation(hours, start, end);
+    if (message) throw invalidField('start', message);
   }
 
-  function createBooking({ body, user }) {
+  function createBooking({ body, user, headers }) {
     const roomId = readInteger(body.roomId);
     const start = readInstant(body.start);
     const end = readInstant(body.end);
-    const networkBuildingId = readInteger(body.networkBuildingId);
+    // Veraltetes Feld, nur noch Rückfall ohne Header (Jackson liest es trotzdem mit)
+    const bodyBuildingId = readInteger(body.networkBuildingId);
     const errors = {};
     if (roomId === null) errors.roomId = 'Raum fehlt.';
     if (start === null) errors.start = 'Beginn fehlt.';
     if (end === null) errors.end = 'Ende fehlt.';
     throwIfInvalid(errors);
+    // Wie im `BookingController`: nach der Prüfung des Bodys, vor allen Regeln
+    const networkBuildingId = simulatedLocation(headers[LOCATION_HEADER], bodyBuildingId);
 
     const at = now();
     checkTimes(start, end, at);
@@ -847,9 +888,19 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
         (b.status === 'CHECKED_IN' || (b.status === 'RESERVED' && b.checkinDeadline > at)),
     );
     if (maxConcurrent(overlapping, window) >= RULES.maxParallelPerUser) {
+      // Auch hier mit Vorschlägen: andere Zeiten im Raum, andere Räume gehen zur Wunschzeit nicht
       throw bookingConflict(
         'LIMIT_REACHED',
         `In diesem Zeitraum sind höchstens ${RULES.maxParallelPerUser} Buchungen gleichzeitig möglich.`,
+        {
+          alternatives: alternatives.forConflict(
+            user,
+            room,
+            start.date,
+            end.date,
+            networkBuildingId,
+          ),
+        },
       );
     }
     // Abgelaufene Reservierungen im Zeitraum gibt das Backend beim Buchen frei (INT-30), statt
@@ -859,7 +910,10 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     );
     const expired = (b) => b.status === 'RESERVED' && b.checkinDeadline <= at;
     if (sameRoom.some((b) => !expired(b))) {
-      throw bookingConflict('ROOM_TAKEN', 'Der Raum ist in diesem Zeitraum bereits gebucht.');
+      // Mit Vorschlägen wie `GET /bookings/alternatives` (`BookingController.withAlternatives`)
+      throw bookingConflict('ROOM_TAKEN', 'Der Raum ist in diesem Zeitraum bereits gebucht.', {
+        alternatives: alternatives.forConflict(user, room, start.date, end.date, networkBuildingId),
+      });
     }
     for (const b of sameRoom) b.status = 'RELEASED';
 
@@ -878,6 +932,7 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
       createdAt: at,
     };
     db.bookings.push(booking);
+    door.provisioned(booking);
     return created(bookingResponse(booking));
   }
 
@@ -1004,6 +1059,23 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
         .map((b) => myBookingResponse(b, at)),
     );
   }
+
+  // ----- Kalenderexport (INT-41): Datei je Buchung, Abo mit Schlüssel, eigenes Modul -----
+
+  const calendar = createCalendar({
+    db: () => db,
+    now,
+    Problem,
+    missingParam,
+    ok,
+    created,
+    noContent,
+    roomById,
+    floorById,
+    buildingById,
+    userById,
+    longParam,
+  });
 
   function adminBookings({ params }) {
     // Erst alle Parameter in der Reihenfolge des Controllers, dann die Prüfungen des Service
@@ -1424,12 +1496,126 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
 
   function reset() {
     db = createSeed(now(), RULES.checkinWindowMinutes);
+    push.reset();
   }
+
+  // ----- Geräte mit Ereignislog (INT-38) und Türsystem-Simulator (INT-36), eigene Module -----
+
+  const devices = createDevices({
+    db: () => db,
+    now,
+    iso,
+    Problem,
+    invalid,
+    invalidField,
+    ok,
+    roomById,
+    visibleRoom,
+    isStudent,
+    readBoolean,
+    longParam,
+    optionalLongParam,
+    intParam,
+  });
+
+  const door = createDoorSystem({
+    devices,
+    db: () => db,
+    now,
+    iso,
+    Problem,
+    invalid,
+    invalidField,
+    ok,
+    roomById,
+    userById,
+    readInteger,
+    readString,
+    optionalLongParam,
+    intParam,
+  });
+
+  // ----- Alternativvorschläge (INT-25, eigenes Modul) -----
+
+  const alternatives = createAlternatives({
+    db: () => db,
+    now,
+    iso,
+    Problem,
+    invalidField,
+    ok,
+    RULES,
+    roomById,
+    buildingOf,
+    floorById,
+    hoursFor,
+    isActiveRoom,
+    isStudent,
+    simulatedLocation,
+    locationHeader: LOCATION_HEADER,
+  });
+
+  // ----- Nutzerverwaltung und eigenes Passwort (INT-14, eigenes Modul) -----
+
+  const userAdmin = createUserAdmin({
+    db: () => db,
+    now,
+    Problem,
+    invalid,
+    invalidField,
+    ok,
+    created,
+    longParam,
+    intParam,
+    readString,
+    readEnum,
+    readBoolean,
+    booleanParam,
+    issueLogin,
+    isActiveAt,
+    defaultPassword: password,
+  });
+
+  // ----- Serienbuchungen (INT-94, eigenes Modul; Termine sind normale Buchungen mit `seriesId`) -----
+
+  const series = createSeries({
+    db: () => db,
+    now,
+    iso,
+    Problem,
+    invalidField,
+    ok,
+    created,
+    RULES,
+    roomById,
+    buildingOf,
+    userById,
+    hoursFor,
+    isActiveRoom,
+    isStudent,
+    simulatedLocation,
+    locationHeader: LOCATION_HEADER,
+    newDoorPin,
+    bookingConflict,
+    alternativesFor: alternatives.forOccurrence,
+    readInteger,
+    readInstant,
+    readEnum,
+    unreadable,
+    throwIfInvalid,
+    longParam,
+    instantParam,
+  });
 
   // ----- Routen -----
 
   // Zugriff wie `SecurityConfig`: public, user (angemeldet), admin, fake (Steuerung, ohne Anmeldung)
   const routes = [
+    ...devices.routes,
+    ...door.routes,
+    ...alternatives.routes,
+    ...userAdmin.routes,
+    ...series.routes,
     ['GET', /^\/actuator\/health$/, 'public', () => ok({ status: 'UP' })],
     ['POST', /^\/api\/v1\/auth\/login$/, 'public', login],
     ['GET', /^\/api\/v1\/display\/rooms\/([^/]+)$/, 'public', displayRoute],
@@ -1463,6 +1649,7 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     ['GET', /^\/api\/v1\/rooms\/([^/]+)\/timeline$/, 'user', roomTimelineRoute],
     ['GET', /^\/api\/v1\/buildings\/([^/]+)\/timeline$/, 'user', buildingTimelineRoute],
     ['POST', /^\/api\/v1\/bookings$/, 'user', createBooking],
+    ...calendar.routes,
     ['GET', /^\/api\/v1\/bookings\/me$/, 'user', myBookings],
     ['GET', /^\/api\/v1\/bookings\/([^/]+)$/, 'user', myBooking],
     ['DELETE', /^\/api\/v1\/bookings\/([^/]+)$/, 'user', cancelBooking],
@@ -1513,6 +1700,18 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     ['POST', /^\/api\/v1\/admin\/rooms$/, 'admin', createRoom],
     ['PUT', /^\/api\/v1\/admin\/rooms\/([^/]+)$/, 'admin', updateRoom],
     ['DELETE', /^\/api\/v1\/admin\/rooms\/([^/]+)$/, 'admin', deactivateRoom],
+    // Statistik (INT-39/INT-40) in eigener Datei
+    ...statsRoutes({
+      db: () => db,
+      now,
+      hoursFor,
+      buildingOf,
+      ok,
+      invalidField,
+      typeMismatch,
+      dateParam,
+      notFound: (detail) => new Problem(404, detail),
+    }),
     [
       'POST',
       /^\/__fake\/reset$/,
@@ -1524,12 +1723,14 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     ],
     ['GET', /^\/__fake\/clock$/, 'fake', () => ok({ now: iso(now()) })],
     ['POST', /^\/__fake\/bookings$/, 'fake', insertBooking],
+    ...push.routes,
   ];
 
   // Handler mit `@RequestBody`; die übrigen lesen keinen Body (etwa Auschecken)
   const withBody = new Set([
     login,
     createBooking,
+    ...calendar.withBody,
     createTag,
     updateTag,
     createBuilding,
@@ -1539,6 +1740,12 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     createRoom,
     updateRoom,
     insertBooking,
+    ...devices.withBody,
+    ...door.withBody,
+    ...userAdmin.withBody,
+    ...push.withBody,
+    ...alternatives.withBody,
+    ...series.withBody,
   ]);
 
   /** Wer darf auf den Pfad, unabhängig von der Methode (`SecurityConfig`). */
@@ -1547,6 +1754,8 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     if (path === '/actuator/health') return 'public';
     if (method === 'POST' && path === '/api/v1/auth/login') return 'public';
     if (method === 'GET' && /^\/api\/v1\/display\/rooms\/[^/]+$/.test(path)) return 'public';
+    if ((method === 'GET' || method === 'HEAD') && path === '/api/v1/bookings/me.ics')
+      return 'public';
     if (path.startsWith('/api/v1/admin/')) return 'admin';
     return 'user';
   }
@@ -1574,7 +1783,13 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     if (!route) throw new Problem(405, `Method '${method}' is not supported.`);
     const [, pattern, , handler] = route;
     const body = withBody.has(handler) ? await readJsonBody(req) : null;
-    return handler({ match: pattern.exec(path), params: url.searchParams, user, body });
+    return handler({
+      match: pattern.exec(path),
+      params: url.searchParams,
+      user,
+      body,
+      headers: req.headers,
+    });
   }
 
   const server = http.createServer((req, res) => {
@@ -1592,7 +1807,7 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
       });
   });
 
-  return { server, now, reset };
+  return { server, now, reset, setNow };
 }
 
 // ---------- Antworten ----------
@@ -1601,8 +1816,9 @@ const ok = (body) => ({ status: 200, body });
 const created = (body) => ({ status: 201, body });
 const noContent = () => ({ status: 204 });
 
-function send(res, { status, body, headers = {} }) {
-  const payload = body === undefined ? '' : JSON.stringify(body);
+/** Antwort senden; `raw` (Buffer, etwa die CSV der Statistik) geht unverändert statt als JSON. */
+function send(res, { status, body, raw, headers = {} }) {
+  const payload = raw ?? (body === undefined ? '' : JSON.stringify(body));
   res.writeHead(status, {
     ...(body === undefined
       ? {}

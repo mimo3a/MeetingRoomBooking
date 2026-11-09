@@ -1,4 +1,4 @@
-# Für Admins: Gebäude, Räume, Tags und Auswertung
+# Für Admins: Verwaltung und Auswertung
 
 Als Admin pflegst du, welche Räume es gibt und wer sie buchen darf. Alles andere funktioniert
 für dich wie im Kapitel [Für alle](nutzer.md).
@@ -6,9 +6,14 @@ für dich wie im Kapitel [Für alle](nutzer.md).
 Nur Admins sehen oben die Bereiche **Verwaltung** und **Statistik**. Auf jeder Raumseite steht
 für dich unten zusätzlich der Link **Türanzeige öffnen (neuer Tab)**.
 
+Rechts oben stehen wie bei allen Standort, Glocke und dein Name (siehe
+[Konto und Passwort](nutzer.md#konto-und-passwort)). Weil bei dir vier Bereiche in der Leiste
+stehen, zeigt der Standort bis 1280 px Fensterbreite nur die Stecknadel.
+
 ## Die Verwaltung
 
-Tippe oben auf **Verwaltung**. Du siehst zwei Bereiche: **Gebäude & Räume** und **Tags**.
+Tippe oben auf **Verwaltung**. Du siehst die Bereiche **Gebäude & Räume**, **Tags**, **Alle
+Buchungen** und **Nutzer**.
 
 Unter **Gebäude & Räume** stehen alle Gebäude. Tippe auf ein Gebäude, dann klappt es auf. Darin
 stehen die Stockwerke von unten nach oben und in jedem Stockwerk die Räume. Rechts stehen Plätze
@@ -90,6 +95,8 @@ alle drei gleich.
 | **Schlüsselbox** | Der Schlüssel hängt in einer Box mit Zahlencode. | Den Code der Box und deinen Abholhinweis. Check-in in der App. |
 | **Offen** | Die Tür ist nicht versperrt. | Nichts weiter. Check-in in der App. |
 
+Den PIN einer Buchung sieht nur die Person, die gebucht hat. Auch du als Admin siehst ihn nicht.
+
 Bei **Schlüsselbox** erscheinen zwei Felder mehr (Bild oben, rechts):
 
 - **Boxcode**: der Code, der gerade an der Box eingestellt ist, genau 4 Ziffern. Nur die buchende
@@ -132,25 +139,39 @@ den Tag verlieren. Mit **Behalten** brichst du ab.
 
 ## Die Statistik lesen
 
-Heute steht unter **Statistik** nur „Die Auswertung kommt bald“.
+Die Statistik zeigt, wie die Räume genutzt werden. Sie zählt nur Summen, keine Namen von Personen.
 
-> **Platzhalter – kommt mit INT-39 und INT-40.** Geplant:
->
-> 1. Tippe oben auf **Statistik**.
-> 2. Wähle den Zeitraum: diese Woche, dieser Monat oder Semester. Wähle, ob die Werte je Tag, Woche
->    oder Monat zusammengefasst werden. Bei Bedarf wähle ein Gebäude.
->
-> So liest du die Zahlen:
->
-> - **Auslastung pro Raum:** wie viel der Öffnungszeit der Raum gebucht war, in Prozent.
-> - **Buchungen über die Zeit:** wie viele Buchungen und Stunden je Tag, Woche oder Monat.
-> - **Stoßzeiten:** an welchem Wochentag zu welcher Stunde am meisten gebucht ist.
-> - **Ghost-Rate:** Anteil der Buchungen, bei denen niemand eingecheckt hat und die deshalb
->   freigegeben wurden. Ist sie hoch, buchen Leute „auf Vorrat“.
-> - **Ø Dauer**, **Top 5** und **Flop 5** der Räume.
->
-> Jedes Diagramm lässt sich als Tabelle anzeigen. **CSV** lädt die Zahlen für Excel herunter. Die
-> Statistik zeigt nur Summen, keine Namen. Bild folgt.
+1. Tippe oben auf **Statistik**.\
+   Du siehst das laufende Semester bis heute, für alle Gebäude.
+2. Wähle bei **Zeitraum** eine Schnellwahl: **Diese Woche**, **Dieser Monat** oder **Semester**.
+   Jede Wahl reicht bis heute. Für andere Tage ändere **Von** und **Bis**, höchstens 366 Tage.
+3. Wähle bei **Zeiteinheit**, wie die Buchungen zusammengefasst werden: je **Tag**, **Woche** oder
+   **Monat**.
+4. Wähle bei Bedarf ein **Gebäude**.\
+   Alle Zahlen darunter gelten sofort für deine Wahl.
+
+„Semester“ heißt: Wintersemester vom 1. September bis 31. Jänner, Sommersemester vom 1. Februar bis
+31. August.
+
+So liest du die Zahlen:
+
+- **Auslastung:** wie viel der Öffnungszeit ein Raum belegt war, also mit Check-in. In Prozent.
+- **Gebucht:** wie viel der Öffnungszeit gebucht war, auch ohne Check-in.
+- **Buchungen** und **Ø Dauer:** alle Buchungen im Zeitraum außer Stornos.
+- **Ghost-Rate:** Anteil der Buchungen, bei denen niemand eingecheckt hat. Sie wurden deshalb
+  freigegeben. Ist sie hoch, buchen Leute „auf Vorrat“.
+- **Auslastung pro Raum:** ein Balken je Raum, der höchste zuerst.
+- **Buchungen über die Zeit:** eine Linie mit den Buchungen je Tag, Woche oder Monat.
+- **Stoßzeiten:** wie viele Räume im Schnitt gleichzeitig belegt waren, je Wochentag und Stunde. Je
+  dunkler das Feld, desto mehr.
+- **Top und Flop:** die fünf Räume mit der höchsten und der niedrigsten Auslastung.
+
+Ein Strich „–“ heißt: Es gibt keinen Wert, zum Beispiel weil ein Raum keine Öffnungszeit hat.
+
+Jedes Diagramm kannst du bei **Darstellung** auf **Tabelle** umschalten. Die Tabelle hat dieselben
+Zahlen. **CSV herunterladen** speichert alle Zahlen als Datei für Excel.
+
+> Bild folgt nach dem Feature-Freeze.
 
 ## Den Türsystem-Simulator bedienen
 
@@ -183,7 +204,46 @@ keine Namen. Die Adresse ist `/display/` mit der Nummer des Raums, zum Beispiel 
 Wie du ein Tablet einrichtest, steht im Kapitel [Türanzeige am Tablet](tuerranzeige.md). Dort
 steht auch, wie das Tablet auf der Anzeige bleibt und nicht ausgeht.
 
-## Nutzerkonten
+## Nutzerkonten verwalten
 
-Konten anlegen oder sperren geht in der App noch nicht (geplant mit INT-14). In der Demo gibt es
-feste Testkonten, siehe [Technische Spezifikation](technik.md).
+Unter **Verwaltung** → **Nutzer** stehen alle Konten mit Name, E-Mail, Rolle und Status. Oben
+suchst du nach Name oder E-Mail und filterst nach **Rolle** und **Status**. **Buchungen** zeigt
+die Buchungen der Person ab heute.
+
+![Liste der Konten unter Suche, Rolle und Status: je Konto Name, E-Mail und der Link Buchungen, dazu Rolle und Status, rechts Bearbeiten und Deaktivieren; beim eigenen Konto steht Dein Konto und nur Bearbeiten.](bilder/admin-nutzer.png)
+
+**Ein Konto anlegen**
+
+1. Tippe oben auf **Konto anlegen**.
+2. Gib **Name** und **E-Mail** ein. Mit der E-Mail meldet sich die Person an. Jede E-Mail gibt es
+   nur einmal.
+3. Wähle die **Rolle**: **Mitarbeitende**, **Studierende** oder **Admin**.
+4. Gib ein **Startpasswort** ein: mindestens 10 Zeichen, nicht die E-Mail. Oder tippe auf
+   **Passwort vorschlagen**.
+5. Tippe auf **Speichern**.\
+   Gib der Person das Startpasswort persönlich. Sie ändert es selbst unter **Konto**.
+
+**Rolle ändern oder ein neues Passwort setzen**
+
+1. Tippe in der Zeile der Person auf **Bearbeiten**.
+2. Wähle eine andere **Rolle**. Hat die Person ihr Passwort vergessen, gib ein **Neues Passwort**
+   ein. Bleibt das Feld leer, bleibt das Passwort.
+3. Tippe auf **Speichern**.\
+   Mit neuer Rolle oder neuem Passwort ist die Person auf allen Geräten abgemeldet. Ob das Konto
+   aktiv ist, ändert das Speichern nicht.
+
+**Ein Konto deaktivieren**
+
+Konten werden nie gelöscht. So behalten Buchungen und Statistik ihre Person.
+
+1. Tippe in der Zeile der Person auf **Deaktivieren**.\
+   Die Rückfrage sagt, wie viele laufende oder kommende Buchungen storniert werden.
+2. Tippe auf **Deaktivieren**. Mit **Aktiv lassen** brichst du ab.\
+   Die Person ist sofort abgemeldet und kann sich nicht mehr anmelden. Ihre laufenden und kommenden
+   Buchungen sind storniert, die PINs gelten nicht mehr.
+
+**Aktivieren** in der Zeile und in der Rückfrage gibt den Zugang zurück, mit dem bisherigen
+Passwort. Stornierte Buchungen kommen nicht zurück.
+
+Dein eigenes Konto kannst du nicht deaktivieren und deine Rolle nicht ändern. Das kann nur ein
+anderer Admin. Testkonten der Demo stehen in der [Technischen Spezifikation](technik.md).

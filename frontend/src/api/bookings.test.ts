@@ -9,14 +9,18 @@ import {
   cancelBooking,
   checkInBooking,
   checkoutBooking,
+  conflictAlternatives,
   createBooking,
   fetchAdminBookings,
+  fetchAlternatives,
   fetchMyBookings,
+  isBookingAlternatives,
   isCheckinExpired,
   refreshAfterBookingChange,
 } from '@/api/bookings';
 import { ApiError } from '@/api/client';
 import { tokenStore } from '@/auth/tokenStore';
+import { clearNetworkChoice, saveNetworkChoice } from '@/booking/network';
 import { viennaTime } from '@/lib/zone';
 import {
   createFakeBookingApi,
@@ -39,7 +43,7 @@ function signIn(role: keyof typeof users) {
   tokenStore.set(`token-${users[role].id}`);
 }
 
-/** Methode, Pfad mit Abfrage und Body des letzten Aufrufs. */
+/** Methode, Pfad mit Abfrage, Body und simulierter Standort (Header) des letzten Aufrufs. */
 function lastCall() {
   const [input, init] = fetchMock.mock.calls.at(-1)!;
   const url = new URL(String(input), 'http://localhost');
@@ -47,6 +51,7 @@ function lastCall() {
     method: init?.method ?? 'GET',
     path: `${url.pathname}${url.search}`,
     body: init?.body ? (JSON.parse(String(init.body)) as unknown) : undefined,
+    location: new Headers(init?.headers).get('X-Simulated-Location'),
   };
 }
 
@@ -72,11 +77,13 @@ describe('Buchungs-Client (api/bookings)', () => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
     tokenStore.clear();
+    clearNetworkChoice();
   });
 
   it('bucht mit UTC-Zeiten, liefert die Buchung und zeigt sie danach unter „Meine Buchungen“', async () => {
     const booking = await createBooking({ roomId: 11, start: at(10), end: at(11) });
 
+    // Den Standort trägt der Header (INT-29), ohne Wahl „remote“; im Body steht kein Gebäude mehr
     expect(lastCall()).toEqual({
       method: 'POST',
       path: '/api/v1/bookings',
@@ -84,8 +91,8 @@ describe('Buchungs-Client (api/bookings)', () => {
         roomId: 11,
         start: '2026-10-26T09:00:00.000Z',
         end: '2026-10-26T10:00:00.000Z',
-        networkBuildingId: null,
       },
+      location: 'remote',
     });
     expect(booking).toMatchObject({
       roomId: 11,
@@ -102,8 +109,9 @@ describe('Buchungs-Client (api/bookings)', () => {
   it('meldet Regelverstöße als 400 am Feld: ohne Netz 60 Minuten Vorlauf, im Gebäude die Gehzeit', async () => {
     const tooSoon = await failure(createBooking({ roomId: 11, start: at(8, 45), end: at(9, 45) }));
     expect(tooSoon.status).toBe(400);
+    // Wie das Backend: frühester Beginn als Uhrzeit und der Grund (`LeadTime.message`)
     expect(fieldError(tooSoon, 'start')).toBe(
-      'Außerhalb des Gebäudenetzes frühestens 60 Minuten im Voraus buchbar.',
+      'Nicht im MCI-Netz frühestens ab 09:00 buchbar (60 Minuten Vorlauf).',
     );
 
     const offGrid = await failure(createBooking({ roomId: 11, start: at(10, 5), end: at(11) }));
@@ -111,14 +119,25 @@ describe('Buchungs-Client (api/bookings)', () => {
     const tooLong = await failure(createBooking({ roomId: 11, start: at(10), end: at(14, 15) }));
     expect(fieldError(tooLong, 'end')).toBe('Eine Buchung dauert höchstens 240 Minuten.');
 
+    // Im Netz eines anderen Gebäudes (MCI IV) gelten ebenso 60 Minuten
+    saveNetworkChoice(4);
+    const elsewhere = await failure(
+      createBooking({ roomId: 11, start: at(8, 15), end: at(8, 45) }),
+    );
+    expect(lastCall().location).toBe('building:4');
+    expect(fieldError(elsewhere, 'start')).toBe(
+      'Aus dem Netz eines anderen Gebäudes frühestens ab 09:00 buchbar (60 Minuten Vorlauf).',
+    );
+
     // Im Netz des Gebäudes (MCI I) reicht die Gehzeit von vier Minuten
-    const nearby = await createBooking({
-      roomId: 11,
-      start: at(8, 15),
-      end: at(8, 45),
-      networkBuildingId: 1,
-    });
-    expect(lastCall().body).toMatchObject({ networkBuildingId: 1 });
+    saveNetworkChoice(1);
+    const early = await failure(createBooking({ roomId: 11, start: at(8), end: at(8, 30) }));
+    expect(fieldError(early, 'start')).toBe(
+      'Im Netz von MCI I frühestens ab 08:15 buchbar (4 Minuten Gehzeit).',
+    );
+    const nearby = await createBooking({ roomId: 11, start: at(8, 15), end: at(8, 45) });
+    expect(lastCall()).toMatchObject({ location: 'building:1' });
+    expect(lastCall().body).not.toHaveProperty('networkBuildingId');
     expect(nearby.status).toBe('RESERVED');
   });
 
@@ -138,6 +157,139 @@ describe('Buchungs-Client (api/bookings)', () => {
     expect(bookingConflictCode(new Error('offline'))).toBeUndefined();
   });
 
+  it('Alternativen (INT-25): die 409 ROOM_TAKEN trägt sie, GET /bookings/alternatives liefert dasselbe', async () => {
+    // I-2.01 ist von 09:00 bis 12:00 und von 13:00 bis 15:00 belegt; nicht im MCI-Netz ab 09:00
+    const taken = await failure(createBooking({ roomId: 12, start: at(9), end: at(10) }));
+    const offered = conflictAlternatives(taken);
+    expect(offered).toEqual({
+      sameRoom: [
+        { start: at(12).toISOString(), end: at(13).toISOString() },
+        { start: at(15).toISOString(), end: at(16).toISOString() },
+        { start: at(16).toISOString(), end: at(17).toISOString() },
+      ],
+      // 20 Plätze: im MCI I gibt es weder einen ähnlichen noch einen größeren Raum
+      otherRooms: [],
+      largerRooms: [],
+    });
+
+    expect(await fetchAlternatives({ roomId: 12, start: at(9), end: at(10) })).toEqual(offered);
+    expect(lastCall()).toEqual({
+      method: 'GET',
+      path: `/api/v1/bookings/alternatives?roomId=12&start=${encodeURIComponent(at(9).toISOString())}&end=${encodeURIComponent(at(10).toISOString())}`,
+      body: undefined,
+      location: 'remote',
+    });
+
+    // I-1.04 ist ab 15:00 reserviert, I-2.01 dann frei: ein größerer Raum mit Angaben
+    expect(
+      (await fetchAlternatives({ roomId: 11, start: at(15), end: at(16) })).largerRooms,
+    ).toEqual([
+      {
+        roomId: 12,
+        roomName: 'I-2.01 Konferenz',
+        buildingName: 'MCI I',
+        seats: 20,
+        walkMinutes: 6,
+        // I-2.01 hat alles, was I-1.04 hat (Beamer, Videokonferenz)
+        missingTags: [],
+        start: at(15).toISOString(),
+        end: at(16).toISOString(),
+      },
+    ]);
+
+    const invalid = await failure(fetchAlternatives({ roomId: 12, start: at(10), end: at(10) }));
+    expect(fieldError(invalid, 'end')).toBe('Ende muss nach dem Beginn liegen.');
+  });
+
+  it('Alternativen: aus einer 409 ROOM_TAKEN oder LIMIT_REACHED und nur in der Form von BookingAlternatives', async () => {
+    await createBooking({ roomId: 11, start: at(12), end: at(13) });
+    await createBooking({ roomId: 41, start: at(12), end: at(13) });
+    const limit = await failure(createBooking({ roomId: 12, start: at(12), end: at(13) }));
+    expect(bookingConflictCode(limit)).toBe('LIMIT_REACHED');
+    // Beim Limit nur andere Zeiten (Linear: „Bei 409 Conflict …“); andere Räume gingen ebenso wenig.
+    // Nicht im MCI-Netz ab 09:00; I-2.01 ist von 09:00 bis 12:00 belegt, 13:00 bis 15:00 auch
+    expect(conflictAlternatives(limit)).toEqual({
+      sameRoom: [
+        { start: at(15).toISOString(), end: at(16).toISOString() },
+        { start: at(16).toISOString(), end: at(17).toISOString() },
+        { start: at(17).toISOString(), end: at(18).toISOString() },
+      ],
+      otherRooms: [],
+      largerRooms: [],
+    });
+    expect(await fetchAlternatives({ roomId: 12, start: at(12), end: at(13) })).toEqual(
+      conflictAlternatives(limit),
+    );
+
+    const room = {
+      roomId: 1,
+      roomName: 'A',
+      buildingName: 'B',
+      seats: 2,
+      walkMinutes: 1,
+      missingTags: ['Whiteboard'],
+    };
+    const time = { start: 'x', end: 'y' };
+    expect(isBookingAlternatives({ sameRoom: [time], otherRooms: [], largerRooms: [] })).toBe(true);
+    expect(
+      isBookingAlternatives({ sameRoom: [], otherRooms: [{ ...room, ...time }], largerRooms: [] }),
+    ).toBe(true);
+    expect(isBookingAlternatives({ sameRoom: [], otherRooms: [time], largerRooms: [] })).toBe(
+      false,
+    );
+    // Fehlende Tags gehören dazu, als Liste von Namen
+    expect(
+      isBookingAlternatives({
+        sameRoom: [],
+        otherRooms: [],
+        largerRooms: [{ ...room, missingTags: undefined, ...time }],
+      }),
+    ).toBe(false);
+    expect(
+      isBookingAlternatives({
+        sameRoom: [],
+        otherRooms: [],
+        largerRooms: [{ ...room, missingTags: [1], ...time }],
+      }),
+    ).toBe(false);
+    // Jede Gruppe zählt: ein Raum ohne Zeit, eine Zeit ohne Raum
+    expect(isBookingAlternatives({ sameRoom: [room], otherRooms: [], largerRooms: [] })).toBe(
+      false,
+    );
+    expect(isBookingAlternatives({ sameRoom: [], otherRooms: [], largerRooms: [time] })).toBe(
+      false,
+    );
+    expect(isBookingAlternatives({ sameRoom: [], otherRooms: [] })).toBe(false);
+    expect(isBookingAlternatives(null)).toBe(false);
+    expect(
+      conflictAlternatives(
+        new ApiError(409, { code: 'ROOM_TAKEN', alternatives: { sameRoom: 1 } }),
+      ),
+    ).toBeUndefined();
+    // Vorschläge gehören zu ROOM_TAKEN und LIMIT_REACHED, nicht zu Status-Konflikten
+    const shaped = { sameRoom: [time], otherRooms: [], largerRooms: [] };
+    expect(
+      conflictAlternatives(new ApiError(409, { code: 'ROOM_TAKEN', alternatives: shaped })),
+    ).toEqual(shaped);
+    expect(
+      conflictAlternatives(new ApiError(409, { code: 'LIMIT_REACHED', alternatives: shaped })),
+    ).toEqual(shaped);
+    expect(
+      conflictAlternatives(new ApiError(409, { code: 'INVALID_STATUS', alternatives: shaped })),
+    ).toBeUndefined();
+
+    // Eine Antwort ohne diese Form ist ein Fehler, dann rechnet der Dialog selbst
+    fetchMock = installFakeApi({
+      bookings: (request) =>
+        request.url.pathname.endsWith('/bookings/alternatives')
+          ? json(200, { sameRoom: [] })
+          : store.handle(request),
+    });
+    await expect(fetchAlternatives({ roomId: 12, start: at(9), end: at(10) })).rejects.toThrow(
+      'lieferte keine Alternativen',
+    );
+  });
+
   it('bookRoom: findet die Buchung, wenn die Antwort verloren ging oder ein zweiter Versuch 409 bekommt', async () => {
     // Angelegt, aber die Antwort kommt nicht an
     fetchMock = installFakeApi({
@@ -147,7 +299,7 @@ describe('Buchungs-Client (api/bookings)', () => {
         return networkError();
       },
     });
-    const lost = await bookRoom({ roomId: 11, start: at(10), end: at(11), networkBuildingId: 1 });
+    const lost = await bookRoom({ roomId: 11, start: at(10), end: at(11) });
     expect(lost).toMatchObject({ roomId: 11, roomName: 'I-1.04 Meeting', status: 'RESERVED' });
     expect(lost.id).toBe(store.bookings.at(-1)?.id);
     expect(lastCall()).toMatchObject({
@@ -157,15 +309,13 @@ describe('Buchungs-Client (api/bookings)', () => {
 
     // Zweiter Versuch: 409, aber genau diese Buchung ist die eigene
     fetchMock = installFakeApi({ bookings: store.handle });
-    const again = await bookRoom({ roomId: 11, start: at(10), end: at(11), networkBuildingId: 1 });
+    const again = await bookRoom({ roomId: 11, start: at(10), end: at(11) });
     expect(again.id).toBe(lost.id);
 
     // 409 durch eine fremde Buchung bleibt ein Konflikt; ebenso eine eigene mit anderer Zeit
     const foreign = await failure(bookRoom({ roomId: 12, start: at(9), end: at(10) }));
     expect(bookingConflictCode(foreign)).toBe('ROOM_TAKEN');
-    const shifted = await failure(
-      bookRoom({ roomId: 11, start: at(10, 30), end: at(11, 30), networkBuildingId: 1 }),
-    );
+    const shifted = await failure(bookRoom({ roomId: 11, start: at(10, 30), end: at(11, 30) }));
     expect(bookingConflictCode(shifted)).toBe('ROOM_TAKEN');
 
     // Läuft noch eine zweite eigene Buchung zur selben Zeit, prüft der Server das Limit zuerst:

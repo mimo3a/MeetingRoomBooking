@@ -5,6 +5,7 @@ import { tokenStore } from '@/auth/tokenStore';
 import type { LoginResponse, User } from '@/auth/types';
 import { AuthContext, type AuthContextValue } from '@/auth/useAuth';
 import { clearNetworkChoice } from '@/booking/network';
+import { push } from '@/notifications/push';
 
 type SessionEnd = NonNullable<AuthContextValue['sessionEnd']>;
 
@@ -38,10 +39,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const endSession = useCallback(
     (sessionEnd: SessionEnd) => {
+      // Erinnerungen dieses Geräts (INT-34): Wer sich abmeldet, bekommt keine mehr; das Token
+      // geht mit, weil es gleich gelöscht ist. Läuft nur die Sitzung ab, bleiben sie.
+      if (sessionEnd === 'logout') void push.releaseOnLogout(tokenStore.get());
+      else push.reset();
       tokenStore.clear();
       queryClient.clear();
-      // Der Standort aus dem Buchungsdialog gehört zur Person, die sich abmeldet (INT-27)
-      if (sessionEnd === 'logout') clearNetworkChoice();
+      // Der simulierte Standort gehört zur Person, deren Sitzung endet (INT-27, INT-29): auch wenn
+      // sie abläuft, sonst übernähme die nächste Person im selben Tab „im Netz von MCI I“, ohne es
+      // gewählt zu haben (die App nimmt nie an, dass jemand vor Ort ist). Nach dem Anmelden fragt
+      // der Standort-Dialog dann neu, auch dieselbe Person.
+      clearNetworkChoice();
       setState({ status: 'anonymous', user: null, sessionEnd });
     },
     [queryClient],
@@ -107,6 +115,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return user;
   }, []);
 
+  const updateSession = useCallback((next: { user: User; accessToken?: string }) => {
+    // Inzwischen abgemeldet (etwa 401 auf eine andere Anfrage): kein Token speichern, das
+    // niemandem mehr gehört
+    if (!tokenStore.get()) return;
+    if (next.accessToken) tokenStore.set(next.accessToken);
+    setState((current) =>
+      current.status === 'authenticated' ? { status: 'authenticated', user: next.user } : current,
+    );
+  }, []);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       status: state.status,
@@ -115,9 +133,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       logout,
       retry,
+      updateSession,
       hasRole: (...roles) => state.user !== null && roles.includes(state.user.role),
     }),
-    [state, login, logout, retry],
+    [state, login, logout, retry, updateSession],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

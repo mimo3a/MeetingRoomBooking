@@ -144,8 +144,11 @@ export function FacilitiesPage() {
       title="Verwaltung"
       context="Gebäude, Stockwerke und Räume"
       aside={
+        // `wrap`: Bei großer Schrift am Handy (320 px, 200 %) bricht die Beschriftung um, statt die
+        // Seite 107 px seitlich scrollen zu lassen (INT-46)
         <Button
           id={treeIds.createBuilding}
+          wrap
           leadingIcon={<Plus className="size-5" aria-hidden />}
           onClick={() => openSheet({ kind: 'building' }, treeIds.createBuilding)}
         >

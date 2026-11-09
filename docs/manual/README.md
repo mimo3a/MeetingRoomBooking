@@ -12,9 +12,9 @@ schon da, als **Platzhalter** mit dem geplanten Ablauf. Die Bilder werden nach d
 
 | Kapitel | Für wen |
 |---|---|
-| [Für alle: Räume finden und buchen](nutzer.md) | Alle: Mitarbeitende, Lehrende und Studierende. Anmelden, Räume suchen, buchen, einchecken, stornieren, Erinnerungen, App installieren. |
+| [Für alle: Räume finden und buchen](nutzer.md) | Alle: Mitarbeitende, Lehrende und Studierende. Anmelden, Passwort ändern, Räume suchen, buchen, einchecken, stornieren, Buchungen im Kalender, Erinnerungen, App installieren. |
 | [Für Studierende: was anders ist](studierende.md) | Studierende, zusätzlich zum ersten Kapitel. |
-| [Für Admins](admin.md) | Admins: Gebäude, Stockwerke, Räume und Tags anlegen, Zugangsart wählen, Statistik, Türsystem-Simulator, Türanzeige. |
+| [Für Admins](admin.md) | Admins: Gebäude, Stockwerke, Räume und Tags anlegen, Zugangsart wählen, Nutzerkonten verwalten, Statistik, Türsystem-Simulator, Türanzeige. |
 | [Türanzeige am Tablet](tuerranzeige.md) | Admins, die ein Tablet an einer Tür einrichten. |
 | [Technische Spezifikation](technik.md) | Betrieb: Voraussetzungen, Browser, Ports, Start. |
 
@@ -30,6 +30,13 @@ Es meldet sich je Rolle an, geht die Schritte durch und speichert die Bilder (De
 Handy 390 × 844, Faktor 1). Die Uhr im Browser steht dabei auf dem nächsten Werktag um 09:50
 Wiener Zeit. Status und nächste Buchung rechnet das Skript zur selben Zeit aus der Belegung nach,
 weil der Server mit seiner echten Uhr rechnet; das Bild der Türanzeige ebenso.
+
+Ein Bild kommt nicht von diesem Skript, sondern aus `docs/diagrams/` (INT-91):
+`status-buchung.png` in „Für alle“. Es entsteht aus einer Mermaid-Quelle; wie man es neu erzeugt,
+steht in [docs/diagrams/README.md](../diagrams/README.md). Ins Manual kommen nur Diagramme mit
+mindestens 42 px Schrift (im PDF rund 8 pt); `frontend/scripts/diagrams.test.mjs` prüft das. Den
+Satz mit dem Link auf die Abläufe lässt das PDF weg (`pdf:aus`), weil Lesende des PDFs das
+Repository nicht öffnen können.
 
 Eine Bilddatei ändert sich nur, wenn das Bild sichtbar anders ist (Vergleich mit
 `toHaveScreenshot`). Ein zweiter Lauf am selben Tag ändert also nichts in Git. Welche Bilder neu
@@ -57,15 +64,28 @@ Das PDF ist nicht im Repository; es wird für die Abgabe erzeugt.
 | Abschnitt | Story | Bild (geplant) |
 |---|---|---|
 | Für alle: Einen Raum buchen, Schritt 5 | INT-24, INT-27 | `nutzer-buchung-bestaetigt.png` |
-| Für alle: Standort beim Start | INT-29 | – |
+| Für alle: Wenn die Zeit schon gebucht ist (Text steht seit 07.11., INT-25; das Bild fehlt noch) | INT-25, INT-27 | `nutzer-andere-moeglichkeiten.png` |
+| ~~Für alle: Standort beim Start~~ (Text steht seit 05.11., INT-29; ein Bild ist nicht geplant) | INT-29 | – |
 | Für alle: PIN und Code bei der Buchung | INT-35, INT-27, INT-36 | – |
 | Für alle: Einchecken | INT-31, INT-32 | `nutzer-meine-buchungen.png` |
 | Für alle: Meine Buchungen und Stornieren | INT-26, INT-28 | `nutzer-stornieren.png` |
-| Für alle: Erinnerungen aktivieren | INT-33, INT-34 | `nutzer-push.png` |
+| Für alle: Erinnerungen aktivieren (Text steht seit INT-34, Bild fehlt; Compose braucht VAPID-Schlüssel) | INT-33, INT-34 | `nutzer-push.png` |
 | Für alle: Hinweis zur Installation auf dem iPhone | INT-34 | – |
-| Admins: Statistik lesen | INT-39, INT-40 | `admin-statistik.png` |
+| Admins: Statistik lesen (Text seit 01.11. fertig, nur das Bild fehlt) | INT-39, INT-40 | `admin-statistik.png` |
 | Admins: Türsystem-Simulator | INT-35, INT-36 | `admin-simulator.png` |
 | Admins: Alle Buchungen | INT-26, INT-28 | – |
+
+**Header seit INT-14 (07.11., zusammen mit INT-29 und INT-34):** Rechts im Header stehen jetzt
+Standort, Glocke und Konto; „Abmelden“ steht auf der Seite „Konto“, und am Handy hat der Standort
+im Header keine Schaltfläche mehr. Diese Bilder zeigen den Header noch ohne Standort und Glocke
+bzw. mit „Abmelden“ und entstehen beim Freeze (23.11.) mit allen anderen neu:
+`nutzer-raeume-filter.png`, `nutzer-belegung.png`, `nutzer-raum.png`, `nutzer-raeume-handy.png`,
+`nutzer-filter-handy.png`, `nutzer-raum-handy.png`, `nutzer-buchen-handy.png`,
+`studierende-raeume-handy.png`, `admin-verwaltung.png`, `admin-tags.png`. Ohne Header und damit
+nicht betroffen: `nutzer-anmelden.png`, `nutzer-raum-woche.png`, `nutzer-konto.png` (seit 08.11. nur
+das Formular), `admin-nutzer.png` (seit 08.11. nur Filter und drei Konten), `admin-gebaeude-anlegen.png`,
+`admin-raum-anlegen.png`, `admin-zugangsart.png`, `admin-tueranzeige.png`. Ein Bild der Seite „Konto“
+mit „Abmelden“ und „Standort“ gibt es nicht.
 
 1. In `screenshots.spec.ts` beim passenden Test `test.fixme` zu `test` machen und Beschriftungen
    an die echte Oberfläche anpassen.
@@ -74,7 +94,8 @@ Das PDF ist nicht im Repository; es wird für die Abgabe erzeugt.
 3. Alle Bilder neu erzeugen und jedes ansehen. Die Alternativtexte beschreiben, was auf dem Bild
    zu sehen ist (etwa „eine Reservierung um 10 Uhr“); welche Buchungen im Bild stehen, hängt aber
    vom Tag der Aufnahme ab. Die Texte deshalb mit den neuen Bildern abgleichen.
-4. PDF erzeugen, Seitenzahl prüfen (die neuen Bilder brauchen Platz; Stand 16.10.: 18 von 20
-   Seiten).
+4. PDF erzeugen, Seitenzahl prüfen (die neuen Bilder brauchen Platz; Stand 08.11.: 20 von 20
+   Seiten mit INT-14, 22 im dritten Probe-Merge aller offenen Branches (mit INT-94), Zahlen und
+   Möglichkeiten in `TASKS.md` bei INT-53).
 
 <!-- pdf:an -->

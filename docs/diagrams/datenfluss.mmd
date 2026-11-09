@@ -1,0 +1,32 @@
+---
+config:
+  flowchart:
+    nodeSpacing: 34
+    rankSpacing: 28
+---
+flowchart TB
+  accTitle: Welche Daten wohin gehen
+  accDescr: Alles läuft über den MCI-Server. Deine App im Browser schickt ihm Buchung, Check-in und Standort (Simulation) und bekommt deine Buchungen zurück, PIN oder Boxcode nur für dich. Die App für Admins schickt Räume und Boxcode und bekommt alle Buchungen mit Namen, aber keinen Tür-PIN. Der Server speichert alles in der Datenbank, Passwörter unlesbar, PIN und Boxcode verschlüsselt. Er gibt den PIN mit Raum und Zeit an das Türsystem (Simulation); dass das Türsystem einen Check-in an der Tür zurückmeldet, ist in Arbeit. Tür, Licht und Lüftung schaltet er nur in Räumen mit Türsystem, im Demoraum das Licht echt über KNX. Die Türanzeige am Tablet bekommt Status und Zeiten ohne Namen. Erinnerungen gehen verschlüsselt und ohne PIN über den Push-Dienst des Browsers (Google, Apple oder Mozilla) an dein Handy oder deinen Laptop; das ist in Arbeit.
+
+  du["Du: App im Browser"]:::geraet
+  admin["Admin: App im Browser"]:::geraet
+  db[("Datenbank")]:::system
+  server["MCI-Server<br/>prüft, speichert, vergibt PINs"]:::system
+  tuer["Türsystem (Simulation),<br/>Check-in melden: in Arbeit"]:::geraet
+  geraete["Tür, Licht, Lüftung<br/>(Simulation; Licht im<br/>Demoraum über KNX)"]:::geraet
+  tablet["Türanzeige<br/>am Tablet"]:::geraet
+  push["Push-Dienst<br/>(Google, Apple,<br/>Mozilla)"]:::arbeit
+  handy["Dein Handy<br/>oder Laptop"]:::geraet
+
+  du <-- "Buchung, Check-in, Standort;<br/>zurück: deine Buchungen,<br/>dein PIN oder Code" --> server
+  admin <-- "Räume, Boxcode;<br/>zurück: Buchungen<br/>mit Namen, ohne PIN" --> server
+  db <-- "Passwort unlesbar,<br/>PIN und Code<br/>verschlüsselt" --> server
+  server -- "PIN, Raum,<br/>Zeit" --> tuer
+  server -- "an, aus" --> geraete
+  server -- "Status,<br/>ohne Namen" --> tablet
+  server -. "Erinnerung ohne PIN,<br/>verschlüsselt<br/>(in Arbeit)" .-> push
+  push -.-> handy
+
+  classDef system fill:#e4f0fb,stroke:#004983,stroke-width:2px,color:#10202f
+  classDef geraet fill:#ffffff,stroke:#10202f,stroke-width:2px,color:#10202f
+  classDef arbeit fill:#ffffff,stroke:#004983,stroke-width:2px,stroke-dasharray:8 6,color:#10202f

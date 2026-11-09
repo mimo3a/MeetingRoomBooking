@@ -15,6 +15,7 @@ function auth(role: Role, status: AuthContextValue['status'] = 'authenticated'):
     login: async () => user,
     logout: () => {},
     retry: () => {},
+    updateSession: () => {},
     hasRole: (...roles: Role[]) => roles.includes(role),
   };
 }

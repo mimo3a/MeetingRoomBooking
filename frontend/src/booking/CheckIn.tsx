@@ -76,14 +76,17 @@ export function CheckInControls({
   return (
     <div className="flex flex-col gap-4">
       <CheckinCountdown booking={booking} />
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+      {/* Container: Ist die Fläche schmaler als 11 rem (große Schrift am Handy), bekommt „Einchecken“
+          weniger Innenabstand und die Schrift der mittleren Größe; sonst ragte es bei 320 px und
+          200 % 16 px über seinen Rahmen (INT-46) */}
+      <div className="@container flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
         <Button
           id={bookingActionId(booking.id, 'checkin')}
           size="lg"
           aria-label={checkInButtonLabel(booking)}
           aria-describedby={booking.access.type === 'DIGITAL' ? hintId : undefined}
           aria-busy={pending || undefined}
-          className="w-full sm:w-auto sm:min-w-56"
+          className="w-full sm:w-auto sm:min-w-56 @max-[11rem]:px-2 @max-[11rem]:text-label"
           onClick={() => onCheckIn(booking)}
         >
           {pending ? 'Checke ein …' : 'Einchecken'}

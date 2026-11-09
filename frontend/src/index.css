@@ -14,6 +14,13 @@
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
 /*
+ * `low:` für sehr wenig Höhe: 400 % Zoom in einem 1280 × 1024 px großen Fenster (256 CSS-px),
+ * Handy quer. In rem, damit vergrößerte Schrift ebenso zählt. Sheets scrollen dann als Ganzes
+ * (`Sheet`), statt Kopf und Fußzeile festzuhalten.
+ */
+@custom-variant low (@media (max-height: 30rem));
+
+/*
  * Noto Sans, die Schrift der MCI-Website, selbst gehostet. latin, latin-ext, cyrillic und
  * cyrillic-ext der Variante mit Breiten-Achse (wdth): die wdth.css des Pakets zöge alle
  * Schriftsysteme in den Build. Die unicode-range-Werte stammen aus dieser Datei. Der Browser lädt
@@ -120,6 +127,12 @@
   /* Markenlinie über dem Header; Header am Handy 56 px, ab 768 px 64 px (siehe unten) */
   --brand-line: 3px;
   --header-height: 3.5rem;
+  /*
+   * Ganze Höhe des Headers (Safe-Area, Markenlinie, Zeile mit Haarlinie). `Layout` überschreibt den
+   * Wert mit der gemessenen Höhe (`components/useHeightProperty`): Bei großer Schrift steht der
+   * Titel am Handy in einer eigenen Zeile, dann ist der Header höher als hier gerechnet.
+   */
+  --header-block: calc(var(--safe-top) + var(--brand-line) + var(--header-height));
   --tabbar-height: 4rem;
 }
 
@@ -325,6 +338,69 @@
 }
 
 /*
+ * Stufen der Heatmap „Stoßzeiten“ (Statistik, INT-40): ein Farbton, ink in steigendem Anteil über
+ * surface. Die Zahl in jeder Zelle trägt den Wert, die Stufe hilft nur beim Überblick. Auf Stufe 1
+ * und 2 steht die Zahl in ink, auf 3 und 4 in surface. Die Anteile stehen nur hier;
+ * scripts/contrast.mjs liest sie aus diesen Regeln.
+ */
+@utility heat-1 {
+  background-color: color-mix(in srgb, var(--ink) 8%, var(--surface));
+}
+@utility heat-2 {
+  background-color: color-mix(in srgb, var(--ink) 30%, var(--surface));
+}
+@utility heat-3 {
+  background-color: color-mix(in srgb, var(--ink) 65%, var(--surface));
+}
+@utility heat-4 {
+  background-color: color-mix(in srgb, var(--ink) 85%, var(--surface));
+}
+
+/*
+ * Diagramme der Statistik (Recharts, INT-40) im Kontrastmodus: Der Browser färbt SVG nicht um.
+ * Schrift, Balken und Linie in ink stünden im dunklen Systemdesign dunkel auf schwarzem Grund;
+ * hier stehen sie in den Systemfarben. CSS schlägt die Attribute, die Recharts setzt
+ * (fill="var(--ink)"). Als eine Regel hier statt als Tailwind-Varianten am Diagramm: Mit deren
+ * langen Klassennamen wüchse das Stylesheet, das jede Seite lädt, doppelt so stark (0,9 statt
+ * 0,45 kB).
+ */
+@utility chart-forced-colors {
+  @media (forced-colors: active) {
+    & text,
+    & .recharts-bar-rectangle path,
+    & .recharts-dot {
+      fill: CanvasText;
+    }
+    & .recharts-line-curve,
+    & .recharts-cartesian-axis-line,
+    & .recharts-tooltip-cursor {
+      stroke: CanvasText;
+    }
+    & .recharts-dot {
+      stroke: Canvas;
+    }
+    & .stats-partial-dot {
+      fill: Canvas;
+      stroke: CanvasText;
+    }
+    & .recharts-cartesian-grid line {
+      stroke: GrayText;
+    }
+  }
+}
+
+/*
+ * Punkte für „noch nicht buchbar“ (Zeitplan, INT-29): freie Zeit, die der Mindestvorlauf heute noch
+ * sperrt (vor jetzt plus Gehzeit bzw. 60 Minuten). Punkte statt Streifen, damit sie sich von
+ * „reserviert“ unterscheiden; `ink-3` erreicht auf der ruhigen Fläche 3:1 (scripts/contrast.mjs).
+ */
+@utility lead-dots {
+  background-color: var(--surface-2);
+  background-image: radial-gradient(circle, var(--ink-3) 0 1.25px, transparent 1.75px);
+  background-size: 6px 6px;
+}
+
+/*
  * Seitenrahmen: Inhalt höchstens 1240 px breit, Seitenrand 16 px, ab 768 px 24 px, ab 1024 px 32 px.
  * Header, Inhalt und die Zustände vor der Seite (RequireAuth) nutzen dieselbe Klasse, damit nichts
  * springt.
@@ -403,8 +479,9 @@
     /* rem folgt der Browser-Einstellung; kein Textzoom-Verbot auf iOS */
     font-size: 100%;
     -webkit-text-size-adjust: 100%;
-    /* Fokussierte Elemente und Sprungziele landen nicht unter Header oder Tab-Leiste (WCAG 2.4.11) */
-    scroll-padding-top: calc(var(--brand-line) + var(--header-height) + var(--safe-top) + 0.75rem);
+    /* Fokussierte Elemente und Sprungziele landen nicht unter Header oder Tab-Leiste (WCAG 2.4.11);
+       oben mit der gemessenen Höhe des Headers, auch wenn er bei großer Schrift zwei Zeilen hat */
+    scroll-padding-top: calc(var(--header-block) + 0.75rem);
     scroll-padding-bottom: calc(var(--tabbar-height) + var(--safe-bottom) + 0.75rem);
     /* Native Bedienelemente (Checkbox, Radio, Regler) in MCI-Blau */
     accent-color: var(--accent);

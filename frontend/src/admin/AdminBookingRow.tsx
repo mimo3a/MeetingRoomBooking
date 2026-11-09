@@ -12,18 +12,21 @@ import { splitRoomName } from '@/timeline/labels';
 /**
  * Spalten einer Zeile der Admin-Liste, wie die eigenen Buchungen (`bookingRowGrid`) mit der Person
  * statt des Gebäudes: am Handy gestapelt (Tag und Zeit, Raum, Person, dann Status und Aktion),
- * am Tablet links Tag, Raum und Person, rechts Status und Aktion, ab 1280 px eine Zeile.
+ * am Tablet links Tag, Raum und Person, rechts Status und Aktion, ab 1280 px eine Zeile. Bei großer
+ * Schrift am Handy (Zeile schmaler als 15 rem) Status und Aktion untereinander, wie bei den eigenen
+ * Buchungen (INT-46).
  */
 const rowGrid =
-  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 md:grid-cols-[minmax(0,1fr)_minmax(10rem,auto)_7rem] md:gap-x-6 xl:grid-cols-[minmax(0,19.5rem)_minmax(0,1fr)_minmax(0,15rem)_13rem_7rem]';
+  '@container grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 md:grid-cols-[minmax(0,1fr)_minmax(10rem,auto)_7rem] md:gap-x-6 xl:grid-cols-[minmax(0,19.5rem)_minmax(0,1fr)_minmax(0,15rem)_13rem_7rem]';
 
 const cells = {
   when: 'col-span-2 md:col-span-1 md:col-start-1 md:row-start-1 xl:col-start-1',
   room: 'col-span-2 md:col-span-1 md:col-start-1 md:row-start-2 xl:col-start-2 xl:row-start-1',
   person: 'col-span-2 md:col-span-1 md:col-start-1 md:row-start-3 xl:col-start-3 xl:row-start-1',
-  status: 'col-start-1 md:col-start-2 md:row-span-3 md:row-start-1 xl:col-start-4 xl:row-span-1',
+  status:
+    'col-start-1 md:col-start-2 md:row-span-3 md:row-start-1 xl:col-start-4 xl:row-span-1 @max-[15rem]:col-[1/-1]',
   action:
-    'col-start-2 justify-self-end md:col-start-3 md:row-span-3 md:row-start-1 md:w-full xl:col-start-5 xl:row-span-1',
+    'col-start-2 justify-self-end md:col-start-3 md:row-span-3 md:row-start-1 md:w-full xl:col-start-5 xl:row-span-1 @max-[15rem]:col-[1/-1] @max-[15rem]:justify-self-start @max-[15rem]:empty:hidden',
 };
 
 const sourceWord: Record<CheckinSource, string> = {

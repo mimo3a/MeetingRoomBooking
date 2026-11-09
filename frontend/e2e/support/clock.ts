@@ -95,3 +95,18 @@ function viennaWallTime({ year, month, day }: CalendarDay, hour: number, minute:
   const guess = naive - offsetMinutes(naive) * 60_000;
   return new Date(naive - offsetMinutes(guess) * 60_000);
 }
+
+/**
+ * Zeitpunkt `plusDays` Kalendertage nach dem Wiener Tag `day` (`JJJJ-MM-TT`) um `hour:minute`
+ * Wiener Zeit, über die Zeitumstellung richtig: die Termine einer Serie (INT-94) haben alle dieselbe
+ * Wanduhrzeit.
+ */
+export function viennaDayAt(day: string, plusDays: number, hour: number, minute = 0): Date {
+  const [year = 1970, month = 1, date = 1] = day.split('-').map(Number);
+  return viennaWallTime(addDays({ year, month, day: date }, plusDays), hour, minute);
+}
+
+/** Wiener Kalendertag eines Zeitpunkts als `JJJJ-MM-TT` (Datumsfeld). */
+export function viennaIsoDay(instant: Date): string {
+  return isoDay(viennaDate(instant));
+}

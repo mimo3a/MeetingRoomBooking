@@ -17,5 +17,10 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedIndexedAccess": true
   },
-  "include": ["e2e", "playwright.config.ts", "playwright.manual.config.ts"]
+  "include": [
+    "e2e",
+    "playwright.config.ts",
+    "playwright.manual.config.ts",
+    "playwright.pwa.config.ts"
+  ]
 }

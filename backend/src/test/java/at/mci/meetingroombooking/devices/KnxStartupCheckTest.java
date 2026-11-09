@@ -18,7 +18,7 @@ class KnxStartupCheckTest {
     private KnxStartupCheck checkFor(Long roomId) {
         DevicesProperties.Knx knx = new DevicesProperties.Knx(true, URI.create("http://10.0.0.12:8080"), roomId,
                 Duration.ofSeconds(2), Duration.ofSeconds(15));
-        return new KnxStartupCheck(new DevicesProperties(10, knx), rooms);
+        return new KnxStartupCheck(new DevicesProperties(10, knx, null), rooms);
     }
 
     @Test

@@ -21,6 +21,12 @@ interface ButtonBaseProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   /** Rendert das Kind als Button (z. B. ein `<Link>`), statt ein eigenes `<button>` zu erzeugen. */
   asChild?: boolean;
   leadingIcon?: ReactNode;
+  /**
+   * Lange Beschriftung, die bei großer Schrift oder schmaler Spalte umbrechen darf, statt über den
+   * Rand zu ragen („Zum Kalender hinzufügen“ bei 150 % Schrift und 320 px): nie breiter als die
+   * Zeile, mindestens so hoch wie sonst, mit dem Text wachsend. Wie `wrap` bei `ToggleButton`.
+   */
+  wrap?: boolean;
 }
 
 /**
@@ -62,6 +68,14 @@ const sizeClasses: Record<ButtonSize, string> = {
   lg: 'h-14 px-5 text-[1.0625rem] font-semibold gap-2.5 md:h-13 md:text-label',
 };
 
+// Umbrechend (`wrap`): dieselben Maße als Mindesthöhe, mit Innenabstand oben und unten für die
+// zweite Zeile. Eine eigene Liste, weil `h-auto` über className nicht sicher gegen `h-9` gewinnt.
+const wrapSizeClasses: Record<ButtonSize, string> = {
+  sm: 'hit-44 min-h-9 px-3.5 py-1.5 text-sm font-medium gap-1.5',
+  md: 'min-h-11 px-5 py-2 text-label font-semibold gap-2',
+  lg: 'min-h-14 px-5 py-2.5 text-[1.0625rem] font-semibold gap-2.5 md:min-h-13 md:text-label',
+};
+
 // Eigene Liste ohne Innenabstand: ein `px-0` über className gewinnt nicht gegen `px-3.5`.
 const iconOnlySizeClasses: Record<ButtonSize, string> = {
   sm: 'hit-44 size-9 text-sm',
@@ -87,6 +101,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     asChild = false,
     iconOnly = false,
     leadingIcon,
+    wrap = false,
     className,
     children,
     disabled,
@@ -99,7 +114,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 ) {
   const isDisabled = disabled || loading;
   const classes = cn(
-    'pressable relative inline-grid shrink-0 select-none place-items-center rounded-control border whitespace-nowrap',
+    'pressable relative inline-grid shrink-0 select-none place-items-center rounded-control border',
+    wrap && !iconOnly ? 'max-w-full text-left' : 'whitespace-nowrap',
     loading
       ? 'cursor-progress'
       : 'cursor-pointer disabled:cursor-not-allowed disabled:border-transparent disabled:text-ink-3 aria-disabled:cursor-not-allowed',
@@ -107,7 +123,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     // gerade dann eine Fläche und läse sich wie ein gewähltes Segment
     !loading && (variant === 'ghost' ? 'disabled:bg-transparent' : 'disabled:bg-surface-2'),
     variantClasses[variant],
-    iconOnly ? iconOnlySizeClasses[size] : sizeClasses[size],
+    iconOnly ? iconOnlySizeClasses[size] : wrap ? wrapSizeClasses[size] : sizeClasses[size],
     fullWidth && 'w-full',
     className,
   );

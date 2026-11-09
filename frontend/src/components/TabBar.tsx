@@ -1,6 +1,7 @@
 import { NavLink, useLocation } from 'react-router-dom';
 import { cn } from '@/lib/cn';
 import { useAuth } from '@/auth/useAuth';
+import { tabLabelWithBreaks } from '@/components/tabLabel';
 import { areaFor, navItemsFor } from '@/navigation';
 
 /**
@@ -44,11 +45,19 @@ export function TabBar() {
               }
             >
               <Icon className="size-5 shrink-0" aria-hidden />
-              {/* Kein Abschneiden: passt ein Name bei vergrößerter Schrift nicht, bricht er um,
-                  mit Trennstrich, wo der Browser deutsche Silbentrennung kennt */}
-              <span className="max-w-full px-1 text-center wrap-anywhere hyphens-auto">
-                {shortLabel ?? label}
+              {/* Kein Abschneiden: passt ein Name bei vergrößerter Schrift nicht, bricht er an
+                  einer Silbe mit Trennstrich um („Ver-wal-tung“, tabLabel.ts); mitten in einer
+                  Silbe erst, wenn auch die nicht mehr passt (über 200 % bei 320 px). Innenabstand
+                  nur 2 px je Seite: Mit 4 px passte „chun-“ bei 200 % nicht mehr in ein Viertel von
+                  320 px. Vorgelesen wird der Name ohne weiche Trennstriche: Manche Screenreader
+                  sagen ihn sonst in Silben */}
+              <span
+                aria-hidden="true"
+                className="max-w-full px-0.5 text-center wrap-anywhere hyphens-auto"
+              >
+                {tabLabelWithBreaks(shortLabel ?? label)}
               </span>
+              <span className="sr-only">{shortLabel ?? label}</span>
             </NavLink>
           </li>
         ))}

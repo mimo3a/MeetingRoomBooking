@@ -4,6 +4,7 @@ import at.mci.meetingroombooking.booking.BookingAccessChanged;
 import at.mci.meetingroombooking.booking.BookingCancelled;
 import at.mci.meetingroombooking.booking.BookingCompleted;
 import at.mci.meetingroombooking.booking.BookingReleased;
+import at.mci.meetingroombooking.booking.BookingSeriesCancelled;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -41,11 +42,33 @@ class BookingNotificationListener {
         notify(event.bookingId(), NotificationKind.ENDED, event.checkedOut());
     }
 
-    /** Nur wenn ein Admin storniert hat, nicht bei der eigenen Stornierung. */
+    /**
+     * Nur wenn ein Admin storniert hat, nicht bei der eigenen Stornierung. Ohne {@code cancelledBy} gehört der Termin
+     * zu einer Stornierung seiner Serie (INT-93); dann gibt es einen Hinweis für die ganze Serie
+     * ({@link BookingSeriesCancelled}) statt einen je Termin.
+     */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void on(BookingCancelled event) {
-        if (event.userId() != null && !event.userId().equals(event.cancelledBy())) {
+        if (event.userId() != null && event.cancelledBy() != null && !event.userId().equals(event.cancelledBy())) {
             notify(event.bookingId(), NotificationKind.CANCELLED, false);
+        }
+    }
+
+    /**
+     * Serie storniert (INT-93): vom Freigabe-Job nach zwei verpassten Check-ins ({@code cancelledBy} leer) oder von der
+     * Verwaltung. Die eigene Stornierung bekommt keinen Hinweis (wie bei einer Buchung).
+     */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    void on(BookingSeriesCancelled event) {
+        if (event.userId() == null || event.userId().equals(event.cancelledBy())) {
+            return;
+        }
+        try {
+            notifier.notifySeriesCancelled(event.seriesId(), event.cancelledBy() == null, event.cancelled(),
+                    event.firstStart());
+        } catch (RuntimeException e) {
+            log.error("Benachrichtigung {} zu Serie {} nicht angelegt", NotificationKind.SERIES_CANCELLED,
+                    event.seriesId(), e);
         }
     }
 

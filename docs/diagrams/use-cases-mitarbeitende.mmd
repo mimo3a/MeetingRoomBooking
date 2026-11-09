@@ -1,0 +1,45 @@
+---
+config:
+  flowchart:
+    nodeSpacing: 10
+    rankSpacing: 36
+    padding: 16
+---
+flowchart LR
+  accTitle: Anwendungsfälle: Mitarbeitende und Lehrende
+  accDescr: Im Rahmen MCI Raumbuchung stehen die Anwendungsfälle. Mitarbeitende und Lehrende suchen Räume und sehen die Belegung, buchen auch spontan, geben ihren Standort an (Simulation), sehen den Zutritt (PIN oder Boxcode), checken ein, checken aus oder stornieren. Die Lüftung schalten ist in Arbeit, Serien buchen ist geplant. Außerhalb des Rahmens wirken zwei Systeme mit: Beim Einchecken das Türsystem, das den PIN an der Tür annimmt (in Arbeit), und die Uhr des Systems, die vor Beginn und vor Ablauf der Frist erinnert (in Arbeit) und Räume ohne Check-in freigibt.
+
+  person@{ shape: person, label: "Mitarbeitende,<br/>Lehrende" }
+
+  subgraph system[" "]
+    rahmen@{ shape: text, label: "MCI Raumbuchung" }
+    suchen(["Raum suchen, Belegung sehen"])
+    buchen(["Raum buchen, auch spontan"])
+    standort(["Standort angeben (Simulation)"])
+    serie(["Serie buchen (geplant)"]):::geplant
+    zutritt(["Zutritt sehen: PIN oder Boxcode"])
+    checkin(["Einchecken"])
+    aus(["Auschecken oder stornieren"])
+    lueftung(["Lüftung schalten (in Arbeit)"]):::arbeit
+    erinnern(["Erinnern (in Arbeit)"]):::arbeit
+    freigeben(["Ohne Check-in freigeben"])
+  end
+
+  tuer["Türsystem: PIN<br/>an der Tür<br/>(in Arbeit)"]:::akteurArbeit
+  uhr["Uhr des<br/>Systems"]:::akteur
+
+  person ~~~ rahmen
+  person --- suchen & buchen & standort & serie & zutritt & checkin & aus & lueftung
+  checkin -..- tuer
+  lueftung ~~~ erinnern
+  lueftung ~~~ freigeben
+  erinnern & freigeben --- uhr
+
+  classDef default fill:#e4f0fb,stroke:#004983,stroke-width:2px,color:#10202f
+  classDef akteur fill:#ffffff,stroke:#10202f,stroke-width:2px,color:#10202f
+  classDef arbeit fill:#ffffff,stroke:#004983,stroke-width:2px,stroke-dasharray:8 6,color:#10202f
+  classDef geplant fill:#ffffff,stroke:#8693a3,stroke-width:2px,stroke-dasharray:4 6,color:#10202f
+  classDef akteurArbeit fill:#ffffff,stroke:#004983,stroke-width:2px,stroke-dasharray:8 6,color:#10202f
+  classDef rahmen fill:#ffffff,stroke:#ffffff,color:#10202f
+  class person akteur
+  class rahmen rahmen

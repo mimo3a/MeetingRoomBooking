@@ -203,11 +203,14 @@ export function BuildingSheet({
 
         {building && (
           <div className="flex flex-col items-start gap-2 border-t border-line pt-5">
+            {/* `wrap` an beiden Schaltflächen: Bei 320 px und 200 % Schrift ragte „Gebäude
+                deaktivieren“ 105 px und „Wieder aktivieren“ 41 px über das Sheet (INT-46) */}
             {building.active ? (
               <>
                 <Button
                   id={ids.remove}
                   variant="danger"
+                  wrap
                   aria-describedby={ids.removeHint}
                   loading={deactivate.isPending}
                   loadingLabel="Gebäude wird deaktiviert"
@@ -230,6 +233,7 @@ export function BuildingSheet({
               <>
                 <Button
                   variant="secondary"
+                  wrap
                   aria-describedby={ids.removeHint}
                   loading={Boolean(reactivating)}
                   loadingLabel="Gebäude wird aktiviert"

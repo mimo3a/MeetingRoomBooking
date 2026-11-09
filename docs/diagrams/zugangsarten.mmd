@@ -1,0 +1,42 @@
+---
+config:
+  flowchart:
+    nodeSpacing: 40
+    rankSpacing: 30
+---
+flowchart TB
+  accTitle: Drei Zugangsarten im Vergleich
+  accDescr: Für jeden Raum legt der Admin eine Zugangsart fest. Digital, ein Raum mit Türsystem: Du bekommst einen PIN nur für dich, der nur während deiner Buchung gilt; eingecheckt wird in der App, mit dem PIN an der Tür ist in Arbeit; Tür, Licht und Lüftung schaltet das System. Schlüsselbox: Du bekommst den Code der Box; er gilt, bis der Admin die Box umstellt; eingecheckt wird in der App; den Schlüssel holst du aus der Box und legst ihn zurück, Geräte gibt es keine. Offen: Die Tür ist nicht versperrt, es gibt keinen Code; eingecheckt wird in der App, Geräte gibt es keine. Für alle gleich: buchen, ab Beginn 5 Minuten zum Einchecken, ohne Check-in wird der Raum frei.
+
+  subgraph digital["Digital: Türsystem"]
+    direction TB
+    d1["PIN nur für dich, gilt<br/>nur in deiner Buchung"]:::system
+    d2["Check-in in der App;<br/>an der Tür (in Arbeit)"]:::system
+    d3["Tür, Licht, Lüftung<br/>schaltet das System"]:::system
+    d1 ~~~ d2 ~~~ d3
+  end
+
+  subgraph box["Schlüsselbox"]
+    direction TB
+    b1["Code der Box, gilt bis<br/>der Admin sie umstellt"]:::system
+    b2["Check-in<br/>in der App"]:::system
+    b3["Schlüssel holen und<br/>zurücklegen, keine Geräte"]:::system
+    b1 ~~~ b2 ~~~ b3
+  end
+
+  subgraph offen["Offen"]
+    direction TB
+    o1["Kein Code, die Tür<br/>ist nicht versperrt"]:::system
+    o2["Check-in<br/>in der App"]:::system
+    o3["Keine Geräte,<br/>nichts zurückgeben"]:::system
+    o1 ~~~ o2 ~~~ o3
+  end
+
+  gleich["Für alle gleich: buchen, ab Beginn 5 Min zum Einchecken,<br/>ohne Check-in wird der Raum frei"]:::hinweis
+
+  digital ~~~ gleich
+  box ~~~ gleich
+  offen ~~~ gleich
+
+  classDef system fill:#e4f0fb,stroke:#004983,stroke-width:2px,color:#10202f
+  classDef hinweis fill:#f6f7f8,stroke:#8693a3,stroke-width:2px,color:#10202f

@@ -1,5 +1,6 @@
 package at.mci.meetingroombooking.devices;
 
+import at.mci.meetingroombooking.booking.BookingConflictException;
 import at.mci.meetingroombooking.booking.CheckInService;
 import at.mci.meetingroombooking.booking.CheckinExpiredException;
 import at.mci.meetingroombooking.booking.CheckinSource;
@@ -28,7 +29,7 @@ import org.springframework.web.server.ResponseStatusException;
  * storniert, freigegeben oder beendet ist.
  *
  * <p>{@link #enterPin} spielt eine Eingabe an der Tür durch, wie sie ein echtes Türsystem selbst prüfen und melden
- * würde. Die Admin-Seite dafür kommt mit INT-36.
+ * würde. Aufgerufen wird sie von der Admin-Seite „Türsystem-Simulator“ ({@link DoorSimulatorService}, INT-36).
  */
 @Component
 public class SimulatedDoorSystem implements DoorSystemGateway {
@@ -42,6 +43,7 @@ public class SimulatedDoorSystem implements DoorSystemGateway {
     private final ApplicationEventPublisher events;
     private final Clock clock;
     private final TransactionTemplate tx;
+    private final TransactionTemplate checkInTx;
 
     SimulatedDoorSystem(DeviceBookingQueries bookings, SecretCipher cipher, CheckInService checkIns,
             DoorEventLog eventLog, ApplicationEventPublisher events, Clock clock,
@@ -55,6 +57,8 @@ public class SimulatedDoorSystem implements DoorSystemGateway {
         this.tx = new TransactionTemplate(transactionManager);
         this.tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.tx.setReadOnly(true);
+        this.checkInTx = new TransactionTemplate(transactionManager);
+        this.checkInTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     @Override
@@ -79,6 +83,11 @@ public class SimulatedDoorSystem implements DoorSystemGateway {
      * @throws ResponseStatusException 404, wenn es den Raum nicht gibt; 409, wenn er kein Türsystem hat
      */
     public DoorEntryResult enterPin(long roomId, String pin) {
+        return enter(roomId, pin).result();
+    }
+
+    /** Wie {@link #enterPin}, dazu die Buchung, zu der der PIN gehört (für die Meldungen des Simulators). */
+    DoorEntry enter(long roomId, String pin) {
         String accessType = inTx(() -> bookings.accessType(roomId)).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Raum " + roomId + " existiert nicht."));
         if (!"DIGITAL".equals(accessType)) {
@@ -92,16 +101,63 @@ public class SimulatedDoorSystem implements DoorSystemGateway {
 
         DoorEntryResult result = evaluate(match, now);
         if (result == DoorEntryResult.CHECKED_IN) {
-            try {
-                checkIns.checkIn(match.bookingId(), CheckinSource.DOOR_SYSTEM);
-            } catch (CheckinExpiredException e) {
-                // Frist ist zwischen Prüfung und Check-in abgelaufen
-                result = DoorEntryResult.REJECTED_EXPIRED;
-            }
+            result = checkIn(match, roomId, now);
+        } else {
+            record(roomId, result, now);
         }
-        eventLog.record(roomId, result.opensDoor() ? DoorEventLog.ACCEPTED : DoorEventLog.REJECTED, Actor.USER, now);
         log.info("Türsystem (Simulation): PIN-Eingabe an Raum {}: {}", roomId, result);
+        return match == null ? releasedOrInvalid(roomId, pin, now)
+                : new DoorEntry(result, match.bookingId(), match.start(), match.checkinDeadline());
+    }
+
+    /**
+     * Die Tür kennt den PIN nicht (mehr). Gehört er zu einer Buchung, die mangels Check-in freigegeben wurde und deren
+     * Zeitraum noch läuft, sagt der Simulator „Frist abgelaufen“ statt „PIN ungültig“: Sonst sähe man die Frist nur in
+     * den Sekunden zwischen Ablauf und dem nächsten Lauf des Freigabe-Jobs (INT-30).
+     */
+    private DoorEntry releasedOrInvalid(long roomId, String pin, Instant now) {
+        if (pin == null) {
+            return DoorEntry.invalid();
+        }
+        return inTx(() -> bookings.releasedDoorPins(roomId, now)).stream()
+                .filter(row -> matches(row, pin))
+                .findFirst()
+                .map(row -> DoorEntry.released(row.bookingId(), row.start(), row.checkinDeadline()))
+                .orElseGet(DoorEntry::invalid);
+    }
+
+    /**
+     * Check-in an der Tür über dieselbe Logik wie in der App (Fenster, Status, Sperre der Buchung). „PIN angenommen“
+     * steht in derselben Transaktion: Tür, Licht und Lüftung reagieren erst nach deren Commit (INT-37), im Ereignislog
+     * kommt die Eingabe also immer vor den Geräten, auch bei gleicher Zeit. Zwischen Prüfung und Check-in kann die
+     * Frist ablaufen, oder die Person checkt gleichzeitig in der App ein bzw. storniert; dann rollt die Transaktion
+     * ganz zurück (der Check-in hat sie schon als nur noch zurückrollbar markiert), und das Ergebnis kommt in einer
+     * eigenen ins Log.
+     */
+    private DoorEntryResult checkIn(DoorPinRow match, long roomId, Instant now) {
+        DoorEntryResult result;
+        try {
+            checkInTx.executeWithoutResult(status -> {
+                checkIns.checkIn(match.bookingId(), CheckinSource.DOOR_SYSTEM);
+                eventLog.recordInCurrentTransaction(roomId, DoorEventLog.ACCEPTED, Actor.USER, now);
+            });
+            return DoorEntryResult.CHECKED_IN;
+        } catch (CheckinExpiredException e) {
+            result = DoorEntryResult.REJECTED_EXPIRED;
+        } catch (BookingConflictException e) {
+            // Inzwischen eingecheckt: die Tür öffnet wie bei einer laufenden Buchung; storniert: PIN gilt nicht mehr
+            boolean checkedIn = inTx(() -> bookings.doorPin(match.bookingId()))
+                    .filter(row -> row.pinValid() && "CHECKED_IN".equals(row.status()))
+                    .isPresent();
+            result = checkedIn ? DoorEntryResult.OPENED : DoorEntryResult.REJECTED_INVALID;
+        }
+        record(roomId, result, now);
         return result;
+    }
+
+    /** Ergebnis einer Eingabe in eigener Transaktion ins Log: angenommen, wenn die Tür öffnet, sonst abgelehnt. */
+    private void record(long roomId, DoorEntryResult result, Instant now) {
+        eventLog.record(roomId, result.opensDoor() ? DoorEventLog.ACCEPTED : DoorEventLog.REJECTED, Actor.USER, now);
     }
 
     private static DoorEntryResult evaluate(DoorPinRow match, Instant now) {

@@ -103,7 +103,10 @@ Raum, WCAG-konform.
   für WCAG-Prüfungen.
 - **Betrieb:** Docker Compose (postgres, backend, frontend, mailhog), ein Befehl zum Start.
   CI-Pipeline (Build, Tests, Lint) im Gitea-Repo bzw. per GitHub Actions auf dem Spiegel.
-- **Doku:** README mit Setup, ADRs in `docs/adr/`, dieses Dokument.
+- **Doku:** README mit Setup, ADRs in `docs/adr/`, dieses Dokument. Diagramme für Präsentation und
+  Bericht (Anwendungsfälle, Abläufe, Datenfluss, Sonderfälle) als Mermaid in `docs/diagrams/`,
+  daraus SVG und PNG (je eine ganze 16:9-Folie mit Titel, Schrift mindestens 18 pt) mit
+  `frontend/scripts/render-diagrams.mjs` (INT-91).
 
 ### Persistenz-Leitplanken (JPA)
 
@@ -139,11 +142,14 @@ Raum, WCAG-konform.
 | `booking.min-lead-minutes-remote` | 60 | Mindestvorlauf, wenn Gerät nicht im MCI-Netz (simuliert) |
 | `booking.release-job-interval-seconds` | 30 | Intervall des Freigabe-Jobs |
 | `devices.ventilation-follow-up-minutes` | 10 | Nachlauf der Lüftung nach dem Ende der Nutzung (Auschecken, Storno, Ablauf) (INT-37) |
+| `devices.door-simulator.enabled` | true | Türsystem-Simulator im Admin-Bereich nimmt PIN-Eingaben an (INT-36); ausschalten, sobald ein echtes Türsystem angebunden ist |
 | `devices.knx.enabled` | false | Licht von `devices.knx.room-id` über den Raspberry Pi (KNX-Demo, INT-89); alles andere bleibt Simulation |
 | `devices.knx.base-url` | `http://10.0.0.12:8080` | Adresse des Pi (Demo-Netz per LAN-Kabel, TASKS.md INT-89) |
 | `devices.knx.room-id` | – | ID des KNX-Demoraums; mit `enabled` Pflicht, muss ein DIGITAL-Raum sein (sonst bricht der Start ab) |
 | `devices.knx.connect-timeout` | 2s | Verbindungsaufbau zum Pi |
 | `devices.knx.read-timeout` | 15s | Antwort des Pi (`POST /api/send` blockiert bis zu 10 s) |
+| `calendar.app-url` | `http://localhost:5173` | Öffentliche Adresse der App (`APP_PUBLIC_URL`, mit `/api` dahinter): Abo-Link und Link in jedem Termin des Kalenderexports (nicht die UID, die endet fest auf `@raumbuchung.mci.edu`). Muss von dort erreichbar sein, wo der Kalender abholt: für Google und Outlook im Web aus dem Internet, für ein iPhone mindestens im WLAN; `localhost` geht nur am selben Rechner (INT-41) |
+| `calendar.feed-past-days` | 30 | So viele Tage zurück enthält das Kalender-Abo noch beendete, stornierte und freigegebene Buchungen; künftige immer alle (INT-41) |
 
 ## Rollenmodell
 
@@ -155,6 +161,8 @@ Raum, WCAG-konform.
     - Alle Buchungen sehen, stornieren
     - Statistiken einsehen
     - Türsystem-Simulator bedienen (nur in der Simulation)
+    - Nutzerkonten anlegen, Rolle ändern, deaktivieren und wieder aktivieren, ein neues Passwort
+      setzen (INT-14); nie das eigene Konto deaktivieren oder sich selbst die Rolle nehmen
 - **User** (Dozierende, Mitarbeitende)
     - Räume suchen und filtern, Timeline sehen
     - Buchen, spontan buchen, stornieren
@@ -164,6 +172,7 @@ Raum, WCAG-konform.
 - **Student**
     - Wie User, aber nur für Räume mit Student-Flag; alle anderen sind ausgeblendet
     - Buchungsprozess, Limits und Check-in identisch
+- **Alle Rollen:** eigenes Passwort ändern (Seite „Konto“, INT-14)
 
 ## Datenmodell – Grundzüge
 
@@ -175,15 +184,22 @@ Raum, WCAG-konform.
   `key_pickup_info` (Text, nur bei KEYBOX/OFFICE), active
 - **Tag** (name, predefined) n:m zu Room; Kernset vordefiniert (Beamer, Whiteboard,
   Videokonferenz), Admin erweitert frei
-- **User:** id, external_id (nullable), name, email, password_hash, role
+- **User:** id, external_id (nullable), name, email, password_hash, role, active (deaktiviert statt
+  gelöscht; INT-14), session_version (zählt bei jeder Änderung hoch, die Sitzungen beendet; INT-14,
+  ADR-019)
 - **Booking:** room_id, user_id, start_ts, end_ts, status
   (`RESERVED`, `CHECKED_IN`, `COMPLETED`, `CANCELLED`, `RELEASED`), door_pin (verschlüsselt,
   nur DIGITAL), door_pin_valid (false ab CANCELLED/RELEASED/COMPLETED, INT-35), checkin_deadline, checked_in_at, checkin_source
   (`APP`, `DOOR_SYSTEM`), created_at; Marker der Benachrichtigungen (INT-33): reminder_start_sent_at,
   reminder_deadline_sent_at, released_notice_sent_at, ended_notice_sent_at, cancelled_notice_sent_at
+- **BookingSeries** (Serienbuchung, INT-93, ADR-020): room_id, user_id (nullable wie bei Booking), rhythm (`WEEKLY`,
+  `BIWEEKLY`), first_start, duration_minutes, until_date (Wiener Kalendertag, einschließlich), status (`ACTIVE`,
+  `CANCELLED`, `AUTO_CANCELLED`), created_at, ended_at; jeder gebuchte Termin ist eine normale **Booking** mit
+  `series_id` (nullable, eindeutig mit start_ts), übersprungene Termine haben keine Zeile (Migration V9)
 - **Notification:** user_id, booking_id, kind (`REMINDER_START`, `REMINDER_DEADLINE`, `RELEASED`, `ENDED`,
-  `CANCELLED`, `ACCESS_CHANGED`), title, body, url, created_at, read_at (In-App-Liste, derselbe Inhalt wie der Push;
-  nach 30 Tagen gelöscht, INT-33; `ACCESS_CHANGED` ohne Marker an `booking`, INT-96)
+  `CANCELLED`, `ACCESS_CHANGED`, `SERIES_CANCELLED`), title, body, url, created_at, read_at (In-App-Liste, derselbe
+  Inhalt wie der Push; nach 30 Tagen gelöscht, INT-33; `ACCESS_CHANGED` ohne Marker an `booking`, INT-96;
+  `SERIES_CANCELLED` ohne Buchung und ohne Marker, INT-93)
 - **RoomStateEvent:** room_id, state, cause, at (Quelle für Statistik; nur Wechsel des berechneten
   Status, `cause` aus `RoomStateCause`, `at` = fachlicher Zeitpunkt; ohne Event gilt ein Raum als frei, INT-30)
 - **DeviceEvent:** room_id, device, action, actor (`SYSTEM`/`USER`), at (Ereignislog: jeder bestätigt
@@ -191,6 +207,8 @@ Raum, WCAG-konform.
 - **RoomDeviceState:** room_id + device (Schlüssel), desired, desired_by (`SYSTEM`/`USER`), confirmed,
   reported, reported_at, off_at (Lüftungsnachlauf), updated_at; nur für DIGITAL-Räume (INT-37, ADR-017)
 - **PushSubscription:** user_id, endpoint, keys, created_at
+- **CalendarFeed:** user_id (eindeutig), token_hash (SHA-256 des Schlüssels im Abo-Link, nie der Schlüssel
+  selbst), created_at, last_used_at (Kalender-Abo, INT-41, ADR-018)
 - Grundrisse sind optional hinterlegbar, nicht Kernbestandteil.
 
 ### Zugangsarten pro Raum (`access_type`)
@@ -462,15 +480,171 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   Stunde in Ortszeit, auch außerhalb der Öffnungszeit, plus Ø gleichzeitig belegte Räume. (5) **Top/Flop** je 5 Räume
   nach Auslastung. (6) **CSV** eine Datei für deutsches Excel: Abschnitte untereinander, `;`, Dezimalkomma, UTF-8 mit
   BOM, Formelschutz für Text. Deaktivierte Räume zählen mit, wenn sie im Zeitraum Buchungen hatten.
+- **Türsystem-Simulator und PIN-Hinweis (INT-36, 01.11.2026, Julian; Vorschlag der KI, im Review
+  bestätigen).** `POST /api/v1/admin/simulator/door-entry` `{roomId, pin}` (nur ADMIN) spielt die PIN-Eingabe
+  an der Tür eines DIGITAL-Raums nach; geprüft und eingecheckt wird über `SimulatedDoorSystem` und
+  `CheckInService.checkIn(id, DOOR_SYSTEM)`, ohne eigene Regeln. Angenommen: 200 mit Buchung (Name der Person,
+  Zeiten, Check-in; ohne PIN und E-Mail). Abgelehnt: Problem Details mit `code`: 422 `PIN_INVALID` („PIN
+  ungültig“), 409 `CHECKIN_NOT_OPEN` („zu früh“), 410 `CHECKIN_EXPIRED` („Frist abgelaufen“, wie beim Check-in
+  in der App auch nach der Freigabe, solange der Zeitraum der Buchung läuft; die Tür selbst kennt den PIN dann
+  nicht mehr), 409 `NO_DOOR_SYSTEM`, 404 `ROOM_NOT_FOUND`, 404 `SIMULATOR_DISABLED`. Der Schalter heißt
+  `devices.door-simulator.enabled` (Standard true) statt `devices.simulation.enabled` aus der Story: den
+  globalen Schalter hat INT-37 bewusst entfernt (ADR-017), der neue gilt nur für diesen Endpunkt. Jede Eingabe
+  an einer Tür steht im Ereignislog (`PIN_ACCEPTED`/`PIN_REJECTED`, ohne Grund); die Seite zeigt die letzten 20
+  Einträge des Raums aus `GET /api/v1/admin/devices/events`. Den Toast „PIN … für Raum … an Tür-System übergeben
+  (Simulation)“ zeigt das Frontend nach dem Buchen, sobald `GET /bookings/me` den PIN liefert; das Ereignis
+  `DoorPinProvisioned` erreicht das Frontend nicht (kein Push, keine In-App-Nachricht). Verworfen: Ablehnung als
+  200 mit Ergebnis, eigener Endpunkt fürs Log.
+- **Standort als Header `X-Simulated-Location` statt Feld `networkBuildingId` (INT-29, 05.11.2026; so in
+  Linear INT-29 vorgegeben).** Das Frontend schickt den simulierten Standort aus dem Standort-Dialog als
+  `building:<id>` oder `remote`; fehlt der Header, gilt `remote` (Entscheidung „Standort nur über das MCI-Netz“
+  oben). `POST /bookings` rechnet damit den Mindestvorlauf (Gehzeit nur im Gebäude des Raums); der Buchungsdialog
+  und die Zeitpläne nennen den frühesten Beginn und den Grund. Im Betrieb ersetzt die Erkennung über IP-Bereiche
+  den Header (Ausblick, ADR-006).
+  **Vorschlag der KI, noch offen (Julian/Josef bestätigen, TASKS.md INT-29, Annahme 4):** ein ungültiger, leerer
+  oder groß geschriebener Header ist 400 an `errors.X-Simulated-Location`, auch wenn das Body-Feld gültig wäre;
+  das Feld `networkBuildingId` im Body zählt nur noch ohne Header (Rückfall, damit die Integrationstests von
+  INT-24 unverändert laufen) und wird später entfernt; der Header geht an jede Anfrage, nicht nur an
+  `POST /bookings`. So ist es umgesetzt; wer es anders will, ändert es hier und in `booking/SimulatedLocation`.
+- **Alternativvorschläge bei Konflikt (INT-25, 07.11.2026; so in Linear INT-25 vorgegeben).** Eine 409
+  `ROOM_TAKEN` oder `LIMIT_REACHED` von `POST /bookings` trägt die Property `alternatives` mit drei Gruppen zu je
+  höchstens 3 Vorschlägen: `sameRoom` (gleicher Raum, gleiche Dauer, selber Tag), `otherRooms` (selbes Gebäude, gleiche
+  Tags, Plätze ±2, nach Gehzeit), `largerRooms` (größere Räume im selben Gebäude); beim Limit sind die Raumgruppen leer
+  (das Limit gilt zur Wunschzeit in jedem Raum). `GET /api/v1/bookings/alternatives?roomId=&start=&end=` liefert
+  dieselbe Form für die Vorschau im Buchungsdialog. Jeder Vorschlag besteht die Regeln von `POST /bookings`
+  (Öffnungszeit, Student-Flag, aktive Räume, Limit, 30 Tage, Mindestvorlauf vom Standort im Header); die Regeln stehen
+  dafür einmal in `booking/BookingRules`. Kandidaten als native SQL (`AlternativesRepository`), Auswahl in Java
+  (`AlternativeSelection`). Die 409 bekommt ihre Vorschläge im Controller nach dem Rollback der abgelehnten Buchung.
+  **Vorschlag der KI, noch offen (Team bestätigen, TASKS.md INT-25, Annahmen):** (b) „gleiche Tags“ heißt mindestens
+  die Tags des Wunschraums; (c) „größer“ heißt mehr Plätze als der Wunschraum und nicht schon ähnlich nach (b), Tags
+  egal, der kleinste zuerst (so steht kein Raum in (b) und (c), und keiner mit mehr Plätzen fehlt); jeder Raumvorschlag
+  nennt in `missingTags` die Tags des Wunschraums, die ihm fehlen; (a) die Fenster, die der Wunschzeit am nächsten
+  liegen, davor oder danach; `GET` antwortet 400 nur für eine Wunschzeit, die keine Buchung sein kann (Ende, Raster,
+  Dauer), nicht bei Vorlauf, Öffnungszeit oder 30 Tagen; nach dem Wechsel in einen vorgeschlagenen Raum führt
+  „Zurück zu …“ in den vorigen Raum. Geändert in der Prüfung (07.11.): (c) vorher „mehr als 2 Plätze mehr“ (ein Raum
+  mit 1 bis 2 Plätzen mehr ohne die Tags stand in keiner Gruppe), die 409 `LIMIT_REACHED` vorher ohne Vorschläge.
 
 ## Offene Fragen
 
 - Beim Auftraggeber (Termin Mitte Oktober): Netzwerk-Regel in der simulierten Form
   akzeptabel? 5-Minuten-Fenster fix oder 10 Minuten erlaubt?
+- Im Team (INT-41, Vorschlag der KI, umgesetzt, siehe TASKS.md und ADR-018): Kalender-Abo über einen geheimen
+  Link ohne Anmeldung (`GET /api/v1/bookings/me.ics?token=…`, nur Hash gespeichert, ein Link pro Person) als zweiter
+  Endpunkt ohne JWT; Admins dürfen fremde Buchungen als `.ics` laden, andere bekommen 403 wie bei den übrigen
+  Buchungs-Endpunkten (nicht 404); stornierte und freigegebene Buchungen stehen 30 Tage im Abo als abgesagt.
+- Im Team (INT-41, nach der Prüfung vom 07.11.): (1) Stornierte und freigegebene Buchungen im Abo als
+  `STATUS:CANCELLED` lassen (so verlangt; ob Outlook, Google und Apple sie dann ausblenden oder durchgestrichen
+  zeigen, prüft Julian mit Kriterium 3) oder ganz weglassen (ein Abo ist ein vollständiger Stand, alle drei
+  Kalender löschen dann, was fehlt)? Bis dahin sagt die App „verschwinden oder stehen dort als ‚Storniert‘“.
+  (2) Deaktiviertes Konto: Das Abo ruht nur (404, die Zeile bleibt, nach dem Reaktivieren gilt der Link wieder).
+  Soll INT-14 beim Deaktivieren die Zeile in `calendar_feed` löschen, wie beim Passwortwechsel zu klären?
+  (3) UID der Termine fest `buchung-<id>@raumbuchung.mci.edu`, unabhängig von `APP_PUBLIC_URL`: passt der Name?
 - ~~Im Team: Länge des Boxcodes (KEYBOX).~~ Entschieden: genau 4 Ziffern (INT-35, Josef, 28.10.2026).
 - ~~Im Team: Zutritt im echten Betrieb, PIN pro Raum oder pro Buchung.~~ Entschieden: Boxcode pro Raum
   vom Admin gepflegt, Tür-PIN pro Buchung (INT-35, Josef, 28.10.2026, siehe „Getroffene Entscheidungen“,
   ADR-016 angenommen).
+- Im Team (INT-14, Vorschläge von Julian mit KI, umgesetzt, Details in TASKS.md und ADR-019):
+  (1) Ein Login-Token gilt nur, solange das Konto aktiv ist, Rolle und Passwort dieselben sind wie
+  beim Anmelden und seither keine Änderung die Sitzungen beendet hat (Sitzungsstand, Spalte
+  `session_version`, Migration V8); sonst 401 (Prüfung im `JwtDecoder`, Stand je Konto 30 s
+  gemerkt). Eine neue Rolle gilt damit sofort, über eine neue Anmeldung; ein beendetes Token gilt
+  auch nach dem Wiederaktivieren nicht wieder. (2) Deaktivieren storniert die laufenden und künftigen
+  Buchungen der Person (PINs ungültig, Räume frei), statt es wie bei Räumen mit 409 zu verweigern.
+  (3) Passwortregel: mindestens 10 Zeichen, höchstens 72 Byte, nicht die E-Mail oder ihr Teil vor dem
+  @, keine Pflicht zu Ziffern oder Sonderzeichen; gilt nur für neue Passwörter (das Demo-Passwort ist
+  kürzer). (4) Passwort vergessen: Der Admin setzt ein neues, einen Ablauf per E-Mail gibt es nicht.
+  (5) Ein Admin darf die E-Mail eines Kontos ändern (sie ist die Anmeldung).
+- Im Team (INT-14, aus der Prüfung): (1) Das Formular „Konto bearbeiten“ speichert wie alle Sheets
+  der Verwaltung nach „wer zuletzt speichert, gewinnt“: Ändern zwei Admins dasselbe Konto
+  gleichzeitig, überschreibt der zweite Name, E-Mail und Rolle des ersten (den Status nicht mehr,
+  der geht nur über `POST …/deactivate` und `…/activate`). Optimistische Sperre (`@Version`, 409
+  „inzwischen geändert“) für alle Formulare der Verwaltung einführen? (2) Die Unternavigation der
+  Verwaltung bricht mit „Nutzer“ am Handy auf jeder Breite in zwei Zeilen um. Nach #42 und #43
+  (INT-36, INT-38) hat sie sechs Einträge (Gebäude & Räume, Tags, Alle Buchungen,
+  Türsystem-Simulator, Ereignislog, Nutzer), im Probe-Merge gemessen 4 Zeilen bei 320 px, 2 bei
+  375 px, eine erst ab 768 px: am Handy waagrecht scrollbar machen (ein Tab-Stopp je Link, aktuelle
+  Seite ins Bild) oder kürzere Namen? (3) ~~Header am Handy: Von 320 bis 359 px fehlt jetzt die Uhrzeit, damit
+  der Titel neben „Konto“ und „Abmelden“ nicht im Wort umbricht; mit Standort (INT-29) und Glocke
+  (INT-34) reicht der Platz auch darüber nicht mehr.~~ Vorschlag umgesetzt (KI, 07.11.2026, Julian hat
+  ihn in Auftrag gegeben), Team bestätigt im Review: Rechts im Header stehen Standort (ab 768 px),
+  Glocke und Konto, in dieser Reihenfolge; „Abmelden“ ist auf die Seite „Konto“ umgezogen (Randspalte
+  des Titels). Am Handy stehen neben dem Titel nur Uhr (ab 360 px), Glocke und Konto; der Standort
+  fragt dort weiter nach dem Anmelden und lässt sich auf „Konto“ und im Buchungsdialog ändern.
+  Begründung (gemessen im Probe-Merge aller offenen Branches): Mit allen vier Teilen brach am Handy
+  jeder Titel im Wort um („Buch|unge|n“), bei 320 px mit 150 % Schrift scrollte die Seite 50 bis
+  101 px seitlich, bei 768 px lag „Abmelden“ bei Admins 100 px außerhalb, bei 1024 px war „Admin Demo“
+  auf 0 px gekürzt. Danach auf 13 Breiten von 320 bis 1440 px für beide Rollen nichts davon (Zahlen
+  in TASKS.md, INT-14). Abmelden braucht man selten, die Glocke und das Konto oft; ein Schritt mehr
+  zum Abmelden kostet weniger als ein Titel, der im Wort bricht. Verworfen: ein Konto-Menü mit Konto
+  und Abmelden (neue Menü-Komponente mit eigenem Tastatur- und Screenreader-Muster, ein Tipp mehr
+  auch zum Konto), Konto als Tab in der Tab-Leiste (nur am Handy, bei Admins fünf Tabs; der Header
+  ab 768 px wäre damit nicht gelöst), Titel am Handy in einer eigenen Zeile unter dem Header (rund
+  40 px weniger Inhalt auf jeder Seite; umgesetzt nur bei vergrößerter Schrift: bei 320 px ab 104 %,
+  bei 375 px ab 122 %, bei 412 px ab 134 %).
+- Im Team (INT-14, aus der Prüfung des Headers, 07.11.): (1) Bei 200 % Schrift nehmen am Handy der
+  Header (184 px bei 320 px, Titel in eigener Zeile) und die Tab-Leiste (128 bis 145 px) zusammen
+  fast die Hälfte der Höhe ein. Den Header bei großer Schrift mitscrollen lassen statt fest oben,
+  damit mehr Inhalt sichtbar bleibt? Umgesetzt ist nur, dass nichts mehr darunter verschwindet
+  (gemessene Höhe `--header-block` für `scroll-padding-top` und Toasts). (2) Am Handy zeigt außer
+  „Konto“ und dem Buchungsdialog nichts den Standort; der Standort-Dialog sagt jetzt, wo man ihn
+  später ändert. Reicht das, oder soll am Handy ein sichtbares Zeichen den Standort zeigen?
+- Im Team (INT-53, Seitenbudget des Manuals, 08.11.): Mit allen offenen Branches hat das PDF 22
+  Seiten (dritter Probe-Merge am 08.11., mit INT-94; Grenze 20, Vorgabe INT-53), obwohl INT-14
+  gekürzt und das Layout knapper gesetzt ist; nach dem Freeze ersetzen fünf bis sechs Bilder die
+  Platzhalter. Bilder kleiner (`MM_PER_PX`), weniger oder kleinere Ausschnitte, Texte kürzen oder
+  die Grenze anheben? Zahlen in TASKS.md bei INT-53.
+- Im Team (Julian, Josef): Standort-Header `X-Simulated-Location` bei ungültigem oder leerem Wert 400 statt
+  stiller Rückfall, Feld `networkBuildingId` als Rückfall bis zum Entfernen, Header an jeder Anfrage (Vorschlag
+  der KI, umgesetzt in INT-29, siehe „Getroffene Entscheidungen“).
+- Im Team (Julian, Josef): Alternativvorschläge (INT-25): (b) mindestens die Tags statt genau dieselben; (c) jeder
+  Raum mit mehr Plätzen, der nicht unter (b) steht, Tags egal, mit den fehlenden Tags (`missingTags`, neues Feld), oder
+  soll (c) die Tags verlangen; 400 der Vorschau nur bei unmöglicher Wunschzeit; „Zurück zu …“ nach dem Raumwechsel
+  (Vorschlag der KI, umgesetzt in INT-25, siehe „Getroffene Entscheidungen“).
+- Im Team (für Präsentation und Bericht, INT-91): Gründe festhalten, die nirgends stehen. (1) Feste
+  Limits (2 gleichzeitig, 240 Minuten, 30 Tage); (2) eigene Benutzertabelle statt Keycloak aus der
+  Analyse (ADR-008); (3) Admins stornieren auch eingecheckte Buchungen; (4) Wechsel der Zugangsart
+  trotz Buchungen (INT-96); (5) Stornieren bis zum Ende und vorzeitiges Auschecken (INT-26); (6)
+  Polling statt SSE (ADR-007); (7) Ausstattung als feste Felder plus Tags. In
+  `docs/diagrams/entscheidungen.md` steht dort ein vermuteter Grund mit „vom Team noch zu bestätigen“.
+- Im Team (INT-91, Weg des PINs): Der verschlüsselte Tür-PIN bleibt nach dem Ende einer Buchung in
+  `booking.door_pin_encrypted` stehen (nur `door_pin_valid` wird false, V5__door_pin.sql: „damit das
+  Türsystem ihn widerrufen kann“). Wann wird er gelöscht: beim Ende, nach einer Frist oder mit der
+  Anonymisierung nach 12 Monaten (INT-48)? Die Diagramme sagen bisher „bleibt verschlüsselt
+  gespeichert, gilt nicht mehr“.
+- Im Team (INT-91, Sonderfall „Raum für Studierende gesperrt“): Eine Studentin mit bestehender
+  Buchung in einem Raum, dessen Freigabe der Admin entfernt hat, kann weiter einchecken und
+  stornieren, sieht aber die Raumseite nicht mehr („Diesen Raum gibt es nicht“, 404 in
+  `RoomService.getVisible`) und mit INT-38 auch das Gerätepanel nicht (404 in
+  `DeviceService.visibleRoom`). So lassen, oder den Raum für die eigene laufende Buchung zeigen?
+- Im Team (INT-93/INT-94, Entwurf von Julian mit KI vom 08.11.2026, ADR-020, Einzelheiten in
+  `docs/serienbuchungen.md`; Backend so umgesetzt in INT-93, Oberfläche in INT-94): (1) Datenmodell bestätigen: Tabelle `booking_series` als Plan
+  (Raum, Person, Rhythmus, erster Termin, Dauer, `until_date`, Status `ACTIVE`/`CANCELLED`/`AUTO_CANCELLED`,
+  `ended_at`), jeder gebuchte Termin eine normale Buchung mit `booking.series_id`, keine Zeile für übersprungene
+  Termine, `user_id` in jedem Status anonymisierbar (in der Prüfung am 08.11. ohne Constraint „aktive Serie braucht
+  eine Person“, weil eine Serie, die von selbst endet, `ACTIVE` bleibt); Migration V9 nach V7 (INT-41) und V8
+  (INT-14). (2) „Höchstens 16 Wochen ab dem ersten Termin“ heißt
+  höchstens 16 wöchentliche bzw. 8 vierzehntägige Termine (Enddatum spätestens am 112. Tag), nicht 17. (3) Der erste
+  Termin muss wie jede Buchung in den 30 Tagen liegen, nur die folgenden dürfen weiter weg. (4) Auto-Storno: Ein
+  stornierter Termin zwischen zwei verpassten unterbricht die Folge nicht, außer es war vorher jemand eingecheckt
+  (ein Check-in unterbricht immer, auch wenn der Termin danach storniert wurde; ergänzt in der Prüfung am 08.11.).
+  (5) Die Vorschläge je belegtem Termin sind
+  nur ein Hinweis; ein Ersatztermin wird einzeln gebucht und gehört nicht zur Serie. (6) Deaktiviert ein Admin ein
+  Konto (INT-14), werden dessen Termine einzeln storniert, mit je einem Hinweis, und die Serie bleibt `ACTIVE`: so
+  lassen, oder die Serie `CANCELLED` setzen und einen Hinweis für die ganze Serie schicken? (Was API und „Meine
+  Buchungen“ dann zeigen, im Probe-Merge nachgestellt: `docs/serienbuchungen.md` 8, Punkt 8.) (7) Ändert die Verwaltung
+  die Zugangsart eines Raums (INT-96), bekommt jeder aktive Termin einer Serie einen eigenen Hinweis `ACCESS_CHANGED`
+  (16 Termine, 16 Hinweise mit Push): so lassen (wie bei mehreren Einzelbuchungen), oder ein Hinweis je Person und
+  Raum? (8) Unter „Meine Buchungen“ sagt jeder Termin einer automatisch stornierten Serie „Serie storniert: zweimal
+  kein Check-in“, weil die API nicht unterscheidet, welche Termine das Auto-Storno und welche vorher die Person
+  storniert hat: reicht das, oder soll das Backend die vom Auto-Storno stornierten Termine markieren? (9) Die
+  Oberfläche kennt nur 16 Wochen (Spiegel in `booking/rules.ts` wie alle Regeln, die API liefert sie nicht). Steht
+  `BOOKING_SERIES_MAX_WEEKS` im Betrieb auf weniger (nachgestellt mit 12), beginnt jede neue Serie mit dem Fehler des
+  Servers an „Bis“, und innerhalb der Grenze nennt der Hinweis am Feld weiter 16 Wochen
+  (`docs/serienbuchungen.md` 6.1): Wert fest bei 16 lassen, oder liefert die API die Grenze (etwa in der Vorschau)?
+  (10) Manual (INT-53): Mit allen offenen Branches hat das PDF ohne INT-94 21, mit INT-94 22 Seiten (Grenze 20); der
+  Abschnitt „Jede Woche denselben Raum (Serie)“ ist rund 35 mm hoch, am Ende von „Für alle“ passen ohne ihn noch
+  8 mm, 11 mm nicht mehr. Als zwei Zeilen unter „Gut zu wissen“ bliebe es bei 21 (gemessen), dann ohne Terminliste,
+  Schild und Stornieren. Zusammen mit der Frage zum Seitenbudget (INT-53, kommt mit INT-14) entscheiden.
 
 ## Funktionsumfang nach Priorität
 

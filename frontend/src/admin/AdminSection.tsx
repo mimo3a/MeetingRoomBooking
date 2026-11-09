@@ -10,6 +10,9 @@ const adminPages: SubNavItem[] = [
   { to: '/verwaltung', label: 'Gebäude & Räume', end: true },
   { to: '/verwaltung/tags', label: 'Tags' },
   { to: '/verwaltung/buchungen', label: 'Alle Buchungen' },
+  { to: '/verwaltung/tuersystem', label: 'Türsystem-Simulator' },
+  { to: '/verwaltung/ereignislog', label: 'Ereignislog' },
+  { to: '/verwaltung/nutzer', label: 'Nutzer' },
 ];
 
 /**

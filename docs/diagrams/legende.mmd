@@ -1,0 +1,56 @@
+---
+config:
+  flowchart:
+    nodeSpacing: 22
+    rankSpacing: 30
+---
+flowchart LR
+  accTitle: So liest man die Bilder
+  accDescr: Legende für alle Diagramme. Ein weißes Kästchen mit runden Enden heißt, eine Person tut etwas. Ein blaues, eckiges Kästchen heißt, das System tut etwas. Gelb Reserviert, rot Belegt (eingecheckt, in Benutzung) und grün Frei sind der Status des Raums wie in der App; das Wort steht immer im Kästchen. Blau gestrichelt mit dem Zusatz in Arbeit heißt gebaut, aber noch nicht im Prototyp; ein gestrichelter Pfeil heißt dasselbe. Grau gestrichelt mit dem Zusatz geplant heißt entschieden, aber noch nicht gebaut; mit dem Zusatz offene Frage entscheidet das Team noch. Ein graues Kästchen ist ein Hinweis oder eine Grenze des Systems. In den Anwendungsfällen ist ein blaues Oval etwas, das jemand mit dem System tun kann, die Figur ist die Rolle, die es nutzt, und ein weißer Kasten außerhalb des Rahmens ist ein anderes System, das mitwirkt. Ein Punkt, an dem sich zwei Linien treffen, heißt, dass der Pfeil danach für beide gilt.
+
+  person(["Du buchst"]):::person
+  personText@{ shape: text, label: "Eine Person tut etwas" }
+  system["PIN nur für dich"]:::system
+  systemText@{ shape: text, label: "Das System tut etwas" }
+  reserviert["Reserviert"]:::reserviert
+  reserviertText@{ shape: text, label: "Status des Raums wie in<br/>der App; das Wort steht<br/>immer im Kästchen" }
+  belegt["Belegt"]:::belegt
+  belegtText@{ shape: text, label: "eingecheckt, in Benutzung" }
+  frei["Frei"]:::frei
+  freiText@{ shape: text, label: "frei für alle" }
+  hinweis["Hinweis"]:::hinweis
+  hinweisText@{ shape: text, label: "Hinweis oder Grenze<br/>des Systems" }
+
+  arbeit["… (in Arbeit)"]:::arbeit
+  arbeitText@{ shape: text, label: "gebaut, aber noch nicht<br/>im Prototyp; ebenso ein<br/>gestrichelter Pfeil" }
+  geplant["… (geplant)"]:::geplant
+  geplantText@{ shape: text, label: "entschieden, noch nicht<br/>gebaut; „(offene Frage)“:<br/>entscheidet das Team" }
+  fall(["Raum buchen"]):::fall
+  fallText@{ shape: text, label: "Anwendungsfall: was<br/>jemand damit tun kann" }
+  rolle@{ shape: person, label: "Rolle" }
+  rolleText@{ shape: text, label: "wer das System nutzt" }
+  anderes["Türsystem"]:::akteur
+  anderesText@{ shape: text, label: "ein anderes System,<br/>das mitwirkt" }
+  punkt@{ shape: f-circ }
+  punktText@{ shape: text, label: "Linien treffen sich: der<br/>Pfeil danach gilt für beide" }
+
+  person ~~~ personText ~~~ arbeit ~~~ arbeitText
+  system ~~~ systemText ~~~ geplant ~~~ geplantText
+  reserviert ~~~ reserviertText ~~~ fall ~~~ fallText
+  belegt ~~~ belegtText ~~~ rolle ~~~ rolleText
+  frei ~~~ freiText ~~~ anderes ~~~ anderesText
+  hinweis ~~~ hinweisText ~~~ punkt ~~~ punktText
+
+  classDef person fill:#ffffff,stroke:#10202f,stroke-width:2px,color:#10202f
+  classDef system fill:#e4f0fb,stroke:#004983,stroke-width:2px,color:#10202f
+  classDef fall fill:#e4f0fb,stroke:#004983,stroke-width:2px,color:#10202f
+  classDef akteur fill:#ffffff,stroke:#10202f,stroke-width:2px,color:#10202f
+  classDef arbeit fill:#ffffff,stroke:#004983,stroke-width:2px,stroke-dasharray:8 6,color:#10202f
+  classDef geplant fill:#ffffff,stroke:#8693a3,stroke-width:2px,stroke-dasharray:4 6,color:#10202f
+  classDef hinweis fill:#f6f7f8,stroke:#8693a3,stroke-width:2px,color:#10202f
+  classDef reserviert fill:#fcf1cf,stroke:#9a5b00,stroke-width:3px,color:#10202f
+  classDef belegt fill:#fbe3e5,stroke:#c22f3a,stroke-width:3px,color:#10202f
+  classDef frei fill:#e3f3ea,stroke:#1b7f4b,stroke-width:3px,color:#10202f
+  classDef punkt fill:#4a5868,stroke:#4a5868
+  class rolle akteur
+  class punkt punkt

@@ -38,6 +38,13 @@ public class User {
     @Column(nullable = false)
     private boolean active = true;
 
+    /**
+     * Sitzungsstand (INT-14, ADR-019): zählt bei jeder Änderung hoch, die laufende Sitzungen beendet. Jedes Token
+     * trägt den Stand seiner Ausstellung; ein älteres gilt nicht mehr, auch wenn Status und Rolle wieder gleich sind.
+     */
+    @Column(name = "session_version", nullable = false)
+    private int sessionVersion;
+
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private Instant createdAt;
 
@@ -101,6 +108,15 @@ public class User {
 
     public void setActive(boolean active) {
         this.active = active;
+    }
+
+    public int getSessionVersion() {
+        return sessionVersion;
+    }
+
+    /** Beendet alle laufenden Sitzungen: Tokens mit dem bisherigen Stand gelten nicht mehr. */
+    public void endSessions() {
+        sessionVersion++;
     }
 
     public Instant getCreatedAt() {

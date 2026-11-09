@@ -68,6 +68,62 @@ test.describe('Kontrastmodus (emuliert)', () => {
     expect(style.color, 'Schrift hebt sich von der Fläche ab').not.toBe(style.background);
   });
 
+  test('Statistik: Schrift und Balken der Diagramme in Systemfarben, Stufen der Stoßzeiten bleiben', async ({
+    page,
+  }) => {
+    await signIn(page, seedUsers.admin);
+    await page.goto('/statistik');
+    const bars = page.getByRole('region', { name: 'Auslastung pro Raum', exact: true });
+    await expect(bars.locator('.recharts-bar-rectangle').first()).toBeVisible();
+    await expect(
+      page
+        .getByRole('region', { name: 'Buchungen über die Zeit', exact: true })
+        .locator('.recharts-line-curve')
+        .first(),
+    ).toBeVisible();
+
+    // SVG färbt der Browser nicht um: Raumnamen, Werte und Linie in `ink` stünden dunkel auf dem
+    // schwarzen Grund des Systems. Sie nehmen die Schriftfarbe des Systems wie der Text daneben
+    const colors = await page.evaluate(() => {
+      const fill = (selector: string) => getComputedStyle(document.querySelector(selector)!).fill;
+      return {
+        text: getComputedStyle(document.querySelector('h1')!).color,
+        // Recharts 3 zeichnet die Beschriftungen in eigenen Ebenen, nicht unter `.recharts-yAxis`
+        roomName: fill('.recharts-yAxis-tick-labels text'),
+        value: fill('.recharts-label-list text'),
+        bar: fill('.recharts-bar-rectangle path'),
+        lines: [...document.querySelectorAll('.recharts-line-curve')].map(
+          (path) => getComputedStyle(path).stroke,
+        ),
+        // Hohler Punkt der laufenden Woche: Rand in der Schriftfarbe, innen die Farbe der Seite
+        partialDot: getComputedStyle(document.querySelector('.stats-partial-dot')!).stroke,
+      };
+    });
+    expect(colors.roomName, 'Raumname an der Achse').toBe(colors.text);
+    expect(colors.value, 'Wert am Balken').toBe(colors.text);
+    expect(colors.bar, 'Balken').toBe(colors.text);
+    expect(colors.lines, 'Linien der Zeitreihe (ganz und gestrichelt)').toEqual([
+      colors.text,
+      colors.text,
+    ]);
+    expect(colors.partialDot, 'Punkt der laufenden Woche').toBe(colors.text);
+
+    // Die Stufen der Heatmap behalten ihre Flächen (sonst alle in der Farbe der Seite); die Zahl
+    // steht in der geprüften Farbe ihrer Stufe
+    const grid = page.getByRole('table', { name: /^Stoßzeiten:/ });
+    const levels = await grid.locator('td').evaluateAll((cells) =>
+      cells
+        .filter((cell) => /\bheat-[1-4]\b/.test(cell.className))
+        .map((cell) => ({
+          adjust: getComputedStyle(cell).forcedColorAdjust,
+          background: getComputedStyle(cell).backgroundColor,
+        })),
+    );
+    expect(levels.length, 'Zellen mit Belegung').toBeGreaterThan(0);
+    expect(levels.every((level) => level.adjust === 'none')).toBe(true);
+    expect(new Set(levels.map((level) => level.background)).size).toBeGreaterThan(1);
+  });
+
   test('Meine Buchungen: der gewählte Reiter trägt seinen Balken', async ({ page }) => {
     await signIn(page, seedUsers.user);
     await page.goto('/buchungen?ansicht=vergangen');

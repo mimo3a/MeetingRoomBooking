@@ -46,7 +46,12 @@ test.describe('Bedienung ohne Maus', () => {
     await expect(buildingFilter).toBeFocused();
 
     // Gebäude mit Pfeil wählen; „Filter zurücksetzen“ erscheint im Kopf der Spalte. Danach
-    // verschwindet es, der Fokus steht wieder im ersten Feld statt auf body (Bug INT-69)
+    // verschwindet es, der Fokus steht wieder im ersten Feld statt auf body (Bug INT-69).
+    // Erst wenn die Gebäude geladen sind: Vorher gibt es nur „Alle Gebäude“, und der Pfeil wählt
+    // nichts (unter Last schon vorgekommen)
+    await expect(
+      buildingFilter.getByRole('option', { name: bookingRoom.building, exact: true }),
+    ).toBeAttached();
     await page.keyboard.press('ArrowDown');
     await expect(page).toHaveURL(/gebaeude=\d+/);
     await page.keyboard.press('Shift+Tab');
@@ -88,22 +93,30 @@ test.describe('Bedienung ohne Maus', () => {
     await expect(bookNow).toBeFocused();
 
     // „Zeit wählen“: Fokus auf die Überschrift des Plans, Tab ins Raster, Enter wählt die freie
-    // Viertelstunde (Uhr 09:50 → 10:00), Escape führt zurück in die Zelle
+    // Viertelstunde, Escape führt zurück in die Zelle. Ohne Wahl des Standorts gilt „nicht im
+    // MCI-Netz“ (INT-29): Uhr 09:50 plus 60 Minuten Vorlauf → ab 11:00 buchbar
     await page.keyboard.press('Tab');
     await expect(page.getByRole('button', { name: 'Zeit wählen' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { level: 2, name: 'Woche' })).toBeFocused();
-    // Das Raster ist ein einziger Tab-Stopp: die erste freie Viertelstunde von heute
+    // Das Raster ist ein einziger Tab-Stopp: die erste buchbare Viertelstunde von heute
     const cell = page.locator('[role="gridcell"][tabindex="0"]');
     await tabUntil(page, isFocused(cell));
-    await expect(cell).toHaveAccessibleName('10:00 bis 10:15, frei');
-    await page.keyboard.press('ArrowRight');
+    await expect(cell).toHaveAccessibleName('11:00 bis 11:15, frei');
+    // Davor ist frei, aber erst ab 11:00 buchbar: Enter öffnet nichts, sondern sagt es
     await page.keyboard.press('ArrowLeft');
-    await expect(cell).toBeFocused();
+    await expect(cell).toHaveAccessibleName('10:45 bis 11:00, frei, erst ab 11:00 buchbar');
+    await page.keyboard.press('Enter');
+    await expect(sheet).toBeHidden();
+    await expect(
+      page.getByText('10:45 ist frei, aber erst ab 11:00 buchbar.', { exact: false }),
+    ).toBeVisible();
+    await page.keyboard.press('ArrowRight');
+    await expect(cell).toHaveAccessibleName('11:00 bis 11:15, frei');
     await page.keyboard.press('Enter');
     await expect(sheet).toBeVisible();
-    await expect(sheet.getByLabel('Beginn', { exact: true })).toHaveValue('10:00');
-    await expect(sheet.getByLabel('Ende', { exact: true })).toHaveValue('11:00');
+    await expect(sheet.getByLabel('Beginn', { exact: true })).toHaveValue('11:00');
+    await expect(sheet.getByLabel('Ende', { exact: true })).toHaveValue('12:00');
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
     await expect(cell).toBeFocused();

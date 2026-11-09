@@ -89,6 +89,32 @@ describe('useAuth', () => {
     expect(window.sessionStorage.getItem('mrb.token')).toBeNull();
   });
 
+  it('übernimmt nach dem Passwortwechsel das neue Token und den Namen', async () => {
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await act(() => result.current.login('sara@demo.mci.local', 'demo1234'));
+
+    act(() =>
+      result.current.updateSession({
+        user: { ...users.STUDENT, name: 'Sara Neu' },
+        accessToken: 'token-neu',
+      }),
+    );
+
+    expect(tokenStore.get()).toBe('token-neu');
+    expect(result.current.user?.name).toBe('Sara Neu');
+  });
+
+  it('speichert kein Token, wenn die Antwort auf den Passwortwechsel erst nach dem Abmelden kommt', async () => {
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await act(() => result.current.login('sara@demo.mci.local', 'demo1234'));
+    act(() => result.current.logout());
+
+    act(() => result.current.updateSession({ user: users.STUDENT, accessToken: 'token-spaet' }));
+
+    expect(tokenStore.get()).toBeNull();
+    expect(result.current.status).toBe('anonymous');
+  });
+
   it('merkt sich, dass selbst abgemeldet wurde', async () => {
     const { result } = renderHook(() => useAuth(), { wrapper });
     expect(result.current.sessionEnd).toBeNull();

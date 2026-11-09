@@ -17,6 +17,7 @@ import {
   type FakeApiOverrides,
   type FakeBookingApi,
 } from '@/test/fakeApi';
+import { createFakeSeriesApi, fakeSeries, type FakeSeries } from '@/test/fakeSeriesApi';
 
 /** Mittwoch, 14. Oktober 2026, 10:42 in Wien. */
 const NOW = viennaTime(2026, 10, 14, 10, 42);
@@ -41,6 +42,9 @@ function renderPage({
 }: { path?: string; store?: FakeBookingApi; before?: Handler } = {}) {
   const fetchMock = installFakeApi({
     bookings: async (request) => (await before?.(request)) ?? store.handle(request),
+    // Serien (INT-94) auf demselben Stand
+    series: async (request) =>
+      (await before?.(request)) ?? createFakeSeriesApi({ bookingApi: store }).handle(request),
   });
   tokenStore.set(`token-${LENA}`);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -557,6 +561,229 @@ describe('MyBookingsPage', () => {
       expect(row).toHaveTextContent('Abgeschlossen');
       // Das Ende ist jetzt der Zeitpunkt des Auscheckens
       expect(row).toHaveTextContent(/10:27 bis 10:4\d/);
+    });
+  });
+
+  describe('Serien (INT-94)', () => {
+    /**
+     * Lenas Serie 7 in I-1.04 Meeting jede Woche ab heute 10:30 bis 11:30, bis 4. November (vier
+     * Termine): heute eingecheckt, die drei folgenden reserviert.
+     */
+    function seriesStore(status: FakeSeries['status'] = 'ACTIVE') {
+      const store = storeWith(
+        {
+          id: 1,
+          roomId: 11,
+          userId: LENA,
+          start: at(10, 30),
+          end: at(11, 30),
+          status: 'CHECKED_IN',
+          checkedInAt: at(10, 31),
+          checkinSource: 'APP',
+          seriesId: 7,
+        },
+        {
+          id: 2,
+          roomId: 11,
+          userId: LENA,
+          start: at(10, 30, 21),
+          end: at(11, 30, 21),
+          seriesId: 7,
+        },
+        {
+          id: 3,
+          roomId: 11,
+          userId: LENA,
+          start: at(10, 30, 28),
+          end: at(11, 30, 28),
+          seriesId: 7,
+        },
+        {
+          id: 4,
+          roomId: 11,
+          userId: LENA,
+          start: viennaTime(2026, 11, 4, 10, 30),
+          end: viennaTime(2026, 11, 4, 11, 30),
+          seriesId: 7,
+        },
+      );
+      store.series.push(
+        fakeSeries({
+          id: 7,
+          roomId: 11,
+          userId: LENA,
+          firstStart: at(10, 30),
+          untilDate: '2026-11-04',
+          status,
+        }),
+      );
+      return store;
+    }
+
+    it('kennzeichnet Termine mit Schild „Serie“ und Stelle im Plan und nennt unter „Kommend“ die Regel', async () => {
+      renderPage({ path: '/buchungen?ansicht=kommend', store: seriesStore() });
+
+      const rows = await itemsOf('I-1.04');
+      expect(rows).toHaveLength(3);
+      expect(rows.map((row) => within(row).getByText(/^jede Woche/).textContent)).toEqual([
+        'jede Woche, Termin 2 von 4',
+        'jede Woche, Termin 3 von 4',
+        'jede Woche, Termin 4 von 4',
+      ]);
+      expect(within(rows[0]!).getByText('Serie')).toBeInTheDocument();
+      // Mit weichem Trennstrich an der Fuge von „hinter|einander“: Bei 320 px und 200 % Schrift
+      // brach das Wort sonst mitten drin um („hintereinande|r“)
+      expect(
+        screen.getByText(
+          'Bei Serien gilt: Checkst du an zwei Terminen hinter\u00ADeinander nicht ein, storniert die App die übrigen Termine, damit der Raum für andere frei wird.',
+        ),
+      ).toBeInTheDocument();
+
+      // Der laufende Termin steht unter „Aktuell“, ebenfalls mit Schild
+      await user().click(screen.getByRole('tab', { name: 'Aktuell 1' }));
+      const card = await itemOf('I-1.04');
+      expect(card).toHaveTextContent('Serie jede Woche, Termin 1 von 4');
+      expect(screen.queryByText(/^Bei Serien gilt/)).not.toBeInTheDocument();
+    });
+
+    it('nennt den Hinweis nicht, solange keine kommende Buchung zu einer Serie gehört', async () => {
+      renderPage({ path: '/buchungen?ansicht=kommend' });
+      await itemsOf('IV-0.01');
+      expect(screen.queryByText(/^Bei Serien gilt/)).not.toBeInTheDocument();
+      expect(screen.queryByText('Serie')).not.toBeInTheDocument();
+    });
+
+    it('sagt bei jedem Termin einer automatisch stornierten Serie, warum, in einem eigenen Absatz', async () => {
+      const store = seriesStore('AUTO_CANCELLED');
+      for (const booking of store.bookings.slice(1)) booking.status = 'CANCELLED';
+      renderPage({ path: '/buchungen?ansicht=vergangen', store });
+
+      const rows = await itemsOf('I-1.04');
+      expect(rows).toHaveLength(3);
+      for (const row of rows) {
+        expect(row).toHaveTextContent('Storniert');
+        expect(row).toHaveTextContent('Serie storniert: zweimal kein Check-in');
+        // Eigener Absatz: Vorgelesen wird nicht „Termin 4 von 4 Serie storniert“ in einem Zug
+        expect(within(row).getByText('Serie storniert: zweimal kein Check-in').tagName).toBe('P');
+        expect(
+          within(row)
+            .getByText(/^jede Woche, Termin/)
+            .closest('p'),
+        ).not.toHaveTextContent('Serie storniert');
+      }
+
+      // Auch der Termin, der beim Auto-Storno schon lief und nicht storniert ist: Der Satz
+      // beschreibt die Serie, die API sagt nicht, welchen Termin das Auto-Storno storniert hat
+      await user().click(screen.getByRole('tab', { name: 'Aktuell 1' }));
+      expect(await itemOf('I-1.04')).toHaveTextContent('Serie storniert: zweimal kein Check-in');
+    });
+
+    it('fragt bei einem Serientermin, was storniert wird; „Nur diesen Termin“ storniert einen', async () => {
+      const ui = user();
+      const store = seriesStore();
+      const { fetchMock } = renderPage({ path: '/buchungen?ansicht=kommend', store });
+
+      await ui.click(
+        await screen.findByRole('button', {
+          name: 'Buchung I-1.04 Meeting am Mi., 21. Okt. von 10:30 bis 11:30 stornieren',
+        }),
+      );
+      const dialog = await screen.findByRole('alertdialog', { name: 'Termin stornieren?' });
+      expect(dialog).toHaveAccessibleDescription(
+        'I-1.04 Meeting am Mi., 21. Okt. von 10:30 bis 11:30. Der Termin gehört zu einer Serie. Das lässt sich nicht rückgängig machen.',
+      );
+      const choice = within(dialog).getByRole('group', { name: 'Was stornierst du?' });
+      const one = within(choice).getByRole('radio', { name: 'Nur diesen Termin' });
+      const following = within(choice).getByRole('radio', { name: 'Diesen und alle folgenden' });
+      expect(one).toBeChecked();
+      expect(one).toHaveAccessibleDescription('Die anderen Termine der Serie bleiben.');
+      expect(following).toHaveAccessibleDescription('3 Termine, der letzte am Mi., 4. Nov.');
+      // Der Fokus steht auf der gewählten Wahl, dem ersten Bedienelement
+      await waitFor(() => expect(one).toHaveFocus());
+
+      await ui.click(within(dialog).getByRole('button', { name: 'Stornieren' }));
+      expect(await screen.findByText('Termin storniert')).toBeInTheDocument();
+      expect(requests(fetchMock, 'DELETE', '/api/v1/bookings/2')).toHaveLength(1);
+      expect(requests(fetchMock, 'DELETE', '/api/v1/booking-series/7')).toHaveLength(0);
+      expect(store.bookings.map((booking) => booking.status)).toEqual([
+        'CHECKED_IN',
+        'CANCELLED',
+        'RESERVED',
+        'RESERVED',
+      ]);
+      expect(store.series[0]?.status).toBe('ACTIVE');
+    });
+
+    it('„Diesen und alle folgenden“ storniert über die Serie ab dem Beginn dieses Termins', async () => {
+      const ui = user();
+      const store = seriesStore();
+      const { fetchMock } = renderPage({ path: '/buchungen?ansicht=kommend', store });
+
+      await ui.click(
+        await screen.findByRole('button', {
+          name: 'Buchung I-1.04 Meeting am Mi., 21. Okt. von 10:30 bis 11:30 stornieren',
+        }),
+      );
+      const dialog = await screen.findByRole('alertdialog', { name: 'Termin stornieren?' });
+      await ui.click(within(dialog).getByRole('radio', { name: 'Diesen und alle folgenden' }));
+      await ui.click(within(dialog).getByRole('button', { name: 'Stornieren' }));
+
+      expect(await screen.findByText('3 Termine storniert')).toBeInTheDocument();
+      expect(screen.getByText('I-1.04 Meeting ab Mi., 21. Okt.')).toBeInTheDocument();
+      const [call] = requests(fetchMock, 'DELETE', '/api/v1/booking-series/7');
+      expect(new URL(String(call?.[0]), 'http://x').searchParams.get('from')).toBe(
+        at(10, 30, 21).toISOString(),
+      );
+      expect(requests(fetchMock, 'DELETE', '/api/v1/bookings/2')).toHaveLength(0);
+      expect(store.bookings.map((booking) => booking.status)).toEqual([
+        'CHECKED_IN',
+        'CANCELLED',
+        'CANCELLED',
+        'CANCELLED',
+      ]);
+      // Die drei Zeilen verlassen „Kommend“, der Fokus geht auf den offenen Reiter
+      await waitFor(() => expect(screen.getByRole('tab', { name: 'Kommend 0' })).toHaveFocus());
+    });
+
+    it('sagt es ruhig, wenn nichts mehr zu stornieren war', async () => {
+      const ui = user();
+      const store = seriesStore();
+      renderPage({
+        path: '/buchungen?ansicht=kommend',
+        store,
+        before: ({ url, init }) =>
+          init?.method === 'DELETE' && url.pathname.includes('/booking-series/')
+            ? json(200, { cancelledBookingIds: [], series: {} })
+            : undefined,
+      });
+
+      await ui.click(
+        await screen.findByRole('button', {
+          name: 'Buchung I-1.04 Meeting am Mi., 21. Okt. von 10:30 bis 11:30 stornieren',
+        }),
+      );
+      const dialog = await screen.findByRole('alertdialog', { name: 'Termin stornieren?' });
+      await ui.click(within(dialog).getByRole('radio', { name: 'Diesen und alle folgenden' }));
+      await ui.click(within(dialog).getByRole('button', { name: 'Stornieren' }));
+
+      expect(await screen.findByText('Nichts mehr zu stornieren')).toBeInTheDocument();
+      expect(
+        screen.getByText('Die Termine sind schon storniert, beendet oder freigegeben.'),
+      ).toBeInTheDocument();
+    });
+
+    it('bietet beim letzten aktiven Termin keine Wahl, sondern die normale Rückfrage', async () => {
+      const ui = user();
+      renderPage({ path: '/buchungen?ansicht=kommend', store: seriesStore() });
+
+      await ui.click(
+        await screen.findByRole('button', {
+          name: 'Buchung I-1.04 Meeting am Mi., 4. Nov. von 10:30 bis 11:30 stornieren',
+        }),
+      );
+      const dialog = await screen.findByRole('alertdialog', { name: 'Buchung stornieren?' });
+      expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument();
+      expect(within(dialog).getByRole('button', { name: 'Behalten' })).toHaveFocus();
     });
   });
 });

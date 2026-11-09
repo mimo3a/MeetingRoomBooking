@@ -1,6 +1,9 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { roomIdFor } from './support/api';
 import { apiToken, authHeaders, signIn } from './support/auth';
-import { seedUsers } from './support/seed';
+import { pinClockToNextWeekday } from './support/clock';
+import { simulateMciNetwork } from './support/network';
+import { seedRooms, seedUsers } from './support/seed';
 
 /**
  * Lange Namen ohne Leerzeichen (deutsche Komposita, Raumcodes) dürfen weder einen Dialog noch eine
@@ -82,6 +85,13 @@ test.describe('Lange Namen', () => {
     roomId = ((await created.json()) as { id: number }).id;
   });
 
+  // Abfragen, die zum Schluss noch laufen (Neuladen nach der 409, Polling), treffen sonst beim
+  // Schließen der Seite auf `renameMciOne`: `response.json()` scheitert dann mit „Response has
+  // been disposed“, und der Test fällt um, obwohl alles geprüft ist (1 von 2 vollen Läufen, INT-25)
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  });
+
   test.afterAll(async ({ request }) => {
     const token = await apiToken(request, seedUsers.admin);
     // Gelöscht wird ein Raum nie: deaktiviert sieht ihn nur noch die Verwaltung
@@ -99,6 +109,8 @@ test.describe('Lange Namen', () => {
     page,
   }) => {
     await signIn(page, seedUsers.admin);
+    // Die Belegung braucht einen offenen Tag; sonntags hätte sie keine Zeilen
+    await pinClockToNextWeekday(page);
     for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto(`/raeume/${roomId}`);
@@ -222,6 +234,129 @@ test.describe('Lange Namen', () => {
     await expectNoSideScroll(page);
   });
 
+  // Gebäudename mit 99 Zeichen ohne Leerzeichen (erlaubt sind 100). Nur in der Seite des Tests
+  // umbenannt (`renameMciOne`): Die anderen Tests laufen parallel gegen dieselben Daten
+  for (const who of ['user', 'admin'] as const) {
+    test(`Gebäudename mit 99 Zeichen: Standort im Header (${who}) bei 768, 1024 und 1280 px ohne seitliches Scrollen`, async ({
+      page,
+    }) => {
+      await renameMciOne(page);
+      await simulateMciNetwork(page, seedUsers[who], 'MCI I');
+      await signIn(page, seedUsers[who]);
+      for (const width of [768, 1024, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto('/');
+        const location = page
+          .getByRole('banner')
+          .getByRole('button', { name: /^Standort \(Simulation\)/ });
+        // Der Name sagt den ganzen Gebäudenamen, auch wenn der Text gekürzt ist
+        await expect(location).toHaveAccessibleName(
+          `Standort (Simulation): Im MCI-Netz von ${longBuilding}, ändern`,
+        );
+        await expectNoSideScroll(page);
+        // Rechts daneben Glocke und Konto, ganz im Bild (seit INT-14 steht dort kein „Abmelden“)
+        await expect(
+          page.getByRole('banner').getByRole('button', { name: /^Benachrichtigungen/ }),
+        ).toBeInViewport({ ratio: 1 });
+        await expect(page.getByRole('banner').getByRole('link', { name: /^Konto/ })).toBeInViewport(
+          { ratio: 1 },
+        );
+      }
+    });
+  }
+
+  test('Gebäudename mit 99 Zeichen: Standort-Dialog und Buchungsdialog bei 320 px brechen um', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await renameMciOne(page);
+    await simulateMciNetwork(page, seedUsers.user, 'MCI I');
+    await signIn(page, seedUsers.user);
+    const room = seedRooms.find((candidate) => candidate.building === 'MCI I')!;
+    const roomId = await roomIdFor(page.request, seedUsers.user, room.name);
+
+    // Standort-Dialog über die Seite „Konto“ (am Handy steht der Standort nicht im Header, INT-14):
+    // die Wahl in Worten, Beschriftung und Hinweis der Wahl brechen um
+    await page.goto('/konto');
+    const section = page.getByRole('region', { name: 'Standort (Simulation)' });
+    const chosen = section.locator('p', { hasText: `Im MCI-Netz von ${longBuilding}` });
+    await expect(chosen).toBeVisible();
+    await expectFits(chosen);
+    await expectNoSideScroll(page);
+    await section.getByRole('button', { name: 'Standort ändern' }).click();
+    const location = page.getByRole('dialog', { name: 'Standort' });
+    const hint = location.getByText(`Gehzeit als Vorlauf für Räume in ${longBuilding}`, {
+      exact: false,
+    });
+    await expect(hint).toBeVisible();
+    await expectFits(hint);
+    await expectInside(hint, location);
+    await expectNoSideScroll(page);
+    await location.getByRole('button', { name: 'Abbrechen' }).click();
+    await expect(location).toBeHidden();
+
+    await page.goto(`/raeume/${roomId}`);
+    await expect(page.getByRole('heading', { level: 1, name: room.name })).toBeVisible();
+
+    // Buchungsdialog aus der Liste: Zeile „Standort (Simulation)“ und der Hinweis zum Vorlauf
+    await page.getByRole('button', { name: 'Liste', exact: true }).click();
+    await page
+      .getByRole('button', { name: /^Buchen ab / })
+      .last()
+      .click();
+    const sheet = page.getByRole('dialog', { name: 'Raum buchen' });
+    const leadHint = sheet.getByText(`Im Netz von ${longBuilding} reicht die Gehzeit`, {
+      exact: false,
+    });
+    await expect(leadHint).toBeVisible();
+    await expectFits(leadHint);
+    await expectInside(leadHint, sheet);
+    await expectFits(sheet.getByText(`Im MCI-Netz von ${longBuilding}`, { exact: true }));
+    await expectNoSideScroll(page);
+  });
+
+  test('Gebäudename mit 99 Zeichen: leere Raumgruppen nach 409 bei 320 px, der Link bricht um', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await renameMciOne(page);
+    await simulateMciNetwork(page, seedUsers.user, 'MCI I');
+    await signIn(page, seedUsers.user);
+    const room = seedRooms.find((candidate) => candidate.building === 'MCI I')!;
+    const roomId = await roomIdFor(page.request, seedUsers.user, room.name);
+    // Der Server lehnt ab und hat nichts anzubieten: alle drei Gruppen sind leer (Prüfung G4)
+    await page.route(/\/api\/v1\/bookings$/, async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      await route.fulfill({
+        status: 409,
+        contentType: 'application/problem+json',
+        json: {
+          type: 'about:blank',
+          title: 'Raum bereits gebucht',
+          status: 409,
+          detail: 'Der Raum ist in diesem Zeitraum bereits gebucht.',
+          code: 'ROOM_TAKEN',
+          alternatives: { sameRoom: [], otherRooms: [], largerRooms: [] },
+        },
+      });
+    });
+    await page.goto(`/raeume/${roomId}`);
+    await expect(page.getByRole('heading', { level: 1, name: room.name })).toBeVisible();
+    await page.getByRole('button', { name: 'Liste', exact: true }).click();
+    await page
+      .getByRole('button', { name: /^Buchen ab / })
+      .last()
+      .click();
+    const sheet = page.getByRole('dialog', { name: 'Raum buchen' });
+    await sheet.getByRole('button', { name: 'Buchen', exact: true }).click();
+
+    const larger = sheet.getByRole('link', { name: `Größere Räume im ${longBuilding}` });
+    await expect(larger).toBeVisible();
+    await expectFits(larger.locator('xpath=..'));
+    await expectInside(larger, sheet);
+    await expectNoSideScroll(page);
+  });
+
   test('Tag mit 50 Zeichen: „Speichern“ steht ab 768 px neben dem Feld, nicht darunter', async ({
     page,
   }) => {
@@ -239,6 +374,33 @@ test.describe('Lange Namen', () => {
     await expectNoSideScroll(page);
   });
 });
+
+/** Gebäudename mit 99 Zeichen ohne Leerzeichen (ein deutsches Kompositum, wie in Bug INT-77). */
+const longBuilding =
+  'Donaudampfschifffahrtsgesellschaftskapitänswitwenrentenauszahlungsstellengebäudeverwaltungszentrale'.slice(
+    0,
+    99,
+  );
+
+/**
+ * Benennt „MCI I“ nur für diese Seite um: in `GET /buildings` (Standort, Raumliste) und in
+ * `GET /rooms/{id}` (Raumseite, Buchungsdialog). Die Daten des Ersatz-Backends bleiben, wie sie sind.
+ * Nur in `Lange Namen`: dessen `afterEach` nimmt die Route vor dem Schließen der Seite wieder weg.
+ */
+async function renameMciOne(page: Page) {
+  await page.route(/\/api\/v1\/(buildings|rooms\/\d+)$/, async (route) => {
+    const response = await route.fetch();
+    const body: unknown = await response.json();
+    const renamed = Array.isArray(body)
+      ? body.map((building: { name?: string }) =>
+          building.name === 'MCI I' ? { ...building, name: longBuilding } : building,
+        )
+      : (body as { buildingName?: string }).buildingName === 'MCI I'
+        ? { ...(body as object), buildingName: longBuilding }
+        : body;
+    await route.fulfill({ response, json: renamed });
+  });
+}
 
 async function expectNoSideScroll(page: Page) {
   const widths = await page.evaluate(() => ({

@@ -45,6 +45,24 @@ for (const palette of [light, dark]) {
   palette[HATCH] = over(palette.ink, palette['reserved-solid'], hatchShare);
 }
 
+// Stufen der Heatmap „Stoßzeiten“ (Statistik): ink mit dem Anteil aus `@utility heat-N` über
+// surface. Die Mischfarbe heißt hier wie die Klasse.
+const heatShares = Object.fromEntries(
+  [
+    ...css.matchAll(
+      /@utility (heat-\d) \{[^}]*color-mix\(in srgb, var\(--ink\) (\d+)%, var\(--surface\)\)/g,
+    ),
+  ].map((m) => [m[1], Number(m[2]) / 100]),
+);
+if (Object.keys(heatShares).length !== 4) {
+  throw new Error('Stufen heat-1 bis heat-4 in index.css nicht gefunden');
+}
+for (const palette of [light, dark]) {
+  for (const [name, share] of Object.entries(heatShares)) {
+    palette[name] = over(palette.ink, palette.surface, share);
+  }
+}
+
 const lum = (hex) => {
   const [r, g, b] = channels(hex)
     .map((v) => v / 255)
@@ -108,6 +126,7 @@ const pairs = [
   ['accent', 'surface-2', 3, 'Tagesleiste: eigene Buchung und Jetzt-Linie'],
   [HATCH, 'surface-2', 3, 'Tagesleiste: Block reserviert, Streifen der Schraffur'],
   [HATCH, 'surface', 3, 'Legende: reserviert, Streifen der Schraffur'],
+  ['ink-3', 'surface-2', 3, 'Zeitplan: Punkte „noch nicht buchbar“ (`lead-dots`, Vorlauf)'],
   // Türanzeige (/display): Ampel als Fläche über die ganze Breite, Wort, Zeit, Hinweis und
   // Statuszeichen in derselben Farbe darauf. Gleiche Paare wie die Blöcke, hier ausdrücklich
   // für Text in jeder Größe.
@@ -115,6 +134,13 @@ const pairs = [
   ['ink', 'reserved-solid', 4.5, 'Türanzeige reserviert: Text und Zeichen auf gelber Fläche'],
   ['on-accent', 'occupied-solid', 4.5, 'Türanzeige belegt: Text und Zeichen auf roter Fläche'],
   ['surface', 'ink', 4.5, 'Türanzeige geschlossen: Text und Zeichen auf dunkler Fläche'],
+  // Statistik (INT-40): Balken und Linie als grafische Objekte, Zahlen in den Stufen der Heatmap
+  ['ink-2', 'surface', 3, 'Statistik: Balken der Auslastung'],
+  ['ink', 'surface', 3, 'Statistik: Linie und Punkte der Buchungen'],
+  ['ink', 'heat-1', 4.5, 'Stoßzeiten: Zahl auf Stufe 1'],
+  ['ink', 'heat-2', 4.5, 'Stoßzeiten: Zahl auf Stufe 2'],
+  ['surface', 'heat-3', 4.5, 'Stoßzeiten: Zahl auf Stufe 3'],
+  ['surface', 'heat-4', 4.5, 'Stoßzeiten: Zahl auf Stufe 4'],
   ['focus', 'canvas', 3, 'Fokusring auf Seitenhintergrund'],
   ['focus', 'surface', 3, 'Fokusring auf Fläche'],
   ['focus', 'surface-2', 3, 'Fokusring auf ruhiger Fläche'],
@@ -151,10 +177,20 @@ const excluded = [
   ],
   ['brand', 'surface', 3, 'Schmuck: Markenlinie und Punkt der Marke tragen keine Information.'],
   ['line', 'surface', 3, 'Schmuck: Haarlinien trennen nur. Bedienelemente bekommen `line-strong`.'],
+  [
+    'heat-1',
+    'surface',
+    3,
+    'Bewusst leise: Die Stufe hilft nur beim Überblick, den Wert trägt die Zahl in der Zelle (Stoßzeiten).',
+  ],
 ];
 
-const token = (name) =>
-  name === HATCH ? `${hatchShare * 100} % \`ink\` über \`reserved-solid\`` : `\`${name}\``;
+const token = (name) => {
+  if (name === HATCH) return `${hatchShare * 100} % \`ink\` über \`reserved-solid\``;
+  if (name in heatShares)
+    return `${Math.round(heatShares[name] * 100)} % \`ink\` über \`surface\` (\`${name}\`)`;
+  return `\`${name}\``;
+};
 const cell = (value, min) => `${value.toFixed(2)}:1${value < min ? ' ✗' : ''}`;
 
 let failed = 0;

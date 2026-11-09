@@ -45,11 +45,15 @@ services:
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:admin@example.org}
+      # Kalenderexport (INT-41): Adresse der App für den Abo-Link und die Links in den Terminen
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:5173}
+      CALENDAR_FEED_PAST_DAYS: ${CALENDAR_FEED_PAST_DAYS:-30}
       MAIL_HOST: mailhog
       MAIL_PORT: 1025
       MAIL_FROM: ${MAIL_FROM:-noreply@meetingroom.local}
       # Geräte (INT-37) und KNX-Demo (INT-89); Standard: alles simuliert
       DEVICES_VENTILATION_FOLLOW_UP_MINUTES: ${DEVICES_VENTILATION_FOLLOW_UP_MINUTES:-10}
+      DEVICES_DOOR_SIMULATOR_ENABLED: ${DEVICES_DOOR_SIMULATOR_ENABLED:-true}
       DEVICES_KNX_ENABLED: ${DEVICES_KNX_ENABLED:-false}
       DEVICES_KNX_BASE_URL: ${DEVICES_KNX_BASE_URL:-http://10.0.0.12:8080}
       DEVICES_KNX_ROOM_ID: ${DEVICES_KNX_ROOM_ID:-}

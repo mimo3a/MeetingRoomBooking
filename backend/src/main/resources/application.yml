@@ -52,8 +52,16 @@ booking:
   max-parallel-per-user: ${BOOKING_MAX_PARALLEL_PER_USER:2}
   max-duration-minutes: ${BOOKING_MAX_DURATION_MINUTES:240}
   max-advance-days: ${BOOKING_MAX_ADVANCE_DAYS:30}
+  # Serienbuchungen (INT-93): höchstens so viele Wochen ab dem ersten Termin, auch über max-advance-days hinaus
+  series-max-weeks: ${BOOKING_SERIES_MAX_WEEKS:16}
   min-lead-minutes-remote: ${BOOKING_MIN_LEAD_MINUTES_REMOTE:60}
   release-job-interval-seconds: ${BOOKING_RELEASE_JOB_INTERVAL_SECONDS:30}
+
+# Kalenderexport (INT-41), siehe CLAUDE.md „Konfigurationsparameter“. app-url: öffentliche Adresse der App (mit /api
+# dahinter, nginx bzw. Vite-Proxy); daraus entstehen der Abo-Link und der Link zurück zur App in jedem Termin
+calendar:
+  app-url: ${APP_PUBLIC_URL:http://localhost:5173}
+  feed-past-days: ${CALENDAR_FEED_PAST_DAYS:30}
 
 # Geräte, siehe CLAUDE.md „Konfigurationsparameter“
 devices:
@@ -65,6 +73,10 @@ devices:
     room-id: ${DEVICES_KNX_ROOM_ID:}
     connect-timeout: ${DEVICES_KNX_CONNECT_TIMEOUT:2s}
     read-timeout: ${DEVICES_KNX_READ_TIMEOUT:15s}
+  # Türsystem-Simulator im Admin-Bereich (INT-36): PIN-Eingabe an der Tür eines DIGITAL-Raums nachspielen.
+  # Erst ausschalten, wenn ein echtes Türsystem angebunden ist; die PINs gehen trotzdem ans Türsystem.
+  door-simulator:
+    enabled: ${DEVICES_DOOR_SIMULATOR_ENABLED:true}
 
 # JWT: INT-12, AES: INT-35, Mail-Absender: später. VAPID (Web Push, INT-33): ohne Schlüssel kein Push, nur In-App;
 # die Erinnerungen (booking.reminder-*) verschickt ein eigener Job im Takt von booking.release-job-interval-seconds.

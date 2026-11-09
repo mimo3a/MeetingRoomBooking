@@ -19,5 +19,8 @@ public record AdminBookingResponse(
         @Schema(example = "2026-10-20T08:05:00Z") Instant checkinDeadline,
         @JsonInclude(JsonInclude.Include.NON_NULL) Instant checkedInAt,
         @JsonInclude(JsonInclude.Include.NON_NULL) CheckinSource checkinSource,
-        Instant createdAt) {
+        Instant createdAt,
+        @Schema(description = "Serie, zu der die Buchung gehört (INT-93); fehlt bei einer einzelnen Buchung",
+                example = "7")
+        @JsonInclude(JsonInclude.Include.NON_NULL) Long seriesId) {
 }

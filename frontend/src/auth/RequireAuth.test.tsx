@@ -7,7 +7,7 @@ import { AuthProvider } from '@/auth/AuthContext';
 import { RequireAuth } from '@/auth/RequireAuth';
 import { useAuth } from '@/auth/useAuth';
 import { tokenStore } from '@/auth/tokenStore';
-import { installFakeApi, json } from '@/test/fakeApi';
+import { installFakeApi, json, networkError } from '@/test/fakeApi';
 
 function ProtectedPage() {
   const { logout } = useAuth();
@@ -135,6 +135,20 @@ describe('RequireAuth', () => {
     expect(await screen.findByRole('heading', { name: 'Meine Buchungen' })).toBeInTheDocument();
     // Die Schaltfläche ist weg; der Fokus liegt auf dem Inhalt, nicht auf <body>
     await waitFor(() => expect(screen.getByRole('main')).toHaveFocus());
+  });
+
+  // Ohne Netz startet die installierte App aus dem Cache des Service Workers (INT-34)
+  it('sagt ohne Netz „Keine Verbindung“ statt dem Server die Schuld zu geben', async () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    installFakeApi({ me: () => networkError() });
+    renderAt('/buchungen', 'token-2');
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Keine Verbindung');
+    expect(alert).toHaveTextContent('Du bleibst angemeldet.');
+    expect(alert).not.toHaveTextContent('Der Server antwortet gerade nicht');
+    expect(tokenStore.get()).toBe('token-2');
+    online.mockRestore();
   });
 
   it('bleibt beim Hinweis, solange der Server nicht antwortet, und gibt der Schaltfläche den Fokus zurück', async () => {

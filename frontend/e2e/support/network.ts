@@ -6,12 +6,12 @@ import type { SeedUser } from './seed';
 const NETWORK_KEY = 'mrb.network';
 
 /**
- * Simuliert, dass das Gerät im MCI-Netz eines Gebäudes ist, wie die Wahl „Im Netz von MCI I“ unter
- * „MCI-Netz (Simulation)“ im Buchungsdialog: Für Räume dieses Gebäudes gilt dann die Gehzeit als
- * Vorlauf, und die Buchung schickt das Gebäude als `networkBuildingId`. Ohne diesen Aufruf ist die
- * App „nicht im MCI-Netz“ (Entscheidung 21.10.2026) und schlägt Buchungen erst ab jetzt plus
- * 60 Minuten vor. Wie `signIn` über ein Init-Skript, vor jedem Laden der Seite. Liefert die ID des
- * Gebäudes.
+ * Simuliert, dass das Gerät im MCI-Netz eines Gebäudes ist, wie die Wahl „Im MCI-Netz von MCI I“ im
+ * Standort-Dialog (INT-29): Für Räume dieses Gebäudes gilt dann die Gehzeit als Vorlauf, und jede
+ * Anfrage schickt `X-Simulated-Location: building:<id>`. Ohne diesen Aufruf ist die App „nicht im
+ * MCI-Netz“ (Entscheidung 21.10.2026; `signIn` legt das so ab) und schlägt Buchungen erst ab jetzt
+ * plus 60 Minuten vor. Wie `signIn` über ein Init-Skript, vor jedem Laden der Seite; es überschreibt
+ * die Wahl jedes Mal. Liefert die ID des Gebäudes.
  */
 export async function simulateMciNetwork(
   page: Page,

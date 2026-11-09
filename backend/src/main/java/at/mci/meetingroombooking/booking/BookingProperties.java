@@ -18,5 +18,7 @@ public record BookingProperties(
         @Positive int maxDurationMinutes,
         @Positive int maxAdvanceDays,
         @Positive int minLeadMinutesRemote,
-        @Positive int releaseJobIntervalSeconds) {
+        @Positive int releaseJobIntervalSeconds,
+        // Serienbuchungen (INT-93): höchstens so viele Wochen ab dem ersten Termin, auch über max-advance-days hinaus
+        @Positive int seriesMaxWeeks) {
 }

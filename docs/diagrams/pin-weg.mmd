@@ -1,0 +1,16 @@
+sequenceDiagram
+  accTitle: Der Weg des Tür-PINs (Raum mit Türsystem)
+  accDescr: Du buchst in der App. Der MCI-Server erzeugt einen PIN aus 6 zufälligen Ziffern und speichert ihn verschlüsselt. Er gibt den PIN mit Raum und Zeitraum an das Türsystem. Die App zeigt dir den PIN gleich in der Bestätigung und unter Meine Buchungen, nur dir. Ab Beginn tippst du ihn an der Tür ein, das Türsystem meldet den Check-in an den Server; dieser Weg ist in Arbeit, im Prototyp tippt den PIN ein Admin im Türsystem-Simulator. Bei Ende, Auschecken, Storno oder Freigabe gilt der PIN nicht mehr, der Server lässt ihn am Türsystem löschen. Verschlüsselt gespeichert bleibt er, gilt aber nicht mehr und wird nicht mehr angezeigt. Admins sehen den PIN nicht, Push-Nachrichten und Protokolle enthalten ihn nie.
+
+  participant app as Du in der App
+  participant server as MCI-Server
+  participant tuer as Türsystem
+  participant tastatur as Du an der Tür
+
+  Note over app,tastatur: Der PIN: 6 zufällige Ziffern, auf dem Server verschlüsselt<br/>gespeichert, nach dem Ende ungültig. Admins sehen ihn nicht,<br/>Push-Nachrichten und Protokolle enthalten ihn nie.
+  app->>server: Buchung
+  server->>tuer: PIN, Raum, Zeitraum
+  server->>app: PIN, nur für dich
+  tastatur-->>tuer: PIN ab Beginn (in Arbeit)
+  tuer-->>server: Check-in (in Arbeit)
+  server->>tuer: Am Ende: PIN löschen

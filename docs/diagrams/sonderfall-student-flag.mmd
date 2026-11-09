@@ -1,0 +1,27 @@
+flowchart TB
+  accTitle: Was, wenn ein Raum nicht mehr für Studierende buchbar ist?
+  accDescr: Ein Admin nimmt bei einem Raum den Haken Für Studierende buchbar weg. Bestehende Buchungen von Studierenden bleiben gültig, Zutritt, Einchecken und Stornieren gehen wie vorher. Neu buchen geht für Studierende nicht mehr, und für sie ist der Raum in Liste und Belegung ausgeblendet. Offene Frage an das Team: Heute sagt auch die Raumseite Diesen Raum gibt es nicht, selbst bei einer laufenden eigenen Buchung.
+
+  admin(["Admin nimmt den Haken weg"]):::person
+
+  subgraph bleibt["Was bleibt"]
+    direction TB
+    gueltig["Bestehende Buchungen<br/>von Studierenden gelten"]:::system
+    wie["Zutritt, Einchecken,<br/>Stornieren wie vorher"]:::system
+    gueltig ~~~ wie
+  end
+
+  subgraph aendert["Was sich ändert"]
+    direction TB
+    neu["Neu buchen geht für<br/>Studierende nicht mehr"]:::system
+    weg["In Liste und Belegung<br/>für sie ausgeblendet"]:::system
+    frage["Raumseite: „Diesen Raum<br/>gibt es nicht“, auch bei<br/>laufender Buchung<br/>(offene Frage)"]:::frage
+    neu ~~~ weg ~~~ frage
+  end
+
+  admin --> bleibt
+  admin --> aendert
+
+  classDef person fill:#ffffff,stroke:#10202f,stroke-width:2px,color:#10202f
+  classDef system fill:#e4f0fb,stroke:#004983,stroke-width:2px,color:#10202f
+  classDef frage fill:#ffffff,stroke:#8693a3,stroke-width:2px,stroke-dasharray:4 6,color:#10202f

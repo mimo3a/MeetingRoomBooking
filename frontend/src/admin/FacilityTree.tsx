@@ -49,6 +49,12 @@ function spokenName(...parts: (string | false | null | undefined)[]): string {
  * Stockwerke von unten nach oben mit ihren Räumen; jeder Raum ist eine Schaltfläche, die sein
  * Formular öffnet. „Stockwerk anlegen“ und „Raum anlegen“ stehen am Ende ihrer Gruppe, dort, wo
  * das Neue erscheint. Zugeklappt wird der Inhalt nicht gerendert.
+ *
+ * Große Schrift am Handy (INT-46): Die Einrückungen sind höchstens 8,75 bzw. 6,25 % der
+ * Fensterbreite (bei 320 px 28 und 20 px wie gezeichnet); sie wuchsen sonst mit der Schrift (200 %:
+ * 56 und 40 px), und Raumnamen brachen mitten im Wort um. „Stockwerk anlegen“ und „Raum anlegen“
+ * brechen um (`wrap`), Plätze und Zugangsart einer Raumzeile ebenso; vorher scrollte die Seite bei
+ * 320 px seitlich (150 %: 47 px, 200 %: 169 px).
  */
 export function FacilityTree({ nodes, expanded, ...actions }: FacilityTreeProps) {
   return (
@@ -151,7 +157,7 @@ function BuildingItem({
       {open && (
         <div id={contentId} className="pb-3">
           {floors.length === 0 && (
-            <p className="border-t border-line py-3 pl-7 text-sm text-ink-2">
+            <p className="border-t border-line py-3 pl-[min(1.75rem,8.75vw)] text-sm text-ink-2">
               Noch keine Stockwerke.
             </p>
           )}
@@ -163,15 +169,20 @@ function BuildingItem({
               {...actions}
             />
           ))}
-          <div className="border-t border-line pt-2 pl-5">
+          <div className="border-t border-line pt-2 pl-[min(1.25rem,6.25vw)]">
             <Button
               id={treeIds.addFloor(building.id)}
               variant="ghost"
+              wrap
               leadingIcon={<Plus className="size-5" aria-hidden />}
-              aria-label={`Stockwerk anlegen in ${building.name}`}
               onClick={() => onAddFloor(building)}
             >
-              Stockwerk anlegen
+              {/* Sichtbar mit weichem Trennstrich: Bei 320 px und 200 % passt „Stockwerk“ neben dem
+                  Zeichen nicht in die Zeile. Vorgelesen wird der Name ohne (wie die Tab-Leiste);
+                  als `aria-label` neben dem Text mit Trennstrich meldete axe, dass der sichtbare
+                  Text nicht im Namen steht (label-content-name-mismatch) */}
+              <span aria-hidden="true">Stock&shy;werk anlegen</span>
+              <span className="sr-only">Stockwerk anlegen in {building.name}</span>
             </Button>
           </div>
         </div>
@@ -198,7 +209,7 @@ function FloorGroup({
     // Screenreader mit Dutzenden Einträgen. Die Überschrift (h3) bleibt das Sprungziel.
     <div role="group" aria-labelledby={headingId} className="border-t border-line">
       {/* Am Handy rücken die Aktionen unter den Titel */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 py-1.5 pl-7">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 py-1.5 pl-[min(1.75rem,8.75vw)]">
         <h3
           id={headingId}
           className="min-w-0 flex-[1_1_12rem] text-sm font-semibold wrap-anywhere hyphens-auto text-ink-2"
@@ -212,6 +223,7 @@ function FloorGroup({
           <Button
             id={treeIds.addRoom(floor.id)}
             variant="ghost"
+            wrap
             leadingIcon={<Plus className="size-5" aria-hidden />}
             aria-label={`Raum anlegen in ${building.name}, ${title}`}
             onClick={() => onAddRoom(building, floor)}
@@ -237,7 +249,9 @@ function FloorGroup({
           ))}
         </ul>
       ) : (
-        <p className="border-t border-line py-3 pl-7 text-sm text-ink-2">Noch keine Räume.</p>
+        <p className="border-t border-line py-3 pl-[min(1.75rem,8.75vw)] text-sm text-ink-2">
+          Noch keine Räume.
+        </p>
       )}
     </div>
   );
@@ -264,7 +278,7 @@ function RoomRow({ room, onEdit }: { room: AdminRoom; onEdit: () => void }) {
           'bearbeiten',
         )}
         className={cn(
-          'flex min-h-12 w-full cursor-pointer flex-wrap items-center gap-x-3 gap-y-0.5 py-2 pr-2 pl-7 text-left',
+          'flex min-h-12 w-full cursor-pointer flex-wrap items-center gap-x-3 gap-y-0.5 py-2 pr-2 pl-[min(1.75rem,8.75vw)] text-left',
           'transition-[background-color] duration-fast ease-out-strong hover:bg-surface-2 active:bg-surface-2',
         )}
       >
@@ -288,7 +302,7 @@ function RoomRow({ room, onEdit }: { room: AdminRoom; onEdit: () => void }) {
             </>
           )}
         </span>{' '}
-        <span className="tnum flex shrink-0 items-center gap-2 text-sm text-ink-2">
+        <span className="tnum flex max-w-full shrink-0 items-center gap-2 text-sm text-ink-2">
           {seatsLabel(room.seats)} · {accessTypeLabel(room.accessType)}
           {/* Die Zeile öffnet das Formular: ein Winkel zeigt, dass sie weiterführt */}
           <ChevronRight className="size-5 text-ink-3" aria-hidden />

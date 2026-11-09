@@ -1,5 +1,6 @@
 package at.mci.meetingroombooking.config;
 
+import at.mci.meetingroombooking.identity.AccountTokenValidator;
 import at.mci.meetingroombooking.identity.AuthService;
 import at.mci.meetingroombooking.identity.JwtProperties;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
@@ -11,9 +12,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
@@ -47,9 +50,18 @@ public class JwtConfig {
         return new NimbusJwtEncoder(new ImmutableSecret<>(jwtSigningKey));
     }
 
+    /**
+     * Prüft Signatur und Ablauf (Standard) und danach, ob das Konto noch zum Token passt (aktiv, gleiche Rolle,
+     * gleiches Passwort, gleicher Sitzungsstand {@code sv}; {@link AccountTokenValidator}, INT-14, ADR-019). Sonst
+     * 401.
+     */
     @Bean
-    JwtDecoder jwtDecoder(SecretKey jwtSigningKey) {
-        return NimbusJwtDecoder.withSecretKey(jwtSigningKey).macAlgorithm(MacAlgorithm.HS256).build();
+    JwtDecoder jwtDecoder(SecretKey jwtSigningKey, AccountTokenValidator accountTokenValidator) {
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(jwtSigningKey).macAlgorithm(MacAlgorithm.HS256)
+                .build();
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefault(),
+                accountTokenValidator));
+        return decoder;
     }
 
     /** Rolle aus dem Token als Authority {@code ROLE_ADMIN}, {@code ROLE_USER} oder {@code ROLE_STUDENT}. */

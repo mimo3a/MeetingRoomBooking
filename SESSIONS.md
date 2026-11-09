@@ -2530,3 +2530,1356 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Josef: pushen, PR, Merge.
 - INT-34: neue Art `ACCESS_CHANGED` im Frontend berücksichtigen.
+---
+
+## 2026-11-01 · Julian · INT-97 (E2E-Tests am Sonntag)
+
+**Dauer:** ca. 0,5 h · **Branch:** aj8725/int-97-bug-zwei-e2e-tests-scheitern-an-sonntagen-belegung · **Commits/PR:** Fixes INT-97
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Nach den Sammel-Merges prüfen, ob `main` grün ist.
+
+**Gemacht:**
+- `main` (Stand 4c27ee0) geprüft: lint, `tsc -b`, `npm test` (1620 grün), build grün; `npm run e2e:fake` 50 grün, 2 rot.
+- Ursache der 2 roten: Sonntag, das Gebäude ist zu, die Belegung hat keine Raumzeilen. Beide Tests stellen die Uhr jetzt auf den nächsten Werktag (Bug INT-97).
+
+**Entscheidungen:**
+- Keine.
+
+**Probleme / Erkenntnisse:**
+- Tests mit Belegung oder Öffnungszeiten brauchen immer eine feste Uhr (`e2e/support/clock.ts`).
+- Nachtrag (01.11. abends, Probe-Merge aller offenen PRs): `keyboard.spec.ts` „Raum finden …“ drückte den Pfeil im Gebäudefilter, bevor die Gebäude geladen waren (dann gibt es nur „Alle Gebäude“), und scheiterte unter Last (2 von 3 vollen Läufen). Der Test wartet jetzt auf die Option des Gebäudes; danach 3 von 3 volle Läufe grün, auf diesem Branch 52 grün.
+
+**KI-Einsatz:**
+- Wofür: Prüflauf, Ursache, Korrektur.
+- Selbst geprüft/angepasst: Fehlerbild im Seitenabzug von Playwright gelesen.
+
+**Getestet:** `npx tsc -b`, `npm run lint`, `npm run e2e:fake` (52 grün). Nicht getestet: Docker Compose (Docker Desktop läuft auf dem Rechner nicht).
+
+**Nächste Schritte:**
+- Branch mergen; danach offene Frontend-Storys (INT-34, INT-40, INT-36, INT-38, INT-29).
+
+---
+
+## 2026-11-01 · Julian · INT-36 (Türsystem-Simulator und PIN-Übergabe-Pop-up)
+
+**Dauer:** ca. 3 h · **Branch:** aj8725/int-36-tursystem-simulator-im-admin-bereich-und-pin-ubergabe-pop-up · **Commits/PR:** Part of INT-36, PR folgt
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** INT-36 in Backend und Frontend: Admin-Seite „Türsystem-Simulator“ (Raum, PIN, „An Tür eingeben“, Ereignislog der letzten 20), `POST /api/v1/admin/simulator/door-entry` mit Check-in `DOOR_SYSTEM` und klaren Fehlern, Toast „PIN … für Raum … an Tür-System übergeben (Simulation)“ nach dem Buchen.
+
+**Gemacht:**
+- Backend (`devices`): `AdminDoorSimulatorController`, `DoorSimulatorService`, `DoorEntryRequest`/`DoorEntryResponse`/`DoorEntryRejectedException`/`DoorEntry`; `SimulatedDoorSystem.enter` (Ergebnis mit Buchung) und Behandlung eines gleichzeitigen Check-ins bzw. Stornos; `DeviceBookingQueries.doorEntryBooking`; Schalter `devices.door-simulator.enabled` in `DevicesProperties`, `application.yml`, `.env.example`, `docker-compose.yml`.
+- Tests Backend: `SimulatedDoorSystemTest`, `DoorSimulatorServiceTest`, `AdminDoorSimulatorControllerTest` (ohne Docker); `DoorSimulatorIntegrationTest`, `DoorSimulatorSwitchedOffIntegrationTest` (Testcontainers).
+- Frontend: Seite `admin/DoorSimulatorPage.tsx` mit `admin/doorSimulator.ts` und `api/doorSimulator.ts`, Route, Titel, Unternavigation; Toast `booking/pinHandover.ts` in `BookingDone` (mit Live-Region im Dialog).
+- Ersatz-Backends: neues Modul `e2e/fake-api/door.cjs` (in `server.cjs` nur eingehängt, dazu `setNow`), `src/test/fakeDoorApi.ts`.
+- Tests Frontend: `admin/doorSimulator.test.ts`, `admin/DoorSimulatorPage.test.tsx`, `booking/PinHandover.test.tsx`, `admin/doorPin.backend.test.mjs`, E2E `e2e/door-simulator.spec.ts` (eigener Ersatz mit verstellbarer Uhr).
+- Doku: CLAUDE.md (Parameter, Entscheidung als Vorschlag), TASKS.md (INT-36; Hinweise bei INT-35, INT-37, INT-38, INT-45, INT-53), README (Ersatz), `docs/design/README.md` (Zeile `DoorSimulatorPage`).
+
+**Entscheidungen:**
+- Vorschlag der KI, in CLAUDE.md festgehalten, **im Review bestätigen**: Schalter `devices.door-simulator.enabled` statt `devices.simulation.enabled` aus der Story (den globalen Schalter hat INT-37 entfernt, ADR-017); Ablehnungen als Problem Details mit `code` (422 `PIN_INVALID`, 409 `CHECKIN_NOT_OPEN`, 410 `CHECKIN_EXPIRED`, 409 `NO_DOOR_SYSTEM`, 404 `ROOM_NOT_FOUND`/`SIMULATOR_DISABLED`); Log über den bestehenden `GET /admin/devices/events`; Toast aus `GET /bookings/me` statt aus `DoorPinProvisioned`; PIN-Feld mit 6 Ziffern (wie `DoorPins`), nicht 4 wie im Beispiel der Story. In CLAUDE.md eingetragen: ja.
+
+**Probleme / Erkenntnisse:**
+- `./mvnw -o` fand `web-push`, `bcprov-jdk18on`, `jose4j` 0.9.6 und `commons-codec` 1.18.0 (INT-33) nicht im lokalen Maven-Repository; einmal ohne `-o` gebaut, Maven hat sie von Maven Central geladen, danach offline.
+- Ein gerade gebuchter Termin liegt wegen des Vorlaufs immer in der Zukunft; der E2E-Test braucht deshalb einen eigenen Ersatz, dessen Uhr er vorstellt.
+- Der Spinner in Schaltflächen ist selbst eine Live-Region (`role="status"`); die Ergebnis-Region des Simulators hat deshalb einen Namen.
+
+**KI-Einsatz:**
+- Wofür: Code und Notizen lesen, Entwurf, Implementierung, Tests mit Gegenproben, Prüfung im Browser (Bildschirmfotos 1280 und 375 px), Doku.
+- Selbst geprüft/angepasst: Abweichungen von der Story als Vorschlag markiert, nicht als entschieden.
+
+**Getestet:** Backend ohne Docker 72 Tests grün (23 neu), Gegenprobe ohne Behandlung des gleichzeitigen Check-ins: 1 rot. Frontend: Prettier, `npm run lint`, `npx tsc -b`, `npm test` (1662 grün), `npm run build` (kein Paket über 500 kB), `npm run check:contrast`, `npm run e2e:fake` (53 grün, 1 neu); Gegenprobe ohne Toast: Test rot. Nicht getestet: Integrationstests mit Testcontainers (kein Docker), Docker Compose, Swagger-UI, Screenreader, echtes Handy.
+
+**Nächste Schritte:**
+- Review der Vorschläge (Schalter-Name, Statuscodes, Weg des Toasts), danach `Fixes INT-36`.
+- Integrationstests mit Docker laufen lassen (`./mvnw verify`).
+- INT-38: Ereignislog-Client und Ersatz-Route aus INT-36 übernehmen statt doppelt anlegen.
+
+---
+
+## 2026-11-01 · Julian · INT-36 (Prüfung und Nacharbeit)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-36-tursystem-simulator-im-admin-bereich-und-pin-ubergabe-pop-up · **Commits/PR:** Part of INT-36 (Nacharbeit aus der Prüfung), PR folgt
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** INT-36 als strenger Prüfer gegen Story, Backend-Code und laufende App prüfen und Befunde beheben.
+
+**Gemacht:**
+- Geprüft: nur ADMIN (`/api/v1/admin/**`), Schalter aus → 404, Regeln über `SimulatedDoorSystem` und `CheckInService` (Fenster, Frist, schon eingecheckt, storniert), PIN-Vergleich in konstanter Zeit, Log ohne PIN, Meldungen, Toast nur für die buchende Person und nur mit PIN, Wiener Zeit, Live-Regionen, 375/768/1280 px, Forced Colors, Startpaket.
+- Befund und Behebung: Nach dem Lauf des Freigabe-Jobs (alle 30 s) sagte der Simulator „PIN ungültig“ statt „Frist abgelaufen“, anders als der Check-in in der App (410 auch bei RELEASED). Jetzt: `DeviceBookingQueries.releasedDoorPins`, `DoorEntry.released`, 410 „Frist abgelaufen: … der Raum wurde freigegeben.“, solange der Zeitraum läuft; die Tür (`enterPin`) bleibt bei `REJECTED_INVALID`.
+- Befund und Behebung: `DoorEntryRequest.toString` gab den PIN aus (Spring loggt den Body mit DEBUG); jetzt `pin=***`.
+- Befund und Behebung: Die Live-Region „Ergebnis an der Tür“ sagte ein gleiches Ergebnis (zweimal falscher PIN) nicht erneut an; sie leert sich jetzt beim Senden.
+- Ersatz-Backends `e2e/fake-api/door.cjs` und `src/test/fakeDoorApi.ts` nachgezogen; Swagger-Texte zu 410/422; CLAUDE.md (Entscheidung INT-36), TASKS.md (INT-36, Hinweis bei INT-35).
+
+**Entscheidungen:**
+- Keine neuen. Der Schalter-Name `devices.door-simulator.enabled` bleibt ein Vorschlag, den das Team bestätigen muss; deshalb weiter `Part of`. In CLAUDE.md eingetragen: ja (nur die Meldung bei freigegebenen Buchungen ergänzt).
+
+**Probleme / Erkenntnisse:**
+- Das Ersatz-Backend hat keinen Freigabe-Job im Takt, deshalb fiel der Unterschied in E2E nicht auf.
+- `TaskStop` beendet unter Windows nur die Shell; die Node-Prozesse von `dev:fake` mussten einzeln beendet werden.
+
+**KI-Einsatz:**
+- Wofür: Prüfung von Code und App, Korrekturen, Tests mit Gegenproben, Bildschirmfotos über Playwright, Doku.
+- Selbst geprüft/angepasst: Gegenproben (je ein Test rot ohne Korrektur), Ersatz im Prozess mit verstellter Uhr für den freigegebenen PIN.
+
+**Getestet:** Backend ohne Docker 76 grün (4 neu), Gegenproben rot ohne Korrektur. Frontend: Prettier, `npm run lint`, `npx tsc -b`, `npm test` (1664 grün), `npm run build` (kein Paket über 500 kB, Startpaket unverändert), `npm run check:contrast`, `npm run e2e:fake` (53 grün); Chrome über Playwright bei 375/768/1280 px. Nicht getestet: Integrationstests mit Testcontainers (auch der neue Fall in `DoorSimulatorIntegrationTest`; kein Docker), Docker Compose, Swagger-UI, Screenreader (NVDA, VoiceOver), echtes Handy.
+
+**Nächste Schritte:**
+- Team: Schalter-Name bestätigen, dann `Fixes INT-36`.
+- `./mvnw verify` mit Docker (Integrationstests INT-36).
+
+---
+
+## 2026-11-08 · Julian · INT-36 (Integrationstest Reihenfolge im Log, große Schrift)
+
+**Dauer:** ca. 2 h · **Branch:** aj8725/int-36-tursystem-simulator-im-admin-bereich-und-pin-ubergabe-pop-up · **Commits/PR:** Part of INT-36 (Reihenfolge im Ereignislog, Raster bei großer Schrift), PR #42
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Den roten Integrationstest `DoorSimulatorIntegrationTest.validPinInTheWindowChecksInFromTheDoorSystem` (Lauf vom 08.11. gegen PostgreSQL 17) nachstellen und beheben; das seitliche Scrollen des Türsystem-Simulators bei 320 px und 150 % (gemessen in INT-46) untersuchen.
+
+**Gemacht:**
+- Fehler nachgestellt auf f3ee029 allein (PostgreSQL 17 lokal, SQL-Log): `UNLOCK`, `ON`, `ON` wurden vor `PIN_ACCEPTED` eingefügt, alle mit derselben Zeit; sortiert nach `at desc, id desc` stand `PIN_ACCEPTED` oben.
+- `devices/SimulatedDoorSystem`: „PIN angenommen“ beim Check-in an der Tür in dessen Transaktion (`checkInTx`); `devices/DoorEventLog.recordInCurrentTransaction` (MANDATORY). Abgelehnte und erneute Eingaben wie bisher in eigener Transaktion.
+- Tests: `DoorSimulatorIntegrationTest` (Vorbedingung gleiche Zeit, Eingabe ältester Eintrag), `SimulatedDoorSystemTest` (Transaktion, Reihenfolge, Rollback).
+- `admin/DoorSimulatorPage.tsx`: Raster am Handy `grid-cols-[minmax(0,1fr)]`; neuer E2E-Test in `e2e/door-simulator.spec.ts` (320 px, 150 %).
+- TASKS.md (INT-36).
+
+**Entscheidungen:**
+- Behebung im Code statt im Test (Geräte im Test erst nach der Eingabe laufen lassen): Die Reihenfolge hängt jetzt an der Transaktion, nicht am Zeitpunkt des Geräte-Threads, im Test wie im Betrieb. Vorschlag der KI, im Review bestätigen. In CLAUDE.md eingetragen: nein (keine Entscheidung zu Architektur, API oder Scope).
+- Die Tabelle des Logs (`EventTable`) nicht angefasst: INT-38 ersetzt sie, eine Änderung gäbe einen Konflikt.
+
+**Probleme / Erkenntnisse:**
+- Mit fester Uhr entscheidet bei gleicher Zeit die ID; im Betrieb stimmte die Anzeige bisher nur, weil die Geräte eine spätere Zeit bekommen.
+- Eine Spalte `auto` im Raster wird so breit wie das längste Wort oder die breiteste Auswahl darin; bei großer Schrift sprengt das die Seite.
+- Mit INT-38 scrollt die Seite nach einem Check-in bei 150 % weiter (137 px, `DeviceEventTable`, gemessen am Probe-Merge); nach den Merges beheben (TASKS.md INT-36, „Achtung (Merge)“).
+
+**KI-Einsatz:**
+- Wofür: Nachstellen mit SQL-Log, Ursache, Behebung, Tests mit Gegenproben, Messung mit Playwright (vorher, nachher, Probe-Merge mit INT-38), Doku.
+- Selbst geprüft/angepasst: Transaktionsgrenzen im Log von `JpaTransactionManager` nachgelesen (Eintrag und `update booking` in einer Transaktion, Geräte danach in eigenen).
+
+**Getestet:** Backend: `./mvnw -o -q test-compile`, `./mvnw -o test` (271 Tests, 76 grün, 195 Fehler nur in den 22 Klassen mit Testcontainers, kein Docker); gegen PostgreSQL 17.11 lokal (nicht Testcontainers mit PostgreSQL 16 wie in der CI): `DoorSimulatorIntegrationTest`, `DoorSimulatorSwitchedOffIntegrationTest`, `DoorPinIntegrationTest`, `DevicesIntegrationTest`, `CheckInIntegrationTest`, `AccessTypeChangeIntegrationTest` (41 grün). Gegenproben: alter Code mit neuen Tests und Eintrag nach dem Commit, je Integrationstest rot und Unit-Tests rot (3 bzw. 1). Frontend: Prettier, `npm run lint`, `npx tsc -b`, `npm test` (1664 grün), `npm run build`, `npm run check:contrast`, `npm run e2e:fake -- e2e/door-simulator.spec.ts` (2 grün); Gegenprobe ohne die Spalte: neuer Test rot (18 px). Nicht getestet: Testcontainers mit PostgreSQL 16, die übrigen Klassen mit Testcontainers, Docker Compose, ganze E2E-Suite, `npm run manual:pdf`, echte Handys.
+
+**Nächste Schritte:**
+- Team: Schalter-Name bestätigen, dann `Fixes INT-36`.
+- `./mvnw verify` mit Docker (alle Integrationstests).
+- Nach dem Merge von INT-38 und INT-46: Log-Tabelle bei großer Schrift beheben, „An Tür eingeben“ mit `wrap`.
+
+---
+
+## 2026-11-08 · Julian · INT-36 (Nacharbeit nach Probe-Merge 3: große Schrift, Merge-Hinweise)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-36-tursystem-simulator-im-admin-bereich-und-pin-ubergabe-pop-up · **Commits/PR:** Part of INT-36 (große Schrift: `wrap`, Merge-Hinweise), PR #42
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die drei Notizen zu INT-36 aus Probe-Merge 3 nachstellen und erledigen: roter Integrationstest am Probe-Merge, seitliches Scrollen des Simulators bei 320 px und großer Schrift, fehlende Merge-Hinweise zu den Testfixes nach INT-29.
+
+**Gemacht:**
+- Integrationstest: auf Probe-Merge 3 (4717767) rot wie gemeldet, mit dda7cef zusammengeführt (8883fe1) grün, dazu sechs weitere Klassen rund um Tür und Geräte; keine Änderung am Code.
+- Simulator bei großer Schrift am Probe-Merge und auf dem Branch gemessen (Playwright, leeres Log und nach einem Check-in). Ursachen getrennt: Beschriftung von „An Tür eingeben“ (INT-36), `DeviceEventTable` (INT-38), Unternavigation und Innenabstand (INT-46), Raumauswahl (natives `<select>`).
+- `admin/DoorSimulatorPage.tsx`: `wrap` an „An Tür eingeben“ und „Zu Gebäude & Räume“. `Button` `wrap` dafür zeilengleich aus INT-41 (`Button.tsx`, `Button.test.tsx`, Zeile im Gestaltungs-README).
+- `e2e/door-simulator.spec.ts`: „Große Schrift am Handy“ prüft auch, dass die Beschriftung nicht aus „An Tür eingeben“ ragt.
+- TASKS.md (INT-36): Erledigt, Getestet, Nicht getestet, Annahmen (Raumauswahl mit Zahlen, `wrap` als Kopie), Merge-Hinweise zu `wrap`, `DeviceEventTable`, der alten Zahl in INT-46 und den Testfixes nach INT-29.
+
+**Entscheidungen:**
+- `wrap` hier mitgebracht statt nur als Merge-Hinweis: Die Zeilen sind dieselben wie in INT-41, INT-14 und INT-46, Git nimmt sie beim Merge einmal. Vorschlag der KI, im Review bestätigen. In CLAUDE.md eingetragen: nein (keine Entscheidung zu Architektur, API oder Scope).
+- `DeviceEventTable` nicht angefasst (gehört INT-38), nur als Merge-Hinweis mit Zahlen.
+- Raumauswahl: kein Umbau; ein natives Auswahlfeld bricht nicht um, INT-14 ändert `SelectField` gerade; als Annahme mit Zahlen festgehalten.
+
+**Probleme / Erkenntnisse:**
+- Die Prüfung „seitliches Scrollen der Seite“ allein sah nicht, dass die Beschriftung bei 150 % aus der Schaltfläche ragte; der Test misst das jetzt eigens.
+- `DeviceEventTable` ohne `showRoom` ragt am Probe-Merge schon bei 100 % 4 px über 320 px hinaus, sobald Geräte im Log stehen.
+- Die Ports 8734 und 5734 belegte ein anderer Lauf; der Ersatz lief deshalb auf 8746/5746 (Probe-Merge) und 8747/5747 (Branch).
+
+**KI-Einsatz:**
+- Wofür: Nachstellen am Probe-Merge (Datenbank und Browser), Messskripte, Behebung, Gegenproben, Merge-Prüfung mit `git merge-tree`, Doku.
+- Selbst geprüft/angepasst: `Button.tsx` und `Button.test.tsx` byte-gleich mit 4000ee5 nach jeder Gegenprobe; Konfliktstellen je Branch vor und nach der Änderung gezählt.
+
+**Getestet:** Backend gegen PostgreSQL 17.11 lokal (nicht Testcontainers mit PostgreSQL 16 wie in der CI): 4717767 `DoorSimulatorIntegrationTest` 1 von 4 rot; 8883fe1 sieben Klassen, 46 Tests grün. Frontend: Prettier (geänderte Code-Dateien), `npm run lint`, `npx tsc -b`, `npm test` (1672 grün), `npm run build`, `npm run check:contrast`, `npm run e2e:fake` (53 von 54, rot nur der bekannte INT-32-Test, allein grün), `npm run manual:pdf` (19 Seiten). Gegenproben: ohne `wrap` an „An Tür eingeben“ E2E rot; `wrap` ohne Wirkung 6 Vitest-Tests rot; ohne Standard `whitespace-nowrap` 2 rot; am Probe-Merge ohne die Fixes aus 250e1b3 bzw. e5056f7 die Tests von INT-36 rot. Nicht getestet: Testcontainers mit PostgreSQL 16, `SelectField` nach INT-14, echte Handys, Safari, Firefox, Screenreader.
+
+**Nächste Schritte:**
+- Team: Schalter-Name bestätigen, dann `Fixes INT-36`.
+- Nach dem Merge von INT-38: `DeviceEventTable` am Handy (Kasten oder Stapeln), dann mit `large-text.spec.ts` (INT-46) messen.
+- Nach dem Merge von INT-14: Raumauswahl bei großer Schrift neu messen.
+
+---
+
+## 2026-11-08 · Julian · INT-36 (Gegenprüfung vor dem PR: Ursache und Zahlen bei großer Schrift, Merge-Hinweise)
+
+**Dauer:** ca. 2 h · **Branch:** aj8725/int-36-tursystem-simulator-im-admin-bereich-und-pin-ubergabe-pop-up · **Commits/PR:** Part of INT-36 (Gegenprüfung: Doku und Kommentare), PR #42
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die übrigen Befunde der unabhängigen Prüfung zu INT-36 und die Notizen aus Probe-Merge 4 nachstellen und erledigen, bevor der PR kommt; nur Doku, Kommentare und Merge-Hinweise, keine neue Arbeit.
+
+**Gemacht:**
+- Mit geprüfter Schrift der App (Noto Sans Variable, eigene Kopien mit `npm ci --offline`) nachgemessen: f3ee029, dda7cef, dieser Stand, dieser Stand ohne das Raster, Probe-Merge 4 (2f539c7). Im Browser umgestellt, was die Spalte breit macht, und mit blockierter Schrift gegengeprüft.
+- Berichtigung zu den beiden Einträgen vom 08.11. darüber (die bleiben, wie sie sind): Nicht die Raumauswahl, sondern „An Tür eingeben“ ohne Umbruch gab der Spalte die Breite. Mit der Schrift der App scrollte f3ee029 bei 150 % 32 px (leeres Log), 43 px (ein abgelehnter PIN) und 88 px (nach dem Check-in), nicht 18, 25 und 67 px; dda7cef bei 200 % 66 px, nicht 48 px. Die Gegenprobe „ohne Raster rot“ gilt nur für dda7cef (32 px, nicht 18); seit `wrap` bleibt der Test ohne das Raster grün. Die Beschriftung ragte bei 150 % 26 px aus der Schaltfläche, nicht 25 (so misst der Test). Die alten Zahlen kamen aus einer Ersatzschrift.
+- `admin/DoorSimulatorPage.tsx` und `e2e/door-simulator.spec.ts`: nur Kommentare berichtigt.
+- TASKS.md (INT-36): Einträge vom 08.11. berichtigt; Messung bei 200 % nach dem Check-in ergänzt (224 px, auch „Gebäude & Räume“ der Unternavigation); Hashes im Merge-Hinweis zu `wrap` (339ab07 und f60555c statt be355ca und e5f5af3); „Achtung (Merge, INT-46)“ erledigt; Raumauswahl und `DeviceEventTable` am Probe-Merge 4 nachgetragen; neue Einträge Erledigt, Getestet, Nicht getestet (Gegenprüfung); „Offen“ um die späteren Punkte ergänzt.
+
+**Entscheidungen:**
+- Alte Einträge in SESSIONS.md nicht geändert (Regel der Datei), die Berichtigung steht hier. In TASKS.md direkt berichtigt und als „berichtigt“ markiert. In CLAUDE.md eingetragen: nein (keine Entscheidung zu Architektur, API oder Scope).
+- Kein Verhalten geändert: Die Befunde betrafen nur Doku. Die späteren Punkte (Prüfung der Schrift im E2E-Test, `DeviceEventTable` nach INT-38, 200 % vor INT-46, Annahme (2), Schalter-Name) stehen in TASKS.md unter „Offen“.
+
+**Probleme / Erkenntnisse:**
+- Mit blockierter Schrift ergab die Messung genau die alten Zahlen (18, 25, 67 und 48 px, dazu 137 px am Probe-Merge mit INT-38 und 4 px an „Ereignislog“). Ohne `document.fonts.check` sind gemessene Breiten nicht vergleichbar.
+- Eine Auswahl mit `w-full` gibt einer Spalte `auto` keine Mindestbreite vor; eine Beschriftung, die nicht umbricht, schon.
+
+**KI-Einsatz:**
+- Wofür: Messskripte (Playwright, Schrift geprüft), Eingriffe per CSS im Browser zur Ursache, Gegenprobe mit blockierter Schrift, Integrationstest am Probe-Merge 4, Zählung der Konfliktstellen mit `git merge-tree`, Doku.
+- Selbst geprüft/angepasst: Zahlen mit Schrift des Browsers und der Seite gleich; Konfliktstellen je Datei vor und nach der Änderung gezählt.
+
+**Getestet:** Messungen siehe TASKS.md „Getestet (08.11., Gegenprüfung)“. E2E-Test „Große Schrift am Handy“ gegen die Seite von f3ee029 rot („Received: 32“), auf diesem Stand ohne das Raster grün. Probe-Merge 4: `DoorSimulatorIntegrationTest` 4 und `DoorSimulatorSwitchedOffIntegrationTest` 1 grün gegen PostgreSQL 17.11 lokal (nicht Testcontainers mit PostgreSQL 16 wie in der CI). Nach der Änderung: Prettier, `npm run lint`, `npx tsc -b`, `npm test` (1672 grün), `npm run build`, `npm run check:contrast`, E2E 52 von 54 (rot der bekannte INT-32-Test und einmal `connect EADDRINUSE` beim Anmelden, beide allein grün), `npm run manual:pdf` (19 Seiten). Nicht getestet: Testcontainers mit PostgreSQL 16, Backend dieses Branches (nicht geändert), echte Handys, Safari, Firefox, Screenreader.
+
+**Nächste Schritte:**
+- Team: Schalter-Name bestätigen, dann `Fixes INT-36`; Annahmen vom 08.11. im Review.
+- Push auf PR #42 (Julian).
+- Nach dem Merge von INT-38 und INT-46: `DeviceEventTable` am Handy, dann mit `large-text.spec.ts` messen.
+## 2026-11-01 · Julian · INT-38 (Gerätepanel mit Lüftungsschalter und Ereignislog)
+
+**Dauer:** ca. 3 h · **Branch:** aj8725/int-38-frontend-geratepanel-turlichtluftung-mit-luftungsschalter (von INT-36 abgezweigt) · **Commits/PR:** Fixes INT-38, PR folgt (nach INT-36)
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** INT-38 im Frontend: Gerätepanel mit Tür, Licht und Lüftung auf der Karte einer eingecheckten Buchung in einem DIGITAL-Raum, Lüftungsschalter mit sofortiger Rückmeldung, Polling, Hinweis statt Panel bei Schlüsselbox und offenem Raum, Ereignislog je Raum für Admins.
+
+**Gemacht:**
+- Backend gelesen (keine Änderung): `DeviceController` (`GET /rooms/{id}/devices`, `POST …/ventilation` nur für die buchende Person während CHECKED_IN, sonst 403/409), `AdminDeviceController` (`GET /admin/devices/events?room=&page=&size=`, höchstens 100), `DeviceService` (Soll-Zustand, `pending`, `reported`, Nachlauf `offAt`, Übersteuerung bis zum Ende der Nutzung), `application.yml` (`devices.ventilation-follow-up-minutes` 10).
+- Frontend: `api/devices.ts` (Gerätezustand, Lüftung, Log mit Seiten; Log-Client aus `api/doorSimulator.ts` hierher verschoben), `booking/DevicePanel.tsx` mit `booking/deviceState.ts` (Panel, Hinweis, Polling 10 s bzw. 2 s, Schalter mit sofortiger Wahl und Rücknahme), eingehängt in `CurrentBookingCard`; `components/ui/Switch.tsx` (neu im Kit, unter `/ui`); `admin/DeviceEventsPage.tsx` (Verwaltung → „Ereignislog“, Filter Raum, „Mehr laden“), `admin/DeviceEventTable.tsx` und `admin/deviceEvents.ts` (eine Tabelle für Ereignislog und Simulator; Texte aus `admin/doorSimulator.ts` hierher); Route, Titel, Unternavigation.
+- Ersatz-Backends: neues Modul `e2e/fake-api/devices.cjs` (Geräte, Lüftung, Log; `door.cjs` schreibt nur noch hinein, `server.cjs` nur eingehängt), `src/test/fakeDeviceApi.ts` (Vitest; `fakeDoorApi.ts` nutzt es).
+- Tests: `booking/DevicePanel.test.tsx`, `booking/deviceState.test.ts`, `components/ui/Switch.test.tsx`, `admin/DeviceEventsPage.test.tsx`, `admin/deviceEvents.test.ts`, `booking/devices.backend.test.mjs` (Spiegel gegen Backend-Dateien), E2E `e2e/devices.spec.ts`; `DoorSimulatorPage.test.tsx` auf die neuen Spalten umgestellt.
+- Doku: TASKS.md (INT-38; Hinweise bei INT-36 und INT-37), `docs/design/README.md` (Zeilen `Switch`, `BookingDevices`, `DeviceEventsPage`/`DeviceEventTable`, Simulator), README (Ersatz-Backend).
+
+**Entscheidungen:**
+- Vorschlag der KI, im Review bestätigen (nur Oberfläche, keine API): eigene Unterseite „Ereignislog“ unter `/verwaltung/ereignislog`; der Simulator nutzt dieselbe Tabelle mit den Spalten Zeit, Gerät, Aktion, Auslöser; Auslöser „Gerät“ für `REPORTED_*` (das Backend speichert dort SYSTEM). In CLAUDE.md eingetragen: nein (keine Architektur-, Datenmodell- oder API-Entscheidung).
+
+**Probleme / Erkenntnisse:**
+- `DevicePanel.tsx` und `devicePanel.ts` im selben Ordner gehen unter Windows nicht (TypeScript sieht nur die Groß- und Kleinschreibung als Unterschied); die Texte heißen deshalb `deviceState.ts`.
+- `md:col-span-1` setzt in CSS auch den Spaltenanfang zurück; der Zusatz unter der Lüftung rutschte so in die Spalte des Zeichens. Mit `col-start`/`col-end` behoben, im Bildschirmfoto gefunden.
+- Die Tabelle mit Spalte „Raum“ passte bei 320 px nicht (3 px seitliches Scrollen, Raumnamen in Buchstaben zerbrochen; der neue E2E-Test schlug an). Sie scrollt jetzt am Handy in einem eigenen, mit der Tastatur erreichbaren Kasten.
+- Das Backend schaltet die Geräte erst nach dem Commit auf dem Geräte-Thread; direkt nach dem Check-in kann `GET /devices` noch „aus“ ohne `pending` liefern. Das Panel fragt deshalb in den ersten 30 s nach dem Check-in alle 2 s.
+- `DeviceService` beachtet `room.has_ventilation` nicht (Notiz bei INT-37).
+
+**KI-Einsatz:**
+- Wofür: Backend und Notizen lesen, Entwurf, Implementierung, Ersatz-Backends, Tests mit Gegenproben, Prüfung im Browser (Chrome über Playwright bei 320/375/768/1280 px und Forced Colors), Doku.
+- Selbst geprüft/angepasst: Gegenproben (ohne sofortige Wahl bzw. mit Polling im Hintergrund je ein Test rot, danach zurückgesetzt); Layout nach Bildschirmfotos zweimal korrigiert (Name und Zustand ab 768 px untereinander, Spaltenaufteilung der Tabelle).
+
+**Getestet:** Prettier, `npm run lint`, `npx tsc -b`, `npm test` (1742 grün, 78 neu über beide Zonen), `npm run build` (kein Paket über 500 kB; Startpaket 128,7 → 137,0 kB, das Ereignislog liegt im Paket der Verwaltung), `npm run check:contrast`, `npm run e2e:fake` (54 grün, 1 neu, axe ohne Befund, kein seitliches Scrollen bei 320 px). Kein Backend-Code geändert, daher keine Backend-Tests. Nicht getestet: echtes Backend mit Docker Compose (Geräte-Thread, Abgleich-Job, KNX mit `reported`), Swagger-UI, Screenreader (NVDA, VoiceOver), echtes Handy und Safari.
+
+**Nächste Schritte:**
+- Erst INT-36 mergen, dann diesen Branch (PR).
+- Im Review die Vorschläge zur Oberfläche bestätigen (Unterseite „Ereignislog“, Spalten des Simulator-Logs, Auslöser „Gerät“).
+- Mit Docker gegen das echte Backend prüfen, am besten mit dem KNX-Demoraum (INT-89/INT-92).
+- INT-37: `has_ventilation` im `DeviceService` berücksichtigen (Oleksandr).
+
+---
+
+## 2026-11-01 · Julian · INT-38 (Prüfung und Nacharbeit)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-38-frontend-geratepanel-turlichtluftung-mit-luftungsschalter · **Commits/PR:** Fixes INT-38 (Nacharbeit aus der Prüfung), PR folgt (nach INT-36)
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** INT-38 als strenger Prüfer gegen Story, Backend-Code (`DeviceController`, `AdminDeviceController`, `DeviceService`, `SimulatedDeviceAdapter`, `ApiExceptionHandler`) und laufende App prüfen und Befunde beheben.
+
+**Gemacht:**
+- Geprüft: Anfragen und Antworten gegen die DTOs, Fehler als Problem Details, Rechte (Panel nur für die eigene laufende eingecheckte Buchung, Übersteuern nur die buchende Person, Log nur ADMIN), Schalter (`role="switch"`, Name, Beschreibung, Leertaste/Enter, gesperrt, Forced Colors, reduzierte Bewegung), sofortige Wahl und Rücknahme, Polling (verborgene Seite, während des Umschaltens), eine Log-Tabelle für Simulator und Ereignislog, Wiener Zeit, 320/375/768/1280 px, Startpaket.
+- Befund und Behebung: Eine Abfrage, die während des Umschaltens losging (Fokus zurück, Verbindung wieder da), kam nach der Antwort an und drehte die Wahl bis zu 10 s zurück. Jetzt verwirft `onSuccess` laufende Abfragen vor dem Schreiben.
+- Befund und Behebung: Bei einem Raum, den der Admin während der Buchung deaktiviert (oder Students das Flag nimmt), antwortet das Backend 404; das Panel riet „Lade die Seite neu“, fragte weiter alle 10 s und zeigte einen alten Stand. Jetzt „Gerätezustand nicht verfügbar. Der Raum ist gerade deaktiviert oder für dich nicht mehr freigegeben.“ ohne Polling; beim Umschalten derselbe Satz statt „Raum 12 existiert nicht.“.
+- Befund und Behebung: Das Panel vergrößerte das Startpaket um 8 kB; es lädt jetzt als eigenes Paket nach (137,0 → 129,2 kB).
+- Ersatz-Backends melden wie die Simulation im Backend den gesendeten Wert (`reported`); Kommentar in `api/devices.ts` korrigiert. TASKS.md (INT-38, Hinweis bei INT-37), `docs/design/README.md` (Zeile `BookingDevices`).
+
+**Entscheidungen:**
+- Keine neuen. In CLAUDE.md eingetragen: nein (nur Oberfläche).
+
+**Probleme / Erkenntnisse:**
+- `DeviceService.visibleRoom` blendet Geräte eines Raums aus, sobald er deaktiviert ist oder das Student-Flag fehlt, auch für die Person der laufenden Buchung (Notiz bei INT-37).
+- Unter Git Bash werden Pfade wie `/verwaltung/ereignislog` als Argument zu Windows-Pfaden umgeschrieben (`MSYS_NO_PATHCONV=1`).
+
+**KI-Einsatz:**
+- Wofür: Prüfung von Code und App, Korrekturen, Tests mit Gegenproben, Bildschirmfotos über Playwright, Doku.
+- Selbst geprüft/angepasst: Beide neuen Tests zuerst gegen den alten Code laufen lassen (rot), dann behoben (grün).
+
+**Getestet:** Prettier, `npm run lint`, `npx tsc -b`, `npm test` (1746 grün, 4 neu über beide Zonen), `npm run build` (kein Paket über 500 kB; Startpaket 129,2 kB, `DevicePanel` 6,6 kB), `npm run check:contrast`, `npm run e2e:fake` (54 grün). Chrome über Playwright (dev:fake 5213/8213, danach beendet): 320/375/768/1280 px, Forced Colors, Tastatur am Schalter, 404 über umgeleitete Anfrage, Ereignislog. Kein Backend-Code geändert, daher keine Backend-Tests. Nicht getestet: echtes Backend mit Docker Compose (Geräte-Thread, Abgleich-Job, KNX mit `reported`), Screenreader (NVDA, VoiceOver; u. a. `aria-busy` am Schalter), echtes Handy und Safari.
+
+**Nächste Schritte:**
+- Erst INT-36 mergen, dann diesen Branch (PR).
+- INT-37 (Oleksandr): `has_ventilation` beachten; Geräte für die buchende Person auch bei verborgenem Raum zeigen.
+## 2026-11-01 · Julian · INT-34 (Push-Berechtigung, Service Worker, Glocke, iOS-Hinweis)
+
+**Dauer:** ca. 4 h · **Branch:** aj8725/int-34-frontend-push-berechtigung-service-worker-benachrichtigungen · **Commits/PR:** Part of INT-34 (PR folgt)
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Akzeptanzkriterien von INT-34: Service Worker zeigt Push mit Titel und Text, Tipp öffnet die Buchung; Berechtigung erst nach dem Anmelden mit Erklärung; Subscription beim Backend an- und beim Abmelden abmelden; Glocke mit Zahl der ungelesenen; iOS-Hinweis nur in Safari ohne installierte App; PWA installierbar mit Offline-Ersatzseite; Hinweis im Manual.
+
+**Gemacht:**
+- `vite-plugin-pwa` auf `injectManifest` mit `src/sw.ts` (Cachen wie vorher, `skipWaiting`/`clientsClaim`, Denylist `/api/`, Ersatzseite `public/offline.html`, `push`, `notificationclick`), `tsconfig.sw.json`, Manifest mit `id`.
+- `src/notifications/`: `pushMessage.ts` (Inhalt, Mitteilung, Ziel beim Tipp, für App und Service Worker), `pushBrowser.ts` (Erkennung inkl. iOS-Safari), `pushController.ts` (Zustand, Abfrage nur auf Klick, Subscription pro Person und Gerät, Abmelden), `push.ts`, `NotificationBell.tsx` (Glocke, Sheet, gelesen), `PushSettings.tsx` (Abschnitt „Erinnerungen“, `PushOffer` nach dem Buchen), `IosInstallHint.tsx`, `ServiceWorkerBridge.tsx`; `api/notifications.ts`.
+- Eingehängt: `Layout` (Glocke, iOS-Hinweis), `App.tsx` (Bridge), `AuthContext` (Abmelden löscht die Subscription), `BookingDone` (Angebot), `RequireAuth` (ohne Netz „Keine Verbindung“).
+- Ersatz-Backends: `e2e/fake-api/push.cjs` (in `server.cjs` eingehängt), `src/test/fakeNotificationApi.ts` (in `installFakeApi`).
+- Tests: 10 neue Vitest-Dateien bzw. Fälle (siehe TASKS.md), `e2e/notifications.spec.ts`, PWA-Prüfung `npm run e2e:pwa` (`playwright.pwa.config.ts`, `e2e/pwa/installability.pwa.ts`).
+- Doku: TASKS.md (INT-34, Notizen bei INT-8, INT-33, INT-45, INT-53), README, Manual (`nutzer.md`, `README.md`), `docs/design/README.md`, ADR-009 (Nachtrag).
+
+**Entscheidungen:**
+- KI, im Review bestätigen: `injectManifest` statt `importScripts`; `workbox-core`, `workbox-precaching`, `workbox-routing` (7.4.1, schon über das Plugin installiert) als devDependencies deklariert; Abfrage nur auf Klick in der Glocke und nach dem Buchen; Öffnen der Liste markiert alles gelesen; Abmelden bestellt auch im Browser ab; Subscription einer anderen Person wird beim Anmelden verworfen; Mitteilung auch bei offener App; Polling 30 s. In CLAUDE.md eingetragen: nein (keine Entscheidung eines Menschen).
+
+**Probleme / Erkenntnisse:**
+- Die Kategorie „PWA“ gibt es in Lighthouse nicht mehr. Chrome meldet über das DevTools-Protokoll (`Page.getInstallabilityErrors`) in den üblichen Kontexten von Playwright immer „in-incognito“; die Prüfung braucht ein eigenes Profil. Liegt das Profil unter `test-results/`, werden die Pfade des Caches für Windows zu lang und der Service Worker startet nie (deshalb Temp-Ordner).
+- Chrome ohne Fenster behält keine Mitteilungen (`getNotifications` bleibt leer); die Prüfung hält `showNotification` im Service Worker fest und löst `notificationclick` dort selbst aus.
+- Im Entwicklungsserver gibt es keinen Service Worker; die E2E-Tests ersetzen Service Worker und PushManager.
+
+**KI-Einsatz:**
+- Wofür: Code und Backend lesen, Umsetzung, Tests mit Gegenproben, Prüfung im Browser (Bildschirmfotos bei 1280, 768, 390, 320 px), Doku.
+- Selbst geprüft/angepasst: Annahmen oben und in TASKS.md vor dem Merge mit dem Team klären.
+
+**Getestet:** lint, `tsc -b`, `npm test` (1746 grün), `npm run build` (Startpaket `index` 142 kB, `vendor` 440 kB, `sw.js` 19 kB), `check:contrast`, `npm run e2e:fake` (56 grün, davon 4 neu), `npm run e2e:pwa` (4 grün). Gegenproben: ohne Prüfung der Person 1 Unit-Test rot, ohne `clientsClaim` alle 4 PWA-Prüfungen rot, danach zurückgesetzt. Nicht getestet: echter Push über FCM/Mozilla/Apple, echtes iPhone/iPad und Android, Safari, Firefox, gegen das echte Backend und Docker Compose (Docker läuft hier nicht), Tipp auf eine echte Mitteilung des Betriebssystems, Lighthouse selbst, Screenreader, Update einer offenen App auf eine neue Version.
+
+**Nächste Schritte:**
+- Julian: Annahmen und die neuen devDependencies im Team bestätigen; mit Docker Compose und VAPID-Schlüsseln sowie auf einem echten Handy prüfen; dann `Fixes INT-34`, PR, Merge.
+- Team: entscheiden, ob `npm run e2e:pwa` das Kriterium „Lighthouse PWA-Audit besteht“ ersetzt.
+
+---
+
+## 2026-11-01 · Julian · INT-34 (Prüfung und Nacharbeit)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-34-frontend-push-berechtigung-service-worker-benachrichtigungen · **Commits/PR:** Part of INT-34 (PR folgt)
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Umsetzung von INT-34 kritisch gegen alle Akzeptanzkriterien, den Code des Backends und die laufende App prüfen und Gefundenes beheben.
+
+**Gemacht:**
+- Vertrag mit dem Backend nachgelesen (`PushSubscriptionController`, `NotificationController`, DTOs, `NotificationService.payload`, `NotificationTexts`, `SecurityConfig`): passt, alle Links der Texte sind Routen der App.
+- Gefunden und behoben: `appPath` ließ `/⇥/host` durch (der Browser macht daraus `//host`, der Service Worker hätte eine fremde Seite geöffnet); Browser ohne Push sah bei einem Server ohne VAPID den Satz „Dieser Browser kann keine Erinnerungen anzeigen“; zweite Ansage mit gleichem Text in der Live-Region blieb stumm; eine späte Abfrage brachte nach dem Öffnen der Glocke „1 ungelesen“ zurück; Text bei „an“ passte nicht zum Verhalten beim Schließen der App.
+- `npm run e2e:pwa` um das Update mit offenem Tab ergänzt (autoUpdate).
+- Doku: Manual (Tipp bei geschlossener App), README (e2e:pwa), TASKS.md (INT-34), Kommentar in `notifications.spec.ts` (Dateiname).
+
+**Entscheidungen:**
+- Keine neuen; die Annahmen aus der ersten Sitzung (TASKS.md, INT-34) bleiben im Team zu bestätigen. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- `page.route` erreicht die Update-Prüfung eines Service Workers nicht; `vite preview` liest Dateien aber bei jeder Anfrage neu, deshalb ändert der Update-Test kurz `dist/sw.js`.
+- Workbox legt die App-Hülle mit `?__WB_REVISION__=…` in den Cache; `caches.match` braucht `ignoreSearch`.
+- Startpaket: rund 13 kB von 142 kB sind Glocke und Erinnerungen (Sourcemap), gerechtfertigt, weil die Glocke auf jeder Seite steht.
+
+**KI-Einsatz:**
+- Wofür: Review gegen Code, Backend und App, Tests mit Gegenproben, Korrekturen, Sichtprüfung mit Playwright (1280, 768, 375, 320 px, iPhone 390 px, Kontrastmodus, dunkel mit reduzierter Bewegung, axe), Doku.
+- Selbst geprüft/angepasst: noch offen (Julian liest die Änderungen vor dem PR gegen).
+
+**Getestet:** prettier, lint, `tsc -b`, `npm test` (1750 grün), `npm run build` (`index` 142 kB, `vendor` 440 kB, `sw.js` 19 kB), `check:contrast`, `npm run e2e:fake` (56 grün), `npm run e2e:pwa` (5 grün). Gegenproben je Korrektur rot, danach zurückgesetzt. Nicht getestet: echter Push über FCM/Mozilla/Apple, echtes iPhone/iPad und Android, Safari, Firefox, echtes Backend und Docker Compose (Docker läuft hier nicht), Screenreader (NVDA/VoiceOver), Lighthouse selbst, Update von einem Stand mit `generateSW` auf diesen.
+
+**Nächste Schritte:**
+- Julian: Annahmen und devDependencies im Team bestätigen; Entscheidung zum Lighthouse-Kriterium; Test mit Docker Compose, VAPID-Schlüsseln und echtem Handy; dann `Fixes INT-34`, PR, Merge.
+- Offene Punkte aus dem Review (TASKS.md, INT-34): zwei Tabs nach dem Abmelden, `badge`-Icon für Android, iOS vor 16.4, Abmelden ohne Netz.
+## 2026-11-01 · Julian · INT-40 (Statistik-Dashboard mit Recharts und Tabellen)
+
+**Dauer:** ca. 3 h · **Branch:** aj8725/int-40-frontend-statistik-dashboard-mit-recharts-und-tabellen · **Commits/PR:** Commit „Fixes INT-40“, PR folgt
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Akzeptanzkriterien von INT-40: Admin-Seite „Statistik“ gegen die API aus INT-39 mit Zeitraum (Schnellwahl Woche, Monat, Semester), Zeiteinheit Tag/Woche/Monat, Gebäudefilter; Balken, Linie, Heatmap, Kennzahlen, Top/Flop; zu jedem Diagramm eine Tabelle; CSV-Download; mobil untereinander.
+
+**Gemacht:**
+- `pages/StatisticsPage.tsx` (lazy) mit `stats/`: `statsRange.ts` (Zeitraum, Semester, Prüfungen wie `StatsService`), `statsFormat.ts` (Zahlen, Einheiten, Stoßzeiten), `StatsFilters.tsx`, `KpiTiles.tsx`, `UtilizationChart.tsx`, `BookingsChart.tsx`, `PeakHours.tsx`, `TopFlop.tsx`, `StatsParts.tsx` (Umschalter „Diagramm | Tabelle“, Tabelle, scrollender Kasten), `StatsCharts.tsx` (nur hier Recharts, nachgeladen), `saveFile.ts`; `api/stats.ts`, `api/file.ts` (Download mit Token als Blob).
+- Recharts 3.10.1 und react-is 18.3.1 fest eingetragen; `vite.config.ts` legt Recharts und alles, was nur Recharts braucht, in das nachgeladene Paket „charts“ (375 kB); `index` und `vendor` bleiben gleich groß (vendor +0,04 kB Exporte), das Stylesheet wächst um 2 kB.
+- Heatmap als Tabelle mit Zahl in jeder Zelle und vier Stufen (`heat-1` bis `heat-4` in `index.css`), Kontrastpaare in `scripts/contrast.mjs`, `docs/design/tokens.md` neu erzeugt.
+- Ersatz-Backend `e2e/fake-api/stats.cjs` (feste, gewürfelte Zahlen, CSV wie `StatsCsv`), Vitest-Ersatz `src/test/fakeStatsApi.ts`.
+- Tests: `statsRange.test.ts`, `statsFormat.test.ts`, `StatisticsPage.test.tsx`, `api/file.test.ts`; E2E `statistics.spec.ts`, `a11y.spec.ts` wartet auf die Kennzahlen.
+- Doku: TASKS.md (INT-40, Hinweise bei INT-39, INT-45, INT-53), `docs/design/README.md`, README, Manual „Die Statistik lesen“.
+
+**Entscheidungen:**
+- Vorschlag der KI, im Team bestätigen (nicht in CLAUDE.md): „Semester“ = Wintersemester 1. September bis 31. Jänner, Sommersemester 1. Februar bis 31. August; Standard beim Öffnen ist das Semester bis heute, die Zeiteinheit folgt ohne Wahl der Länge (bis 31 Tage Tag, bis 250 Tage Woche, sonst Monat).
+- Heatmap ohne Recharts als echte Tabelle (Zahl in jeder Zelle); ihre „Tabelle“ ist die Rangliste der stärksten Stunden. Diagramme in `ink`/`ink-2`, ohne Blau und ohne Statusfarben (Regel in `docs/design/README.md`).
+
+**Probleme / Erkenntnisse:**
+- Mit der Seite als Ganzes nachgeladen (inklusive Recharts) dauerte das Laden in Vitest unter Last länger als 1 s, ein App-Test wurde rot; seit Recharts in einem eigenen, nachgeladenen Modul steckt, steht die Seite sofort und die Diagramme kommen nach.
+- `wrap-anywhere` in Tabellen ohne Mindestbreite bricht Namen Zeichen für Zeichen um, statt den Kasten scrollen zu lassen; Raumnamen an der Balkenachse brauchen eine großzügige Zeichenbreite (8 px bei 13 px Schrift).
+- npm hätte react-is 19 als Peer von Recharts geholt (passt nicht zu React 18), deshalb 18.3.1 fest.
+
+**KI-Einsatz:**
+- Wofür: Code und API lesen, Umsetzung, Tests, Ersatz-Backend, Sichtprüfung per Playwright (1440, 768, 375, 320 px), Doku.
+- Selbst geprüft/angepasst: Bildschirmfotos angesehen und zwei Fehler behoben (abgeschnittene Raumnamen, Tabellenspalte); Gegenprobe beim Vorlesen von Top/Flop (Test rot ohne Trennzeichen).
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (126 Dateien, 1774 Tests), `npm run build` (kein Paket über 500 kB, Start unverändert bis auf 0,04 kB vendor und 2 kB CSS), `npm run check:contrast`, `npm run e2e:fake` (55 grün). Nicht getestet: echtes Backend und Docker Compose (Docker läuft nicht), Safari/iOS, Firefox, Screenreader, Kontrastmodus der Diagramme, CSV in Excel, Download auf iOS.
+
+**Nächste Schritte:**
+- Review und Merge; Semester-Definition im Team bestätigen.
+- Gegen das echte Backend prüfen (Zahlen, CSV, Fehler), Bild für das Manual nach dem Feature-Freeze.
+
+---
+
+## 2026-11-01 · Julian · INT-40 (Prüfung und Nacharbeit)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-40-frontend-statistik-dashboard-mit-recharts-und-tabellen · **Commits/PR:** Commit „Fixes INT-40: Nacharbeit aus der Prüfung“, PR folgt
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Das Statistik-Dashboard kritisch gegen die Akzeptanzkriterien, den Code des Backends (INT-39) und die laufende App prüfen und Gefundenes beheben.
+
+**Gemacht:**
+- Backend gelesen (`StatsController`, `StatsService`, `StatsRepository`, `StatsResponse`, `StatsCsv`, `ApiExceptionHandler`, `SecurityConfig`) und mit Typen, Anzeige und Ersatz-Backend verglichen: Felder, Einheiten, Ghost-Rate, Wiener Tage und Stunden, Fehler, Rolle, CSV passen. Start-Bundle nachgebaut (`index` unverändert, nur `vendor` vorgeladen, kein Import aus „charts“).
+- Kontrastmodus: Schrift, Balken und Linie der Diagramme in Systemfarben (`@utility chart-forced-colors` in `index.css`), Stufen der Heatmap behalten ihre Flächen; neuer Test in `e2e/forced-colors.spec.ts`.
+- Fokus nach „Auswahl zurücksetzen“ (auf „Semester“) und „Alle Gebäude zeigen“ (auf „Gebäude“) statt auf `body`.
+- „Stand … Uhr“ nur, solange der Zeitraum bis jetzt reicht (vorher „Stand 00:00 Uhr“ bei vergangenen Zeiträumen); Vitest-Ersatz schneidet wie das Backend bei „jetzt“ ab.
+- Texte: „Gebucht“ und Ghost-Rate ohne Wert, Beschreibung über dem Balkendiagramm, leere Auswahl. Regel für Diagramme in `docs/design/README.md` um den Kontrastmodus ergänzt; TASKS.md (INT-40, INT-45).
+
+**Entscheidungen:**
+- Die Stufen der Heatmap behalten im Kontrastmodus ihre Farben (`forced-color-adjust: none`) wie die Leiste der Belegung, statt alle Zellen in der Farbe der Seite zu zeigen. Die Regel für die Diagramme steht als eine `@utility` in `index.css` statt als Tailwind-Varianten (spart 0,45 kB im Stylesheet jeder Seite).
+
+**Probleme / Erkenntnisse:**
+- Chrome färbt SVG im Kontrastmodus nicht um; Attribute wie `fill="var(--ink)"` bleiben. Im dunklen Systemdesign waren Raumnamen und Werte praktisch unsichtbar.
+- Recharts 3 zeichnet Achsenbeschriftungen in eigenen Ebenen (`.recharts-yAxis-tick-labels`), nicht unter `.recharts-yAxis`.
+- Der Vitest-Ersatz lieferte `to` immer um Mitternacht nach „Bis“; dadurch fiel „Stand 00:00 Uhr“ in keinem Test auf.
+
+**KI-Einsatz:**
+- Wofür: Prüfung gegen Backend und Kriterien, Sichtprüfung per Playwright (1280, 768, 375, 320 px, Kontrastmodus hell und dunkel, Tokio und Los Angeles), Korrekturen, Tests, Doku.
+- Selbst geprüft/angepasst: Jede neue Prüfung gegen den alten Code laufen lassen (Vitest 8 von 21 Tests je Zone rot, der neue E2E-Test rot), Bildschirmfotos vor und nach der Korrektur angesehen.
+
+**Getestet:** Prettier der geänderten Dateien, `npm run lint`, `npx tsc -b`, `npm test` (126 Dateien, 1778 Tests), `npm run build` (kein Paket über 500 kB; JS des Starts unverändert, Stylesheet 57,67 kB statt 57,24 kB), `npm run check:contrast`, `npm run e2e:fake` (56 grün). Nicht getestet: echtes Backend und Docker Compose, echtes Windows-Kontrastdesign (nur emuliert), Screenreader, Safari/iOS, Firefox, CSV in Excel.
+
+**Nächste Schritte:**
+- Offene Punkte aus der Prüfung in TASKS.md (Legende an Stufengrenzen, Ausrichtung der zwei Spalten ab 1280 px) im Team entscheiden; Review und Merge; Semester-Definition bestätigen.
+
+## 2026-11-01 · Julian · INT-40 (zweite Prüfung im Browser)
+
+**Dauer:** ca. 0,5 h · **Branch:** aj8725/int-40-frontend-statistik-dashboard-mit-recharts-und-tabellen · **Commits/PR:** Commit „Fixes INT-40: laufende letzte Woche kennzeichnen, Spalten bündig“, PR folgt
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Nach Umsetzung und erster Prüfung das Dashboard selbst im Browser ansehen (Ersatz-Backend, Montag 09:50) und alle Prüfungen unabhängig wiederholen.
+
+**Gemacht:**
+- Die laufende Woche fiel im Liniendiagramm auf fast 0 (Montag früh): jetzt gestrichelt mit hohlem Punkt, „läuft noch“ in Tabelle und Hinweis, eigener Satz über dem Diagramm; ebenso eine Woche oder ein Monat, die nach einem vergangenen Zeitraum enden.
+- Ab 1280 px beginnen „Buchungen über die Zeit“ und „Stoßzeiten“ gleich hoch (Umschalter immer unter der Überschrift).
+
+**Entscheidungen:**
+- Die angebrochene Einheit bleibt in der Reihe (die Zahl stimmt ja), sie wird nur als solche gezeigt und nie als Spitze markiert. Die erste Woche, die vor dem Zeitraum beginnt, bleibt wie bisher nur im Satz erwähnt.
+
+**Probleme / Erkenntnisse:**
+- Am Wochenanfang ist der Effekt am stärksten (Montag früh fast 0); die Vitest-Uhr steht auf einem Mittwoch, dort fällt er weniger auf.
+
+**KI-Einsatz:**
+- Wofür: Sichtprüfung per Playwright (1280 und 375 px), Korrektur, Tests, Doku.
+- Selbst geprüft/angepasst: Gegenprobe (Erkennung ausgeschaltet: 4 Tests rot), Bildschirmfotos vorher und nachher angesehen.
+
+**Getestet:** Prettier der geänderten Dateien, `npm run lint`, `npx tsc -b`, `npm test`, `npm run build`, `npm run e2e:fake`. Nicht getestet: echtes Backend, Screenreader, Kontrastmodus nur über die bestehende Regel (der hohle Punkt hat eine eigene Zeile in `chart-forced-colors`).
+
+**Nächste Schritte:**
+- Review und Merge; Semester-Definition im Team bestätigen.
+## 2026-11-07 · Julian · INT-41 (ICS-Kalenderexport für Buchungen)
+
+**Dauer:** ca. 5 h, dazu ca. 2,5 h Nacharbeit aus der Prüfung und ca. 1 h Nacharbeit aus der Schlussprüfung · **Branch:** aj8725/int-41-ics-kalenderexport-fur-buchungen · **Commits/PR:** vier Commits „Part of INT-41“, kein Push, PR folgt
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Akzeptanzkriterien von INT-41: `GET /api/v1/bookings/{id}.ics` und `GET /api/v1/bookings/me.ics` (Token-Link) liefern gültige iCalendar-Dateien (Titel, Raum, Ort, Zeit mit TZID Europe/Vienna, Zugangshinweis ohne PIN); „Zum Kalender hinzufügen“ an der Buchung; Prüfung in Outlook, Google und Apple (von Hand).
+
+**Gemacht:**
+- Backend (`booking`): `IcsWriter` nach RFC 5545 ohne Bibliothek (CRLF, Falten nach 75 Oktetten UTF-8-sicher, TEXT geschützt, `VTIMEZONE` Wien, Ortszeit mit `TZID`, `DTSTAMP` in UTC, zweite doppelte Stunde im Oktober in UTC), `BookingCalendar` (Termin je Buchung: Titel, Ort mit Adresse, Beschreibung mit Zutritt je Zugangsart ohne Code, Check-in-Fenster, Link in die App; `STATUS:CANCELLED` für stornierte und freigegebene; `SEQUENCE`), `CalendarController`, `CalendarFeedService` (Schlüssel 32 Byte, nur SHA-256 gespeichert, Suche über den Hash; der Schutz ist der Zufall, siehe Nacharbeit), `CalendarFeed` mit Migration V7, `CalendarProperties` (`APP_PUBLIC_URL`, `CALENDAR_FEED_PAST_DAYS`), `SecurityConfig` (nur `GET /api/v1/bookings/me.ics` ohne JWT).
+- Frontend: „Zum Kalender hinzufügen“ bei jeder kommenden Buchung und in der Bestätigung nach dem Buchen (`AddToCalendarButton`), Abschnitt „Kalender-Abo“ unter „Meine Buchungen“ (`CalendarSubscription`: Link erstellen, kopieren, in Kalender-App öffnen, ersetzen, beenden, mit Rückfrage und Fokusführung), `api/calendar.ts`, `booking/calendarExport.ts`.
+- Ersatz-Backends: `e2e/fake-api/calendar.cjs` (in `server.cjs` nur eingehängt), `src/test/fakeCalendarApi.ts` (in `installFakeApi`).
+- Tests: Backend `IcsWriterTest`, `BookingCalendarTest`, `CalendarFeedServiceTest`, `CalendarPropertiesTest`, `CalendarControllerTest`, dazu `CalendarIntegrationTest` (Docker); Vitest `calendarExport.test.ts`, `CalendarSubscription.test.tsx`, `AddToCalendarButton.test.tsx`; E2E `calendar.spec.ts` mit axe.
+- Doku: TASKS.md (INT-41 mit Checkliste für Kriterium 3), CLAUDE.md (Parameter, Datenmodell, Offene Fragen), README („Kalenderexport (ICS)“), `.env.example`, `docker-compose.yml`, `frontend/nginx.conf` (Abo-Adresse nicht im Zugriffslog), Manual „Buchungen im Kalender“, `docs/design/README.md`, ADR-018, Screenreader-Checkliste.
+
+**Entscheidungen:**
+- Keine im Team. Vorschläge der KI, bitte im Review bestätigen (Liste in TASKS.md, Kurzfassung in CLAUDE.md „Offene Fragen“, ADR-018 Vorgeschlagen): Abo über geheimen Link mit nur gespeichertem Hash; 403 statt 404 für fremde Buchungen wie bei den übrigen Buchungs-Endpunkten; Admins dürfen fremde Buchungen exportieren; Abo-Fenster 30 Tage zurück; stornierte und freigegebene als abgesagt im Abo; „Zeit in UTC mit TZID“ als Ortszeit mit `TZID` plus `DTSTAMP` in UTC. In CLAUDE.md eingetragen: ja (Offene Fragen).
+
+**Probleme / Erkenntnisse:**
+- `{id}.ics` und `/bookings/{id}` passen beide auf `42.ics`; Spring nimmt das längere Muster, `me.ics` als feste Adresse gewinnt immer (im Web-Test geprüft). Im Ersatz-Backend müssen die Routen vor `GET /bookings/{id}` stehen.
+- Unter Last kam `requestAnimationFrame` vor dem Rendern des neuen Feldes, der Fokus ging verloren (E2E einmal rot); jetzt ein Effekt auf den neuen Link.
+- axe `target-size` meldet einen Link, der halb unter dem festen Header liegt; das hängt an der Scrollposition. Die E2E-Prüfungen des Abos laufen deshalb von oben.
+- Erster Versuch einer Gegenprobe für `application.yml` (Schlüssel `appurl` statt `app-url`) blieb grün: Spring bindet beide Schreibweisen gleich. Ersetzt durch einen falschen Standardwert.
+
+**KI-Einsatz:**
+- Wofür: Code und Doku lesen, Entwurf, Umsetzung Backend und Frontend, Tests mit Gegenproben, Sichtprüfung per Playwright (Bildschirmfotos bei 1280, 390, 320 px und im Kontrastmodus), Doku.
+- Selbst geprüft/angepasst: Julian liest vor dem Push gegen; Kriterium 3 prüft er selbst (Checkliste in TASKS.md).
+
+**Getestet:** Backend: `./mvnw -o -q test-compile` grün; 63 neue Tests grün (`IcsWriterTest` 19, `BookingCalendarTest` 17, `CalendarFeedServiceTest` 11, `CalendarPropertiesTest` 3, `CalendarControllerTest` 13); `./mvnw -o test` 306 Tests, 0 Fehlschläge, 194 Fehler nur wegen fehlendem Docker. Frontend: `npm run lint`, `npx tsc -b`, `npm test` (1668 grün, 48 neu), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Code-Dateien und ADR-018 grün (die geänderten Docs scheitern schon auf der Basis); `npm run e2e:fake` 55 Tests (3 neu): 54 grün, 1 rot, das bekannte „Einchecken mit Countdown, danach Auschecken“ (INT-32, auf der Basis schon rot); `calendar.spec.ts` mit `a11y.spec.ts` und `my-bookings.spec.ts` zweimal hintereinander grün. Gegenproben: Backend 15, Vitest 8, E2E 2, jede rot und danach zurückgesetzt. Nicht getestet: Kriterium 3 in Outlook, Google und Apple (von Hand, Checkliste), echtes Backend mit Docker (`CalendarIntegrationTest`, Flyway V7), `nginx.conf`, unabhängiger iCalendar-Validator, Screenreader, Safari/iOS, Android, Firefox, `webcal:` auf echten Geräten.
+
+**Nacharbeit aus der Prüfung (07.11. abends):**
+- Ziel: Die 23 Befunde aus drei Prüfungen (Gestaltung G1 bis G10, Logik L1 bis L5, Code C41-CODE-1 bis 8) nachstellen, beheben oder begründet ablehnen, Fragen fürs Team eintragen.
+- Ergebnis: Alle nachgestellt, keiner abgelehnt; 22 behoben (G10 und L2 mit vorsichtigerem Text bis zur Prüfung nach Kriterium 3, dazu eine Frage ans Team), 1 nur in der Doku richtiggestellt und als Frage eingetragen (C41-CODE-3: ein deaktiviertes Konto lässt das Abo nur ruhen). Der schwerste Befund (C41-CODE-1): Ein Abruf des Abos schrieb die ganze gelesene Zeile zurück; überschnitt er sich mit „Neuen Link erstellen“, galt der alte Link wieder und der neue nicht. Jetzt schreibt der Abruf nur `last_used_at` per `UPDATE … WHERE id = ? AND token_hash = ?` und gilt nicht, wenn der Hash inzwischen ersetzt ist. Dazu: `HEAD` ohne Anmeldung, eigene Abfrage `findForCalendarFeed` (prüfbar ohne Docker), feste UID-Domain, Dateinamen mit ß und Umlauten, `Button` `wrap` (kein seitliches Scrollen bei großer Schrift), `useLiveMessage` (Ansagen nach Dialogen und wiederholte Sätze), Reihenfolge nach dem Erstellen, „Alten Link behalten“, ehrlichere Texte („geladen“ statt „gespeichert“, 30 Tage, Storniertes, doppelte Termine), Ersatz-Backends mit fester App-Adresse und gültigem Kalender, Doku richtiggestellt (konstanter Vergleich, Prettier, deaktiviertes Konto).
+- KI-Nutzung: Claude Code (Opus 5.5) hat jeden Befund nachgestellt (Playwright gegen das Ersatz-Backend, Integrationstest gegen eine lokale PostgreSQL 17 in einer Kopie des Backends), behoben, getestet und Gegenproben gemacht; Julian liest vor dem Push gegen.
+- Getestet: Backend `./mvnw -o -q test-compile` grün; 67 Tests ohne Docker grün; `./mvnw -o test` 312 Tests, 0 Fehlschläge, 196 Fehler, alle wegen fehlendem Docker; `CalendarIntegrationTest` (6) gegen lokale PostgreSQL 17 grün. Frontend `npm run lint`, `npx tsc -b`, `npm test` (1704 in 128 Dateien, 36 neu), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Code-Dateien und ADR-018; `npm run e2e:fake` 55 von 55 grün. Gegenproben: Backend 8, Vitest 14, E2E 5, je rot und zurückgesetzt. Sichtprüfung in Chrome bei 1280 und 320 px (150 %, 200 % Schrift), Live-Regionen über MutationObserver und den Barrierefreiheitsbaum. Nicht getestet: Screenreader selbst (NVDA, VoiceOver), Kriterium 3.
+- Erkenntnis: Ein `@Transactional`-Abruf, der eine Entity nur „anfasst“, schreibt beim Commit alle Spalten; für Zähler und Zeitstempel neben sicherheitsrelevanten Spalten ein gezieltes `UPDATE` nehmen. Radix-Dialoge blenden mit `aria-hidden` den Rest der Seite aus, bis sie weg sind; Ansagen dazu erst nach dem Schließen.
+
+**Nacharbeit 07.11. abends (Schlussprüfung):**
+- Ziel: Die vier Punkte aus der Schlussprüfung: `...calendar.withBody` im Ersatz-Backend, ein Test für „Zum Kalender hinzufügen“ in der Bestätigung, Merge-Hinweise genau aufschreiben, Checkliste für Kriterium 3 zum Abhaken.
+- Ergebnis: `server.cjs` gibt die Handler mit Body des Kalenders weiter wie `door.cjs` in INT-36, an einer Stelle ohne Merge-Konflikt; ein neuer Vitest-Test liest `server.cjs` und hält das für jedes Modul fest. In der Bestätigung nennt der Name der Schaltfläche jetzt die Buchung (vorher nur „Zum Kalender hinzufügen“); Vitest prüft Name, Download genau dieser Buchung über den API-Client und die Live-Region, E2E die Schaltfläche im Dialog „Buchung bestätigt“. „Achtung (Merge)“ in TASKS.md: INT-41 vor INT-14 (V7/V8, `out-of-order` aus), ADR-018 bleibt hier, und was `CalendarControllerTest` nach INT-25 und nach INT-14 braucht (in einer Kopie nachgestellt: je 14 Fehler, danach 14 grün). Checkliste für Kriterium 3 als zehn Punkte mit „Ergebnis:“.
+- KI-Nutzung: Claude Code (Opus 5.5) hat umgesetzt, getestet, Gegenproben gemacht, die Merges probehalber in einer Kopie gemacht und die Schritte der Checkliste gegen das Ersatz-Backend nachgestellt; Julian liest vor dem Push gegen und prüft Kriterium 3 selbst.
+- Getestet: Backend unverändert, `./mvnw -o -q test-compile` grün, `./mvnw -o test` 312 Tests, 0 Fehlschläge, 196 Fehler, alle wegen fehlendem Docker. Frontend `npm run lint`, `npx tsc -b`, `npm test` (1706 in 130 Dateien), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Code-Dateien; `npm run e2e:fake` 54 von 55 grün, rot nur das bekannte „Einchecken mit Countdown, danach Auschecken“ (INT-32; im Block mit der Änderung 5 von 7 Läufen rot, ohne sie 3 von 6, allein grün). Gegenproben: Vitest 10, E2E 2, je rot und zurückgesetzt. Nicht getestet: Screenreader selbst, die echten Merges, Kriterium 3.
+- Erkenntnis: Vite lehnt Anfragen mit fremdem Hostnamen ab (403 „Blocked request“, `server.allowedHosts`); ein Tunnel für Google und Outlook im Web muss deshalb auf das Ersatz-Backend zeigen (bzw. mit Docker auf das nginx des Frontends), nicht auf Vite.
+
+**Nächste Schritte:**
+- Julian: Kriterium 3 nach der Checkliste in TASKS.md prüfen (zehn Punkte, Ergebnis je Punkt eintragen), den Satz zu stornierten Terminen anpassen, dann `Fixes INT-41`, pushen, PR.
+- Beim Mergen: INT-41 vor INT-14; nach INT-25 und INT-14 `CalendarControllerTest` wie in TASKS.md „Achtung (Merge)“ ergänzen.
+- Im Review: Annahmen (1) bis (18) aus TASKS.md bestätigen, ADR-018 annehmen oder ändern, die drei neuen Offenen Fragen in CLAUDE.md klären; `CalendarIntegrationTest` mit Docker laufen lassen.
+- Nach dem Merge von INT-40: `saveCalendarFile` und `stats/saveFile.ts` zusammenlegen.
+
+---
+
+## 2026-11-08 · Julian · INT-41 (Rückfrage „Neuen Link erstellen?“ passt in den Dialog)
+
+**Dauer:** ca. 0,5 h · **Branch:** aj8725/int-41-ics-kalenderexport-fur-buchungen (auf 4000ee5) · **Commits/PR:** „Part of INT-41: Rückfrage „Neuen Link erstellen?“ …“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Ein Befund aus der Gegenprüfung von INT-46 im Probe-Merge aller Branches: In „Neuen Link erstellen?“ ragte „Alten Link behalten“ ab `sm:` links aus dem Dialog. Auf diesem Branch allein nachstellen und beheben.
+
+**Gemacht:**
+- Nachgestellt auf 4000ee5 (Chrome im Browser der Desktop-App gegen `dev:fake`, Lena, 1280 × 800 px, 100 %): Dialog 448 bis 832 px, „Alten Link behalten“ ab 426 px, also 22 px links hinaus. Ursache: Ab `sm:` stehen beide Aktionen nebeneinander, die Schaltflächen sind `shrink-0` und zusammen breiter als `max-w-sm`.
+- Die Aktion heißt jetzt „Behalten“ wie in „Kalender-Abo beenden?“ (`CalendarSubscription.tsx`); Vitest-Test, E2E, Manual (`nutzer.md`), Design-README und Screenreader-Checkliste nachgezogen.
+- Neu in `e2e/calendar.spec.ts`: `expectButtonsInside` prüft, dass jede Schaltfläche der Rückfrage ganz im Dialog liegt.
+
+**Entscheidungen:**
+- Beschriftung statt Umbruch in `ui/Dialog.tsx` (`sm:flex-wrap`): Die Zeile ändern INT-14 und INT-46 ebenfalls, eine Änderung hier gäbe beim Merge einen Konflikt. „Behalten“ ist so konkret wie die zweite Rückfrage derselben Seite. In CLAUDE.md eingetragen: nein.
+
+**KI-Einsatz:**
+- Wofür: Nachmessen im Browser, Ursache, Änderung, Test mit Gegenprobe, Doku.
+- Selbst geprüft/angepasst: Gegenprobe mit der alten Beschriftung gesehen (E2E rot: 425,8 statt mindestens 447,5 px).
+
+**Getestet:** Prettier und lint auf den geänderten Dateien, `npx tsc -b`, `npm test` 1706 grün (beide Zeitzonen), `npm run e2e:fake -- e2e/calendar.spec.ts` 3 von 3, `npm run manual:pdf` 20 Seiten.
+
+**Nächste Schritte:**
+- Julian: Kriterium 3 nach der Checkliste in TASKS.md, danach `Fixes INT-41`, PR.
+
+---
+
+## 2026-11-05 · Julian · INT-29 (Netzwerk-Regel: Standort-Pop-up, Header, Vorlauf im Zeitplan)
+
+**Dauer:** ca. 5 h · **Branch:** aj8725/int-29-netzwerk-regel-als-pop-up-simulation-standortwahl-und (auf INT-97, a80279c) · **Commits/PR:** „Fixes INT-29“, lokal, noch nicht gepusht, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** INT-29 vollständig umsetzen: Standort-Dialog „Wo bist du gerade?“ als Simulation nach dem Anmelden und über den Header, Wahl als Header `X-Simulated-Location` an das Backend, das den frühesten Beginn rechnet, Anzeige und Grund in Buchungsdialog und Zeitplan, Hinweis für den Bericht.
+
+**Gemacht:**
+- Backend: `booking/SimulatedLocation` (Header lesen, `remote` ohne Header, 400 bei ungültigem Wert, Vorrang vor dem veralteten Body-Feld `networkBuildingId`), `booking/LeadTime` (Regel und Meldung mit frühester Uhrzeit in Wiener Zeit und Grund), `BookingController`/`BookingService.create` mit Standort, Swagger (Header beschrieben, Feld veraltet). CORS geprüft: nicht konfiguriert, gleiche Herkunft über Proxy, nichts zu ändern. Unit-Tests: `SimulatedLocationTest`, `LeadTimeTest`, `BookingControllerLocationTest` (`@WebMvcTest`).
+- Frontend: `booking/LocationSheet` (Dialog mit Schild „Simulation“, `ui/Radio` je Wahl mit Folge), `booking/LocationControl` im Header (fragt beim Start, solange nichts gewählt ist; Stecknadel mit Text, bei Admins Text erst ab 1280 px), Header an jeder Anfrage (`api/client.ts`), Buchungsdialog mit Zeile „Standort (Simulation)“ und „Ändern“ (Standort-Dialog über dem Buchungsdialog, `Sheet nested`), Vorschlag aus „Jetzt buchen“ rückt mit dem Standort nach (`followProposal`), Zeitpläne (Raumseite, Belegung) mit „erst ab … buchbar“ (`slots.ts` Zustand `tooSoon`, Punkte `lead-dots`, Satz mit Beginn und Grund, Liste ohne „Buchen“). Neue Bausteine `ui/Radio`, `ui/SimulationBadge`, in `/ui` zu sehen.
+- Ersatz-Backend und Vitest-Ersatz werten den Header wie das Backend aus; E2E-Helfer `signIn`/`signInWithForm` legen „nicht im MCI-Netz“ vorab ab (`{ location: 'ask' }` für den Dialog); neu `e2e/location.spec.ts`; `room-booking.spec.ts`, `keyboard.spec.ts`, App-Tests angepasst.
+- Doku: Manual (Abschnitt „Wo du gerade bist (Standort)“ statt Platzhalter), ADR-006 (Umgesetzt, Ausblick IP-Bereiche für den Bericht), CLAUDE.md (Entscheidung Header statt Body-Feld), `docs/design/README.md`, `tokens.md`, README, Screenreader-Checkliste, Demo „ohne Maus“, TASKS.md (INT-29 und Hinweise bei INT-24, INT-27, INT-32, INT-34, INT-51, INT-52, INT-53).
+
+**Entscheidungen:**
+- Vorgaben aus Linear INT-29 und der Entscheidung vom 21.10. umgesetzt (Header `X-Simulated-Location`, ohne Wahl „nicht im MCI-Netz“, Wahl im Tab). In CLAUDE.md eingetragen: ja (API-Vertrag: Header statt Body-Feld, Feld veraltet).
+- Vorschläge der KI, bitte im Review bestätigen (Liste in TASKS.md bei INT-29): Titel „Standort“ mit der Frage als `legend`; `Sheet` mit „Abbrechen“/„Übernehmen“; Header an jeder Anfrage, auch an die Türanzeige; ungültiger oder leerer Header immer 400, ohne Rückfall auf das Feld; Zeitpläne ab `proposedStart` (eine Minute Luft); Gehzeiten der Belegung aus der Raumsuche; Text des Standorts bei Admins erst ab 1280 px; im Header nur „MCI I“.
+
+**Probleme / Erkenntnisse:**
+- Ein Modal beim Start verdeckt in Tests jede Seite: Radix setzt `aria-hidden` auf den Rest, `getByRole` findet dann nichts. Lösung über die Test-Helfer (vorab „none“), nicht über einen Schalter in der App.
+- React reicht Ereignisse durch Portale weiter: Der Standort-Dialog im Buchungsdialog hätte mit „Übernehmen“ auch das Formular des Buchungsdialogs abgeschickt. Er liegt deshalb außerhalb des `<form>` und stoppt sein `submit`; ein Test hält das fest.
+- Ein zweites Sheet über einem ersten blieb ohne Abdunkelung (beide Ebenen z 40/50); `nested` hebt das obere an.
+- Der Text des Standorts im Header ließ ihn bei Admins (vier Navigationseinträge) bei 768 und 1024 px seitlich scrollen (`long-names.spec.ts`).
+- Playwrights `page.clock.install` hält Animationen von `motion` an (Sheets bleiben unsichtbar, Ausblenden endet nie); für Bilder mit fester Uhr `setFixedTime` wie die E2E-Tests und in der App navigieren.
+- E2E „Einchecken mit Countdown …“ ist schon auf a80279c instabil (volle Läufe rot), nicht von INT-29; Notiz bei INT-32.
+
+**KI-Einsatz:**
+- Wofür: Code lesen, Umsetzung Backend und Frontend, Tests mit Gegenproben, Prüfskript für das Ersatz-Backend, Sichtprüfung per Playwright (Bilder bei 1280 und 375 px, Kontrastmodus) mit Korrekturen, Doku.
+- Selbst geprüft/angepasst: Vorgaben aus der Story; Bilder angesehen und daraus vier Korrekturen; Annahmen oben offen gelassen.
+
+**Getestet:** Backend: `./mvnw -o test-compile` grün, alle 80 Tests ohne Docker grün (31 neu), Gegenprobe Vorrang Body vor Header rot. Frontend: Prettier (geänderte Dateien), lint, `tsc -b`, `npm test` 1696 grün (vorher 1620), build, `check:contrast`; Gegenproben (ohne `tooSoon`, ohne Header, ohne Nachrücken, ohne Pop-up) rot. `npm run e2e:fake`: 55 Tests, 54 grün, 1 rot (Einchecken, siehe oben; auf a80279c ebenso). Ersatz-Backend: Prüfskript 10/10. Nicht getestet: echtes Backend und Docker-Stack (Integrationstests kompilieren nur), Swagger-UI, Screenreader, echte Handys, Safari/iOS, Firefox, Demo „ohne Maus“ nicht nachgespielt.
+
+**Nacharbeit aus der Prüfung (05.11., danach):** Drei Prüfungen (Gestaltung, Logik, Code) meldeten 19 Befunde; jeder nachgestellt, 18 behoben (CR-4 zum Teil), CR-8 nur notiert (Einzelheiten in TASKS.md bei INT-29):
+- Header: langer Gebäudename gekürzt auf 9 rem statt seitlich zu scrollen (G1); bei Admins zwischen 1024 und 1279 px engere Abstände, „Admin Demo“ wieder ganz (G2).
+- Eine Zahl für den frühesten Beginn: Hinweis und Meldung im Buchungsdialog und „frühestens ab“ auf der Raumseite nennen `proposedStart` wie der Zeitplan (G3); vor der Öffnung kein Satz zum Vorlauf, der eine Zeit davor nennt (L2); kurz vor Schluss „an diesem Tag nicht mehr buchbar“ statt „erst ab 22:30“ (L3).
+- Standort: nach einer abgelaufenen Sitzung fragt der Dialog neu, statt die Wahl der vorigen Person zu übernehmen (L1); Wahl bleibt, wenn nur das Schreiben in den sessionStorage scheitert (L4); Fokus nach „Erneut laden“ auf der gewählten Wahl (G6).
+- Bausteine: `Radio` wie `Checkbox` mit dem Feld über der ganzen Zeile, damit die Zeile samt Hinweis über der Fußzeile bleibt (CR-2), Hinweise brechen lange Namen um (G4); jedes `Sheet` scrollt bei sehr wenig Höhe als Ganzes (G5, Variante `low:`).
+- Backend: `BookingServiceLocationTest` bringt den Standort durch den echten Dienst bis zur Regel (CR-1); „1 Minute“ statt „1 Minuten“ (CR-3). Drift-Test für Header und Meldungen zwischen Java, `network.ts` und beiden Ersatz-Backends (L5).
+- Aufgeräumt: eine Abfrage `buildingsQuery`, `effectiveNetworkBuildingId`, `spontaneousEnd` für „Jetzt buchen“ und das Nachrücken (CR-4, CR-5); Testfall „noch keine Gebäude bekannt“ (CR-7). CLAUDE.md trennt die Vorgabe aus Linear vom Vorschlag der KI (400, Rückfall, jede Anfrage) und führt diesen unter „Offene Fragen“ (CR-6).
+- Nur notiert: Header aus dem Cache von React Query statt aus `rememberActiveBuildings` (CR-4, Rest: `api/client.ts` kennt den `QueryClient` nicht, beide Quellen füllt dieselbe Antwort); Commit-Nachrichten „Fixes“ statt „Part of“ in den ersten beiden Commits (CR-8; vor dem Push umbenannt, siehe unten).
+- Getestet: Backend 275 Tests, alle 85 ohne Docker grün (5 neu), 190 nur ohne Docker rot, 0 Failures; Gegenproben rot. Frontend lint, `tsc -b`, `npm test` 1726 grün (vorher 1696), build, `check:contrast`, Prettier (Code); Vitest-Gegenproben je Befund rot. `npm run e2e:fake`: 61 Tests, 60 grün, 1 rot (wieder „Einchecken mit Countdown …“, INT-32); die 6 neuen E2E-Tests mit dem alten Stand rot. Sichtprüfung per Playwright (Header bei fünf Breiten, Standort-Dialog normal, Kontrastmodus, 400 % Zoom). Nicht getestet: echtes Backend mit Docker, Integrationstest mit Header, Screenreader, echte Handys, Safari/iOS, Firefox.
+- KI: Claude Code (Opus 5.5): Befunde nachgestellt (Messung im Browser, Mutationen), behoben, Tests mit Gegenproben, Doku. Selbst geprüft: Bilder des Headers und des Standort-Dialogs angesehen.
+
+**Eigene Prüfung im Browser (05.11. abends, Julian mit KI):** `dev:fake` mit echter Uhr um 21:30, Lena, 1280 und 375 px.
+- Gefunden und behoben: Standortwechsel im Buchungsdialog am Abend rückte den Vorschlag hinter Schluss (22:45 bis 23:45 mit Fehler zur Öffnungszeit); jetzt bleibt die Zeit, und das Feld nennt den frühesten Beginn (`followProposal` gibt `null`; kurz vor Schluss endet der Vorschlag mit dem Schluss).
+- Gefunden und behoben (seit INT-27): „Buchen“ in der Raumliste schlug abends außerhalb des MCI-Netzes 22:45 bis 23:45 vor; jetzt der nächste Tag ab 08:00 (`firstFreeHour`).
+- Rest aus der Endprüfung: `network.ts` nimmt nur IDs nach dem Muster des Backends an.
+- In Ordnung: Dialog nach dem Anmelden, Header mit Stecknadel, verschachtelter Dialog mit Abdunkelung, Raumseite kurz vor Schluss („buchbar ab 22:45 … nur bis 22:00 offen“, „Jetzt buchen“ aus), Handy.
+- Getestet: lint, `tsc -b`, Prettier, `npm test` 1734 grün (+8), `npm run e2e:fake` 60 von 61 (nur „Einchecken mit Countdown …“, wie auf a80279c). Commits vor dem Push in „Part of INT-29“ umbenannt, der letzte heißt „Fixes INT-29“ (CR-8).
+- KI: Claude Code (Opus 5.5): Prüfung im Browser, Korrekturen mit Tests. Selbst geprüft: Ablauf im Browser angesehen.
+
+**Nächste Schritte:**
+- Team: PR prüfen (nach PR #41), Annahmen bestätigen.
+- Josef: veraltetes Feld `networkBuildingId` mit den Integrationstests entfernen, Integrationstest mit Header (Notiz bei INT-24/INT-29).
+- INT-34: beim Merge die Glocke neben den Standort setzen und den Header am Handy prüfen.
+
+---
+
+## 2026-11-07 · Julian · INT-25 (Alternativvorschläge bei Konflikt: Backend, Endpoint, Buchungsdialog)
+
+**Dauer:** ca. 4 h, Nacharbeit ca. 3 h, abends ca. 1 h · **Branch:** aj8725/int-25-backend-alternativvorschlage-bei-konflikt-zeit (auf INT-29, b4f4fe1) · **Commits/PR:** zwei „Part of INT-25“, dazu die Nacharbeit (zuerst als „Fixes INT-25“, am Abend in „Part of INT-25“ umbenannt), „Part of INT-27“ und zum Schluss „Fixes INT-25: Nacharbeit (stabiler E2E-Test, Doku)“; lokal, noch nicht gepusht, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** INT-25 umsetzen: Bei 409 `ROOM_TAKEN` bis zu drei Vorschläge je Gruppe (gleicher Raum zu anderer Zeit, ähnlicher Raum, größerer Raum), derselbe Inhalt über `GET /api/v1/bookings/alternatives`, native SQL, jeder Vorschlag besteht die Regeln von `POST /bookings`; dazu die Anbindung im Buchungsdialog, auf die INT-27 gewartet hat.
+
+**Gemacht:**
+- Backend: `booking/BookingRules` (Regeln ohne Datenbank, von `BookingService.create` und der Auswahl geteilt), `AlternativesRepository` (native SQL: Räume des Gebäudes mit Tags, Plätzen, Gehzeit, Flags, Öffnungszeit des Wochentags; Buchungen, die sie am Tag halten), `AlternativeSelection` (Auswahl in Java), `BookingAlternativesService`, `BookingAlternatives` (DTO), `AlternativesQuery` (Parameter mit deutschen 400ern), `GET /bookings/alternatives` im `BookingController`; die 409 `ROOM_TAKEN` bekommt `alternatives` im Controller nach dem Rollback (`BookingConflictException.withAlternatives`, `BookingExceptionHandler`). Swagger beschrieben.
+- Tests Backend: `AlternativeSelectionTest` über die gemeinsamen Fälle `src/test/resources/booking/alternatives-cases.json` (13 Fälle: jede Kategorie, jede Regel, Zeitumstellung, Mitternacht), `BookingRulesTest`, `BookingAlternativesServiceTest`, `BookingControllerAlternativesTest` (`@WebMvcTest`); `BookingAlternativesIntegrationTest` gegen die Demo-Daten mit Zeitmessung (kompiliert, läuft hier nicht).
+- Frontend: `api/bookings.ts` (`BookingAlternatives`, `fetchAlternatives`, `conflictAlternatives`, `isBookingAlternatives`, Schlüssel `bookingKeys.alternatives`), `BookingAlternatives` mit Räumen als Zeilen-Schaltflächen und Beschreibung je Gruppe, `BookingForm` (Vorschläge aus der 409 im Cache, sonst entprellt über den Endpoint; `fromServer` lässt weg, was der Dialog anders sieht; Rückfall `otherTimes`), `BookingSheet` (Wechsel in einen anderen Raum, Fokus auf „Buchen“, Ansage), `lib/useDebouncedValue`.
+- Ersatz-Backends: neues Modul `e2e/fake-api/alternatives.cjs` (wie `door.cjs` aus INT-36, in `server.cjs` per Spread eingehängt), Vitest-Ersatz `src/test/fakeApi.ts` (`selectAlternatives`, Route, 409); Drift-Test `src/booking/alternatives.backend.test.mjs` lässt beide auf die Fälle aus dem Backend los.
+- Tests Frontend: `api/bookings.test.ts` (+2), `BookingSheet.test.tsx` (+4, 1 angepasst), E2E `room-booking.spec.ts` (Konflikt mit den Vorschlägen des Servers, neu: größerer Raum, Wechsel, Buchung mit Tür-PIN, je axe).
+- Doku: TASKS.md (INT-25, Hinweise bei INT-24 und INT-27), CLAUDE.md („Getroffene Entscheidungen“ mit dem Vorschlag der KI, „Offene Fragen“), `docs/manual/nutzer.md` (neuer Abschnitt „Wenn die Zeit schon gebucht ist“), `docs/manual/README.md` (geplantes Bild), `docs/design/README.md` (Stand, BookingSheet, Wo liegt was), README (Ersatz-Backend, E2E-Tabelle).
+
+**Entscheidungen:**
+- Vorgaben aus Linear INT-25 umgesetzt (drei Gruppen, je 3, Endpoint, native SQL, Regeln). In CLAUDE.md eingetragen: ja, als Vorgabe plus „Vorschlag der KI, noch offen“.
+- Vorschläge der KI, bitte im Review bestätigen (Liste in TASKS.md bei INT-25): (b) mindestens die Tags statt genau dieselben; ~~(c) erst ab 3 Plätzen mehr, damit (b) und (c) sich nicht überschneiden~~ (ersetzt in der Nacharbeit: mehr Plätze und nicht schon ähnlich nach (b), mit `missingTags`); ~~keine Vorschläge bei `LIMIT_REACHED`~~ (ersetzt in der Nacharbeit: die 409 trägt die anderen Zeiten, die Raumgruppen sind leer); 400 der Vorschau nur bei unmöglicher Wunschzeit; Vorschläge im Controller nach dem Rollback; ~~letzter Commit „Part of INT-25“, weil die 300 ms ohne Datenbank nicht belegt sind~~ (ersetzt in der Nacharbeit: gegen eine lokale PostgreSQL 17 belegt; der letzte Commit heißt „Fixes INT-25“).
+
+**Probleme / Erkenntnisse:**
+- Nach der Verletzung von `ex_booking_no_overlap` ist die Transaktion in PostgreSQL abgebrochen; die Vorschläge für die 409 lassen sich dort nicht mehr abfragen. Deshalb hängt der Controller sie nach dem Rollback an (eigene, lesende Transaktion), und eine scheiternde Suche macht aus der 409 keinen 500.
+- Ein `@ControllerAdvice` mit Abhängigkeiten hätte jeden `@WebMvcTest` im Projekt (auch die aus dem PR von INT-36) gebrochen; der Controller ist der bessere Ort.
+- Gegenproben zeigten zwei schwache Fälle in den gemeinsamen Fällen: Sortierung nach Gehzeit und Sortierung nach Name ergaben dieselbe Reihenfolge, und kein Fall lag so nah an Mitternacht, dass der Tag in UTC ein anderer ist. Namen umgestellt und einen Fall „kurz nach Mitternacht“ ergänzt; danach rot.
+- Gegen das Ersatz-Backend rechnet der Server mit der echten Uhr, die Seite im E2E mit 09:50 am nächsten Werktag: Der Server schlägt 08:00 und 09:00 vor, die Seite lässt beides weg. Im E2E so festgehalten; im Betrieb zeigen beide Uhren dieselbe Zeit.
+- Der Name einer Zeilen-Schaltfläche verlor in jsdom das Leerzeichen am Anfang eines `span` („Konferenz,20 Plätze“); das Leerzeichen steht jetzt zwischen den Elementen.
+
+**KI-Einsatz:**
+- Wofür: Code lesen, Umsetzung Backend und Frontend, gemeinsame Fälle für Backend und Ersatz-Backends, Tests mit Gegenproben (Skript, außerhalb des Repos), Prüfskript für das Ersatz-Backend, Sichtprüfung per Playwright mit Auswertung der Bilder, Doku.
+- Selbst geprüft/angepasst: Erwartungen der gemeinsamen Fälle von Hand nachgerechnet, Bilder bei 1280, 375 und 320 px und im Kontrastmodus angesehen; daraus die Beschreibung von (b) („kürzeste Gehzeit zuerst“ statt „die nächsten zuerst“).
+
+**Getestet:** Backend: `test-compile` grün; `./mvnw -o test` 322 Tests, alle 124 ohne Docker grün (39 neu), 198 nur ohne Docker rot (8 neu); einmal `KnxLightAdapterTest` unter Last rot, einzeln 3/3 grün. 24 Gegenproben rot (zwei erst nach schärferen Fällen). Frontend: lint, `tsc -b`, Prettier (geänderte Code-Dateien), `npm test` 1806 grün (vorher 1734), build, `check:contrast`; 15 Gegenproben in Vitest und 2 im E2E rot. `npm run e2e:fake`: 62 Tests, 61 grün, 1 rot (wieder „Einchecken mit Countdown …“). Prüfskript Ersatz-Backend 17/17. Sichtprüfung per Playwright (1280/375/320 px, Kontrastmodus). Nicht getestet: native SQL, Antwortzeit unter 300 ms, Integrationstests (Docker fehlt), Docker-Stack, Swagger-UI, Screenreader, echte Handys, Safari/iOS, Firefox.
+
+**Nacharbeit aus der Prüfung (07.11., danach):** Drei Prüfungen (Gestaltung G1 bis G10, Logik L1 bis L5, Code C1 bis C6) meldeten 21 Befunde; jeder nachgestellt (Skripte, Browser, Mutationen), alle behoben (Einzelheiten in TASKS.md bei INT-25):
+- Regel (c) und Ausstattung: „Größerer Raum“ heißt jetzt „mehr Plätze und nicht schon ähnlich“ (L1, G2); im Seed steht I-1.04 (8 Plätze, ohne Whiteboard) für I-0.12 (6) wieder in der Gruppe. Neues Feld `missingTags` je Raumvorschlag, die Zeile sagt „· ohne Whiteboard“ (G3). Backend (SQL lädt die Tag-Namen), beide Ersatz-Backends, zwei neue gemeinsame Fälle (auch C2: die Wunschzeit selbst ist kein Vorschlag, auch wenn sie frei ist), Integrationstest mit dem Seed.
+- Limit: Die 409 `LIMIT_REACHED` trägt die Vorschläge (nur andere Zeiten, L3, Linear Kriterium 1); im Dialog stehen sie neben dem Hinweis. Ist die Zeit belegt und greift zugleich das Limit, steht der Hinweis mit „Meine Buchungen ansehen“, und die Raumgruppen nennen den Grund statt „kein Raum frei“ (G1).
+- Zeitlimit: `apiFetch` verbindet ein eigenes Signal jetzt mit dem Zeitlimit (`AbortSignal.any`); vorher hing die Vorschau bei einem stummen Server für immer auf „werden gesucht“ (L2).
+- Ansagen und Fokus: Der Satz nach einer 409 zählt, was nach dem Filter wirklich dasteht (L4, C4); „Buchen“ auf belegter Zeit nennt auch Räume (G8); nach dem Raumwechsel spricht nur das Formular, ein Satz mit der Vorschau (G7); verschwindet der fokussierte Vorschlag beim Abruf alle 15 s, geht der Fokus auf die Überschrift der Gruppe mit Ansage (G5).
+- Darstellung: Beim Wechsel zwischen zwei belegten Zeiten fällt „Andere Möglichkeiten“ nicht mehr auf eine Zeile zusammen (Zeiten selbst gerechnet, bis der Server antwortet, G6); die Sätze mit den Links brechen um, ein langer Gebäudename ragt bei 320 px nicht mehr hinaus (G4, neuer E2E-Fall in `long-names.spec.ts`); Wortlaut „Mindestens dieselbe Ausstattung …“ und Handbuch angeglichen (G9); nach dem Wechsel sichtbar „Statt …, dort ist die Zeit belegt.“ mit „Zurück zu …“ (G10, Vorschlag der KI).
+- Code: drei Tests gegen überlebende Mutationen (C1), der Standort im Entprell-Schlüssel war überflüssig und ist weg; Swagger mit Pflichtparametern, Typen und dem Schema der 409 (C3, `BookingApiDocsTest`); die Regeln von `POST /bookings` stehen in jedem Ersatz-Backend einmal (`e2e/fake-api/booking-rules.cjs`, Funktionen in `fakeApi.ts`), Anlegen und Auswahl nutzen dieselben (C5); der E2E-Test „Konflikt“ leitet die Erwartung aus der 409 ab statt eine von der Uhr verkürzte Liste festzuschreiben (C6). L5: Raum-ID über `Long.MAX_VALUE` in beiden Ersatz-Backends 400.
+- Datenbank: Auf dem Rechner ist PostgreSQL 17 installiert. In einer Kopie des Backends ohne die Container-Bean liefen `BookingAlternativesIntegrationTest` (9) und auf dem Endstand alle 21 Klassen mit Datenbank (199 Tests, darunter die von INT-24 nach dem Umbau auf `BookingRules`) gegen einen eigenen Cluster: alle grün; Antwortzeit mit den Demo-Daten: langsamste von 10 Antworten 9 bis 10 ms. Damit ist Kriterium 3 belegt (PostgreSQL 17 statt 16, Locale C), der letzte Commit heißt „Fixes INT-25“ (am Abend in „Part of INT-25“ umbenannt, „Fixes“ trägt jetzt der Commit der Nacharbeit vom Abend, siehe unten).
+- Getestet: Backend `test-compile` grün, `./mvnw -o test` 330 Tests, alle 131 ohne Docker grün (7 neu), die übrigen scheitern nur am fehlenden Docker; 8 Gegenproben in den Unit-Tests und 2 im Integrationstest gegen PostgreSQL rot. Frontend lint, `tsc -b`, Prettier (geänderte Code-Dateien), `npm test` 1846 grün (vorher 1806), build, `check:contrast`; 29 Gegenproben in Vitest rot (die unveränderte Fassung grün; zwei erst nach dem neuen Fall „Öffnungszeit einschließlich“), 3 im E2E rot. `npm run e2e:fake`: 63 Tests, 62 grün, rot nur „Einchecken mit Countdown …“ (bekannt). Prüfskript gegen das Ersatz-Backend 17/17; Nachstellung der Prüfung Gestaltung im Browser 10/10, dazu Wechsel und „Zurück zu …“ bei 1280, 375, 320 px und im Kontrastmodus (axe ohne Befund); daraus noch geändert: Abstand in „Zurück zu …“. Nicht getestet: Testcontainers mit PostgreSQL 16, Docker-Stack, Swagger-UI, Screenreader, echte Handys, Safari/iOS, Firefox.
+- KI: Claude Code (Opus 5.5): Befunde nachgestellt, behoben, Tests mit Gegenproben, Integrationstests gegen eine lokale PostgreSQL, Doku. Selbst geprüft: Bilder der Sichtprüfung angesehen.
+
+**Nacharbeit 07.11. abends (Folgepunkte der Endprüfung):** Die Endprüfung auf 0dc7275 nannte vier Folgepunkte, alle erledigt (Einzelheiten in TASKS.md bei INT-25 und INT-27):
+- Instabiler E2E-Test: „Gebäudename mit 99 Zeichen: leere Raumgruppen nach 409 …“ (`long-names.spec.ts`) war in 1 von 2 vollen Läufen rot („apiResponse.json: Response has been disposed“ aus `renameMciOne`): Eine Abfrage, die zum Schluss noch lief, las ihre Antwort erst nach dem Schließen der Seite. Jetzt nimmt ein `afterEach` die Routen vorher weg (`page.unrouteAll({ behavior: 'ignoreErrors' })`). Gegenprobe: mit einer Abfrage zum Schluss und einer Pause im Handler ohne `unrouteAll` genau dieser Fehler, mit grün; danach `--repeat-each=10` 100 von 100 grün.
+- INT-27 (eigener Commit „Part of INT-27“): Der E2E-Test „Buchen“ in `room-booking.spec.ts` geht nach der Bestätigung über die Navigation zu „Meine Buchungen“, Reiter „Kommend“: genau eine Zeile mit „Heute“, 10:00 bis 11:00, II-1.09 Teamraum, „Raum ist offen“ (OPEN, kein PIN), „Reserviert“, „Check-in 10:00 bis 10:05“. Die PIN-Zeile prüft der Test „ein größerer Raum aus den Alternativen …“ (III-0.02, DIGITAL): dieselben sechs Ziffern wie in der Bestätigung. Gegenproben: 3 Rückbauten in der Oberfläche (Zeile ohne Zutritt, PIN mit einer Ziffer weniger, falsches Ende), je die betroffenen Tests rot. TASKS.md bei INT-27: erledigt, offen, Empfehlung.
+- Doku: In TASKS.md stimmt die Zahl von `AlternativeSelectionTest` (19 Tests: 16 gemeinsame Fälle und 3 Einzeltests, nicht 16); der gemeinsame Fall „(c) größerer Raum: mehr als 2 Plätze mehr, …“ heißt nach der geltenden Regel „… mehr Plätze als der Wunschraum und nicht schon ähnlich nach (b), …“ (Erwartung unverändert; Gegenprobe: (c) ohne „nicht schon ähnlich“ macht ihn rot); oben unter „Entscheidungen“ sind die Vorschläge von vor der Prüfung als ersetzt markiert.
+- Commits: Der Commit der Nacharbeit hieß „Fixes INT-25“ und heißt jetzt „Part of INT-25“ (vor dem Push umbenannt, `git rebase` ohne Editor, Baum unverändert); „Fixes INT-25“ trägt nur der letzte Commit.
+- Getestet: Backend `test-compile` grün, `./mvnw -o test` 330 Tests, alle 131 ohne Docker grün, die 199 mit Datenbank nur ohne Docker rot. Frontend lint, `tsc -b`, `npm test` 1846 grün, build, `check:contrast`, Prettier (die beiden E2E-Dateien). `npm run e2e:fake` voll zweimal: 62 von 63 (rot nur „Einchecken mit Countdown …“, bekannt) und 63 von 63. Nicht getestet: Testcontainers mit PostgreSQL 16, Docker-Stack und E2E gegen Compose, Swagger-UI, Screenreader, echte Handys, Safari/iOS, Firefox.
+- Nur notiert: `holdTimelines` (`room-booking.spec.ts`), `timeline-phone.spec.ts` und die Bilder des Handbuchs holen Antworten genauso mit `route.fetch`; dort war nichts rot, geändert ist nichts.
+- KI: Claude Code (Opus 5.5): Fehler nachgestellt und behoben, E2E-Prüfung für INT-27, Gegenproben, Doku, Commits umbenannt. Selbst geprüft: Meldungen der Gegenproben gelesen.
+
+**Nächste Schritte:**
+- Team: Annahmen zu INT-25 bestätigen (TASKS.md, CLAUDE.md „Offene Fragen“: Regel (c), `missingTags`, „Zurück zu …“), PR nach INT-29.
+- Mit Docker einmal `./mvnw verify` (Testcontainers mit PostgreSQL 16 wie in CI); hier liefen die Integrationstests gegen PostgreSQL 17.
+- ~~INT-27 mit dem Merge schließen, wenn das Team E2E „Meine Buchungen“ nach dem Buchen und den Lauf gegen Compose als Folgearbeit akzeptiert (Notiz bei INT-27).~~ Der E2E-Blick auf „Meine Buchungen“ ist erledigt (Nacharbeit 07.11. abends). Empfehlung: INT-27 mit dem Merge von INT-25 schließen, den Lauf gegen Compose im gemeinsamen Durchgang mit Docker machen.
+## 2026-11-07 · Julian · INT-14 (Nutzerverwaltung durch Admin und Passwort ändern)
+
+**Dauer:** ca. 6 h, Nacharbeit ca. 3 h, gemeinsamer Header ca. 3 h, Nacharbeit aus der Prüfung des Headers ca. 1,5 h, Abschluss ca. 4 h, Nacharbeit 08.11. morgens ca. 2 h, Rest 08.11. vormittags ca. 1 h, Rest 08.11. mittags ca. 0,5 h · **Branch:** aj8725/int-14-nutzerverwaltung-durch-admin-und-passwort · **Commits/PR:** 6467e9e (Part of INT-14, Backend), 7e42659 (Part of INT-14, Frontend, Ersatz-Backends, Doku; hieß vor dem Umbenennen f86ec6e „Fixes INT-14“), e2b74fb (Part of INT-14, Nacharbeit aus der Prüfung; hieß 2426aae „Fixes INT-14“), 11574de, f8cb7ff, 3b47340, 7539033 und e97f97e (Part of INT-14: ADR-019, INT-34 und INT-29 hereingeholt, Tests nachgezogen, gemeinsamer Header; vor dem Push 3d3d5e8, 5e5977b, a21222f, 2ef9bf4 und 9a2f736, e97f97e hieß davor 6995b59 „Fixes INT-14“), fd18ae8 (Part of INT-14: Nacharbeit aus der Prüfung des Headers; hieß e5e4e4b „Fixes INT-14“), gepusht bis fd18ae8; Abschluss 08.11.: 754b795, 7805215 (Part of INT-14), f86b8ee (Part of INT-53), 18bad9b (Part of INT-14: Abschluss …; vor dem Push von „Fixes“ in „Part of“ umbenannt, gleicher Inhalt); Nacharbeit 08.11. morgens: eaef60d, ca2c230, 5f9442d und 44da04f (Part of INT-14; 44da04f hieß vor dem Umbenennen 41649fd „Fixes INT-14: Nacharbeit (…)“, gleicher Inhalt); Rest 08.11. vormittags: a219f6d (Part of INT-14: Rest aus der Prüfung (Rückfrage bei großer Schrift, Schrift in den Messungen, Doku); hieß vor dem Umbenennen 6b8056a „Fixes INT-14“, gleicher Inhalt); Rest 08.11. mittags: als letzter Commit „Fixes INT-14: Rest aus der Prüfung der Runde 9 und dem vierten Probe-Merge (Merge-Hinweise, Offen, Doku)“, das einzige „Fixes INT-14“ des Branches; PR folgt
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Akzeptanzkriterien von INT-14: Admin legt Nutzer an, ändert die Rolle und deaktiviert (`/api/v1/admin/users`); Nutzer ändert das eigene Passwort; einfache Admin-Seite (Tabelle, Formular); deaktivierte Nutzer können sich nicht einloggen.
+
+**Gemacht:**
+- Backend (`identity`): `AdminUserController`/`UserAdminService` (Liste mit Suche, Rolle, Status, Seiten; anlegen; ändern inkl. neuem Passwort; kein DELETE), Schutzregeln `OWN_ACCOUNT` und `LAST_ADMIN` (409 mit `code`, Sperre auf allen aktiven Admins), `POST /api/v1/me/password` mit `PasswordPolicy`, neues Token in der Antwort.
+- Lücke gefunden und geschlossen: Ein noch gültiges Token eines deaktivierten Kontos ging bis zu 12 h weiter durch, auch im Admin-Bereich (nur Buchen und Stornieren prüften `active`). Jetzt prüft der `JwtDecoder` das Konto bei jeder Anfrage (`AccountTokenValidator`, `AccountLookup` mit 30 s Gedächtnis, Claim `pwv` als Fingerabdruck des Passworts); neue Rolle und neues Passwort beenden damit ebenfalls die laufenden Sitzungen. ADR-019.
+- Deaktivieren storniert die aktiven Buchungen der Person in derselben Transaktion (`UserDeactivated` → `BookingService.cancelAllActiveOf`), damit keine Tür-PINs eines deaktivierten Kontos gelten.
+- Frontend: Verwaltung → „Nutzer“ (Liste mit Suche und Filtern in der Adresse, Sheet zum Anlegen und Bearbeiten mit „Passwort vorschlagen“, Rückfrage zum Deaktivieren mit der Zahl der stornierten Buchungen), Seite „Konto“ mit „Passwort ändern“, Header: Name und Rolle als Link zum Konto, darunter ein Zeichen der Person.
+- Ersatz-Backends: `e2e/fake-api/users.cjs` (neues Modul, in `server.cjs` per Spread eingehängt; Token mit Rolle und Passwortstand), `src/test/fakeUsersApi.ts`.
+- Tests: Backend 63 neu (Unit und `@WebMvcTest`), `UserAdminIntegrationTest` 9 (Testcontainers); Vitest 47 neu je Zeitzone; `e2e/users.spec.ts` 7 mit axe. Gegenproben siehe „Getestet“.
+- Doku: TASKS.md (INT-14, Hinweise bei INT-12, INT-29, INT-34), CLAUDE.md (Rollenmodell, Datenmodell, Offene Fragen), ADR-019, Manual (`admin.md`, `nutzer.md`, zwei Bilder), `docs/design/README.md`.
+
+**Entscheidungen:**
+- Vorschläge der KI, umgesetzt, im Team bestätigen (CLAUDE.md „Offene Fragen“, TASKS.md „Annahmen“): Token gilt nur bei aktivem Konto mit gleicher Rolle und gleichem Passwort (neue Rolle = neu anmelden); Deaktivieren storniert laufende und künftige Buchungen; Passwortregel mindestens 10 Zeichen, höchstens 72 Byte, nicht die E-Mail; Admin setzt bei vergessenem Passwort ein neues und darf die E-Mail ändern. In CLAUDE.md eingetragen: als offene Fragen, nicht als getroffene Entscheidungen.
+
+**Probleme / Erkenntnisse:**
+- `LAST_ADMIN` ist nacheinander nicht erreichbar (wer fragt, ist selbst aktiver Admin), nur bei gleichzeitigen Anfragen; deshalb die Sperre auf allen aktiven Admins vor dem Konto selbst (sonst Deadlock statt 409).
+- Bei einer Gegenprobe blieb eine Klasse aus der Probe im Build: Maven kompiliert nach dem Zurückkopieren einer Quelle mit altem Zeitstempel nicht neu. Quellen danach anfassen (`touch`).
+- Ein Fokus-Test war zuerst grün, obwohl der Fokus nach dem Deaktivieren mit Filter „Nur aktive“ auf `body` fallen konnte: In jsdom kam die neue Liste vor dem Ende der Ausblendung. Der Test verzögert die Liste jetzt; die Seite wartet auf die neue Liste, bevor die Rückfrage schließt.
+- jsx-a11y findet Text in einem `label` nur zwei Ebenen tief; die Radiogruppe „Rolle“ hat Name und Beschreibung deshalb direkt im `label`.
+- Am Handy wird der Header eng: Bei 320 px bricht „Verwaltung“ um. INT-29 und INT-34 bringen weitere Zeichen dorthin; beim Merge im Team entscheiden.
+
+**KI-Einsatz:**
+- Wofür: Code lesen, Lücke beim Token finden, Umsetzung, Tests mit Gegenproben, Prüfung im Browser bei vier Breiten, Doku.
+- Selbst geprüft/angepasst: noch offen, Julian liest vor dem Push gegen.
+
+**Getestet:** Backend `./mvnw -o test`: 306 Tests, 107 grün, 199 Fehler nur wegen fehlendem Docker (21 Klassen mit Testcontainers, darunter der neue `UserAdminIntegrationTest`); die 63 neuen ohne Docker alle grün; 11 Gegenproben rot. Frontend: `npm run lint`, `npx tsc -b`, `npm run build`, `npm run check:contrast` grün; `npm test` 1714 grün (beide Zeitzonen); `npm run e2e:fake` 58 grün, 1 rot (bekannter INT-32-Test); `e2e/users.spec.ts` 7 grün; 14 Gegenproben Vitest und 3 E2E rot; Prettier auf allen geänderten Code-Dateien grün. Nicht getestet: Integrationstests mit Docker, echtes Backend im Browser, Docker Compose, Swagger-UI, mehrere Backend-Instanzen, Screenreader, echte Handys, Safari, Firefox, Silbentrennung im Header bei 320 px.
+
+**Nacharbeit aus der Prüfung (07.11.):**
+- Ziel: Die Befunde dreier Prüfungen (Gestaltung, Logik, Code; 21 Punkte) nachstellen, echte beheben, je mit einem Test, der vorher rot und danach grün ist.
+- Ergebnis: Ein beendetes Token wurde nach dem Wiederaktivieren (oder einer Rolle hin und zurück) wieder gültig; jetzt trägt jedes Token den Sitzungsstand des Kontos (`sv`, Spalte `session_version`, Migration V8, ADR-019 ergänzt). „Deaktivieren“/„Aktivieren“ in der Liste setzte Rolle, E-Mail und Name eines anderen Admins zurück; jetzt eigene Endpoints nur für den Status (`POST …/deactivate`, `…/activate`), und das Formular schickt keinen Status mehr mit. Dazu: Wettlauf im Gedächtnis von `AccountLookup`, Filter und E-Mail-Regel der Ersatz-Backends wie Spring und Hibernate (dieselben 27 Adressen in Backend- und Frontend-Test), Test für abgelaufene Tokens, `LoginRequest` ohne Passwort im Log, berichtigte Beschreibung der Admin-Sperre. Oberfläche: Uhrzeit im Header am Handy erst ab 360 px (sonst brach „Buchungen“ im Wort um), Konto-Link mit Akzentbalken, Rahmen im Kontrastmodus und Zeichen ab 1024 px, Leerzeichen vor „Dein Konto“, eigene Rolle als Text, kein Link im eigenen Sheet (er verwarf Eingaben), Hinweis zur Rolle an jeder Option, „Deaktiviert lassen“, „Prüfe sie“. Teamfragen statt Änderung: Unternavigation am Handy (INT-36), „wer zuletzt speichert, gewinnt“ im Formular, Header nach INT-29/INT-34 (CLAUDE.md „Offene Fragen“).
+- KI-Nutzung: Claude Code (Opus 5.5) hat jeden Befund nachgestellt (Tests, Proben im Browser), behoben, Gegenproben gefahren und die Doku nachgezogen. Zwei der eigenen neuen Tests waren bei der Gegenprobe aus dem falschen Grund grün und wurden schärfer.
+- Getestet: Backend ohne Docker 80 Tests der INT-14-Klassen grün, `./mvnw -o test` gesamt 325 Tests, 124 grün, 201 Fehler nur wegen fehlendem Docker (dieselben 21 Klassen mit Testcontainers, 2 Tests mehr in `UserAdminIntegrationTest`); 12 Gegenproben rot. Frontend `npm run lint`, `npx tsc -b`, `npm run build`, `npm run check:contrast` grün; `npm test` 1786 grün in 128 Dateien (beide Zeitzonen, je Zone 36 neu: `users` 27, `passwordChange` 4, `useAuth` 2, `UsersPage` 3); `npm run e2e:fake` 66 grün (7 neu in `e2e/users.spec.ts`, der bekannte INT-32-Test lief diesmal ebenfalls grün; „scrollt nichts seitlich“ war in einem von drei Läufen der Datei unter Last einmal rot, allein und in den beiden anderen grün); Prettier auf allen geänderten Code-Dateien und ADR-019 grün, die übrigen Doku-Dateien ohne neue Abweichungen; 12 Gegenproben Vitest und 7 E2E rot. Im Browser bei 320 bis 375 px, 1280 px und im Kontrastmodus angesehen. Nicht getestet: Integrationstests und Migration V8 mit Docker, die neuen API-Tests in `e2e/users.spec.ts` gegen das echte Backend.
+
+**Nacharbeit 07.11. abends (gemeinsamer Header, vor dem PR):**
+- Ziel: Den Header so bauen, dass er mit INT-29 (Standort), INT-34 (Glocke, PR #44) und INT-14 (Konto) zusammen auf main passt, und INT-14 für das Review fertig machen. Auftrag von Julian; die Gestaltung ist ein Vorschlag seiner KI, das Team bestätigt sie im Review.
+- Gemacht: ADR-018 dieses Branches in ADR-019 umbenannt (INT-41 kommt wegen Flyway V7 vor V8 und behält ADR-018), Kommentare zum Sitzungsstand (`JwtConfig`, `server.cjs`). INT-34 und danach INT-29 hereingeholt (`merge --no-ff`, rerere), Konflikte nur Ergänzungen, beide Seiten behalten; vier Tests nachgezogen, die erst zusammen scheitern. Vorher gemessen: 6 E2E-Tests rot, 5 davon am zu vollen Header. Dann der Header: rechts Standort, Glocke, Konto; „Abmelden“ auf der Seite „Konto“; am Handy neben dem Titel nur Uhr (ab 360 px), Glocke und Konto, der Standort ohne Schaltfläche, aber weiter mit Frage nach dem Anmelden (Fokus danach auf `#main`) und mit Abschnitt „Standort“ samt „Standort ändern“ auf „Konto“. Mit gemessenem Grund abgewichen: Abstände der Admins bei 768 bis 1023 px (Konto stand 10 px im Seitenrand), Titel in eigener Zeile bei großer Schrift (bei 150 % blieben ihm 82 px, bei 200 % 12 px), Schild „Simulation“ neben „Standort“ statt „(Simulation)“ im Titel (lief bei 200 % über den Rand), „Passwort ändern“ bricht bei 200 % um (lief 33 px über den Rand). Doku: CLAUDE.md (offene Frage INT-14 (3) als Vorschlag umgesetzt, mit verworfenen Alternativen), TASKS.md (INT-14 mit Zahlen und Merge-Reihenfolge, Hinweise bei INT-29 und INT-34), `docs/design/README.md`, Manual (`nutzer.md`, `admin.md`, Liste der Bilder mit altem Header in `docs/manual/README.md`), README (E2E-Tabelle).
+- Entscheidungen: Vorschlag der KI, umgesetzt, im Team bestätigen (CLAUDE.md „Offene Fragen“, TASKS.md „Annahmen“ (11) bis (15)). In CLAUDE.md eingetragen: als offene Frage, die mit „Vorschlag umgesetzt“ geschlossen ist, nicht als getroffene Entscheidung.
+- Probleme / Erkenntnisse: Eine Media Query in rem rechnet mit der Schriftgröße des Browsers, nicht mit der der Seite; die Schwellen im Header sind deshalb Container Queries auf den Header (`@container/header`). Chrome unter Windows trennt Deutsch hier nicht (`hyphens: auto` wirkt nicht), der Titel brach bei großer Schrift beliebig („Kont|o“). `dom-accessibility-api` (Vitest) verliert das Leerzeichen am Anfang eines `sr-only`-Spans im Namen („Standort(Simulation)“); das Leerzeichen steht jetzt davor. Ein voller E2E-Lauf, während eine Datei der App gespeichert wird, lässt Vite neu laden und einen Test scheitern.
+- KI-Nutzung: Claude Code (Opus 5.5) hat zusammengeführt, gemessen (Playwright-Skript über 13 Breiten, beide Rollen, 150/200 % Schrift, langer Gebäudename), umgesetzt, Tests geschrieben und mit Gegenproben geprüft, die Seiten angesehen und die Doku nachgezogen.
+- Getestet: Backend `./mvnw -o test` 361 Tests, 160 grün, 201 Fehler nur wegen fehlendem Docker (21 Klassen mit Testcontainers); Frontend `npm run lint`, `npx tsc -b`, `npm run build`, `npm run check:contrast` grün, `npm test` 2042 grün (beide Zeitzonen), `npm run e2e:fake` 88 Tests, 87 grün, 1 rot (bekannter INT-32-Test, auch vorher und allein rot); neu `e2e/header.spec.ts` (9); Gegenproben: Vitest 6, E2E 9, Backend 1, alle rot. Nicht getestet: echtes Backend, Docker Compose, Screenreader, echte Handys, Safari, Firefox, Kontrastmodus des Abschnitts „Standort“, Sprungziele unter dem höheren Header bei großer Schrift.
+
+**Nacharbeit aus der Prüfung des Headers (Nacht zum 08.11.):**
+- Ziel: Die Befunde dreier Prüfungen des gemeinsamen Headers (Gestaltung G1 bis G5, Logik L1 bis L4, Code C1 bis C6) nachstellen, echte beheben, je mit einem Test, der vorher rot und danach grün ist.
+- Gemacht: G1, L1 und C1 waren derselbe Befund und echt: Bei vergrößerter Schrift ist der Header am Handy zwei Zeilen hoch, `scroll-padding-top` und die Toasts rechneten aber mit der Höhe einer Zeile; der Fokus beim Rückwärtsgehen, die Überschrift nach „Zeit wählen“ und Toasts lagen teils oder ganz darunter. Jetzt misst `Layout` die Höhe des Headers (`components/useHeightProperty`, `ResizeObserver`, Variable `--header-block`), `index.css` und `Toaster` nehmen sie. G2: Der Standort-Dialog sagt, wo man den Standort später ändert („Konto“, beim Buchen). C2: E2E-Test für die Schwellen am Handy (Titel neben Glocke und Konto, Uhr genau ab 360 px). L2: App-Test umbenannt, mit ausdrücklicher Prüfung „nicht auf Konto“. Doku: G3, G4 und C4 (`docs/design/README.md`, CLAUDE.md genauer), G5/C5 und L3 (Kommentare in `navigation.ts` und `booking/network.ts`), G5 und L4 (Manual), C3 (Merge-Hinweis in TASKS.md), C6 (dieser Eintrag: Kopf nachgezogen und ans Ende gestellt, nach INT-29 vom 05.11.). Den letzten Commit des Abends (6995b59 „Fixes INT-14: gemeinsamer Header …“) in „Part of INT-14“ umbenannt (damals 9a2f736, nach dem Umbenennen vor dem Push e97f97e, gleicher Inhalt; der Branch war nicht gepusht, nach dem Commit kam kein Merge-Commit), damit nur der Commit, der alle Kriterien abschließt, „Fixes“ heißt.
+- Entscheidungen: Teamfragen statt Änderung (CLAUDE.md „Offene Fragen“): Header bei großer Schrift mitscrollen lassen statt fest oben? Ein sichtbares Zeichen für den Standort am Handy? Nur notiert (TASKS.md INT-14 „Offen“): Die Namen der Tab-Leiste brechen bei Admins mit vergrößerter Schrift im Wort um; eine nur in der Seite vergrößerte Schrift lässt den Header ab 768 px seitlich überlaufen (der Wechsel bei 768 px ist eine Media Query). In CLAUDE.md eingetragen: als offene Fragen.
+- Probleme / Erkenntnisse: Ein E2E-Test, der mit der Taste Ende ans Seitenende geht und sofort mit Umschalt+Tab zurück, läuft dem weichen Scrollen von Chrome voraus: Der Fokus stand dann scheinbar unter dem Header, obwohl die App richtig scrollt. Der Test scrollt deshalb ohne Taste und wartet, bis die Lage des Fokus zwei Bilder lang gleich bleibt. Ab 768 px ist der Header 68 px hoch, nicht wie gerechnet 67 px (die Haarlinie liegt dort unter der Zeile); die Messung trifft auch das.
+- KI-Nutzung: Claude Code (Opus 5.5) hat jeden Befund mit Playwright nachgestellt (Zahlen vorher und nachher in TASKS.md), behoben, Tests geschrieben, mit Gegenproben geprüft und die Doku nachgezogen.
+- Getestet: Backend `./mvnw -o test` 361 Tests, 160 grün, 201 Fehler nur wegen fehlendem Docker (Backend nicht geändert); Frontend `npm run lint`, `npx tsc -b`, `npm run build`, `npm run check:contrast` grün, `npm test` 2048 grün (beide Zeitzonen, 3 neu je Zone), `npm run e2e:fake` 94 Tests, 93 grün, 1 rot (bekannter INT-32-Test), davon 6 neu in `e2e/header.spec.ts`; Gegenproben E2E 5 und Vitest 6, alle rot. Nicht getestet: Firefox mit „Nur Text zoomen“, Safari und echte Handys, Screenreader mit dem neuen Satz im Standort-Dialog, Schrift über 200 %.
+
+**Abschluss 08.11. (große Schrift, Seitenbudget des Manuals, Doku):**
+- Ziel: INT-14 abschließen: die eigenen Seiten („Nutzer“ mit Zeilen, Filtern, „Konto anlegen“, Formular und Rückfrage, dazu „Konto“) bei 320 px mit 150 und 200 % Schrift ohne seitliches Scrollen, ohne Abgeschnittenes und ohne Umbruch mitten im Wort; das Manual wieder auf höchstens 20 Seiten (INT-53), möglichst auch im Stand aller offenen Branches; Doku-Korrekturen aus dem Probe-Merge (Tab-Leiste, Unternavigation mit sechs Einträgen, `users.cjs` im README, Integrationsfixes, Commits nach dem Umbenennen). Auftrag von Julian.
+- Gemacht: Vorher gemessen (Playwright, Schrift der Seite und Schriftgröße des Browsers, 13 Zustände): „Nutzer“ scrollte 101 bzw. 241 px seitlich, im Formular und in der Rückfrage brachen „bearbeiten“, „anlegen“, „deaktivieren?“ und weitere Wörter im Wort. `Button` `wrap` aus INT-41 übernommen (gleicher Inhalt), Zeile, Seite, Formular, Rückfrage und „Konto“ damit umgebaut; `Sheet` und `Dialog` lassen ihre Ränder am Handy nicht mit der Schrift wachsen, Sheet-Titel bei großer Schrift in eigener Zeile, Dialogtitel eine Stufe kleiner; `SubNav` bricht einen zu breiten Eintrag zwischen den Wörtern um. Danach in allen 52 Fällen 0 px und nur Umbrüche zwischen Wörtern oder am Bindestrich; bei 100 % Bild für Bild gleich. Neu 4 E2E-Tests in `e2e/users.spec.ts`. Manual: eigene Texte knapper, `admin-nutzer.png` und `nutzer-konto.png` als Ausschnitt (60 statt 96 mm und 54 statt 65 mm hoch); das reichte nicht (weiter 22 Seiten), deshalb im eigenen Commit „Part of INT-53“ das Layout in `scripts/manual-pdf.mjs` (Übersicht und „Für alle“ auf einer Seite, Ränder, Zeilenhöhe, Abstände): dieser Branch 20 Seiten, Probe-Merge aller Branches 21 statt 23. Beitrag je Branch gemessen und in TASKS.md (INT-14, INT-53) festgehalten. Doku: `docs/design/README.md`, CLAUDE.md, README, `docs/manual/README.md`, TASKS.md (INT-14, INT-36, INT-46, INT-53), dieser Eintrag (Commits mit den Hashes nach dem Umbenennen).
+- Entscheidungen: Vorschläge der KI, umgesetzt, im Review bestätigen (TASKS.md INT-14, Annahmen (18) bis (22)): Dialogtitel bei sehr schmalem Dialog eine Stufe kleiner, Ränder wachsen am Handy nicht mit, Sheet-Titel in eigener Zeile, `wrap` aus INT-41 übernommen, Layout des PDF knapper. Teamfrage neu in CLAUDE.md „Offene Fragen“: Seitenbudget des Manuals (21 Seiten mit allen Branches, nach dem Freeze kommen Bilder dazu). In CLAUDE.md eingetragen: als offene Frage, nicht als getroffene Entscheidung.
+- Probleme / Erkenntnisse: Chrome und WebKit von Playwright trennen Deutsch auch mit `hyphens: auto` nicht; Wörter passen deshalb ohne Trennung (Ränder, eigene Zeile, kleinere Stufe), `hyphens-auto` ist nur Zugabe für Browser, die trennen. `wrap-anywhere` vererbt sich: In der Zeile machte es die Schaltflächen schmal genug für eine Zeile, mit „Deaktivie|ren“; `wrap-normal` am Behälter der Schaltflächen. Seiten des Manuals sind ein Stufenmaß: Große Bilder rutschen ganz auf die nächste Seite, gekürzter Text allein spart oft keine Seite (−146 mm in INT-14, weiter 22 Seiten). `MM_PER_PX` blieb unangetastet, weil INT-91 direkt darunter `DIAGRAM_MM` einfügt. Mit nur in der Seite vergrößerter Schrift greift die Variante `low:` der Sheets nicht (Media Query): bei 200 % bleiben dem Formular 43 px; als Notiz für INT-46.
+- KI-Nutzung: Claude Code (Opus 5.5) hat gemessen (Prüfskripte mit Playwright für große Schrift, Tab-Leiste in Schritten von 1 %, Höhe des Manuals je Branch, Seitenbilder des PDF), umgesetzt, Tests geschrieben und mit Gegenproben geprüft, das Manual gekürzt und die Doku nachgezogen. Selbst geprüft: Seitenbilder bei 150/200 % und die geänderten Seiten des PDF angesehen.
+- Getestet: Backend `./mvnw -o -q test-compile` grün, `./mvnw -o test` 361 Tests, 160 grün, 201 Fehler nur wegen fehlendem Docker, 0 Failures; alle 21 Integrationsklassen (201 Tests) lokal gegen PostgreSQL 17.11 statt Testcontainers mit PostgreSQL 16 wie in der CI: 200 grün auf Anhieb, `FacilityIntegrationTest` zählte wegen der Token-Prüfung von INT-14 ein Statement mehr (Konto beim ersten Aufruf gelesen), Test wärmt jetzt vorher an, Grenze unverändert, 14 von 14 grün, Gegenprobe ohne `@EntityGraph` rot (29 Statements). Frontend `npm run lint`, `npx tsc -b`, `npm run build`, `npm run check:contrast` grün, Prettier auf geänderten Code-Dateien grün, `npm test` 2056 grün (beide Zeitzonen), `npm run e2e:fake` 98 von 98 grün (4 neu), `npm run manual:pdf` 20 Seiten (Probe-Merge 21); 12 Gegenproben E2E rot. Nicht getestet: Silbentrennung in Browsern mit deutschem Wörterbuch, Firefox „Nur Text zoomen“, echte Handys, Screenreader, die übrigen Sheets und Dialoge bei großer Schrift einzeln, Testcontainers mit PostgreSQL 16, echtes Backend im Browser, Docker Compose.
+
+**Nacharbeit 08.11. morgens (Befunde der unabhängigen Prüfung der Runde 7):**
+- Ziel: Die fünf Befunde der Prüfung nachstellen und beheben: Auswahlfelder auf „Nutzer“ schneiden bei großer Schrift ihren Text ab, „Abmelden“ ragt bei 320 px und 200 % über die Spalte, der Titel im Header bricht im Wort um, zwei Fokus-Tests sind unter Last rot, Doku. Ziel bei 320 bis 414 px bis 200 % Schrift: kein abgeschnittener Text, nichts über der Spalte, Umbruch nur zwischen Wörtern oder mit Strich. Auftrag von Julian.
+- Gemacht: Erst gemessen (Playwright mit Chrome gegen das Ersatz-Backend, Schrift der Seite und des Browsers): Auswahlfelder in 55 von 1.176 Messungen abgeschnitten („Mitarbeiten“, „Nur deaktiv“), „Abmelden“ bis x = 319 in einer Spalte bis 288, dazu neu gefunden: „Filter zurücksetzen“ zog alle Felder 20 px in den Seitenrand, „Deaktivieren“ lief in Zeile und Rückfrage in den Innenabstand. `SelectField`: Innenabstand und Pfeil wachsen am Handy nicht mit der Schrift, unter 9 rem Breite Text eine Stufe kleiner (nie unter 16 px). „Status“ mit „Aktiv“ und „Deaktiviert“. Filter in einem Container mit `grid-cols-1`, nebeneinander ab 40 bzw. 58 rem. Innenabstand höchstens 6,25 % der Breite an „Filter zurücksetzen“, „Abmelden“ (dazu `wrap`), den Schaltflächen der Zeile und der Rückfrage. Titel im Header: auf diesem Branch in 31.152 Messungen kein Umbruch im Wort (die Zahlen aus INT-46 sind vom alten Header auf a80279c); trotzdem Silben als weiche Trennstriche in `components/headerTitle.ts` (Reserve, wie die Tab-Leiste in INT-46) und jedes Wort in einem eigenen Kasten, damit Titel aus mehreren Wörtern zuerst zwischen den Wörtern umbrechen. Fokus-Tests warten nach dem Schließen 5 statt 1 s. Nachher 0 von 1.176 und 0 von 168, Titel unverändert ohne Befund, bei 100 % Bild für Bild gleich bis auf den neuen Wert „Aktiv“. Doku: TASKS.md (INT-14, Notiz bei INT-46), `docs/design/README.md`, dieser Teil.
+- Entscheidungen: Vorschläge der KI, umgesetzt, im Review bestätigen (TASKS.md INT-14, Annahmen (23) bis (27)): kürzere Werte für „Status“, kleinere Stufe im schmalen Auswahlfeld, Innenabstände wachsen am Handy nicht mit, Silben im Titel als Reserve, Filter nebeneinander erst ab einer Breite in rem. In CLAUDE.md eingetragen: nein (keine Teamfrage neu).
+- Probleme / Erkenntnisse: Ein natives Auswahlfeld bricht nicht um; was nicht passt, schneidet es am Innenabstand ab, und die Abstände in rem wachsen mit der Schrift (bei 200 % 104 px von 256 px). „Mitarbeitende“ passt bei 320 px und 200 % nur in der kleineren Stufe. Eine automatische Spalte im Raster nimmt die Mindestbreite ihres breitesten Inhalts, auch wenn die Seite dadurch über ihren Rand hinaus wächst; `grid-cols-1` hält sie. `wrap` hilft einem einzelnen Wort nicht, es läuft dann in den Innenabstand. Mit weichen Trennstrichen ohne Kasten je Wort trennt der Browser „Alle Bu-|chungen“ schon bei 100 %, statt zwischen den Wörtern umzubrechen. Nach einem Trennstrich meldet Chrome für den ersten Buchstaben der neuen Zeile zwei Rechtecke (auch die Stelle des Strichs); Messungen nehmen das letzte.
+- KI-Nutzung: Claude Code (Opus 5.5) hat jeden Befund mit Prüfskripten nachgestellt (Auswahlfelder je Wert, Spalte von „Konto“, Titel in Schritten von 1 %), umgesetzt, Tests geschrieben und mit Gegenproben geprüft, die Seiten bei 200 % und bei 100 % (Bildvergleich) angesehen und die Doku nachgezogen.
+- Getestet: Backend unverändert, `./mvnw -o -q test-compile` grün. Frontend `npm run lint`, `npx tsc -b`, `npm run build`, `npm run check:contrast` grün, Prettier auf geänderten Code-Dateien grün, `npm test` 2114 grün in 154 Dateien (beide Zeitzonen), `npm run e2e:fake` 100 von 100 grün (2 neu), `npm run manual:pdf` 20 Seiten; `UsersPage.test.tsx` fünfmal neben zwei vollen `npm test` grün (vorher einmal rot in fünf); Gegenproben E2E 13 und Vitest 4, alle rot; Bildvergleich bei 100 % auf 5 Breiten (90 Bilder): gleich bis auf den Wert im Feld „Status“. Nicht getestet: echte Handys, Safari, Firefox, Screenreader, Schrift über 200 % (außer dem Titel bei 250 %), Kontrastmodus der geänderten Felder, echtes Backend und Docker Compose.
+
+**Rest 08.11. vormittags (Prüfung der Runde 8 und dritter Probe-Merge):**
+- Ziel: Die übrigen Befunde der unabhängigen Prüfung der Runde 8 und die Notizen aus dem dritten Probe-Merge aller offenen Branches zu INT-14 nachstellen, echte beheben, falsche mit Grund ablehnen, Merge-Hinweise eintragen. Auftrag von Julian.
+- Gemacht: Rückfrage „deaktivieren?“: nachgestellt in Schritten von 1 px (320 bis 430 px, 100 bis 200 % Schrift, mit und ohne Kontrastmodus): „deaktivieren|?“ in 12 bzw. 13 von 1.776 Messungen, immer knapp über der Schwelle der kleineren Titelstufe (9 rem; das Wort braucht 9,06 rem). Schwelle in `ui/Dialog` auf 10 rem, danach 0; neu 2 E2E-Tests, die jede Breite prüfen. Die roten Tests aus dem Probe-Merge (Titel „Buchunge|n“ bei 360 px, „Konto bearbeite|n“, „Alle Konten“ abgeschnitten) kamen aus dem Probe-Merge selbst: Vite lieferte dort die Schrift nicht aus (`node_modules` als Verknüpfung außerhalb des Ordners), alles stand in der Systemschrift; mit blockierter Schrift hier dieselben Zahlen (Titel 131 px, Uhr 57 px). Die Tests mit Messungen warten jetzt auf die Schrift und melden, wenn sie fehlt (`e2e/support/fonts.ts`). „Alle Konten“ ist seit der Nacharbeit morgens nicht mehr abgeschnitten (auch in Schritten von 1 px: 0 von 16.317 je Weg). Lücke im Test: neuer E2E-Test bei 250 % Schrift, der ohne `grid-cols-1` rot wird. Doku: „abends“ in „morgens“ für die Nacharbeit (Commits 07:50 bis 07:58), 41649fd in „Part of INT-14“ umbenannt (jetzt 44da04f), Seitenzahl im Stand aller Branches 22 statt 21, Merge-Hinweise (10) Satz zur Tab-Leiste nach INT-46 und (11) WebMvc-Tests von INT-93, Bestätigung von (1) bis (4) aus dem Probe-Merge, Notiz bei INT-46 (Raumdetails, „Seite nicht gefunden“ und „Kein Zugriff“ scrollen bei 200 %; Änderungen dafür stehen auf dem Branch von INT-46).
+- Entscheidungen: Vorschläge der KI, umgesetzt, im Review bestätigen (TASKS.md INT-14, Annahmen (28) und (29)): Dialogtitel schon unter 10 rem eine Stufe kleiner, E2E-Messungen verlangen die Schrift der App. Abgelehnt mit Grund: die roten Tests aus dem Probe-Merge (Umgebung, nicht Branch). In CLAUDE.md eingetragen: nur die neue Seitenzahl in der offenen Frage zu INT-53.
+- Probleme / Erkenntnisse: Eine Schwelle in rem knapp unter dem Platzbedarf des längsten Worts trifft auf jeder Schriftgröße ein schmales Band von Breiten (hier 2 px); Messungen an wenigen Breiten (320, 375, 414 px) sehen das nicht, erst Schritte von 1 px. Der Rahmen im Kontrastmodus verschiebt das Band um 2 px. Vite liefert aus einem verknüpften `node_modules` außerhalb des Projekts keine Dateien aus (`server.fs.allow`); JavaScript läuft trotzdem, nur die Schrift fehlt, und die Tests meldeten Umbrüche statt der fehlenden Schrift.
+- KI-Nutzung: Claude Code (Opus 5.5) hat die Befunde mit Prüfskripten nachgestellt (Rückfragen, Sheets, Auswahlfelder, Seiten in Schritten von 1 px; Lauf mit blockierter Schrift; Logs des Probe-Merge gelesen), umgesetzt, Tests geschrieben, mit Gegenproben geprüft und die Doku nachgezogen.
+- Getestet: Backend nicht geändert. Frontend `npm run lint`, `npx tsc -b`, `npm run build`, `npm run check:contrast` grün, Prettier auf geänderten Code-Dateien grün, `npm test` 2114 grün in 154 Dateien (beide Zeitzonen), `npm run e2e:fake` 103 Tests, 102 grün, 1 rot (der bekannte INT-32-Test „Einchecken mit Countdown“, allein danach grün), 3 neu; `npm run manual:pdf` 20 Seiten; Gegenproben E2E 4, alle rot. Nicht getestet: Safari, Firefox, echte Handys, echtes Kontrastdesign von Windows, Screenreader, die übrigen Dialoge der App bei großer Schrift im Browser.
+
+**Rest 08.11. mittags (Prüfung der Runde 9 und vierter Probe-Merge):**
+- Ziel: Die Ergebnisse der unabhängigen Prüfung der Runde 9 und die Notizen aus dem vierten Probe-Merge aller offenen Branches (Stand 6b8056a, mit echtem `npm ci`) zu INT-14 nachstellen, echte Befunde beheben, Merge-Hinweise und Doku nachziehen, die Punkte für später unter „Offen“ eintragen. Auftrag von Julian.
+- Gemacht: Die Prüfung meldete nichts, was vor dem PR zu beheben ist; Code und Tests unverändert. Notiz aus dem Probe-Merge nachgestellt: Mit der gemeinsamen Liste der Silben aus `headerTitle.ts` und `tabLabel.ts` (nach INT-46) wird `tabLabel.test.ts` „lässt Namen ohne Eintrag unverändert“ rot (2 von 2, je Zone), weil „Konto“ dort Silben hat; mit „Hilfe“ grün. Als Merge-Hinweis (12) und bei „Achtung (Merge, Nacharbeit morgens)“ eingetragen. Bestätigungen aus dem Probe-Merge eingetragen: (1) bis (4), (10) und (11) nötig und ausreichend, (5) über rerere, (8) und (9) ohne Arbeit, die Zeile `SubNav` braucht weiter Schritt (4), `header.spec` und `users.spec` mit der Schrift der App in beiden vollen Läufen grün (je 38 von 38). Fünf Punkte der Prüfung für später unter „Offen“ (c) bis (g): Wettlauf in `notifications.spec.ts` (INT-34), `expectAppFont` ohne Prüfung, ob die Familie deklariert ist, „Jetzt auschecken?“ und „Stockwerk „…“ löschen?“ bei großer Schrift, seitliches Scrollen weiterer Seiten schon ab 150 % und bei 375/414 px (Zahlen aus den Ergebnissen der Prüfung). 6b8056a „Fixes INT-14“ in a219f6d „Part of INT-14“ umbenannt (Baum gleich).
+- Entscheidungen: keine neuen. In CLAUDE.md eingetragen: nichts.
+- Probleme / Erkenntnisse: Die Liste der Punkte für später kam abgeschnitten an (der fünfte Punkt brach mitten in den Zahlen ab); die Zahlen stammen deshalb aus der Ergebnisdatei der Prüfung (792 Messungen, Schrift überall geladen). Ein Test, der ein Wort „ohne Eintrag“ prüft, hängt an der Liste: Wird die Liste größer, muss das Beispiel mitwandern.
+- KI-Nutzung: Claude Code (Opus 5.5) hat die Notizen nachgestellt (Vitest mit den Dateien aus dem Probe-Merge, danach zurückgesetzt), Logs und Ergebnisse von Prüfung und Probe-Merge ausgewertet, den Commit umbenannt und die Doku nachgezogen.
+- Getestet: Nachstellung in Vitest 2 von 2 rot, Gegenprobe mit „Hilfe“ 2 von 2 grün; Prettier auf TASKS.md und SESSIONS.md ohne neue Art von Abweichung (SESSIONS.md eine Zeile mehr, dieselbe wie bei jedem Teil davor: keine Leerzeile nach dem fetten Titel), `git diff --check` ohne Befund. Nicht neu gelaufen (Code seit dem Vormittag unverändert): Backend, `npm run lint`, `npx tsc -b`, `npm test`, `npm run build`, `npm run check:contrast`, `npm run e2e:fake`, `npm run manual:pdf`. Nicht getestet: die Punkte (c) bis (g) nicht selbst nachgemessen, der Wettlauf (c) nicht selbst ausgelöst.
+**Nächste Schritte:**
+- Julian: gegenlesen, Annahmen im Team klären (CLAUDE.md „Offene Fragen“, INT-14 (1) bis (3), die zwei Fragen aus der Prüfung des Headers, die Annahmen (18) bis (22) des Abschlusses, (23) bis (27) der Nacharbeit und (28), (29) vom Rest), mit Docker `./mvnw verify` und `npm run e2e` gegen das echte Backend laufen lassen, die Commits vom 08.11. pushen, PR, Linear auf In Review.
+- Merge-Reihenfolge #41 → #42 → #43 → #44 → #45 → INT-41 → INT-29 → INT-25 → INT-14 → INT-91 → INT-46 → INT-93 → INT-94; die Integrationsfixes für INT-36, INT-38, INT-25, INT-41 und INT-93, die Zeile `SubNav` und der Satz zur Tab-Leiste (nach INT-46) im Design-README und `tabLabel.test.ts` beim Zusammenlegen der Silben (nach INT-46, (12)) stehen in TASKS.md (INT-14, „Merge-Reihenfolge“).
+- INT-53 (Freeze 23.11.): Bilder mit dem alten Header neu erzeugen (Liste in `docs/manual/README.md`); Seitenbudget im Team klären (22 Seiten im dritten Probe-Merge mit allen Branches, CLAUDE.md „Offene Fragen“).
+- INT-46: Tab-Leiste der Admins bei großer Schrift, `low:` der Sheets bei nur in der Seite vergrößerter Schrift, Raumliste, Verwaltung, „Alle Buchungen“, Raumdetails, „Seite nicht gefunden“ und „Kein Zugriff“ bei 200 % (TASKS.md INT-14 „Offen“); nach dem Merge die Silben aus `headerTitle.ts` und `tabLabel.ts` zu einer Liste machen (in `tabLabel.test.ts` „Hilfe“ statt „Konto“); Raumformular (INT-17) bei 175 und 200 % (Auswahlfelder mit langen Werten); dazu „Offen“ (e) bis (g) vom 08.11. mittags (Rückfragen „Jetzt auschecken?“ und „Stockwerk „…“ löschen?“, „Tags“, aufgeklappte Verwaltung und „Meine Buchungen“ schon ab 150 bzw. 175 %).
+- INT-34: Wettlauf in `e2e/notifications.spec.ts` („Glocke: Zahl der ungelesenen …“, TASKS.md INT-14 „Offen“ (c)).
+- Später (TASKS.md INT-14 „Offen“ (d)): `expectAppFont` zusätzlich prüfen lassen, dass ein `FontFace` der Familie geladen ist.
+## 2026-11-07 · Julian · INT-91 (Diagramme für Präsentation und Bericht)
+
+**Dauer:** ca. 3,5 h, dazu ca. 4,5 h Nacharbeit in zwei Runden · **Branch:** aj8725/int-91-use-case-diagramme-sowie-kontroll-und · **Commits/PR:** Commits „Part of INT-91: Diagramme zu Rollen, Abläufen, Datenfluss und Sonderfällen“, „Part of INT-91: Nacharbeit aus der Prüfung …“ und „Part of INT-91: Nacharbeit (Linie im Statusbild, gestrichelte Pfeile, SVG ohne Entwicklerwort, TASKS)“, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Wunsch des Auftraggebers vom Zwischenstand umsetzen: Anwendungsfälle je Rolle, der Ablauf von der Buchung bis zur Freigabe je Zugangsart, wohin die Daten gehen und wer den PIN hat, Sonderfälle und die Entscheidungen mit Grund, als editierbare Quelle und als Bild für Folien, Bericht und Manual.
+
+**Gemacht:**
+- Code auf `main` (a80279c) und die offenen Branches INT-29, INT-34, INT-36, INT-38 und INT-40 gelesen (`git show`/`git diff`, nichts gemergt), jede Aussage der Diagramme daran geprüft.
+- `docs/diagrams/`: 14 Mermaid-Quellen mit SVG und PNG (16:9, 1920 × 1080): drei Anwendungsfall-Diagramme, drei Abläufe (Digital, Schlüsselbox, Offen), Status einer Buchung, Datenfluss, Weg des PINs, fünf Sonderfälle. `README.md` mit Legende, Erklärung je Bild, „Für Folien und Bericht“ und „Was erst mit offenen Pull Requests kommt“; `entscheidungen.md` mit 20 Entscheidungen (Entscheidung, Grund, Folge, Stand).
+- `frontend/scripts/render-diagrams.mjs` (Mermaid 11.17.2 außerhalb des Repos, Playwright mit Chrome), `frontend/scripts/diagrams.mjs`, `frontend/scripts/diagrams.test.mjs`.
+- Eingebunden: Manual (`nutzer.md` Abschnitt „So läuft eine Buchung ab“, `admin.md`, `studierende.md`, `README.md` für das Team), `manual-pdf.mjs` (Diagramme 130 mm breit), ADR-Index, README, `docs/design/README.md`, CLAUDE.md (Zeile „Doku“, zwei offene Fragen), TASKS.md (INT-91, Notizen bei INT-51, INT-52, INT-53, INT-93).
+
+**Entscheidungen:**
+- Keine neuen. Vorschläge der KI (im Review bestätigen, Liste in TASKS.md INT-91): Diagramm je Rolle, Markierung „(in Arbeit)“ für alles aus offenen Pull Requests, Bilder 16:9 mit mindestens 28 px Schrift, Schrift im SVG eingebettet, zwei Bilder im Manual (Seitenbudget jetzt 20 von 20). In CLAUDE.md eingetragen: nur als offene Fragen (fehlende Gründe; Raumseite für Studierende nach Entzug der Freigabe).
+
+**Probleme / Erkenntnisse:**
+- Mermaid zeichnet Formen wie das Stadion mit rough.js und Zufall: Ohne `handDrawnSeed` war jedes neu erzeugte Bild anders. Kantenbeschriftungen bricht Mermaid im SVG-Modus nach rund 200 px um; deshalb im Datenfluss Textknoten statt Kantenbeschriftungen. Die Schriftgrößen im Sequenzdiagramm überschreibt `sequence.fontSize`. Pfeilspitzen sind von Haus aus 8 px; das Skript vergrößert sie, Marker ohne `viewBox` (Zustandsdiagramm) bekommen dafür erst eine.
+- Ein Ablauf in einer Reihe passt mit 28 px Schrift nicht auf eine Folie; drei Spalten (buchen, ab Beginn, danach) schon.
+- Fund beim Prüfen: Nach Entzug der Freigabe sieht eine Studentin mit laufender Buchung die Raumseite nicht mehr (404), mit INT-38 auch das Gerätepanel nicht; Einchecken geht weiter. Nicht geändert, offene Frage in CLAUDE.md.
+- Das Manual hatte auf a80279c schon 19 statt 18 Seiten; mit dem neuen Abschnitt sind es 20 (Grenze). Der Platzhalter „Einchecken“ sagte „Ab 10 Minuten vor Beginn“, seit INT-31 gilt „ab Beginn“; direkt unter dem neuen Diagramm korrigiert.
+- Playwrights eigener Chromium (1.64.1) ist auf diesem Rechner nicht installiert; Skripte nehmen wie die E2E-Tests das installierte Chrome.
+
+**KI-Einsatz:**
+- Wofür: Code und Branches lesen, Diagramme entwerfen und nach Ansicht jedes Bilds überarbeiten, Render-Skript und Test mit Gegenproben, Texte, Einbindung ins Manual, Seiten messen.
+- Selbst geprüft/angepasst: jedes PNG angesehen, ein SVG als `<img>` wie in Gitea, beide Diagramme in der Druckansicht des Manuals; Aussagen gegen Code und Oberflächentexte gelesen. Julian liest Diagramme und Entscheidungen vor dem PR gegen.
+
+**Getestet:** Bilder erzeugt (14 von 14, kleinste Schrift 28,1 bis 42 px), zweiter Lauf byteweise gleich; `npm run lint`, `npx tsc -b`, `npm test` (120 Dateien, 1790 grün, je Zone 85 neue in `diagrams.test.mjs`), `npm run build`, `npm run check:contrast`, Prettier für die geänderten Skripte und die neuen Seiten in `docs/diagrams/` (die geänderten bestehenden Dokumente waren schon auf a80279c nicht Prettier-sauber, nicht umformatiert), `npm run e2e:fake` (52 grün), `npm run manual:pdf` (20 Seiten), Backend `./mvnw -o -q test-compile` (grün, kein Backend-Code geändert; `./mvnw -o test` nicht gelaufen). Gegenproben je zurückgesetzt: zwölf Eingriffe, jeder macht 1 bis 3 Tests rot (Liste in TASKS.md); Skript mit zu kleiner Schrift endet mit Fehler. Nicht getestet: Gitea-Darstellung, Beamer, Druck auf Papier, SVG in PowerPoint/Word/LibreOffice, Screenreader mit den SVG-Titeln, andere Mermaid-Versionen.
+
+**Nächste Schritte:**
+- Julian: Diagramme und `entscheidungen.md` gegenlesen, Annahmen bestätigen, pushen, PR.
+- Team: Gründe für Limits, eigene Benutzertabelle, Admin-Storno und Zugangsart-Wechsel nachtragen; Frage zur Raumseite für Studierende entscheiden (CLAUDE.md).
+- Nach dem Merge von INT-34, INT-36, INT-38, INT-40 bzw. INT-93/94 die Markierungen in den Quellen entfernen und die Bilder neu erzeugen; INT-51 und INT-52 nutzen die Bilder, dann „Fixes INT-91“.
+
+**Nacharbeit aus der Prüfung (07.11. abends, ca. 3 h):**
+
+- **Ziel:** Die Befunde aus drei Prüfungen (Fakten F1–F9, Publikum P1–P15, Vollständigkeit V1–V10) nachstellen, die echten beheben, jeden mit einem Test oder einer Messung absichern, die mit einer Gegenprobe vorher rot wird.
+- **Ergebnis:** Alle Befunde waren nachstellbar und sind behoben; keiner abgelehnt. Fakten: PIN an der Tür, Hinweise aufs Handy und in der Glocke, Neubuchen nach verpasstem Check-in, Geräte ohne Check-in, „etwa 30 Sekunden“, wo der PIN zu sehen ist und dass er verschlüsselt gespeichert bleibt; der alte Grund gegen Serienbuchungen und weitere Entscheidungen auf `entscheidungen.md`. Folien: Jedes Bild ist jetzt eine ganze Folie mit Titel und mindestens 36 px Schrift (18 pt), gleiche Schrift je Familie, alle Diagramme neu gesetzt; neu `ablauf-buchen`, `zugangsarten` und `legende` (17 Diagramme). Datenfluss mit Pfeilen in Datenrichtung, Status ohne gekreuzte Beschriftungen, PIN-Weg ohne Linie durch Text, Anwendungsfälle mit Systemrahmen. Werkzeug: Das Render-Skript misst Linien durch Beschriftungen, Überlappungen, Pfeile an Notizen und Text aus runden Formen; Fingerabdruck auch im PNG; Attribute für PowerPoint; LF für SVG in `.gitattributes`. Manual: nur noch `status-buchung.png` (Schrift), kein Repository-Pfad mehr im PDF. Zwei neue offene Fragen in CLAUDE.md (Löschen des verschlüsselten PINs; Gründe 5 bis 7).
+- **KI-Nutzung:** Claude Code (Opus 5.5): Befunde gegen Code und offene Branches nachgeprüft, Diagramme neu gesetzt und jedes Bild angesehen, Messungen im Render-Skript, Tests mit Gegenproben, PowerPoint-Probe per COM, Texte. Selbst geprüft: jedes PNG, sechs SVG in PowerPoint, Prüfskript der Gutachter erneut laufen lassen.
+- **Getestet:** 17 Bilder ohne Fehler, zweiter Lauf byteweise gleich, nach neuem Auschecken der SVG kein Eintrag in `git status`; `npm run lint`, `npx tsc -b`, `npm test` (120 Dateien, 1932 grün, davon 312 in `diagrams.test.mjs`, 156 je Zone), `npm run build`, `npm run check:contrast`, Prettier für die geänderten Skripte und die Seiten in `docs/diagrams/`, `npm run e2e:fake` (52 grün), `npm run manual:pdf` (20 Seiten), Backend `./mvnw -o -q test-compile` (kein Backend-Code geändert); Ergebnisse und alle Gegenproben in TASKS.md (INT-91). Nicht getestet: Word und LibreOffice, Gitea-Darstellung, Beamer, Manual-PDF als Bild.
+- **Nächste Schritte:** Julian liest die neuen Bilder und `entscheidungen.md` gegen und bestätigt die Annahmen (9) bis (15) in TASKS.md; Team klärt die offenen Fragen; vor dem 04.12. die Markierungen „(in Arbeit)“ prüfen und die Bilder neu erzeugen; INT-51 und INT-52 nutzen die Bilder, dann „Fixes INT-91“.
+
+**Zweite Nacharbeit aus der Schlussprüfung (07.11. abends, ca. 1,5 h):**
+
+- **Ziel:** Die fünf Punkte der Schlussprüfung von dd72f7d erledigen: Linie unter einer Beschriftung im Statusbild (und die Messung, die das übersah), gestrichelte Pfeile im PIN-Weg, Entwicklerwort im SVG, TASKS.md auf den Stand bringen, Merge-Liste für INT-36.
+- **Ergebnis:** Im Status lief eine Linie unter dem weißen Kasten von „Ende oder Auschecken“ durch; die Messung prüfte nur den Text. Sie prüft jetzt auch den Kasten (der Strich darf ihn nicht berühren) und fand dabei eine zweite Stelle im Datenfluss. Beide Bilder neu gesetzt (Status mit mehr Abstand, Datenfluss mit zweizeiligem Server-Kasten), Schrift gleich. Im PIN-Weg sind die beiden Nachrichten „(in Arbeit)“ gestrichelt, die Legende sagt das im Bild. Das SVG ist für Screenreader ein Bild (`role="img"`) ohne Mermaids `aria-roledescription`. TASKS.md: erste Runde mit „überholt“ auf den Stand gebracht, neue Liste „Achtung (Merge)“ für INT-36. Keine neue offene Frage für das Team.
+- **KI-Nutzung:** Claude Code (Opus 5.5): Messung erweitert und als Funktion testbar gemacht, Layout probiert und jedes geänderte Bild angesehen, Tests mit Gegenproben, PowerPoint-Probe per COM, Manual-Seite als Bild, Texte. Selbst geprüft: die vier geänderten PNG, die Stelle im Status vergrößert, die vier SVG in PowerPoint, Seite 7 des Manual-PDFs.
+- **Getestet:** 17 Bilder ohne Fehler, zwei weitere Läufe byteweise gleich; `npm run lint`, `npx tsc -b`, `npm test` (120 Dateien, 1948 grün, davon 328 in `diagrams.test.mjs`, 164 je Zone), `npm run build`, `npm run check:contrast`, Prettier für die geänderten Skripte und `docs/diagrams/README.md`, `npm run e2e:fake` (52 grün), `npm run manual:pdf` (20 Seiten, Seite 7 angesehen), Backend `./mvnw -o -q test-compile` und `./mvnw -o test` (nur die Klassen mit Docker rot, kein Backend-Code geändert). Gegenproben und Zahlen in TASKS.md (INT-91). Nicht getestet: Screenreader mit dem eingebetteten SVG, Word und LibreOffice, Gitea-Darstellung, Beamer.
+- **Nächste Schritte:** Julian bestätigt die Annahmen (16) bis (19); nach dem Merge von INT-36 die Liste „Achtung (Merge)“ in TASKS.md abarbeiten; INT-51 und INT-52 nutzen die Bilder, dann „Fixes INT-91“.
+## 2026-11-08 · Julian · INT-46 (Zoom-Teil: große Schrift am Handy)
+
+**Dauer:** ca. 4 h · **Branch:** aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit (vorher per Fast-Forward auf a80279c, INT-97) · **Commits/PR:** „Part of INT-46: Große Schrift am Handy: Tab-Leiste, Räume, Verwaltung, Meine Buchungen, Bestätigung“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Von 320 bis 414 px und bis 200 % Schrift (viele Android-Handys stehen auf 115 bis 130 %): kein seitliches Scrollen, nichts abgeschnitten, Wörter brechen nur zwischen Wörtern oder mit sichtbarem Trennstrich. Ausgangspunkt waren Messungen auf a80279c: Namen der Tab-Leiste brachen bei Admins ab 106 bis 110 % (320 px) mitten im Wort um, bei 200 % scrollten Räume (102 px), Verwaltung (107 px) und „Buchung bestätigt“ seitlich, der Status in „Meine Buchungen“ schrumpfte auf 19 px. Bei 100 % darf sich nichts ändern.
+
+**Gemacht:**
+- Messskripte (Playwright, Chrome 156, außerhalb des Repos) gegen den Ersatz der API (Port 8721, Uhr ab Montag 09.11., 09:50) und Vite (Port 5721): 320/360/375/390/414 px, Schrift 100 bis 200 % auf zwei Wegen (`html { font-size }` und `Page.setFontSizes`), alle Seiten des Frontends auf `main` dieses Stands, dazu „Aktuell“ mit laufender und eingecheckter Buchung, Tags mit eigenem Tag, Raumliste nach Schluss; je Wort und Zeichen, in welcher Zeile es steht. Dabei mehr gefunden als bekannt war (Belegung ab 120 %, Raumseite, Tags, Alle Buchungen, „Aktuell“, Raumliste nach Schluss schon bei 100 %).
+- Tab-Leiste mit weichen Trennstrichen an den Silben (`components/tabLabel.ts`, vorgelesen ohne), Umschalter und Schaltflächenreihen mit `flex-wrap`, Zeilen mit Spalten über Container Queries in rem (Raumzeile, Gebäude der Liste, Buchungszeilen, Alle Buchungen, Fläche „Aktuell“, Angaben der Raumseite), Schaltflächen mit `wrap`, `Surface lg` sowie Kopf und Fußzeile der Sheets mit Innenabstand höchstens 6,25 % der Breite (berichtigt: der Inhalt der Sheets noch nicht, siehe Eintrag „Nacharbeit nach der Gegenprüfung“), Text neben Icons (`Notice`, Zugang) darunter, wenn daneben keine 8 em bleiben. Einzelheiten in TASKS.md und `docs/design/README.md` („Große Schrift am Handy“).
+- Zeilengleich übernommen, damit die Merges ohne Konflikt gehen: `Button` mit `wrap` und seine Tests aus INT-41, `SubNav` und die Zeilen des Sheet-Kopfs aus INT-14 (INT-14 hatte in dieser Nacht dieselben Stellen angefasst; meine eigene Lösung für den Sheet-Kopf kollidierte damit und ist ersetzt).
+- Tests: neu `e2e/large-text.spec.ts` (5) mit `e2e/support/textScale.ts`, neu `components/tabLabel.test.ts`, `App.test.tsx` (Tab-Leiste) angepasst, weil sie absichtlich anders rendert.
+- Doku: `docs/wcag-pruefung.md` (Abschnitt „Große Schrift am Handy“ mit Befunden vorher und nachher, Zeilen 1.4.4 und 1.4.10), `docs/design/README.md`, TASKS.md bei INT-46.
+
+**Entscheidungen:**
+- Keine Entscheidung im Team nötig. Annahmen der KI, im Review bestätigen (TASKS.md INT-46, „Achtung: Annahmen der KI“): Wörter aus Daten, die länger als ihre Zeile sind, brechen weiter irgendwo um; Schwellen aus dem Seed gemessen; „Einchecken“ eine Stufe kleiner bei großer Schrift in schmaler Fläche; Innenabstände von `Surface lg` sowie Kopf und Fußzeile der Sheets wachsen am Handy nicht mit (berichtigt: der Inhalt der Sheets wuchs noch mit); kein eigenes Bug-Issue in Linear. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Chrome unter Windows trennt Deutsch nicht, auch Chrome 156 nicht; `hyphens-auto` hilft dort nichts. Weiche Trennstriche wirken in jedem Browser, landen aber in Chrome im vorgelesenen Namen; deshalb sichtbar `aria-hidden` und vorgelesen `sr-only` wie bei `PageTitle`.
+- `overflow-wrap: anywhere` macht die kleinste Breite eines Elements winzig: Grid- und Flex-Spalten schrumpfen dann bis auf einen Buchstaben, statt umzubrechen. Untereinander stellen (Container Query) hilft, `min-width` allein nicht.
+- Media Queries in rem sehen nur die Schrift des Browsers, Container Queries in rem auch die der Seite. Die Uhr im Header (Media Query) verschwindet deshalb nur mit der Einstellung im Browser.
+- Gegenproben müssen den alten Stand ganz herstellen: Nur die Hälfte einer Behebung zurückzubauen (`flex-wrap` bleibt, Basis weg) ließ zwei Tests grün.
+- Der Ersatz der API sammelt stornierte Buchungen; für Bildvergleiche vorher und nachher `POST /__fake/reset` vor jedem Lauf.
+
+**KI-Einsatz:**
+- Wofür: Messskripte und Auswertung, Umsetzung, E2E- und Vitest-Tests mit Gegenproben, Bildvergleich bei 100 %, Prüfung der Merges mit `git merge-tree`, Doku.
+- Selbst geprüft/angepasst: Jede Behebung einzeln zurückgebaut (Test rot) und wiederhergestellt; eine Behebung ohne Wirkung (Spalte der Raumseite) wieder entfernt; Bilder bei 320 px angesehen.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (1646 grün), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Dateien, `npm run e2e:fake` (57 grün). Messung nachher in den gemessenen Ansichten ohne seitliches Scrollen und ohne Umbruch mitten in Wörtern der App (berichtigt nach der Gegenprüfung: nicht gemessen waren Filter, die zweite Seite von „Alle Buchungen“, 404 und „Kein Zugriff“, und im Sheet „Raum buchen“ waren die Umschalter „Dauer“ ab 125 % schmaler als ihre Beschriftung; siehe Eintrag „Nacharbeit nach der Gegenprüfung“); bei 100 % (320 bis 1280 px) Pixel für Pixel gleich wie vorher bis auf die Tür-PINs. `git merge-tree` gegen die damals genannten offenen Branches ohne Konflikt (INT-93 und INT-94 waren nicht dabei; gegen den späteren Stand von INT-94, 9a2a623, hat schon 1ec23a5 einen Konflikt in `BookingSheet.tsx`). Nicht getestet: echte Handys, Safari und Firefox, Screenreader, Chrome unter Android mit seiner eigenen Textgröße, Seiten der offenen Branches nach dem Merge, echtes Backend und Docker.
+
+**Nächste Schritte:**
+- Julian: Diff gegenlesen, besonders die Schwellen und die übernommenen Zeilen aus INT-41 und INT-14; Annahmen in TASKS.md bestätigen.
+- Nach den Merges: Statistik (INT-40) und Türsystem-Simulator (INT-36) bei 320 px und 150 % beheben, Titel im Header (INT-14) und Höhe von Sheets bei 200 % (INT-29, `low:`) neu messen, `e2e/large-text.spec.ts` laufen lassen.
+- Screenreader-Prüfung nach der Checkliste (offen seit 16.10.), danach PR.
+
+---
+
+## 2026-11-08 · Julian · INT-46 (Zoom-Teil: Nacharbeit nach der Gegenprüfung)
+
+**Dauer:** ca. 4 h · **Branch:** aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit (auf 1ec23a5) · **Commits/PR:** „Part of INT-46: Große Schrift am Handy, Nacharbeit: Raum buchen, Blättern, Filter, 404“ (b589e03), „Part of INT-46: Merge-Notiz auf die neuen Stände von INT-93 und INT-94“ (88128c7; nachgetragen nach der zweiten Gegenprüfung), noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Befunde einer unabhängigen Gegenprüfung von 1ec23a5 nachstellen und beheben: Umschalter „Dauer“ im Sheet „Raum buchen“ schmaler als ihre Beschriftung, „Vorherige Seite“ in „Alle Buchungen“ mit zwei Seiten und „Zu den Räumen“ auf der 404-Seite über dem Rand, Innenabstand des Sheet-Inhalts anders als Kopf und Fußzeile; Tests dafür; überzogene Aussagen in Prüfprotokoll, TASKS.md und SESSIONS.md berichtigen; Konflikte mit den offenen Branches auflisten.
+
+**Gemacht:**
+- Alle vier Befunde auf 1ec23a5 nachgestellt (Zahlen in TASKS.md und `docs/wcag-pruefung.md`, „Nacharbeit nach der Gegenprüfung“). Beim Nachmessen mehr gefunden: Beginn und Ende im Sheet „Raum buchen“ schnitten die Minuten ab, „Kein Zugriff“ wie die 404-Seite, „Filter zurücksetzen“ an drei Stellen und „6 Räume anzeigen“, das Datumsfeld im Filter-Sheet, der Platzhalter des Zugangs in „Buchung bestätigt“.
+- Behoben: Formulare im Sheet unter 20 rem (Beginn/Ende untereinander, „Dauer“ in zwei Spalten), Inhalt der Sheets mit demselben Innenabstand wie Kopf und Fußzeile (Zeile zeilengleich wie INT-14), `wrap` an den Schaltflächen, fieldset mit `min-w-0`, `Skeleton` mit `max-w-full`.
+- Tests: `e2e/large-text.spec.ts` von 5 auf 8 Tests (Alle Buchungen mit zwei Seiten und Raumfilter, 404 und „Kein Zugriff“, Räume mit Filter), „Buchung bestätigt“ erweitert um das Sheet „Raum buchen“ und eine Prüfung am Dialog selbst, auch während der Zugang lädt; neue Helfer `overflowInDialog` und `fieldsNarrowerThanContent`.
+- Messung nachher: 760 Messungen (320 bis 414 px, 100 bis 200 %, beide Wege, 19 Ansichten) am gebauten Stand, Bildvergleich bei 100 % (85 Bilder) gegen 1ec23a5; Probe-Merges mit INT-14 und mit der Kette INT-29 → INT-46 → INT-93 → INT-94 in einem Klon außerhalb des Repos.
+- Doku: berichtigt „keine Schaltfläche ist breiter als ihr Rahmen“, „in allen Messungen“, „Alle Buchungen 0 px“, „Sheets wachsen nicht mehr mit“, „Raum buchen“ als behoben, „Buchen“ auch bei 360 × 640 px (23 px); neu der Abschnitt „Nacharbeit nach der Gegenprüfung“ im Prüfprotokoll, Regeln in `docs/design/README.md`, Konflikte mit Lösung in TASKS.md („Achtung (08.11., Merge, Nacharbeit)“).
+
+**Entscheidungen:**
+- Keine Entscheidung im Team nötig. Annahmen der KI, im Review bestätigen (TASKS.md INT-46, „Achtung: Annahmen der KI … Nacharbeit“): Schwelle 20 rem, Zeile des Sheet-Inhalts zeilengleich mit INT-14 samt `low:`-Klassen, `Skeleton` überall mit `max-w-full`. Offen für Julian: ein eigenes Auswahlfeld, weil `select` bei großer Schrift den Text abschneidet. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Ein Dialog liegt mit fester Position über der Seite; was an ihm übersteht, sieht das seitliche Scrollen des Dokuments nicht. Gemessen werden muss am Dialog selbst (Elemente, Text, Bereiche, die seitlich scrollen).
+- Ein Zeitfeld schneidet seinen Inhalt ab, ohne dass `scrollWidth` etwas merkt; nur der Vergleich mit einer Kopie mit `width: auto` zeigt es. Das Format kommt von der Sprache des Browsers (Chrome ohne Fenster: englisch, „11:30 AM“).
+- Der Konflikt in `BookingForm.tsx` mit INT-29/INT-25/INT-14/INT-93/INT-94 lässt sich nicht vermeiden: INT-29 rückt das ganze Formular ein. Die Lösung (zwei Zeilen wieder setzen) steht in TASKS.md.
+- Ein Probe-Merge mit Vite aus einem Ordner, dessen `node_modules` nur verlinkt ist, lädt die Schrift nicht (Vite liefert Dateien außerhalb des Ordners nicht aus); die Ersatzschrift ist breiter und machte zwei Tests falsch rot. Gegen den gebauten Stand gemessen, waren sie grün.
+- Ein Messlauf ging zuerst an Port 5735/8735, der einem anderen Agenten gehörte (mein Server konnte dort nicht starten); dabei landeten Testbuchungen und ein Tag in dessen Ersatz der API, der danach beendet war. Die Zahlen daraus sind verworfen, gemessen wurde danach nur noch auf den zugeteilten Ports 5732/8732 mit Abbruch, wenn sie belegt sind.
+
+**KI-Einsatz:**
+- Wofür: Nachstellen der Befunde, Messskripte und Auswertung, Umsetzung, E2E-Tests mit Gegenproben, Bildvergleich, Probe-Merges, Doku.
+- Selbst geprüft/angepasst: jede Behebung einzeln zurückgebaut (13 Gegenproben, alle rot) und wiederhergestellt; Bilder bei 320 px angesehen (Raum buchen, Filter-Sheet, Datumsfelder deutsch und englisch, 404).
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (1646 grün), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Dateien, `npm run manual:pdf` (19 Seiten), `npm run e2e:fake` (60 Tests, 59 grün, rot nur der bekannt unzuverlässige INT-32-Test; berichtigt nach der zweiten Gegenprüfung: dort nicht wiederholbar, siehe nächster Eintrag), Backend `test-compile`. Nicht getestet: echte Handys, Safari und Firefox, Screenreader, die neuen E2E-Tests gegen Docker Compose, der Merge in der geplanten Reihenfolge als Ganzes.
+
+**Nächste Schritte:**
+- Julian: Diff gegenlesen, Annahmen bestätigen, über ein eigenes Auswahlfeld entscheiden.
+- Beim Merge nach INT-14: `BookingForm.tsx` wie in TASKS.md auflösen, „Erinnerungen aktivieren“ (INT-34) `wrap` geben, `e2e/large-text.spec.ts` laufen lassen; nach INT-94 den Konflikt in `BookingSheet.tsx` (beides behalten).
+- Screenreader-Prüfung nach der Checkliste, danach PR.
+
+---
+
+## 2026-11-08 · Julian · INT-46 (Zoom-Teil: zweite Gegenprüfung und Probe-Merges)
+
+**Dauer:** ca. 3 h · **Branch:** aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit (auf 88128c7) · **Commits/PR:** „Part of INT-46: Zugang der Schlüsselbox bei großer Schrift, large-text.spec robuster“ (a813bd4), „Part of INT-46: Zugang auf der Raumseite, flex-wrap wieder gesetzt“ (76a4672), „Part of INT-46: large-text.spec, zwei Seiten auch gegen eine bleibende Datenbank“ (e4506c8), „Part of INT-46: Doku nach der zweiten Gegenprüfung“ (3e4bfcb), „Part of INT-46: Merge-Notiz auf den neuen Stand von INT-14“ (2359095; beide Hashes nachgetragen nach der dritten Gegenprüfung), noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Befunde einer zweiten unabhängigen Gegenprüfung (Stand 88128c7) und die Notizen aus Probe-Merge 3 aller Branches nachstellen, echte Mängel beheben, falsche begründet ablehnen, Merge-Notizen ergänzen.
+
+**Gemacht:**
+- Behoben: Zugang auf der Raumseite eines Raums mit Schlüsselbox (Text unter dem Zeichen, wenn daneben keine 8 em bleiben; vorher „Schlüsselbo|x.“ bei 320 px und 200 %). Dazu in `e2e/large-text.spec.ts`: „Buchung bestätigt“ prüft diesen Zugang, „Räume mit Filter“ ohne feste Uhr (mit `page.clock` zog sich das Schließen des Sheets bis über das Zeitlimit), „Aktuell“ zählt nur die Karten (mit INT-38 hat die eingecheckte Karte eigene Listeneinträge, wie Integrationsfix 97aca7b), „zwei Seiten“ verlangt mindestens zwei Seiten statt genau zwei (stornierte Buchungen früherer Läufe bleiben in der Liste).
+- Abgelehnt mit Grund: „h2 „Buchungen“ +9 px“ (nur mit der Ersatzschrift, gemessen mit und ohne Webschrift), Raumcode am Bindestrich (erlaubt).
+- Gemessen: Kopf und „Raum buchen“ bei 200 % auf diesem Stand allein, auf a80279c (Kopf gleich) und im Probe-Merge mit INT-14; Statistik mit INT-40; Simulator und Gerätepanel mit INT-36 und INT-38; Zeitfelder mit englischer und deutscher Oberfläche im Probe-Merge mit INT-14. Zahlen in TASKS.md und `docs/wcag-pruefung.md` („Zweite Gegenprüfung“).
+- Doku berichtigt: „bei 568 px fast ganz“ und „bei 375 bis 414 px ganz zu sehen“ (galt nur für „Buchen“), „Kopf mit INT-14 184 px“ (184 bis 236 px), alte Zahlen zu Statistik und Simulator, die Aussage „60 Tests, 59 grün“, der fehlende Commit 88128c7 im Eintrag davor. Merge-Notizen: Gerätepanel (INT-38), Notiz von INT-36 zu „32 px“ erledigt.
+
+**Entscheidungen:**
+- Keine Entscheidung im Team nötig. Annahmen der KI, im Review bestätigen (TASKS.md INT-46, „Achtung: Annahmen der KI … zweite Gegenprüfung“): Schrift der Seite bleibt Prüfweg (mit ihr bleibt „Raum buchen“ auf kleinen Handys auch nach INT-29 teils unerreichbar), „Räume mit Filter“ ohne feste Uhr, Raumcode darf am Bindestrich umbrechen. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- `page.clock.setFixedTime` lässt auch die Animationen von `motion` auf der Ersatzuhr von Playwright laufen; das Schließen eines Sheets dauerte damit ein Vielfaches und unter Last über 10 s. Tests, die nicht am Wochentag hängen, brauchen keine feste Uhr.
+- Eine Gegenprobe mit zwei Änderungen an derselben Datei hat die Sicherung der halb geänderten Datei zurückgeschrieben; so fehlte `flex-wrap` im ersten Commit. Gefunden hat es erst der Probe-Merge mit INT-14 (rot). Seitdem sichert das Skript jede Datei nur einmal.
+- Die Liste „Alle Buchungen“ zeigt stornierte Buchungen; Tests, die dort Seiten zählen, dürfen keine feste Zahl erwarten, wenn die Datenbank zwischen den Läufen bleibt.
+- Auf den Ports 5732/8732 liefen bei Beginn verwaiste Server der vorigen Runde (Eltern-Prozesse beendet); beendet, danach eigene Server gestartet.
+
+**KI-Einsatz:**
+- Wofür: Nachstellen der Befunde, Messskripte, Behebung, Gegenproben, Probe-Merges, Doku.
+- Selbst geprüft/angepasst: Bilder des Zugangs bei 320 px und 200 % angesehen; jede Gegenprobe rot bzw. wie erwartet grün; den eigenen Fehler (fehlendes `flex-wrap`) im Probe-Merge gefunden und behoben.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (1646 grün), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Dateien unter `frontend/`, `npm run manual:pdf` (19 Seiten), `npm run e2e:fake` zweimal (60 von 60, dann 59 von 60, rot nur der INT-32-Test), Backend `test-compile`; Probe-Merges mit INT-14, mit INT-36 und INT-38 und mit INT-40 gebaut und gemessen, `large-text.spec.ts` mit INT-14 und mit INT-36/INT-38 grün. Nicht getestet: Simulator nach einem Check-in, der Merge in der geplanten Reihenfolge als Ganzes, Compose mit echtem Backend, echte Handys, Safari, Firefox, Screenreader.
+
+**Nächste Schritte:**
+- Julian: Diff gegenlesen, Annahmen bestätigen.
+- Nach den Merges: Statistik (INT-40) und Gerätepanel (INT-38) beheben, Kopf und „Raum buchen“ am gemergten Stand neu messen, `e2e/large-text.spec.ts` laufen lassen.
+- Screenreader-Prüfung nach der Checkliste, danach PR.
+
+---
+
+## 2026-11-08 · Julian · INT-46 (Zoom-Teil: dritte Gegenprüfung, nur Doku)
+
+**Dauer:** ca. 2 h · **Branch:** aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit (auf 2359095) · **Commits/PR:** „Part of INT-46: Doku nach der dritten Gegenprüfung“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Befunde einer dritten unabhängigen Gegenprüfung (Stand 2359095, alle Doku) und die Notizen aus Probe-Merge 4 aller Branches nachstellen, die Doku berichtigen, Merge-Notizen ergänzen, Punkte für später unter „Offen“ festhalten.
+
+**Gemacht:**
+- „Raum buchen“ bei großer Schrift neu gemessen, diesmal mit dem Ausschnitt des scrollenden Inhalts: Bei 200 % ist der Inhalt bei 640 und 568 px Höhe auf allen Breiten nur 32 px hoch, die Felder bleiben zum größten Teil verdeckt; bei 175 % und 640 px Höhe bis 390 px Breite. Berichtigt in TASKS.md, `docs/wcag-pruefung.md` (Zeile 1.4.4, „Offen“, neuer Abschnitt „Dritte Gegenprüfung“) und `docs/design/README.md`. Im Probe-Merge mit INT-14 (enthält INT-29) mit Schrift des Browsers nichts verdeckt.
+- Den Hash des Probe-Merges von INT-36 in TASKS.md ersetzt: Er ist in git ein Baum, kein Commit (Verweis jetzt auf INT-36 in 4e32d5e).
+- Im Eintrag davor die Hashes 3e4bfcb und 2359095 nachgetragen; Merge-Notiz „44da04f, nur Doku“ berichtigt (gleicher Baum wie 41649fd; 6b8056a ändert auch Code, gleiches Ergebnis bei `git merge-tree`).
+- Raumseite von IV-1.02: der Titel „Raum“ im Header bricht um, in „Getestet (… zweite Gegenprüfung)“ ergänzt.
+- Probe-Merge 4: neu der Hinweis auf das Auto-Storno (INT-94), „hintereinande|r“ bei 320 px und 200 %; in einem eigenen Probe-Merge mit INT-94 nachgestellt, Merge-Notiz mit Vorschlag (weicher Trennstrich, gemessen) und dem Hinweis, dass `large-text.spec.ts` „Kommend“ keine Serie hat.
+- Unter „Offen“: zitierte Hashes, die auf keinem Branch liegen (auch die heute umbenannten Tips von INT-14, INT-93 und INT-94).
+
+**Entscheidungen:**
+- Keine Entscheidung im Team nötig. Kein Code geändert: Die Höhe von „Raum buchen“ behebt INT-29 (mit Schrift des Browsers), der Hinweis auf das Auto-Storno gehört zu INT-94 bzw. zum Merge. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- „Lässt sich ins Bild scrollen“ reicht als Messung nicht, wenn ein Element in einem eigenen scrollenden Bereich liegt: Der Bereich kann es abschneiden, obwohl es im Fenster liegt. Gemessen werden muss gegen jeden Vorfahren, der seinen Inhalt abschneidet.
+- Mehrere Ports meines Blocks waren von fremden Prozessen belegt (5923, 5924, 5926, 8923, 8924, 8925). Ein erster Messlauf gegen 5923 traf einen fremden Server (nur Anmeldungen und Lesen, nichts gebucht); die Zahlen daraus sind verworfen. Danach jeden Port vorher per Bind geprüft und vor jeder Messung verglichen, ob der Server die eigene `index.html` ausliefert.
+- Die Branches von INT-14, INT-93 und INT-94 wurden heute umbenannt (gleiche Bäume); 6b8056a, 339ab07 und f60555c liegen dadurch auf keinem Branch mehr.
+
+**KI-Einsatz:**
+- Wofür: Nachstellen der Befunde, Messskripte, zwei Probe-Merges in einem Klon, Doku.
+- Selbst geprüft/angepasst: Bild von „Raum buchen“ bei 375 × 640 px und 200 % angesehen (vom Feld „Beginn“ ist nur ein Streifen zu sehen); jede Zahl in der Doku gegen die Messung; jeder Hash in den geänderten Zeilen mit `git cat-file -t`.
+
+**Getestet:** Messungen mit geladener Webschrift (Noto Sans, keine Anfrage gescheitert): „Raum buchen“ auf 2359095 und im Probe-Merge mit INT-14 (je 60 Messungen, 320 bis 414 px × 640 und 568 px × 150, 175 und 200 % × beide Wege), Header der Raumseite, „Kommend“ im Probe-Merge mit INT-94 (50 Messungen, dazu der weiche Trennstrich). `git merge-tree` gegen alle Tips laut Plan und gegen die umbenannten. Prettier auf den geänderten Doku-Dateien (scheitern wie auf 2359095, nicht umformatiert), `git diff --check`. Nicht getestet: Vitest, Build, E2E (kein Code geändert); der Merge in der geplanten Reihenfolge als Ganzes; echte Handys, Safari, Firefox, Screenreader.
+
+**Nächste Schritte:**
+- Julian: Doku gegenlesen; beim Merge von INT-94 den Hinweis auf das Auto-Storno und `large-text.spec.ts` „Kommend“ wie in TASKS.md.
+- Vor dem PR: Hashes, die auf keinem Branch liegen, ersetzen (TASKS.md, „Offen (08.11., dritte Gegenprüfung)“).
+- Screenreader-Prüfung nach der Checkliste, danach PR.
+
+---
+
+## 2026-11-08 · Julian · INT-46 (Fokus beim Umlauf und Rest der Zoom-Prüfung)
+
+**Dauer:** ca. 4 h · **Branch:** aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit (auf 87778e3) · **Commits/PR:** dfe37e3, 1925906, 6b84459, 1c163fc und „Part of INT-46: Doku zum Fokus beim Umlauf und zum Rest der Zoom-Prüfung“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die restlichen Befunde zu Zoom und Tastatur aus INT-46: Fokus beim Umlauf in Sheets und Rückfragen bei großer Schrift (WCAG 2.4.7, 2.4.11, gemeldet von INT-94), Beschriftungen in Rückfragen, die bisher nicht gemessenen Seiten; jeweils zuerst auf diesem Branch allein und im Merge aller offenen Branches nachstellen.
+
+**Gemacht:**
+- Nachgestellt im Merge (Probe-Merge aller offenen Tips in der geplanten Reihenfolge, nur lokal, eigener Worktree mit `npm ci`) und auf 87778e3: Die Fokusfalle von Radix setzt den Fokus beim Umlauf mit `preventScroll`. Im Merge, wo bei großer Schrift das ganze Sheet scrollt (`low:`, INT-29), lag das Ziel in allen sieben Sheets 200 bis 4 344 px außerhalb des Bildes, mit „Jede Woche“ bis 5 768 px; in Rückfragen bis 1 232 px, bei 100 % und 320 × 568 px 34 px. Auf diesem Branch allein waren nur die Rückfragen betroffen.
+- Neu `ui/useRevealFocus.ts`, eingebunden in `Sheet` und `Dialog`: scrollt ein Element, das per Tastatur aus dem Fenster selbst den Fokus bekommt und nicht ganz zu sehen ist, im nächsten Frame in jeden Scrollbereich des Fensters. Autofokus beim Öffnen, Maus und Finger und ein gewöhnlicher Tab bleiben wie vorher; die erste Fassung scrollte bei 100 % 5 px weiter als der Browser (Fokusrahmen), behoben in 1925906.
+- Rückfragen: `BookingActionDialog` mit `wrap` und kleinerem Innenabstand wie `UserStatusDialog` (INT-14), `DeleteTagDialog` und die Rückfrage in `FloorSheet` mit `wrap`, `ui/Dialog.tsx` mit den Zeilen von INT-14.
+- Verwaltung mit aufgeklapptem Gebäude scrollte bei 320 px seitlich (150 %: 47 px, 200 %: 169 px): `admin/FacilityTree.tsx` mit begrenzter Einrückung, `wrap` an „Stockwerk anlegen“ und „Raum anlegen“, „Stock-werk“ mit weichem Trennstrich (Name über `sr-only`, nachdem axe das `aria-label` daneben meldete, 6b84459), Plätze und Zugangsart umbrechend.
+- Tags, Konto, Ereignislog und „Aktuell“ im Merge gemessen; was zu INT-38 und INT-40 gehört, steht mit Zahlen unter „Offen (08.11., Fokus beim Umlauf, nach den Merges)“.
+- Tests: `useRevealFocus.test.tsx` (5), `large-text.spec.ts` von 8 auf 10 Tests und zwei erweitert; im vollen Lauf war die neue Prüfung der Raumzeilen einmal rot, weil `admin-room.spec.ts` gleichzeitig einen eigenen Raum anlegt, jetzt nur die Räume des Seeds (1c163fc).
+- Doku: TASKS.md (INT-46), `docs/wcag-pruefung.md` (Abschnitt „Fokus beim Umlauf und Rest der Zoom-Prüfung“, Zeilen 1.4.4, 1.4.10, 2.4.7, 2.4.11, „Offen“, „Ergebnis in Kürze“), `docs/design/README.md` („Große Schrift am Handy“).
+
+**Entscheidungen:**
+- Der Autofokus beim Öffnen bleibt wie bisher (so verlangt); dass er in Rückfragen bei großer Schrift unter dem Bild liegt, ist als offene Entscheidung für Julian notiert. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Mit Schrift des Browsers greift `low:` schon ab 150 % auf 640 px hohen Handys (30 rem sind 720 px); erst damit liegen Kopf und Fußzeile im Scrollbereich, und der Umlauf führt ins Unsichtbare. Auf dem Branch allein war davon nichts zu sehen.
+- `npm run e2e:fake` nimmt freie Ports vom System; gelaufen ist dasselbe mit Vite und Ersatz auf festen Ports des eigenen Blocks. „Einchecken mit Countdown“ (INT-32) ist auch auf 87778e3 allein unzuverlässig (4 von 6). `users.spec.ts` (INT-14) wird gegen einen Ersatz ohne Neustart rot.
+- Bilder als ganze Seite mit vergrößerter Schrift des Browsers taugen nicht: Playwright misst dafür die Seite neu, die Schrift stimmt dann nicht. Gemessen wurde im Fenster.
+
+**KI-Einsatz:**
+- Wofür: Nachstellen, Messskripte (Tab rundherum in 14 Fenstern, Schaltflächen, Seiten), Umsetzung, Tests mit Gegenprobe, Bildvergleich bei 100 %, Probe-Merge, Doku.
+- Selbst geprüft/angepasst: jede Gegenprobe rot gesehen; die eigene Änderung bei 100 % mit und ohne Hook verglichen und danach zurückgenommen, was sich änderte; den eigenen Fehler (axe, `aria-label` mit Trennstrich) im vollen Lauf gefunden und behoben.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (1656 grün in 122 Dateien), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Dateien unter `frontend/`; E2E voll zweimal (62 von 62, dann 61 von 62, rot nur INT-32), im Merge 132 von 132; Messungen wie in TASKS.md. Nicht getestet: Screenreader, echte Handys, Safari, Firefox, Compose mit echtem Backend.
+
+**Nächste Schritte:**
+- Julian: Autofokus der Rückfragen entscheiden (beim Öffnen scrollen oder Aktionen kleben lassen).
+- Nach den Merges: Gerätepanel und Ereignislog (INT-38), Statistik (INT-40) wie unter „Offen“.
+- Screenreader-Prüfung nach der Checkliste, danach PR.
+
+---
+
+## 2026-11-08 · Julian · INT-46 (vierte Gegenprüfung: Verwaltung bei großer Schrift, Test „Raum buchen“)
+
+**Dauer:** ca. 3 h · **Branch:** aj8725/int-46-manueller-wcag-durchgang-tastatur-screenreader-zoom-mit (auf 4dda9e9) · **Commits/PR:** 0170ed8, 94d58dc und „Part of INT-46: Doku nach der vierten Gegenprüfung“, noch kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Befunde einer Gegenprüfung des Schritts „Fokus beim Umlauf“ abarbeiten: jeden auf 4dda9e9 und im Merge aller offenen Branches nachstellen, echte Mängel klein beheben, Doku berichtigen, Punkte für später in TASKS.md festhalten.
+
+**Gemacht:**
+- Nachgestellt und behoben: Gefahr-Schaltflächen in den Sheets der Verwaltung ohne `wrap` („Gebäude deaktivieren“ bei 320 px und 200 % 105 px über dem Sheet, „Raum deaktivieren“ 58 px, „Stockwerk löschen“ 55 px, dazu „Wieder aktivieren“ 41 px); jetzt `wrap` in `BuildingSheet`, `RoomSheet`, `FloorSheet`.
+- Nachgestellt und behoben: In den Öffnungszeiten lag der Tag unter dem Haken (Gebäude ab 150 %, Raum mit „Wie das Gebäude“ ab 125 %); `OpeningHoursField` mit `flex-wrap`, ab `sm:` das Raster wie bisher. Bei 100 % 74 Bilder Pixel für Pixel wie vorher.
+- `large-text.spec.ts`: „Raum buchen“ war unzuverlässig (zwei Größen in einer Seite unter der Uhr von Playwright, im Merge dazu die Belegung nach dem Umlauf); jetzt ein Test je Größe, ohne Escape am Ende, mit Warten auf die Belegung. Neu ein Test für „Gebäude bearbeiten“ und „Raum bearbeiten“ bei 125 und 200 %.
+- Doku berichtigt: Aussage „jeder Tab-Stopp ganz im Bild“, „bei 100 % unverändert“ (auch der Kommentar in `useRevealFocus.ts`), Gerätepanel, Konto und Ereignislog. Merge-Schritte notiert: `PushSettings` braucht `wrap` (INT-34), „Neuen Link erstellen?“ (INT-41) braucht `sm:flex-wrap` in `ui/Dialog.tsx`.
+- Für später in TASKS.md: Testlücke ohne INT-29, nachwachsender Inhalt nach dem Scrollen des Hooks, Fokusrahmen gedrückter Umschalter im Kontrastmodus, Abbruchbedingung in `revealInside`.
+
+**Entscheidungen:**
+- `ui/Dialog.tsx` bleibt zeilengleich mit INT-14; die Lösung für die Rückfrage aus INT-41 steht als Vorschlag in TASKS.md statt als Änderung hier (sonst ein neuer Konflikt beim Merge). In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Der Ersatz braucht für `calendar.spec.ts` (INT-41) `FAKE_API_APP_URL` auf die Adresse von Vite, wie `launch.cjs` es setzt; ein eigener Starter ohne sie macht den Test rot.
+- Unter der Uhr von Playwright hängen Sheets nach Escape eher, wenn dieselbe Seite eine zweite Größe lädt; Tests mit `page.clock` besser je Größe trennen.
+
+**KI-Einsatz:**
+- Wofür: Nachstellen mit Messskripten (Sheets der Verwaltung, Umlauf, Gerätepanel), Ursache der unzuverlässigen Tests, Umsetzung, Tests mit Gegenprobe, Bildvergleich bei 100 %, Probe-Merge, Doku.
+- Selbst geprüft/angepasst: jede Gegenprobe rot gesehen; die neue Ursache im Merge (Belegung nach dem Umlauf) erst gefunden, als der geteilte Test im Merge 3 von 60 Mal rot war.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (1656 grün in 122 Dateien), `npm run build`, `npm run check:contrast`, Prettier auf den geänderten Dateien unter `frontend/`; E2E voll zweimal je 63 von 64 (rot nur INT-32, allein grün), im Merge 134 von 134; Messungen wie in TASKS.md. Nicht getestet: E2E für „Stockwerk löschen“ und „Wieder aktivieren“ (nur gemessen), Screenreader, echte Handys, Safari, Firefox, Compose mit echtem Backend.
+
+**Nächste Schritte:**
+- Beim Merge: `PushSettings` mit `wrap` (INT-34), `sm:flex-wrap` für die Aktionen in `ui/Dialog.tsx` (INT-41/INT-14), wie in TASKS.md.
+- Julian: Autofokus der Rückfragen entscheiden; Screenreader-Prüfung nach der Checkliste, danach PR.
+
+**Nachtrag (08.11. abends, Durchsicht vor dem Push):**
+- Ziel: Die Gegenprüfung „Tastatur und Fokus“ hatte zehn Befunde zum Beheben; die Liste für die Nacharbeit brach nach dem neunten ab. Der zehnte (axe `scrollable-region-focusable` in Sheets ohne Bedienelement im Inhalt) fehlte deshalb in TASKS.md und im Prüfprotokoll.
+- Ergebnis: in TASKS.md INT-46 „Offen (08.11., vierte Gegenprüfung, für später)“ als (5) und im Prüfprotokoll unter „Offen“ eingetragen, nicht nachgemessen. Die Rückfrage „Neuen Link erstellen?“ behebt INT-41 selbst (Aktion „Behalten“); der Merge-Schritt `sm:flex-wrap` in `ui/Dialog.tsx` aus dem Eintrag davor ist damit nicht mehr nötig (TASKS.md und Prüfprotokoll angepasst).
+- KI-Nutzung: Claude Code (Opus 5.5) hat die Ergebnisse der Gegenprüfung mit der Liste der Nacharbeit verglichen und die Doku ergänzt; die Rückfrage aus INT-41 im Browser auf dem Branch von INT-41 nachgemessen (22 px links über dem Dialog bei 1280 × 800 px).
+- Getestet: nur Doku geändert.
+
+---
+
+## 2026-11-08 · Julian · INT-93, INT-94 (Entwurf Serienbuchungen: ADR-020, API, Regeln)
+
+**Dauer:** ca. 3 h · **Branch:** aj8725/int-93-backend-serienbuchungen-wochentlich14-tagig (auf INT-25, dac3e78) · **Commits/PR:** „Part of INT-93: Entwurf Serienbuchungen (ADR-020, API, Regeln)“, lokal, noch nicht gepusht, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Serienbuchungen für Backend (INT-93) und Frontend (INT-94) so festlegen, dass beide Seiten danach parallel gegen einen genauen Vertrag bauen können: Endpunkte mit JSON, Status und Fehlern, Regeln je Termin, Datenmodell, Pläne für Oberfläche und beide Ersatz-Backends, Merge-Hinweise.
+
+**Gemacht:**
+- Gelesen: Buchungsdomäne (`Booking`, Constraint, `BookingService`, `BookingRules`, `LeadTime`, `AlternativeSelection`, `BookingReleaseService`, `RoomBookingLock`, Benachrichtigungen), Buchungsdialog, „Meine Buchungen“, Stornodialog, beide Ersatz-Backends, Migrationen, dazu die offenen Branches (V7 INT-41, V8 INT-14, `cancelAllActiveOf` aus INT-14, Glocke aus INT-34, Einhängestellen in `server.cjs` und `fakeApi.ts`).
+- `docs/serienbuchungen.md`: Begriffe, Regeln (wer, Plan mit Wiener Wanduhr, 16 Wochen, Prüfung der Anfrage in fester Reihenfolge, Status und Grund je Termin mit den Texten aus `BookingRules`, Vorschläge je Termin, Anlegen in einer Transaktion, Stornieren ab einem Termin, Auto-Storno im Freigabe-Job, Hinweis `SERIES_CANCELLED`), API mit Beispielen, V9 als SQL, Pläne Backend, Frontend und Ersatz-Backends, Merge-Hinweise.
+- `docs/adr/adr-020-serienbuchungen.md` (Vorgeschlagen) und Zeile im Index, mit dem Hinweis, dass ADR-018 und ADR-019 auf den Branches von INT-41 und INT-14 liegen.
+- `backend/src/test/resources/booking/series-cases.json`: 17 gemeinsame Fälle für Backend und beide Ersatz-Backends.
+- `booking.series-max-weeks` in `application.yml` und `.env.example` (CLAUDE.md hatte den Parameter schon).
+- TASKS.md (INT-93, INT-94: Status, Kriterien, Erledigt, Offen, Annahmen, Merge), CLAUDE.md „Offene Fragen“.
+
+**Entscheidungen:**
+- Vorgaben aus Linear INT-93/INT-94 übernommen. Alles darüber hinaus ist ein Vorschlag der KI und steht als Annahme in TASKS.md; die Fragen fürs Team in CLAUDE.md „Offene Fragen“ (Datenmodell, Zählung der 16 Wochen, erster Termin in den 30 Tagen, Auto-Storno mit stornierten Terminen, Vorschläge nur als Hinweis, Konto deaktivieren). In „Getroffene Entscheidungen“ eingetragen: nein, erst nach Bestätigung.
+
+**Probleme / Erkenntnisse:**
+- „Höchstens 16 Wochen ab dem ersten Termin“ lässt 16 oder 17 Termine zu; vorgeschlagen sind 16 (Enddatum spätestens am 112. Tag).
+- Weil eine Serie immer am selben Wochentag liegt, sind Öffnungszeit, Raum und Student-Flag für alle Termine gleich; je Termin unterscheiden sich nur belegt, Limit und (beim ersten) der Vorlauf.
+- Savepoints je Termin wären mit Hibernate riskant; unter der Sperre von Person und Raum reicht die Prüfung vor dem Einfügen, der Constraint bleibt das Netz.
+- `BookingCancelled` mit `cancelledBy = null` schickte heute den Text „Die Verwaltung hat …“ (Notiz von Josef); der Entwurf belegt `null` für Serienstornierungen und schickt einen Hinweis je Serie, ohne das Record zu ändern (INT-14 baut es mit sechs Werten).
+- Prettier formatiert Code-Blöcke in Markdown mit; eine Zeile, die mit „1. “ oder „2)“ beginnt, wird in einer Liste zur Unterliste. Umgebrochen, damit das nicht passiert.
+
+**KI-Einsatz:**
+- Wofür: Code und Branches lesen, Regeln und Vertrag entwerfen, gemeinsame Fälle mit einer Referenz-Umsetzung erzeugen (Skript außerhalb des Repos, mit `time.cjs` und `booking-rules.cjs` des Ersatz-Backends), Doku.
+- Selbst geprüft/angepasst: Daten der Fälle über die Zeitumstellung und das späteste Enddatum mit `ZonedDateTime` (Java 21) gegengerechnet, Meldungen mit `de-AT` in Java und Node verglichen („Montag, 1. März 2027“, „Jänner“).
+
+**Getestet:** Entwurf von V9 gegen eine eigene PostgreSQL 17 (Cluster im Scratch-Verzeichnis, nicht der Dienst auf 5432): V1 bis V6 und V9 laufen durch; die Proben auf die Constraints (fehlendes `ended_at`, unbekannter Rhythmus, aktive Serie ohne Person, derselbe Termin zweimal, Überschneidung, Löschen einer Serie mit Terminen) scheitern wie gewollt; die Abfrage für das Auto-Storno findet von vier Serien genau die zwei gemeinten und nutzt den neuen Index. Nicht Testcontainers mit PostgreSQL 16 und nicht mit V7/V8 davor. Prettier für die neuen Dateien und `docs/adr/README.md`. Nicht getestet: Code (es gibt noch keinen), Swagger, Oberfläche.
+
+**Nächste Schritte:**
+- Backend (INT-93) und Frontend (INT-94) parallel nach `docs/serienbuchungen.md`, Abschnitte 5 bis 7; beide prüfen die gemeinsamen Fälle.
+- Team: Annahmen in TASKS.md und die Fragen in CLAUDE.md „Offene Fragen“ bestätigen.
+- Merge: V9 erst nach INT-41 (V7) und INT-14 (V8).
+
+---
+
+## 2026-11-08 · Julian · INT-94 (Frontend Serienbuchungen: Dialog, Terminliste, Meine Buchungen, Ersatz-Backends)
+
+**Dauer:** ca. 4 h, Nacharbeit ca. 2 h · **Branch:** aj8725/int-94-frontend-serienbuchung-im-buchungsdialog-mit (auf dem Entwurf ace6330 von INT-93) · **Commits/PR:** fünf „Part of INT-94“, in der Nacharbeit der Merge von INT-93, zwei „Part of INT-94“ und „Fixes INT-94: Nacharbeit aus der Prüfung (…)“; lokal, noch nicht gepusht, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** INT-94 nach dem Entwurf in `docs/serienbuchungen.md` (Abschnitte 6 und 7) umsetzen: „Wiederholen“ im Buchungsdialog nur für Mitarbeitende und Admins, Terminliste mit Zeichen und Wort je Termin, Buchen der freien Termine mit Ergebnis in einer Live-Region, Schild „Serie“ und Stornieren „Diesen und alle folgenden“ unter „Meine Buchungen“, beide Ersatz-Backends mit Drift-Test, Vitest und E2E mit axe.
+
+**Gemacht:**
+- API und Rechnen: `api/series.ts`, Felder in `api/bookings.ts`, `booking/series.ts` (Plan mit Wiener Wanduhr, Enddatum, Prüfung mit den Sätzen des Servers, Wörter und Ansagen), `BOOKING_RULES.seriesMaxWeeks`.
+- Dialog: `SeriesFields`, `SeriesPreview`, `SeriesDone`; Serienmodus in `BookingForm` (Liste statt Vorschau und „Andere Möglichkeiten“, entprellt, Live-Region, Fehler nach 6.3, Standortwechsel), `BookingSheet` (Rolle aus `AuthContext`, „3 Termine buchen“, Doppelklick-Sperre, „Serie gebucht“).
+- Meine Buchungen: `SeriesBadge`/`SeriesLine`/`SeriesRuleNotice`, `MyBookingItems`, `MyBookingsPage`, Wahl im `BookingActionDialog`, `useBookingActions` mit `DELETE /booking-series/{id}?from=`.
+- Ersatz-Backends: `e2e/fake-api/series.cjs` (eingehängt neben INT-25 in `server.cjs`), `leadMessage` in `booking-rules.cjs`, `forOccurrence` in `alternatives.cjs`; `src/test/fakeSeriesApi.ts`, kleine Exporte und Felder in `fakeApi.ts`.
+- Tests: Drift-Test `series.backend.test.mjs` (17 gemeinsame Fälle gegen beide Ersatz-Backends und den Plan des Dialogs), `series.test.ts`, `api/series.test.ts`, Blöcke in `BookingSheet.test.tsx` und `MyBookingsPage.test.tsx`, `rules.backend.test.mjs` erweitert; E2E `e2e/series.spec.ts` (6 Tests mit axe).
+- Doku: TASKS.md (INT-94), `docs/design/README.md`, `docs/manual/nutzer.md`, README.
+
+**Entscheidungen:**
+- Umgesetzt wie im Entwurf; die Annahmen (1) bis (9) stehen weiter in TASKS.md. Neu bei der Umsetzung und ebenfalls im Review zu bestätigen: (10) bis (16) in TASKS.md (Rolle aus `AuthContext`, Hinweise des ersten Tages entfallen im Serienmodus, kurzer Tag in der Liste, „Nicht gebucht“ als `h3`, Ansage nach Standortwechsel, Toast „Termin storniert“, Satz unter „Bestätigen“). In CLAUDE.md eingetragen: nein (keine neue Frage über die vom Entwurf hinaus).
+
+**Probleme / Erkenntnisse:**
+- „Di., 1. Dez.“ endet mit einem Punkt: Ein Satz, der mit einem Tag endet, bekam „Dez..“. `sentence()` setzt den Punkt nur, wenn er fehlt.
+- Die Fokussprünge nach einer 409 fanden „Termine“ zuerst nicht (Ziel `series` fehlte im Effekt des Formulars); der Vitest-Test fand es.
+- Der Standort-Dialog schließt erst nach seiner Animation; bis dahin hat die Vorschau für den neuen Standort oft schon geantwortet. Die Ansage nimmt deshalb die neuen Zahlen gleich mit, sonst löst das nächste Ergebnis sie ab.
+- Bei 320 px und 200 % Schrift ragte „3 Termine buchen“ über den Rand (Schaltflächen sind einzeilig); im Serienmodus bricht die Beschriftung jetzt um (`h-auto!`, `whitespace-normal!`).
+- `git merge-tree` fand nach dem Doku-Commit einen neuen Konfliktbereich mit INT-14 in `docs/design/README.md` („Wo liegt was“: die Zeile `api/` liegt direkt über der Zeile `auth/`, die INT-14 ändert). Die Zeile `api/` bleibt deshalb wie auf `main`, `api/series.ts` steht in der Zeile `booking/` (fünfter Commit).
+- Das Manual hat auf dem Stand vor INT-94 genau 20 Seiten; jede Zeile im Kapitel für Studierende schiebt eine 21. Seite an. Der Satz für Studierende steht deshalb im Abschnitt in `nutzer.md`.
+- Die Uhr im Browser steht im E2E auf dem nächsten Werktag, der Server rechnet mit der echten Uhr: Serien beginnen deshalb am Werktag der Uhr abends (20:00, 21:00), nie am Tag danach (könnte Samstag sein, dann Öffnungszeit) und nie vor 09:50 (im Browser schon vorbei).
+
+**KI-Einsatz:**
+- Wofür: Code lesen, Umsetzung, Ersatz-Backends, Tests und Gegenproben (Skript außerhalb des Repos), Sichtprüfung per Playwright (1280 px, 320 px mit 100/150/200 % Schrift) mit Auswertung der Bilder, `git merge-tree` gegen die offenen Branches, Doku.
+- Selbst geprüft/angepasst: Bilder der Sichtprüfung angesehen (daraus der doppelte Punkt und der Umbruch der Hauptaktion), Seitenzahl des Manuals.
+
+**Getestet:** Frontend lint, `tsc -b`, Prettier (geänderte Code-Dateien; die Doku-Dateien scheitern an Prettier schon auf dem Stand vorher, nicht umformatiert), build, `check:contrast`. `npm test` 2032 Tests (vorher 1846): ein voller Lauf ganz grün, zwei weitere unter Last mit je einem roten Fokus-Test ohne Bezug zu INT-94 (`App.test.tsx`, `Dialog.test.tsx`), beide einzeln je dreimal grün. `npm run e2e:fake` 69 Tests (6 neu): 68 bzw. 67 grün; rot „Einchecken mit Countdown …“ (bekannt) und einmal a11y „Alle Buchungen mit Rückfrage“ (Überschrift nach 10 s nicht da), einzeln grün; `series.spec.ts` mit `my-bookings.spec.ts` einzeln 9 von 9. Gegenproben: 33 in Vitest rot (eine erst nach einem schärferen Test), 5 im E2E rot. Drift-Test: 17 gemeinsame Fälle gegen beide Ersatz-Backends und den Plan des Dialogs grün. `npm run manual:pdf`: 20 Seiten (mit dem Satz in `studierende.md` wären es 21). `git merge-tree --write-tree` gegen alle zehn Branches: keine neuen Konfliktbereiche gegenüber ace6330. Sichtprüfung per Playwright gegen dev:fake (1280 px, 320 px mit 100/150/200 % Schrift; Bilder angesehen). Nicht getestet: gegen das echte Backend (INT-93 entsteht parallel), Docker-Stack, Screenreader, echte Handys, Safari/iOS, Firefox, Kontrastmodus im Browser für die neuen Teile.
+
+**Nacharbeit aus der Prüfung (08.11., danach):** Zuerst das fertige INT-93 (6e2258a) mit `git merge --no-ff` hereingeholt (ohne Konflikt) und Vertrag, Typen und beide Ersatz-Backends Feld für Feld verglichen; dann die Befunde zweier Prüfungen (F1-F1 bis F1-F6, F2-F1 bis F2-F4; die Liste kam nach F2-F4 abgeschnitten an), jeder zuerst nachgestellt (Probe in Vitest rot oder Playwright gegen `dev:fake`), Einzelheiten in TASKS.md bei INT-94:
+- Abgleich mit INT-93: Der Drift-Test war nach dem Merge an Fall 18 rot („Ende muss auf einer vollen Minute liegen.“ fehlte in beiden Ersatz-Backends). Jetzt in `series.cjs` und `fakeSeriesApi.ts` direkt nach der Form; dazu stornieren beide eine automatisch stornierte Serie nicht mehr nach `CANCELLED`, schreiben `createdAt`/`endedAt` ohne Bruchteile, und der Vitest-Ersatz nennt bei 403/404 `title`. „Serie storniert: zweimal kein Check-in“ steht bei jedem Termin einer `AUTO_CANCELLED`-Serie (Prüfung von INT-93) und als eigener Absatz (F1-F6).
+- Terminliste: „Erneut prüfen“ setzt den Fokus vorher auf „Termine“ (F1-F1, F2-F4: der Knopf verschwand mit dem Fokus, Tab ging zu „Schließen“); ohne Liste kein Abruf im Takt nach einem Fehler, und der Fehler geht über die höfliche Live-Region statt `role="alert"` (F1-F2: Fokus weg und Warnung alle 15 s); eine 400 mit Feld steht am Feld (F2-F2); „Termine buchen“ nach einem Fehler sagt, wie es weitergeht (F1-F3, F2-F2); „Die Termine werden noch geprüft.“ wird vom nächsten Ergebnis abgelöst (F2-F1).
+- Wortlaut: „Termine buchen“ statt „0 Termine buchen“ (F1-F4), „Der Termin gehört zu einer Serie.“ statt „Er gehört …“ (F1-F5, Annahme (20)); nach der 409 `SERIES_NOTHING_FREE` zusätzlich eine sichtbare `Notice` (Regel des Sheets).
+- Merge mit INT-14 (F2-F3): `auth()` in `BookingSheet.test.tsx` holt `updateSession` aus einem Spread und kompiliert vor und nach INT-14; der Vorschlag `as AuthContextValue` scheiterte am Merge-Baum selbst (TS2352).
+- E2E neu: „Scheitert die Terminliste, hilft „Erneut prüfen“ mit der Tastatur weiter“ (503 per `page.route`, axe, Fokus auf „Termine“).
+- Geänderte Erwartungen bestehender Tests, alle gewollt: 409-Test in `BookingSheet.test.tsx` erwartet „Termine buchen“ statt „0 Termine buchen“ und zusätzlich die sichtbare `Notice`; `MyBookingsPage.test.tsx` erwartet „Der Termin gehört zu einer Serie.“ und den Satz zum Auto-Storno auch beim laufenden Termin und als eigenen Absatz; der Drift-Test verlangt 18 statt 17 Fälle.
+- Getestet: `npm run lint`, `npx tsc -b`, `npm test` 2048 grün (130 Dateien, beide Zonen; vorher 2032), `npm run build`, `npm run check:contrast`, Prettier (geänderte Code-Dateien), `npm run e2e:fake` 70 Tests, 69 grün, rot nur „Einchecken mit Countdown …“ (bekannt), `npm run manual:pdf` 20 Seiten. Gegen das echte Backend (Endstand INT-93 im Profil `dev` mit Demo-Daten, eigene PostgreSQL 17 lokal, nicht Testcontainers oder Compose mit 16; Vite mit Proxy darauf, Uhr im Browser Montag 09:50): `series.spec.ts` 7 von 7 grün mit axe; eigener Rauchtest (Lena bucht vier Dienstage, Max hat den dritten belegt: „3 Termine buchen“, „Serie gebucht“ mit „Nicht gebucht: Di., 24. Nov.“, Schild „Termin 1/2/4 von 4“ unter „Meine Buchungen“, „Diesen und alle folgenden“ ab dem 17.11. storniert 2, Toast „2 Termine storniert“; Sara ohne „Wiederholen“, API 403); Vergleich der vier Endpunkte samt Fehlern zwischen echtem Backend und `series.cjs` (25 gleiche Anfragen, 0 Unterschiede; mit `series.cjs` vor der Nacharbeit 12 Unterschiede). Gegenproben: 16 in Vitest rot, 1 im E2E rot, `tsc -b` des Merge-Baums mit INT-14 ohne Korrektur rot. Backend unverändert gegenüber INT-93: `test-compile` grün, `./mvnw -o test` 429 Tests, 197 ohne Docker grün, 232 in 23 Testcontainers-Klassen scheitern nur am fehlenden Docker. `git merge-tree --write-tree` gegen alle zehn Branches: dieselben Konfliktdateien wie auf ace6330. Nicht getestet: Docker-Stack, Screenreader, echte Handys, Safari/iOS, Firefox.
+- KI: Claude Code (Opus 5.5): Merge und Vergleich (Skripte außerhalb des Repos gegen echtes Backend und Ersatz), Befunde nachgestellt und behoben, Tests mit Gegenproben, Rauchtest per Playwright mit Auswertung der Bilder, Doku. Selbst geprüft: jede Gegenprobe gelesen (welcher Test rot), die Bilder des Rauchtests (Liste, Ergebnis, Stornodialog), der Vergleich gegen den alten Ersatz als Probe, dass er Abweichungen findet.
+
+**Nächste Schritte:**
+- ~~Gegen das Backend von INT-93 laufen lassen, sobald es steht~~ (erledigt in der Nacharbeit; `series.spec.ts` gegen Compose mit Docker steht noch aus).
+- Team: Annahmen (1) bis (22) in TASKS.md bestätigen; nach #44 `SERIES_CANCELLED` in `NotificationKind`.
+- Merge: nach INT-93 (V9 erst nach V7/V8); `server.cjs`, `fakeApi.ts`, `docs/design/README.md`, README, TASKS.md wie notiert von Hand zusammenführen.
+
+---
+
+## 2026-11-08 · Julian · INT-93 (Backend Serienbuchungen: V9, Vorschau, Anlegen, Stornieren, Auto-Storno)
+
+**Dauer:** ca. 4 h, Nacharbeit ca. 2 h · **Branch:** aj8725/int-93-backend-serienbuchungen-wochentlich14-tagig (auf dem Entwurf ace6330) · **Commits/PR:** „Part of INT-93: Serienbuchungen im Backend (V9, Vorschau, Anlegen, Stornieren, Auto-Storno)“, danach „Fixes INT-93: Nacharbeit aus der Prüfung (Auto-Storno mit Check-in, Ende auf der Minute, Anonymisierung, Sperren, Swagger)“; lokal, noch nicht gepusht, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Das Backend von INT-93 genau nach dem Vertrag aus `docs/serienbuchungen.md` (Abschnitte 2 bis 5) bauen: Migration V9, Entity und Repository, Dienst mit den Regeln je Termin aus `BookingRules`, vier Endpunkte mit Swagger, neue Felder an den Buchungsantworten, Auto-Storno im Freigabe-Job mit Hinweis, Parameter `booking.series-max-weeks`; dazu Tests für jedes Kriterium aus Linear.
+
+**Gemacht:**
+- Datenmodell: `V9__booking_series.sql` wie im Entwurf, `BookingSeries`, `Booking.series`, `BookingSeriesRepository` (Belegung des Raums und Termine einer Serie, native Abfrage für das Auto-Storno), `"series"` in den drei `@EntityGraph` von `BookingRepository`.
+- Regeln ohne Datenbank: `SeriesPlan` (Wiener Wanduhr, Wiener Tage, 16 Wochen), `SeriesRules` (Anfrage Schritte 3 bis 8, Status je Termin, Folge der verpassten Check-ins); aus `BookingRules`/`LeadTime` kommen Form, 30 Tage, Vorlauf, Öffnungszeit, Limit und alle Texte. `RoomOpeningHours` wählt die Öffnungszeit für `BookingService` und Serien; `AlternativeSelection.forSeries` (1 je Gruppe, ohne 30 Tage).
+- `BookingSeriesService` und `BookingSeriesController` (Tag „Serien“): Vorschau, Anlegen in einer Transaktion mit Sperre Person → Raum, Lesen, Stornieren ab einem Termin oder ganz; 409 `SERIES_NOTHING_FREE` in `BookingExceptionHandler`; `seriesId`/`series` an `BookingResponse`, `MyBookingResponse`, `AdminBookingResponse`.
+- Auto-Storno `SeriesAutoCancel` im Freigabe-Job (`Result.seriesCancelled`), Hinweis `SERIES_CANCELLED` (Auto-Storno und Verwaltung), `BookingCancelled` mit `cancelledBy = null` ohne Hinweis je Termin.
+- Tests: 62 ohne Datenbank (Plan, Regeln mit den 17 gemeinsamen Fällen, Vorschläge, Texte, Dienst mit Mockito, Web-Schicht mit der echten `SecurityConfig`, Swagger) und 31 mit Datenbank (`BookingSeriesIntegrationTest` 16, `SeriesAutoCancelIntegrationTest` 7, `SchemaIntegrationTest` 8 neu); bestehende Tests nur um den neuen Wert ergänzt (`new BookingProperties(…, 16)` in vier Tests, `new BookingResponse(…, null)` in `BookingControllerLocationTest`), keine Erwartung geändert.
+- Doku: TASKS.md (INT-93), README (Tabelle der Buchungsregeln, Abschnitt „Serienbuchungen“), CLAUDE.md (Datenmodell, Offene Fragen), `docs/serienbuchungen.md` und ADR-020 („Umgesetzt“, drei Punkte der Umsetzung).
+
+**Entscheidungen:**
+- Vertrag und Regeln aus dem Entwurf umgesetzt, wie sie dort stehen. Abweichungen nur im Inneren oder wo der Entwurf nichts sagt, als Annahmen (11) bis (16) in TASKS.md bei INT-93: Auto-Storno in eigenem Baustein (sonst ein Kreis mit dem Freigabe-Job), „(1 Termin).“ im Hinweis der Verwaltung, nur eine `ACTIVE`-Serie wird `CANCELLED`, Zeitpunkte ohne Bruchteile, Vorschläge je Termin in eigener lesender Transaktion. In „Getroffene Entscheidungen“ eingetragen: nein, das Team bestätigt erst (CLAUDE.md „Offene Fragen“).
+- CLAUDE.md: die Zeile BookingSeries (mit `series_id` an Booking) steht als eigene Zeile nach Booking, damit sie nicht an die geänderte Zeile User aus INT-14 grenzt.
+
+**Probleme / Erkenntnisse:**
+- `BookingSeriesService` braucht den Freigabe-Job (`releaseExpiredOverlapping`), der Job braucht das Auto-Storno: als Methode im Dienst wäre das ein Kreis, den Spring Boot ablehnt. Deshalb `SeriesAutoCancel`.
+- Eine abgebrochene Abfrage in derselben Transaktion hätte in PostgreSQL alles danach mitgerissen; die Vorschau prüft deshalb die Termine zuerst und holt die Vorschläge je Termin in eigener lesender Transaktion.
+- Eine Buchung, die nach der Sperre an der Prüfung „belegt“ vorbei kommt, lässt sich im Test nachstellen: eine zweite Transaktion fügt sie ein und committet erst, wenn das Anlegen nachweislich am Constraint wartet (`pg_stat_activity`, `wait_event_type = 'Lock'`). Ergebnis: 409 `ROOM_TAKEN`, auch Termin 1 zurückgerollt.
+- Der erste Lauf der Gegenproben war wertlos: Das Skript fand `mvnw.cmd` nicht und meldete jeden Lauf als rot. Gemerkt, weil alle Zusammenfassungen leer waren und der Lauf zu schnell fertig war; danach mit einer Grundlinie ohne Mutation (alle Gruppen grün) und nur „rot“, wenn wirklich ein Test fehlschlägt.
+- AES-GCM verschlüsselt denselben PIN jedes Mal anders; „verschiedene verschlüsselte PINs“ beweist also nichts. Der Test prüft je Termin einen gültigen PIN, nicht dass sie verschieden sind.
+
+**KI-Einsatz:**
+- Wofür: Code und Vertrag lesen, Umsetzung, Tests, Integrationstests gegen eine eigene PostgreSQL 17 (Skripte außerhalb des Repos: Kopie des Backends ohne Container-Bean, je Klasse eine frische Datenbank), Gegenproben per Skript, `git merge-tree` gegen die offenen Branches, Doku.
+- Selbst geprüft/angepasst: Texte der Hinweise und Meldungen gegen den Vertrag, Ergebnisse jeder Gegenprobe gelesen (Grundlinie grün, Mutation rot), Protokolle der Integrationstests auf Fehler im Hintergrund (nur die zwei gewollten Verletzungen des Constraints).
+
+**Getestet:** Backend `test-compile` grün; `./mvnw -o test` 423 Tests, alle 193 ohne Docker grün (62 neu), die 230 mit Datenbank scheitern dort nur am fehlenden Docker. Gegen eine eigene PostgreSQL 17 (nicht Testcontainers mit 16): alle 24 Klassen mit Datenbank je mit frischer Datenbank in einem Durchgang grün (233 Tests), danach `BookingSeriesIntegrationTest` (16) und `SeriesAutoCancelIntegrationTest` (7) auf dem Endstand noch einmal grün; 16 Termine anlegen 151 bis 157 ms, Vorschau 12 bis 13 ms. 38 Gegenproben, 35 rot, 3 grün und erklärt (je zwei Prüfungen, die sich decken; zusammen gebrochen rot). Frontend unverändert, trotzdem lint, `tsc -b`, `npm test` 1846 grün, build, `check:contrast` (zwei Tests lesen geänderte Backend-Dateien); `e2e:fake` nicht gelaufen. `git merge-tree` gegen die Branches der Merge-Liste und INT-94: keine neue Konfliktdatei gegenüber ace6330. Nicht getestet: Testcontainers mit PostgreSQL 16, V9 nach V7/V8, Swagger-UI im Browser, Push an echte Geräte, mehrere Instanzen (ShedLock), Oberfläche (INT-94), Merge mit INT-14.
+
+**Nacharbeit aus der Prüfung (08.11., danach):** Zwei Prüfungen meldeten 8 Befunde (B1-F1 bis B1-F5, B2-F1 bis B2-F3); jeder zuerst nachgestellt (ein Test nur im Scratch gegen eine lokale PostgreSQL 17 auf dem alten Stand, Mutationen, `/v3/api-docs`), 6 behoben, 2 mit Grund notiert (Einzelheiten in TASKS.md bei INT-93):
+- Auto-Storno (B1-F1): Ein Termin mit Check-in, der danach storniert wurde (z. B. von der Verwaltung, solange er lief), zählte nicht; „freigegeben, mit Check-in storniert, freigegeben“ stornierte die Serie mit dem Text „Zweimal hintereinander kein Check-in“. Jetzt unterbricht jeder Termin mit `checked_in_at` die Folge, in Java (`SeriesRules`, `SeriesOccurrenceRow.checkedInAt`) und in der Kandidaten-Abfrage.
+- Ende auf der Minute (B1-F2): Ein Ende mit Sekunden wurde gebucht, die Serie speicherte aber nur Minuten. Jetzt 400 an `end` „Ende muss auf einer vollen Minute liegen.“ (nur Serien); gemeinsamer Fall 18 in `series-cases.json`. Folge für INT-94: beide Ersatz-Backends brauchen die Regel, sonst wird der Drift-Test dort nach dem Merge rot (einmal nachgesehen).
+- Anonymisierung (B2-F1): `ck_booking_series_active_user` aus V9 entfernt; eine Serie, die von selbst endet, bleibt `ACTIVE` und hätte sich sonst nie anonymisieren lassen. Notiz bei INT-48.
+- Sperren (B2-F2, B2-F3): Neuer Integrationstest mit zwei Personen und sich überschneidenden Serien zugleich (beide bekommen ihre Serie, die gemeinsamen Wochen stehen einmal in `skipped`); `InOrder` prüft das Lesen nach der Sperre des Raums; der Doppelklick-Test erwartet jetzt „409 SERIES_NOTHING_FREE“ statt nur 409. Auf dem alten Stand blieben mit verschobener oder fehlender Sperre alle Tests grün.
+- Swagger (B1-F5): Fehler 400 bis 404 der vier Endpunkte als `application/problem+json` mit dem neuen Schema `SeriesProblem` statt mit dem Schema der Erfolgsantwort.
+- Notiert (B1-F3, B1-F4): 16 Hinweise `ACCESS_CHANGED` für eine Serie mit 16 Terminen, wenn die Zugangsart wechselt (so baut INT-96 es für jede Buchung, Team entscheidet, CLAUDE.md „Offene Fragen“ (7)); die API unterscheidet vom Auto-Storno stornierte Termine nicht von vorher stornierten, deshalb beschreibt „Serie storniert: zweimal kein Check-in“ in INT-94 jetzt die Serie bei jedem ihrer Termine (`docs/serienbuchungen.md` 6.4, „Offene Fragen“ (8)).
+- Geänderte Erwartungen bestehender Tests, alle gewollt: `SeriesRulesTest` zählt 18 statt 17 gemeinsame Fälle; `activeSeriesNeedsAPersonEndedOnesNotAfterAnonymising` ist durch `aSeriesThatEndedOnItsOwnCanBeAnonymisedLikeItsBookings` ersetzt (der Constraint ist weg); der Doppelklick-Test prüft schärfer; `twoReleasedInARowAmongTheDecidedOccurrences` bekommt Zeilen statt Status (Erwartungen gleich).
+- Getestet: Backend `test-compile` grün, `./mvnw -o test` 429 Tests, alle 197 ohne Docker grün (4 neu), die 232 mit Datenbank scheitern dort nur am fehlenden Docker. Gegen eine eigene PostgreSQL 17 (nicht Testcontainers mit 16): alle 23 Klassen mit Datenbank in einem Durchgang grün (232 Tests), darunter `BookingSeriesIntegrationTest` 17, `SeriesAutoCancelIntegrationTest` 8, `SchemaIntegrationTest` 16, `BookingIntegrationTest` 21, `BookingAlternativesIntegrationTest` 9, `CheckInIntegrationTest` 9, `RoomStateIntegrationTest` 9 (Freigabe-Job), `NotificationIntegrationTest` 18 und `DoorPinIntegrationTest` 10; im Protokoll nur die gewollten Verletzungen der Constraints. 16 Termine anlegen 63 bis 93 ms. 13 Gegenproben-Läufe, 11 rot, 2 grün und erklärt (Prüfung in Java hinter der Abfrage; ohne die Sperre der Person reiht die Sperre des Raums den Doppelklick). Frontend unverändert: `npm run lint`, `npx tsc -b`, `npm test` 1846 grün (124 Dateien, beide Zonen), `npm run build`, `npm run check:contrast`, `npm run e2e:fake` 63 von 63 grün. `git merge-tree` gegen die Branches der Merge-Liste und INT-94: keine neue Konfliktdatei. Nicht getestet: Testcontainers mit PostgreSQL 16, V9 nach V7/V8, Swagger-UI im Browser, INT-94 mit den beiden Folgen.
+- KI: Claude Code (Opus 5.5): Befunde nachgestellt, behoben oder notiert, Tests mit Gegenproben, Integrationstests gegen eine lokale PostgreSQL 17, Doku. Selbst geprüft: jede Gegenprobe gelesen (welcher Test rot, mit welcher Meldung), die Ausgabe der Nachstellung auf dem alten Stand.
+
+**Nächste Schritte:**
+- Review von INT-93; Annahmen (11) bis (22) in TASKS.md und die Fragen (1) bis (8) in CLAUDE.md „Offene Fragen“ bestätigen.
+- Mit Docker einmal `./mvnw verify` (Testcontainers mit PostgreSQL 16 wie in CI).
+- PR erst nach INT-41 (V7) und INT-14 (V8); nach INT-14 braucht `BookingSeriesControllerTest`/`BookingSeriesApiDocsTest` `AccountTokenValidator` im `@Import` und `@MockitoBean AccountLookup`.
+- INT-94 (Oberfläche, Ersatz-Backends) gegen diesen Stand prüfen; dort die Regel „Ende muss auf einer vollen Minute liegen.“ in beiden Ersatz-Backends (Fall 18) und „Serie storniert: zweimal kein Check-in“ bei jedem Termin einer automatisch stornierten Serie nachziehen.
+
+---
+
+## 2026-11-08 · Julian · INT-93 (Abschluss: Merge-Hinweise und Javadoc)
+
+**Dauer:** ca. 1 h · **Branch:** aj8725/int-93-backend-serienbuchungen-wochentlich14-tagig · **Commits/PR:** „Fixes INT-93: Merge-Hinweise und Javadoc nachgezogen“; der Commit der Nacharbeit heißt seit dem Umbenennen „Part of INT-93: Nacharbeit aus der Prüfung (…)“ (6e2258a, Baum unverändert), damit „Fixes INT-93“ nur im letzten Commit steht; lokal, noch nicht gepusht, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** INT-93 abschließen: veraltete Javadoc zur Person einer Serie, falscher Branch in der Statuszeile von INT-94, Merge-Hinweise mit allem, was `git merge-tree` nicht sieht, an einem echten Probe-Merge mit INT-41 und INT-14 nachgeprüft.
+
+**Gemacht:**
+- `BookingSeries.user`: Javadoc sagt jetzt, dass `user_id` in jedem Status leer werden kann, auch bei `ACTIVE` (der Constraint `ck_booking_series_active_user` ist seit der Nacharbeit weg). Weitere Stellen gesucht, keine veraltete gefunden.
+- TASKS.md: Statuszeile von INT-94 mit dessen eigenem Branch; bei INT-93 Abschluss (Erledigt, Getestet, Nicht getestet), „Offen“ mit dem neuen letzten Commit, „Achtung (Merge, Abschluss)“ mit (a) bis (d).
+- `docs/serienbuchungen.md` 8: Reihenfolge mit INT-46, ADR-Index als einziger Textkonflikt, Punkt 3 mit dem gemessenen Fehler, Punkt 8 neu (was nach dem Deaktivieren eines Kontos API und „Meine Buchungen“ zeigen), neu 11 (`CalendarControllerTest` nach INT-41: `, null`) und 12 (der Probe-Merge). CLAUDE.md „Offene Fragen“ (6) verweist darauf.
+
+**Entscheidungen:**
+- Keine neue. Was beim Deaktivieren mit der Serie passiert, bleibt Frage (6) fürs Team; Punkt 8 beschreibt nur den Ist-Zustand nach dem Merge. In CLAUDE.md eingetragen: nur der Verweis bei (6).
+
+**Probleme / Erkenntnisse:**
+- `git merge-tree` meldet für INT-41 und INT-93 keinen Konflikt, trotzdem kompiliert der Merge nicht: `CalendarControllerTest` (INT-41) baut `MyBookingResponse` mit 12 Argumenten, INT-93 hängt `series` an. Ein Probe-Merge mit `test-compile` findet so etwas, der Textvergleich nicht.
+- Nach dem Deaktivieren bleibt die Serie auf Dauer `ACTIVE` mit `remaining` 0: `DELETE` storniert nichts mehr und setzt sie deshalb nicht auf `CANCELLED`, und das Auto-Storno findet keine künftigen Termine. Die Person sieht das erst nach dem Wiederaktivieren (vorher 401).
+- Die Merges von INT-41 und INT-14 auf INT-25 haben eigene Konflikte (`server.cjs`, README, Design- und Manual-README, `useDebouncedValue.ts`, `BookingControllerLocationTest`); für den Probe-Merge nur grob zusammengeführt, das Frontend dort nicht geprüft.
+
+**KI-Einsatz:**
+- Wofür: Suche nach veralteten Kommentaren, Probe-Merge im Scratch-Verzeichnis (`git clone --shared`), `test-compile` und Tests darin, eine Nachstellung zum Deaktivieren als Testmethode nur im Probe-Merge gegen eine eigene PostgreSQL 17, eine Probe in Vitest für „Meine Buchungen“ im Worktree von INT-94 (danach mit `git checkout` entfernt), Doku.
+- Selbst geprüft/angepasst: die Ausgabe der Nachstellung Zeile für Zeile gegen den Text von Punkt 8, die Fehlermeldungen von `test-compile` und der Kontexte.
+
+**Getestet:** Backend `./mvnw -o -q test-compile` grün; `./mvnw -o test` 429 Tests, alle 197 ohne Docker grün, die 232 mit Datenbank scheitern nur am fehlenden Docker. Gegen eine eigene PostgreSQL 17 (nicht Testcontainers mit 16), je Klasse eine frische Datenbank: `BookingSeriesIntegrationTest` 17 und `SeriesAutoCancelIntegrationTest` 8 grün. Probe-Merge (INT-25, INT-41 4000ee5, INT-14 18bad9b, dann INT-93): Textkonflikt nur `docs/adr/README.md`; `test-compile` rot nur in `CalendarControllerTest`, mit `, null` grün; die zwei Serien-`@WebMvcTest` ohne die Beans von INT-14 mit 12 bzw. 7 Fehlern, mit ihnen 69 Serien-Tests ohne Datenbank grün; `CalendarControllerTest` 14 grün mit `, null` und den Ergänzungen aus INT-14; gegen PostgreSQL 17 Flyway V1 bis V9 der Reihe nach und grün `BookingSeriesIntegrationTest` (17 plus Nachstellung), `SeriesAutoCancelIntegrationTest` 8, `SchemaIntegrationTest` 16, `UserAdminIntegrationTest` 11, `NotificationIntegrationTest` 18. Keine Gegenprobe (kein Test neu oder geändert). Nicht getestet: Testcontainers mit PostgreSQL 16, der Probe-Merge mit den übrigen Branches der Liste, das Frontend im Probe-Merge, Push an echte Geräte.
+
+**Nächste Schritte:**
+- INT-94 holt diesen Stand herein (Merge-Hinweise, Javadoc).
+- Team: Frage (6) in CLAUDE.md anhand von `docs/serienbuchungen.md` 8, Punkt 8 entscheiden.
+- Beim Merge nach INT-41: `, null` in `CalendarControllerTest`; nach INT-14: die zwei `@WebMvcTest` ergänzen; ADR-Index 018, 019, 020.
+
+---
+
+## 2026-11-08 · Julian · INT-94 (Abschluss: INT-93 hereingeholt, „Bis“, Raumcode, große Schrift, Merge-Hinweise)
+
+**Dauer:** ca. 2 h · **Branch:** aj8725/int-94-frontend-serienbuchung-im-buchungsdialog-mit · **Commits/PR:** „Part of INT-94: INT-93-Abschluss hereingeholt (Merge-Hinweise, Javadoc)“ (Merge von be355ca, seit dem Umbenennen 2804175; der Merge heißt jetzt 470faf9, der letzte Commit „Part of INT-94: Nacharbeit (…)“ 3ca8fe1), „Fixes INT-94: Nacharbeit („Bis“ bei Fehler des Servers, Raumcode ohne Umbruch, Titel im Vitest-Ersatz, Merge-Hinweise)“; die Commits der Nacharbeit heißen seit dem Umbenennen „Part of INT-94: …“ (Merge d274139, 106ebcc, f4fac09, 9a2a623), damit „Fixes INT-94“ nur im letzten steht; lokal, noch nicht gepusht, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** INT-94 abschließen: den Abschluss von INT-93 hereinholen, die Restbefunde beheben (Titel im Vitest-Ersatz, widersprüchliche Sätze an „Bis“, Raumcode am Bindestrich getrennt), 320 px mit 200 % Schrift mit der echten Browser-Schrift messen, Merge-Hinweise prüfen.
+
+**Gemacht:**
+- INT-93 be355ca (seit dem Umbenennen 2804175) mit `git merge --no-ff` hereingeholt (Konflikt nur in der Statuszeile von INT-94, die von hier bleibt); Hash 06d59a5 → 6e2258a in TASKS.md und SESSIONS.md; `---` vor dem Eintrag von INT-93 (er hing nach dem ersten Merge ohne Trennlinie am Eintrag von INT-94).
+- `fakeSeriesApi.ts`: 400 „Failed to read request“ (und die zwei „Failed to convert …“) mit `title` „Bad Request“ wie Spring und `server.cjs`.
+- `BookingForm`/`SeriesFields`: Ein Fehler des Servers an „Bis“ steht allein am Feld, ohne den eigenen Hinweis „16 Termine, … Höchstens 16 Wochen …“.
+- `SeriesPreview`: Raumcode in „Stattdessen frei“ als eigenes Element mit `whitespace-nowrap` (`RoomInSentence`, `splitRoomName`).
+- Tests: drei neue in Vitest, eine Erwartung schärfer (Beschreibung von „Bis“ genau der Satz des Servers).
+- Doku: TASKS.md (INT-94 Abschluss, Annahmen (23) und (24), „Achtung (für INT-46)“, „Achtung (Merge, Abschluss)“), `docs/design/README.md` (Serienbuchungen, Liste), `docs/serienbuchungen.md` (6.1, 6.2).
+
+**Entscheidungen:**
+- Raumcode im Satz ohne Umbruch, aber nicht als Schild (der Satz bleibt in der Lesestimme); Annahme (24). Hinweis an „Bis“ fällt bei einem Fehler des Servers ganz weg, statt einen gekürzten Hinweis zu zeigen; Annahme (23). In CLAUDE.md eingetragen: nein.
+- 320 px mit 200 % Schrift: nichts am Serienteil geändert; was fehlt, liegt im `Sheet` (Fokus beim Umlauf außerhalb des Bildes) und steht als Notiz für INT-46 in TASKS.md.
+
+**Probleme / Erkenntnisse:**
+- Mit der Seitenschrift (`html { font-size: 200% }`) greift `low:` nicht, weil Media Queries mit der Schrift des Browsers rechnen; dann scrollt der Inhalt in 32 px Höhe. Mit der Browser-Schrift (CDP `Page.setFontSizes`, wie Chrome Text vergrößert) scrollt das ganze Sheet, und Tab erreicht alles.
+- Die Fokusfalle von Radix setzt den Fokus beim Umlauf mit `preventScroll`: Unter `low:` steht „Schließen“ nach Tab vom letzten Element rund 6 400 px über dem Bild, auch ohne Serie (2 600 px). Das ist ein Thema des `Sheet`, nicht der Serie.
+- `cn` ist nur `clsx`: Neben `wrap` (setzt `text-left`) wirkt ein `text-center` nicht, weil `.text-left` im CSS danach steht. Für die Merge-Notiz zu `wrap` wichtig.
+- Die zugeteilten Ports 8733 und 5733 waren von einem anderen Lauf belegt; Ersatz und Vite liefen deshalb auf 18733 und 15733 (fremde Prozesse nicht angefasst).
+
+**KI-Einsatz:**
+- Wofür: Merge, Code und Tests, Gegenproben per Skript (je eine Mutation, danach zurück), Messungen per Playwright gegen `dev:fake` (Zeilen des Raumcodes über `Range.getClientRects`, Tab-Reihenfolge mit Lage im Bild, Breite im Sheet, axe), Probe-Merge mit INT-46 im Scratch, `git merge-tree`, Doku.
+- Selbst geprüft/angepasst: Bilder der Zeile „Stattdessen frei“ vorher und nachher (1280 px, 320 px mit 200 %), Bilder des Sheets unter `low:`, die Ursache in `@radix-ui/react-focus-scope` nachgelesen, die Reihenfolge von `.text-left` und `.text-center` im gebauten CSS.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` 2054 grün (130 Dateien, beide Zonen; vorher 2048), `npm run build`, `npm run check:contrast`, Prettier (geänderte Code-Dateien und `docs/serienbuchungen.md`), `npm run e2e:fake` 70 von 70 grün, `npm run manual:pdf` 20 Seiten, Backend `./mvnw -o -q test-compile` grün. Gegenproben: 4 Mutationen, alle rot (5 rote Tests). Playwright gegen `dev:fake`: „IV-0.01“ vorher bei 1280 und 768 px auf zwei Zeilen, nachher bei 1280/768/375/320 px in einer; bei 320 px mit 200 % und 150 % Browser-Schrift ragt nichts aus dem Sheet; 320 × 640 und 320 × 568 mit 200 % Browser-Schrift: das ganze Sheet scrollt, Tab erreicht 15 von 15, außer beim Umlauf jedes im Bild; axe ohne Verstöße. Probe-Merge mit INT-46 (1ec23a5): ein Konflikt in `BookingSheet.tsx`, beide Änderungen behalten, `tsc` (App, Node, E2E) grün, `BookingSheet.test.tsx` und `api/series.test.ts` 148 grün; mit `wrap` statt der Klassen ebenfalls grün (128). `git merge-tree --write-tree` gegen alle Branches der Liste: je Datei dieselben Konfliktbereiche wie auf 9a2a623; gegen INT-14, INT-41 und #44 dieselben wie auf INT-93, gegen INT-46 der eine aus INT-94 (`BookingSheet.tsx`). Nicht getestet: `series.spec.ts` gegen das echte Backend (kein API-Code geändert), Screenreader, echte Handys, Safari/iOS, Firefox, Kontrastmodus für die geänderte Zeile, der Merge mit INT-14/INT-41/#44 gebaut.
+
+**Nächste Schritte:**
+- Review von INT-93 und INT-94, Annahmen (1) bis (24) bestätigen.
+- INT-46: Fokus beim Umlauf im `Sheet` unter `low:` sichtbar machen (TASKS.md INT-94, „Achtung (für INT-46)“).
+- Merge: INT-93 vor INT-94; Konflikt mit INT-46 in `BookingSheet.tsx` (beides behalten); nach #44 `SERIES_CANCELLED` in `NotificationKind`.
+
+---
+
+## 2026-11-08 · Julian · INT-93 (Gegenprüfung: Merge-Hinweise zu ADR-Index, push.cjs und der Kette aller Branches)
+
+**Dauer:** ca. 1 h · **Branch:** aj8725/int-93-backend-serienbuchungen-wochentlich14-tagig · **Commits/PR:** „Fixes INT-93: Merge-Hinweise aus der Gegenprüfung (ADR-Index, push.cjs, Kette aller Branches)“ (339ab07; seit dem Probe-Merge 4 „Part of INT-93: …“, 7c89341, Baum unverändert); der Abschluss davor heißt seit dem Umbenennen „Part of INT-93: Merge-Hinweise und Javadoc nachgezogen“ (2804175, vorher be355ca, Baum unverändert), damit „Fixes INT-93“ nur im letzten Commit steht; lokal, noch nicht gepusht, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Restbefunde der Gegenprüfung und des Probe-Merge 3 zu INT-93 nachstellen und in die Merge-Hinweise bringen: fehlender Konflikt in `docs/adr/README.md` in Punkt 12, veralteter Absatz zu ADR-020 nach dem Merge, `SERIES_CANCELLED` in `push.cjs`, `CalendarControllerTest`.
+
+**Gemacht:**
+- `docs/serienbuchungen.md` 8: Punkt 2 (Absatz zu ADR-020 nach dem Merge kürzen), Punkt 4 (`KINDS` in `push.cjs`, Kommentar dort, Vorschlag Drift-Test nach dem Merge), Punkt 11 (Zeile 215 nach allen Branches), Punkt 12 (Konflikte je Merge, mit `docs/adr/README.md`), Punkt 13 neu (Kette aller Branches).
+- TASKS.md INT-93: Gegenprüfung (Erledigt, Getestet, Nicht getestet), „Offen“ mit dem neuen letzten Commit, „Achtung (Merge, Gegenprüfung)“ (e) bis (h).
+
+**Entscheidungen:**
+- Kein Drift-Test für die Arten der Benachrichtigungen auf diesem Branch: `api/notifications.ts` und `push.cjs` gibt es hier nicht, ein Test ohne sie prüfte nichts. Steht als Vorschlag für nach dem Merge in Punkt 4. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Der Absatz zu ADR-020 unter dem Index wird nach dem Merge falsch, ohne dass Git dort einen Konflikt meldet; nur die Tabellenzeilen kollidieren.
+- `git merge-tree` in einem bare Clone liest `.gitattributes` nicht und meldet deshalb `SESSIONS.md` als Konflikt, obwohl `merge=union` gilt.
+- `CalendarControllerTest` (12 statt 13 Argumente) und die WebMvc-Tests stehen seit dem Abschluss in Punkt 3 und 11; der Probe-Merge 3 hatte dafür eigene Integrationsfixes (87a8dc2, 94e9f1d).
+
+**KI-Einsatz:**
+- Wofür: Probe-Merges im Scratch (bare `git clone --shared`, `git merge-tree --write-tree`, `git commit-tree`, ein kleines Skript zum Auflösen nach Regeln), Suche nach Aufzählungen von `NotificationKind` in #44 und INT-14, Lesen des Protokolls von Probe-Merge 3, Doku.
+- Selbst geprüft/angepasst: jede Konfliktstelle als Text angesehen (ADR-Zeilen, „Offene Fragen“, `BookingForm.tsx` von INT-46), die Zeilennummer in `CalendarControllerTest` am Integrationsfix des Probe-Merge 3.
+
+**Getestet:** Backend `./mvnw -o -q test-compile` grün; `./mvnw -o test` 429 Tests, 0 Failures, alle 197 ohne Docker grün, die 232 in 23 Klassen mit Datenbank scheitern nur am fehlenden Docker. Mit `git merge-tree`: INT-25 + INT-41 Konflikt nur `server.cjs`, darauf INT-14 sieben Dateien mit `docs/adr/README.md`; Kette aller Branches bis INT-46 88128c7, dann INT-93: nur `docs/adr/README.md` und `CLAUDE.md`. Keine Gegenprobe (kein Test neu oder geändert). Nicht getestet: Testcontainers mit PostgreSQL 16, die Kette gebaut oder mit Tests (die Integrationstests auf PostgreSQL 17 stammen aus dem Protokoll von Probe-Merge 3, einem anderen Lauf).
+
+**Nächste Schritte:**
+- INT-94 holt diesen Stand herein.
+- Beim Merge: ADR-Index 018, 019, 020 und den Absatz darunter kürzen; nach #44 `SERIES_CANCELLED` in `NotificationKind` und `KINDS`.
+
+---
+
+## 2026-11-08 · Julian · INT-94 (Gegenprüfung: Vitest-Ersatz, Grenze an „Bis“, Manual im Merge, Kette aller Branches)
+
+**Dauer:** ca. 2 h · **Branch:** aj8725/int-94-frontend-serienbuchung-im-buchungsdialog-mit · **Commits/PR:** „Part of INT-94: INT-93-Gegenprüfung hereingeholt (…)“ (Merge von 339ab07, seit dem Probe-Merge 4 7c89341, Merge fb34223), „Fixes INT-94: Gegenprüfung (Text im Vitest-Ersatz, bekannte Grenze an „Bis“, Manual und Kette aller Branches)“ (seit dem Probe-Merge 4 „Part of INT-94: …“, d6868e7); vorher umbenannt, Bäume gleich: der Abschluss von INT-94 e5f5af3 → 3ca8fe1 und der von INT-93 be355ca → 2804175 (beide „Part of“), der Merge 167c898 → 470faf9, damit „Fixes INT-93“ und „Fixes INT-94“ je nur im letzten Commit stehen; lokal, noch nicht gepusht, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Restbefunde der Gegenprüfung und des Probe-Merge 3 zu INT-94 nachstellen, die echten beheben, die übrigen begründen und die Merge-Hinweise auf die Kette aller Branches bringen.
+
+**Gemacht:**
+- Commits umbenannt (`git filter-branch --msg-filter` über dac3e78..HEAD), INT-93 auf 2804175 gesetzt, dort die Gegenprüfung 339ab07 (jetzt 7c89341), hier hereingeholt; `---` vor dem Eintrag von INT-93 in SESSIONS.md wieder gesetzt, Hashes nachgezogen.
+- `fakeSeriesApi.ts`: unlesbares `from` bei `DELETE /booking-series/{id}` mit dem Text des Backends „Failed to convert 'from' with value: 'gestern'“ (Hilfe `unconvertible`); der Test „Ersatz wie das Backend: unlesbarer Body oder Parameter …“ erwartet ihn.
+- „Bis“ bei einer anderen Grenze des Servers: bekannte Grenze in `docs/serienbuchungen.md` 6.1, Frage (9) in CLAUDE.md, Kommentar im Test, der innerhalb der 12 Wochen „16 Wochen“ erwartet.
+- Manual im zusammengeführten Stand gemessen: 22 Seiten, ohne den Abschnitt zu Serien 21; Frage (10) in CLAUDE.md, Zahlen in TASKS.md.
+- Tab-Umlauf im Sheet auch mit 150 % Browser-Schrift gemessen, Notiz für INT-46 ergänzt.
+- Merge-Hinweise: Kette aller Branches (README, Gestaltungs-README, `BookingSheet.tsx`), `KINDS` in `push.cjs`, `wrap` schon mit INT-36; `docs/serienbuchungen.md` 8, Punkt 14.
+
+**Entscheidungen:**
+- Manual nicht gekürzt, obwohl eine Kurzfassung in zwei Zeilen den zusammengeführten Stand bei 21 Seiten hielte: Das Seitenbudget ist eine Frage ans Team (INT-53), und ohne INT-94 liegt der Stand auch über 20. In CLAUDE.md eingetragen: als Frage (10).
+- „Bis“ nicht umgebaut: Die Grenze vom Server zu holen ändert die API. In CLAUDE.md eingetragen: als Frage (9).
+- Fokus beim Umlauf im Sheet nicht geändert (gehört zu `Sheet`, INT-46).
+
+**Probleme / Erkenntnisse:**
+- Paarweise mit `git merge-tree` sieht man die Konflikte von INT-94 nur vermischt mit denen der Basis INT-25; erst in der Kette zeigt sich, welche bei diesem Merge bleiben (drei, alle in Doku und `BookingSheet.tsx`).
+- `Button.tsx` mit `wrap` ist in INT-36 (4e32d5e), INT-41 und INT-14 byte-gleich; damit kommt `wrap` schon mit #42.
+- Die Ports 8733 und 5733 waren wieder von einem anderen Lauf belegt; Ersatz und Vite liefen auf 18733 und 15733 (fremde Prozesse nicht angefasst), danach beendet.
+
+**KI-Einsatz:**
+- Wofür: Umbenennen der Commits und Merge, eine Probe im Scratch für den Text des Backends (`BookingSeriesControllerTest` mit Ausgabe des Bodys), Gegenproben per Skript, Playwright gegen `dev:fake` (Tab-Umlauf mit 150 und 200 % Browser-Schrift), Manual des zusammengeführten Stands mit einer Kopie von `manual-pdf.mjs` (Seiten, Höhe des Abschnitts, Leerraum am Ende von „Für alle“, Kurzfassung), Kette aller Branches im Scratch mit `git merge-tree`, Doku.
+- Selbst geprüft/angepasst: die Konfliktstellen der Kette als Text, die Auflösung im Probe-Merge 3 für README und Gestaltungs-README, die Zahlen des Tab-Umlaufs gegen die der Gegenprüfung.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` 2054 grün (130 Dateien, beide Zonen), `npm run build`, `npm run check:contrast`, Prettier (geänderte Code-Dateien und `docs/serienbuchungen.md`), `npm run e2e:fake` 70 Tests, 69 grün, rot nur „Einchecken mit Countdown …“ (bekannt instabil, INT-32), `npm run manual:pdf` 20 Seiten, Backend `./mvnw -o -q test-compile` grün. Gegenproben: 3 Mutationen im Vitest-Ersatz, alle rot. Text des Backends für `from=gestern` in einer WebMvc-Probe gemessen. Tab-Umlauf: mit 150 % „Schließen“ 3 763 bzw. 3 835 px über dem Bild (320 × 640 bzw. 320 × 568), mit 200 % 6 424 bzw. 6 496 px; axe ohne Verstöße. Manual des zusammengeführten Stands: 22 Seiten, ohne den Abschnitt 21, mit Kurzfassung 21. `git merge-tree` gegen alle Branches der Liste: je Datei dieselben Konfliktbereiche wie auf 3ca8fe1; in der Kette drei Konflikte. Nicht getestet: „Bis“ gegen ein Backend mit 12 Wochen (nur im Vitest-Test), `series.spec.ts` gegen das echte Backend, die Kette gebaut, Screenreader, echte Handys, Safari/iOS, Firefox.
+
+**Nächste Schritte:**
+- Team: Fragen (9) und (10) in CLAUDE.md (Grenze an „Bis“, Manual).
+- INT-46: Fokus beim Umlauf im `Sheet` unter `low:` sichtbar machen, schon ab 150 %.
+- Merge: INT-93 vor INT-94; die drei Konflikte der Kette wie in TASKS.md „Achtung (Merge, Gegenprüfung)“; nach #44 `SERIES_CANCELLED` in `NotificationKind` und `KINDS`.
+
+---
+
+## 2026-11-08 · Julian · INT-93 (Merge-Hinweise nach dem Probe-Merge 4: Zeile in CalendarControllerTest, test-compile, Konflikte der Kette)
+
+**Dauer:** ca. 1 h · **Branch:** aj8725/int-93-backend-serienbuchungen-wochentlich14-tagig · **Commits/PR:** „Fixes INT-93: Merge-Hinweise nach dem Probe-Merge 4 (Zeile in CalendarControllerTest, test-compile, Konflikte der Kette)“; vorher umbenannt: die Gegenprüfung 339ab07 → 7c89341 („Part of INT-93“, Baum unverändert), damit „Fixes INT-93“ nur im letzten Commit steht; lokal, noch nicht gepusht, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Befunde der zweiten Gegenprüfung zu den Merge-Hinweisen von INT-93 nachstellen und korrigieren (Zeile in `CalendarControllerTest`, was `test-compile` braucht, Konflikte in `TASKS.md`) und die Notizen des Probe-Merge 4 eintragen.
+
+**Gemacht:**
+- `docs/serienbuchungen.md` 8: Punkt 11 (Zeile 208 auch nach allen Branches davor; 215 erst mit den Ergänzungen von INT-14 für diese Klasse), Punkt 13 (`test-compile` braucht nur Punkt 11, Punkt 3 erst der Testlauf; Kette mit den End-Tips und Ergebnis des Probe-Merge 4), Punkt 9 (`TASKS.md` ohne Konflikt in der Kette).
+- TASKS.md INT-93: (h) korrigiert, „Achtung (Merge, nach dem Probe-Merge 4)“ (i) und (j), Erledigt, Getestet, Nicht getestet, „Offen“ mit dem neuen letzten Commit, Frage (6) und dem Drift-Test nach dem Merge.
+- Commit 339ab07 in „Part of INT-93: …“ umbenannt (7c89341), Branch mit `git reset --keep` darauf gesetzt.
+
+**Entscheidungen:**
+- Nur Doku, kein Code: Alle drei Befunde betrafen den Text der Merge-Hinweise; die Abhilfen selbst (`, null`, Punkt 3) stimmten. In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Die Zeile in `CalendarControllerTest` hängt davon ab, ob beim Merge von INT-93 die Ergänzungen von INT-14 für diese Klasse schon drin sind (208 ohne, 211 nach dem Mock von INT-25, 215 nach denen von INT-14); der Probe-Merge 3 hatte sie, die Kette der Gegenprüfung nicht.
+- Fehlende Beans in einem `@WebMvcTest` sind kein Fehler beim Übersetzen, erst beim Start des Kontexts.
+
+**KI-Einsatz:**
+- Wofür: Kopie des Backends aus der Kette der Gegenprüfung (`git archive`), `test-compile` vor und nach `, null`, die zwei Serien-`@WebMvcTest` ohne Punkt 3, `git merge-tree --write-tree --name-only` in zwei Ketten, Zeilen im Probe-Merge 4 nachgesehen, Umbenennen des Commits, Doku.
+- Selbst geprüft/angepasst: die Fehlermeldung von `javac` (`[208,34]`), die 19 Fehler am Kontext, die Konfliktlisten beider Ketten.
+
+**Getestet:** Kette (Kopie im Scratch): `test-compile` rot an `CalendarControllerTest.java:[208,34]`, mit `, null` allein grün; ohne Punkt 3 19 von 19 Serien-WebMvc-Tests mit Fehler am Kontext. Branch: `./mvnw -o -q test-compile` grün; `./mvnw -o test` 429 Tests, 0 Failures, alle 197 ohne Docker grün, die 232 in 23 Klassen mit Datenbank scheitern nur am fehlenden Docker; Prettier für `docs/serienbuchungen.md`. Keine Gegenprobe (kein Test neu oder geändert). Nicht getestet: Testcontainers mit PostgreSQL 16; Integrationstests in diesem Lauf (Zahlen aus dem Protokoll des Probe-Merge 4, eines anderen Laufs).
+
+**Nächste Schritte:**
+- INT-94 holt diesen Stand herein.
+- Beim Merge: wie in `docs/serienbuchungen.md` 8, Punkte 2, 3, 4 und 11.
+
+---
+
+## 2026-11-08 · Julian · INT-94 (Rest nach dem Probe-Merge 4: Trennstrich im Hinweis zu Serien, Merge-Hinweise zu Gestaltungs-README und Manual)
+
+**Dauer:** ca. 2 h · **Branch:** aj8725/int-94-frontend-serienbuchung-im-buchungsdialog-mit · **Commits/PR:** „Part of INT-94: INT-93 nach dem Probe-Merge 4 hereingeholt (…)“ (Merge von 2e660c5), „Fixes INT-94: Rest nach dem Probe-Merge 4 (Trennstrich im Hinweis zu Serien, Merge-Hinweise zu Gestaltungs-README und Manual)“; vorher umbenannt, Bäume gleich: „Fixes INT-93“ 339ab07 → 7c89341 und „Fixes INT-94“ f60555c → d6868e7 (beide „Part of“), der Merge a9cdd29 → fb34223, damit „Fixes INT-93“ und „Fixes INT-94“ je nur im letzten Commit stehen; lokal, noch nicht gepusht, kein PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Die Befunde der zweiten Gegenprüfung und die Notizen des Probe-Merge 4 zu INT-94 nachstellen, den echten beheben (Wort bricht im Hinweis unter „Kommend“ mitten drin um), die Merge-Hinweise korrigieren und die Punkte für später unter „Offen“ eintragen.
+
+**Gemacht:**
+- Commits umbenannt (`git filter-branch --msg-filter` über dac3e78..HEAD), INT-93 auf 7c89341 gesetzt, dort die Merge-Hinweise nach dem Probe-Merge 4 (2e660c5), hier hereingeholt (Konflikt nur am Ende von Punkt 13 und Punkt 14 in `docs/serienbuchungen.md` 8, beide behalten; `---` vor dem Eintrag von INT-93 in SESSIONS.md wieder gesetzt); Hashes nachgezogen.
+- `SeriesRuleNotice`: weicher Trennstrich in „hinter&shy;einander“; `MyBookingsPage.test.tsx` und `series.spec.ts` erwarten das Wort mit U+00AD.
+- `docs/serienbuchungen.md`: 6.4 (Trennstrich), 8 Punkt 14 (fünf Stand-Absätze von INT-14, `wrap` an „{n} Termine buchen“ nicht nötig, Manual mit den End-Tips nachgemessen, Liste der Wörter mit Trennstrich nach INT-46); `docs/design/README.md` Zeile `SeriesRuleNotice`.
+- TASKS.md INT-94: (f) und „Achtung (Manual, Merge, Gegenprüfung)“ korrigiert, (b) „nicht nötig“, „Achtung (Merge, nach dem Probe-Merge 4)“ (k) und (l), Annahme (25), Erledigt, Getestet, Nicht getestet, „Offen“ mit den Punkten für später (Ersatz-Backends bei unlesbaren Parametern, Fokus im Sheet für INT-46, Fragen (9) und (10), möglicher Flake).
+
+**Entscheidungen:**
+- Trennstrich statt neuem Wortlaut: Der Satz steht so im Vertrag, im Manual und in der Gestaltung; die Regel von INT-46 sieht für Wörter, die bei 320 px und 200 % nicht in ihre Zeile passen, weiche Trennstriche vor. Nur im Hinweis unter „Kommend“, weil der gleiche Satz im Dialog und im Ergebnis gemessen passt. In CLAUDE.md eingetragen: nein (Annahme (25) in TASKS.md).
+- Die vier Punkte für später nicht angefasst, nur unter „Offen“ eingetragen.
+
+**Probleme / Erkenntnisse:**
+- Playwright findet mit `getByText` und einem Regex das Wort mit U+00AD nicht ohne den Trennstrich im Regex; das E2E war nach der Änderung zuerst rot.
+- Ein Bildschirmfoto mit Playwright setzte die Browser-Schrift aus CDP `Page.setFontSizes` zeitweise zurück; gemessen wurde deshalb vor jedem Bild, mit der Schriftgröße der Wurzel je Messung (immer 24 bzw. 32 px).
+- `npm run e2e:fake` lässt das System die Ports wählen; gelaufen ist dasselbe mit `launch.cjs dev` auf festen Ports und `playwright test` mit `E2E_BASE_URL` und `E2E_FAKE_API_URL`. Port 5924 war von einem anderen Lauf belegt (nicht angefasst).
+
+**KI-Einsatz:**
+- Wofür: Umbenennen und Merge, `git merge-tree` in zwei Ketten, `git diff` des Manuals, `manual-pdf.mjs` auf beiden Ständen der Kette, ein Messskript per Playwright (Wörter, die ohne Trennstrich über zwei Zeilen gehen, mit Seiten- und Browser-Schrift) auf diesem Branch und einer Kopie des Probe-Merge 4 mit eigenem `npm ci --offline`, Tests, Gegenproben, Doku.
+- Selbst geprüft/angepasst: die Bilder vor und nach dem Trennstrich, die Konfliktlisten, die Zeilen in `docs/manual/README.md`.
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` 2054 grün (130 Dateien, beide Zonen), `npm run build`, `npm run check:contrast`, Prettier (geänderte Code-Dateien und `docs/serienbuchungen.md`), E2E gegen das Ersatz-Backend auf festen Ports: 70 von 70 auf frischem Ersatz (davor ein Lauf 68 von 70: „Einchecken mit Countdown …“, bekannt instabil, und `series.spec.ts` mit dem alten Regex), `npm run manual:pdf` 20 Seiten, Backend `./mvnw -o -q test-compile` grün. Umbruch: vorher „hinterein|ander“ (Branch) bzw. „hintereinande|r“ (Probe-Merge 4) bei 200 %, nachher nur am Trennstrich, App-Schrift in allen 16 Messungen geladen. Kette: Manual 21 Seiten ohne INT-94, 22 mit. Gegenproben: ohne Trennstrich Vitest (beide Zonen) und E2E rot, zurück grün. Nicht getestet: Screenreader, Safari/iOS, Firefox, echte Handys, die Kette mit diesem Stand gebaut.
+
+**Nächste Schritte:**
+- Team: Fragen (9) und (10) in CLAUDE.md (Grenze an „Bis“, Manual).
+- INT-46: Fokus beim Umlauf im `Sheet` unter `low:` sichtbar machen (TASKS.md INT-94, „Offen“ und „Achtung (für INT-46)“).
+- Später: Ersatz-Backends bei unlesbaren Parametern wie das Backend (TASKS.md INT-94, „Offen“).
+- Merge: INT-93 vor INT-94; die drei Konflikte der Kette wie in TASKS.md „Achtung (Merge, Gegenprüfung)“, (f) mit allen fünf Stand-Absätzen von INT-14.
+
+## 2026-11-09 · Maksym · Sammel-Merge aller offenen Branches von Julian (außerhalb von Stories)
+
+**Dauer:** ca. 2 h · **Branch:** maksymgulenko/sammel-merge-2026-11-09 · **Commits/PR:** 13 Merge-Commits, „Sammel-Merge: Integrationsfixes nach Julians Merge-Plan“, ein Sammel-PR
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Seit 29.10. war nichts mehr auf `main`; 13 fertige Branches von Julian (01.–08.11.) zusammenführen, bevor sie weiter auseinanderlaufen (Feature-Freeze 22.11.).
+
+**Gemacht:**
+- Genau nach Julians Merge-Plan (TASKS.md INT-14 „Merge-Reihenfolge“, `docs/serienbuchungen.md` 8): #41 INT-97, #42 INT-36, #43 INT-38, #44 INT-34, #45 INT-40, INT-41, INT-29, INT-25, INT-14, INT-91, INT-46, INT-93, INT-94.
+- Konflikte: fast alle aus Ergänzungen (CLAUDE.md, TASKS.md, README, Design-Doku, `fake-api/server.cjs` mit seinen Modulen), jeweils beide Seiten behalten. Im Code: `BookingDone.tsx` (PIN-Hinweis und Push-Angebot), `index.css` (Heatmap und Punkte „noch nicht buchbar“), `client.ts` (beide Funktionen), `useDebouncedValue` (Fassung von INT-25), `BookingForm.tsx` (Fassung von main plus zwei Raster, wie im Plan), `BookingSheet.tsx` (`wrap` und Ziel der Serie), Admin-Navigation und Routen (alle sechs Einträge), Header-Tests.
+- Integrationsfixes aus dem Plan: (1)–(3) und (11) WebMvc-Tests mit `AccountTokenValidator`/`AccountLookup` (Admin-Simulator mit Claims `pwv`/`sv` je Rolle), Serien-Punkt 11 (`, null` in `CalendarControllerTest`), (4) SubNav mit sechs Einträgen, (6) `PinHandover.test.tsx`, (7) Standort in `door-simulator.spec.ts`/`devices.spec.ts`, (10) Absatz zur Tab-Leiste, (12) Silben einmal in `headerTitle.ts`, Serien-Punkt 2 (ADR-Index) und 4 (`SERIES_CANCELLED`), `wrap` an beiden „Erinnerungen aktivieren“.
+
+**Entscheidungen:**
+- Merge durch Maksym statt Julian (Maksym, 09.11.), streng nach Julians Plan. Keine eigenen Abweichungen vom Plan.
+
+**Probleme / Erkenntnisse:**
+- Mehr Konflikte als in Julians Probe vorhergesagt, weil er gegen einzelne Branches geprüft hat; alle waren Ergänzungen, keine Logik widersprach sich.
+- 6 rote E2E-Tests zu großer Schrift in `users.spec.ts` sind auf INT-14 allein ebenfalls rot (dort 8), also maschinenabhängig, nicht vom Merge (Notiz in TASKS.md).
+
+**KI-Einsatz:**
+- Wofür: Merges, Konfliktlösung, Integrationsfixes, Testläufe, Doku.
+- Selbst geprüft/angepasst: Maksym hat das Vorgehen entschieden; Prüfung im Review durch Julian empfohlen.
+
+**Getestet:** Backend `./mvnw verify` mit Testcontainers: 620 Tests grün. Frontend: Lint, `tsc`, Prettier, Vitest 3.164 Tests grün, Build ok. E2E gegen Ersatz-Backend: 125 grün, 9 rot (3 wie auf main, 6 große Schrift wie auf INT-14 allein). Nicht getestet: `docker compose up` mit dem echten Backend im Browser, Screenreader.
+
+**Nächste Schritte:**
+- Julian: Merge gegenlesen, die 6 Tests zu großer Schrift auf dem Mac prüfen.
+- Alle: `git switch main && git pull`.

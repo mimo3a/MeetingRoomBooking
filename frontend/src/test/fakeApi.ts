@@ -1,16 +1,22 @@
 import { vi } from 'vitest';
 import type {
   AdminBooking,
+  AlternativeRoom,
   Booking,
+  BookingAlternatives,
   BookingConflictCode,
   CheckinSource,
   MyBooking,
 } from '@/api/bookings';
+import { createFakeCalendarApi } from '@/test/fakeCalendarApi';
 import type { DisplayBooking, DisplayRoom } from '@/api/display';
 import type { Building, OpeningHours, RoomDetails, Tag, Weekday } from '@/api/rooms';
 import type { BookingStatus, RoomTimeline } from '@/api/timeline';
 import type { Role, User } from '@/auth/types';
+import { createFakeSeriesApi, seriesRefOf, type FakeSeries } from '@/test/fakeSeriesApi';
+import { dateFormat, timeFormat } from '@/lib/time';
 import { addDays, atMinutes, isoDate, parseIsoDate, startOfDay, weekIndex } from '@/lib/zone';
+import { createFakeNotificationApi } from '@/test/fakeNotificationApi';
 
 export const users: Record<Role, User> = {
   ADMIN: { id: 1, name: 'Admin Demo', email: 'admin@demo.mci.local', role: 'ADMIN' },
@@ -163,7 +169,7 @@ const WEEKDAYS: Weekday[] = [
 ];
 
 /** Öffnungszeit an einem Tag wie im Backend: ein Eintrag des Raums überschreibt das Gebäude. */
-function hoursOn(room: RoomDetails, day: Date): OpeningHours | undefined {
+export function hoursOn(room: RoomDetails, day: Date): OpeningHours | undefined {
   const weekday = WEEKDAYS[weekIndex(day)];
   const building = buildings.find((candidate) => candidate.id === room.buildingId);
   return (
@@ -335,8 +341,20 @@ type FakeHandler = (request: { url: URL; init?: RequestInit; headers: Headers })
 
 /** Eigene Antworten je Route. Gibt ein Handler `undefined` zurück, gilt die Standardantwort. */
 export interface FakeApiOverrides {
+  /**
+   * Kalenderexport (`/bookings/{id}.ics`, `/bookings/me.ics`, `/me/calendar-feed`, INT-41), vor den
+   * Buchungen. Standard: `createFakeCalendarApi` aus `fakeCalendarApi.ts` mit den Standard-Buchungen
+   * und ohne Abo; wer eigene Buchungen hat, gibt einen eigenen mit `bookings: () => store.bookings`.
+   */
+  calendar?: FakeHandler;
   login?: FakeHandler;
   me?: FakeHandler;
+  /**
+   * Serienbuchungen (`/booking-series…`, INT-94), zum Schluss vor dem 404. Standard: ein
+   * `createFakeSeriesApi` auf den Standard-Buchungen; wer eigene Buchungen hat, gibt einen eigenen
+   * mit `createFakeSeriesApi({ bookingApi: store }).handle`.
+   */
+  series?: FakeHandler;
   /**
    * Alle übrigen Pfade (Standard: Gebäude, Tags, Raumsuche, ein Raum, die Timelines, die
    * Türanzeige und die Buchungen, sonst 404).
@@ -348,6 +366,11 @@ export interface FakeApiOverrides {
    * selbst an und gibt hier `handle` mit.
    */
   bookings?: FakeHandler;
+  /**
+   * Benachrichtigungen und Web Push (`/notifications…`, `/push/…`, INT-34), nach den Buchungen.
+   * Standard: ein frischer `createFakeNotificationApi()` (leere Liste) aus `fakeNotificationApi.ts`.
+   */
+  notifications?: FakeHandler;
 }
 
 // ---------- Buchungen ----------
@@ -358,6 +381,8 @@ export const BOOKING_RULES = {
   maxDurationMinutes: 240,
   maxAdvanceDays: 30,
   minLeadMinutesRemote: 60,
+  /** `booking.series-max-weeks` (INT-93, Serien in `fakeSeriesApi.ts`) */
+  seriesMaxWeeks: 16,
 } as const;
 
 /** Eine Buchung im Speicher des Ersatzes, wie die Zeile in der Datenbank. */
@@ -372,11 +397,30 @@ export interface FakeBooking {
   checkedInAt: Date | null;
   checkinSource: CheckinSource | null;
   createdAt: Date;
+  /** Termin einer Serie (INT-94, `booking.series_id`); fehlt bei Einzelbuchungen. */
+  seriesId?: number;
 }
 
 export interface FakeBookingApi {
   /** Aktueller Stand; Tests können ihn lesen und vorab ändern. */
   bookings: FakeBooking[];
+  /** Serien (INT-94, `fakeSeriesApi.ts`), die Termine stehen mit `seriesId` in `bookings`. */
+  series: FakeSeries[];
+  /** Nächste freie ID einer Buchung, auch für die Termine einer Serie. */
+  newId: () => number;
+  /**
+   * Vorschläge zu einem Zeitraum wie `GET /bookings/alternatives` aus dem Stand, als JSON; für die
+   * Termine einer Serie mit `rules` ohne die 30 Tage und höchstens 1 je Gruppe (INT-94).
+   */
+  alternativesFor: (
+    user: User,
+    room: RoomDetails,
+    span: { start: Date; end: Date },
+    location: number | null,
+    now: Date,
+    rules?: Record<keyof typeof BOOKING_RULES, number>,
+    options?: { maxPerGroup?: number },
+  ) => BookingAlternatives;
   /** Boxcode je Raum (nur KEYBOX); Standard: IV-0.01 mit „4711“. */
   keyboxPins: Record<number, string>;
   /** Für `installFakeApi({ bookings: api.handle })`. */
@@ -457,11 +501,58 @@ export function seedFakeBookings(now: Date = new Date()): FakeBooking[] {
   ];
 }
 
-function problem(status: number, detail: string, extra: Record<string, unknown> = {}) {
+export function problem(status: number, detail: string, extra: Record<string, unknown> = {}) {
   return json(status, { type: 'about:blank', status, detail, ...extra });
 }
 
-function invalidField(field: string, message: string) {
+/** Meldung bei einem ungültigen Standort (`SimulatedLocation.INVALID_MESSAGE`, INT-29). */
+export const INVALID_LOCATION_MESSAGE =
+  'Der Standort muss „remote“ (nicht im MCI-Netz) oder „building:<ID>“ (im Netz eines Gebäudes) sein.';
+
+/**
+ * Standort wie `SimulatedLocation.resolve`: der Header `X-Simulated-Location` hat Vorrang
+ * (`remote`, `building:<id>`, sonst 400), ohne Header das alte Feld `networkBuildingId`, ohne
+ * beides nicht im MCI-Netz. Liefert die Gebäude-ID, `null` oder die 400-Antwort.
+ */
+export function simulatedLocation(header: string | null, body: unknown): number | null | Response {
+  if (header === null) return typeof body === 'number' ? body : null;
+  const value = header.trim();
+  if (value === 'remote') return null;
+  const building = /^building:([1-9][0-9]{0,17})$/.exec(value);
+  if (building) return Number(building[1]);
+  return invalidField('X-Simulated-Location', INVALID_LOCATION_MESSAGE);
+}
+
+/**
+ * Meldung des Backends bei zu frühem Beginn (`LeadTime.message`): frühester Beginn in Wiener Zeit,
+ * auf die Viertelstunde aufgerundet, an einem anderen Tag mit dem Tag, dazu der Grund.
+ */
+export function leadTimeMessage(
+  basis: 'walk' | 'otherBuilding' | 'remote',
+  minutes: number,
+  buildingName: string,
+  now: Date,
+  start: Date,
+): string {
+  const grid = 15 * 60_000;
+  const earliest = new Date(Math.ceil((now.getTime() + minutes * 60_000) / grid) * grid);
+  const when =
+    isoDate(earliest) === isoDate(start)
+      ? `ab ${timeFormat.format(earliest)}`
+      : `ab ${dateFormat.format(earliest)}, ${timeFormat.format(earliest)}`;
+  // „1 Minute“, sonst „4 Minuten“ (`LeadTime.minutes`)
+  const count = minutes === 1 ? '1 Minute' : `${minutes} Minuten`;
+  if (basis === 'walk') {
+    return minutes > 0
+      ? `Im Netz von ${buildingName} frühestens ${when} buchbar (${count} Gehzeit).`
+      : `Im Netz von ${buildingName} frühestens ${when} buchbar.`;
+  }
+  return basis === 'otherBuilding'
+    ? `Aus dem Netz eines anderen Gebäudes frühestens ${when} buchbar (${count} Vorlauf).`
+    : `Nicht im MCI-Netz frühestens ${when} buchbar (${count} Vorlauf).`;
+}
+
+export function invalidField(field: string, message: string) {
   return problem(400, 'Die Eingaben sind ungültig.', {
     title: 'Ungültige Eingabe',
     errors: { [field]: message },
@@ -475,8 +566,8 @@ const CONFLICT_TITLES: Record<BookingConflictCode, string> = {
   CHECKIN_NOT_OPEN: 'Check-in noch nicht möglich',
 };
 
-function conflict(code: BookingConflictCode, detail: string) {
-  return problem(409, detail, { title: CONFLICT_TITLES[code], code });
+function conflict(code: BookingConflictCode, detail: string, extra: Record<string, unknown> = {}) {
+  return problem(409, detail, { title: CONFLICT_TITLES[code], code, ...extra });
 }
 
 /** Zeitpunkt aus dem Body: nur Text mit Zone wie `Instant.parse`, sonst `null`. */
@@ -487,7 +578,10 @@ function instant(value: unknown): Date | null {
 }
 
 /** Höchste Zahl gleichzeitig laufender Zeiträume im Fenster; angrenzende laufen nicht gleichzeitig. */
-function maxConcurrent(slots: { start: Date; end: Date }[], span: { start: Date; end: Date }) {
+export function maxConcurrent(
+  slots: { start: Date; end: Date }[],
+  span: { start: Date; end: Date },
+) {
   const changes: [number, number][] = [];
   for (const slot of slots) {
     const from = Math.max(slot.start.getTime(), span.start.getTime());
@@ -504,6 +598,251 @@ function maxConcurrent(slots: { start: Date; end: Date }[], span: { start: Date;
   return max;
 }
 
+// ---------- Alternativvorschläge (INT-25) ----------
+
+/** Höchstens so viele Vorschläge je Gruppe (`AlternativeSelection.MAX_PER_GROUP`). */
+export const MAX_ALTERNATIVES_PER_GROUP = 3;
+/** „Sitzplätze ±2“ (`AlternativeSelection.SIMILAR_SEATS`). */
+export const SIMILAR_SEATS = 2;
+
+interface Span {
+  start: Date;
+  end: Date;
+}
+
+/** Ein Raum im Gebäude des Wunschraums, wie `CandidateRoom` im Backend. */
+export interface AlternativeCandidate {
+  id: number;
+  name: string;
+  buildingId: number;
+  buildingName: string;
+  seats: number;
+  walkMinutes: number;
+  /** Raum und Gebäude aktiv. */
+  active: boolean;
+  studentBookable: boolean;
+  tagIds: number[];
+  /** Öffnungszeit am Tag der Wunschzeit (`HH:MM[:SS]`, Wiener Zeit); `null` = geschlossen. */
+  open: string | null;
+  close: string | null;
+  /** Buchungen, die den Raum an diesem Tag halten. */
+  busy: Span[];
+}
+
+/** Eingabe der Auswahl wie `AlternativeSelection.Request`. */
+export interface AlternativesInput {
+  now: Date;
+  role: Role;
+  /** Gebäude, in dessen Netz das Gerät ist; `null` = nicht im MCI-Netz. */
+  location: number | null;
+  wish: Span & { roomId: number };
+  rooms: AlternativeCandidate[];
+  /** Aktive Buchungen der Person am Tag der Wunschzeit (Limit). */
+  own: Span[];
+  /** Name je Tag-ID (für `missingTags`). */
+  tagNames: Record<number, string>;
+}
+
+/** Ergebnis mit `Date` statt Text (für Tests; die Route schreibt es als `BookingAlternatives`). */
+export interface SelectedAlternatives {
+  sameRoom: Span[];
+  otherRooms: (Omit<AlternativeRoom, 'start' | 'end'> & Span)[];
+  largerRooms: (Omit<AlternativeRoom, 'start' | 'end'> & Span)[];
+}
+
+const overlapsSpan = (a: Span, b: Span) => a.start < b.end && b.start < a.end;
+
+/** `HH:MM[:SS]` am Kalendertag `day` (Mitternacht in Wien) als Zeitpunkt. */
+function clockOn(day: Date, text: string): Date {
+  const [hours = 0, minutes = 0, seconds = 0] = text.split(':').map(Number);
+  return new Date(atMinutes(day, hours * 60 + minutes).getTime() + seconds * 1000);
+}
+
+/*
+ * Regeln von `POST /bookings` ohne Stand, wie `booking/BookingRules` im Backend: einmal hier, damit
+ * `create` (antwortet mit den Meldungen des Backends) und `selectAlternatives` (fragt nur, ob es
+ * ginge) dieselben Regeln prüfen (INT-25, Prüfung C5).
+ */
+
+const GRID_MS = 15 * MS_PER_MINUTE;
+/** Größte ID, die `Long.parseLong` noch liest; darüber 400 wie im Backend (Prüfung L5). */
+const MAX_LONG = 9223372036854775807n;
+
+/**
+ * `BookingRules.timesViolation`: Ende nach Beginn, Viertelstunde, höchstens 240 Minuten, höchstens
+ * 30 Tage voraus (`now.plus(Duration.ofDays(30))`: volle 24 Stunden je Tag, auch über die
+ * Zeitumstellung). Der erste Verstoß, sonst `null`.
+ */
+export function timesViolation(
+  start: Date,
+  end: Date,
+  now: Date,
+  rules: { maxDurationMinutes: number; maxAdvanceDays: number } = BOOKING_RULES,
+): { field: 'start' | 'end'; message: string } | null {
+  if (end <= start) return { field: 'end', message: 'Ende muss nach dem Beginn liegen.' };
+  if (start.getTime() % GRID_MS !== 0) {
+    return { field: 'start', message: 'Beginn muss auf einer vollen Viertelstunde liegen.' };
+  }
+  if (end.getTime() - start.getTime() > rules.maxDurationMinutes * MS_PER_MINUTE) {
+    return {
+      field: 'end',
+      message: `Eine Buchung dauert höchstens ${rules.maxDurationMinutes} Minuten.`,
+    };
+  }
+  if (start.getTime() > now.getTime() + rules.maxAdvanceDays * 86_400_000) {
+    return { field: 'start', message: `Höchstens ${rules.maxAdvanceDays} Tage im Voraus buchbar.` };
+  }
+  return null;
+}
+
+/** Netzwerk-Regel (`LeadTime`): im Netz des Gebäudes des Raums die Gehzeit, sonst 60 Minuten. */
+export function leadMinutes(
+  buildingId: number,
+  walkMinutes: number,
+  location: number | null,
+  rules: { minLeadMinutesRemote: number } = BOOKING_RULES,
+): number {
+  return location !== null && location === buildingId ? walkMinutes : rules.minLeadMinutesRemote;
+}
+
+/** Students buchen nur Räume mit Student-Flag (`BookingRules.mayBook`). */
+const mayBook = (role: Role, studentBookable: boolean) => role !== 'STUDENT' || studentBookable;
+
+/**
+ * Öffnungszeit am Tag des Beginns (`null`/`undefined` = geschlossen): Beginn und Ende am selben
+ * Tag, ganz darin. Die Meldung an `start` wie `BookingService`, sonst `null`.
+ */
+export function openingViolation(
+  hours: { open: string; close: string } | null | undefined,
+  start: Date,
+  end: Date,
+): string | null {
+  if (!hours) return 'Der Raum ist an diesem Tag geschlossen.';
+  const day = startOfDay(start);
+  const inside =
+    startOfDay(end).getTime() === day.getTime() &&
+    start >= clockOn(day, hours.open) &&
+    end <= clockOn(day, hours.close);
+  return inside
+    ? null
+    : `Der Raum ist an diesem Tag von ${hours.open.slice(0, 5)} bis ${hours.close.slice(0, 5)} Uhr geöffnet.`;
+}
+
+/** `String.CASE_INSENSITIVE_ORDER` (Tags eines Raums): Zeichen für Zeichen, ohne Sprache. */
+function ignoringCase(a: string, b: string): number {
+  const x = a.toLowerCase();
+  const y = b.toLowerCase();
+  return x < y ? -1 : x > y ? 1 : 0;
+}
+
+/**
+ * Die drei Gruppen wie `AlternativeSelection.select` im Backend (Fälle in
+ * `backend/src/test/resources/booking/alternatives-cases.json`): (a) gleicher Raum, gleiche Dauer,
+ * selber Tag, die nächsten freien Fenster ohne gegenseitige Überschneidung; (b) andere Räume im
+ * Gebäude mit mindestens den Tags und Plätzen ±2, nach Gehzeit; (c) mehr Plätze und nicht schon
+ * ähnlich, nach Plätzen, mit den fehlenden Tags. Jeder Vorschlag besteht die Regeln von
+ * `POST /bookings`, mit denselben Funktionen wie `create`. `maxPerGroup` begrenzt jede Gruppe
+ * (Standard 3; die Termine einer Serie bekommen je 1 und `rules` ohne die 30 Tage, INT-94).
+ */
+export function selectAlternatives(
+  { now, role, location, wish, rooms: candidates, own, tagNames }: AlternativesInput,
+  rules: Record<keyof typeof BOOKING_RULES, number> = BOOKING_RULES,
+  { maxPerGroup = MAX_ALTERNATIVES_PER_GROUP }: { maxPerGroup?: number } = {},
+): SelectedAlternatives {
+  const wished = candidates.find((room) => room.id === wish.roomId);
+  if (!wished) return { sameRoom: [], otherRooms: [], largerRooms: [] };
+
+  function bookable(room: AlternativeCandidate, slot: Span): boolean {
+    const { start, end } = slot;
+    const hours =
+      room.open !== null && room.close !== null ? { open: room.open, close: room.close } : null;
+    const lead = leadMinutes(room.buildingId, room.walkMinutes, location, rules);
+    return (
+      room.active &&
+      mayBook(role, room.studentBookable) &&
+      timesViolation(start, end, now, rules) === null &&
+      start.getTime() >= now.getTime() + lead * MS_PER_MINUTE &&
+      openingViolation(hours, start, end) === null &&
+      room.busy.every((busy) => !overlapsSpan(busy, slot)) &&
+      maxConcurrent(own, slot) < rules.maxParallelPerUser
+    );
+  }
+
+  // (a): jede Viertelstunde des Tages; Mitternacht in Wien liegt auf dem Raster
+  const duration = wish.end.getTime() - wish.start.getTime();
+  const dayStart = startOfDay(wish.start).getTime();
+  const dayEnd = addDays(startOfDay(wish.start), 1).getTime();
+  const candidatesOfDay: Span[] = [];
+  for (let at = dayStart; at < dayEnd; at += 15 * MS_PER_MINUTE) {
+    const slot = { start: new Date(at), end: new Date(at + duration) };
+    if (at !== wish.start.getTime() && bookable(wished, slot)) candidatesOfDay.push(slot);
+  }
+  const distance = (slot: Span) => Math.abs(slot.start.getTime() - wish.start.getTime());
+  const picked: Span[] = [];
+  for (const slot of [...candidatesOfDay].sort((a, b) => distance(a) - distance(b))) {
+    if (picked.length >= maxPerGroup) break;
+    if (picked.every((other) => !overlapsSpan(other, slot))) picked.push(slot);
+  }
+  picked.sort((a, b) => a.start.getTime() - b.start.getTime());
+
+  const missingTags = (room: AlternativeCandidate) =>
+    wished.tagIds
+      .filter((tag) => !room.tagIds.includes(tag))
+      .map((tag) => tagNames[tag] ?? String(tag))
+      .sort(ignoringCase);
+  const byWalk = (a: AlternativeCandidate, b: AlternativeCandidate) =>
+    a.walkMinutes - b.walkMinutes ||
+    (a.name < b.name ? -1 : a.name > b.name ? 1 : 0) ||
+    a.id - b.id;
+  const others = (
+    kind: (room: AlternativeCandidate) => boolean,
+    order: (a: AlternativeCandidate, b: AlternativeCandidate) => number,
+  ) =>
+    candidates
+      .filter((room) => room.id !== wished.id && room.buildingId === wished.buildingId)
+      .filter(kind)
+      .filter((room) => bookable(room, wish))
+      .sort(order)
+      .slice(0, maxPerGroup)
+      .map((room) => ({
+        roomId: room.id,
+        roomName: room.name,
+        buildingName: room.buildingName,
+        seats: room.seats,
+        walkMinutes: room.walkMinutes,
+        missingTags: missingTags(room),
+        start: wish.start,
+        end: wish.end,
+      }));
+  const similar = (room: AlternativeCandidate) =>
+    wished.tagIds.every((tag) => room.tagIds.includes(tag)) &&
+    Math.abs(room.seats - wished.seats) <= SIMILAR_SEATS;
+
+  return {
+    sameRoom: picked,
+    otherRooms: others(similar, byWalk),
+    // (c): mehr Plätze und nicht schon ähnlich, also auch 1 bis 2 Plätze mehr ohne die Tags
+    largerRooms: others(
+      (room) => room.seats > wished.seats && !similar(room),
+      (a, b) => a.seats - b.seats || byWalk(a, b),
+    ),
+  };
+}
+
+/** Ergebnis als JSON wie Jackson `BookingAlternatives` schreibt. */
+function alternativesJson({ sameRoom, otherRooms, largerRooms }: SelectedAlternatives) {
+  const times = <T extends Span>(option: T) => ({
+    ...option,
+    start: option.start.toISOString(),
+    end: option.end.toISOString(),
+  });
+  return {
+    sameRoom: sameRoom.map(times),
+    otherRooms: otherRooms.map(times),
+    largerRooms: largerRooms.map(times),
+  } satisfies BookingAlternatives;
+}
+
 /**
  * Buchungs-Routen wie im Backend (`BookingService`, `BookingListService`), mit eigenem Stand je
  * Aufruf. Anmeldung über das Token `token-<id>` der Testnutzer.
@@ -511,7 +850,8 @@ function maxConcurrent(slots: { start: Date; end: Date }[], span: { start: Date;
  *   240 Minuten, 30 Tage Vorlauf, Raum sichtbar (Students nur mit Flag, sonst 404), Netz-Regel
  *   (Gehzeit nur im Gebäude des Raums, sonst 60 Minuten), Öffnungszeiten, höchstens 2 Buchungen
  *   gleichzeitig (409 `LIMIT_REACHED`), Überschneidung im Raum mit einer aktiven Buchung oder einem
- *   belegten Block aus `timelineBookings` (409 `ROOM_TAKEN`). Reservierungen mit abgelaufener Frist
+ *   belegten Block aus `timelineBookings` (409 `ROOM_TAKEN`); beide 409 mit `alternatives` wie
+ *   `GET /bookings/alternatives` (INT-25). Reservierungen mit abgelaufener Frist
  *   im Zeitraum werden freigegeben (RELEASED) statt zu sperren.
  * - `GET /bookings/me` mit `from`/`to` (Überschneidung, `to` nach `from`), Zutritt je Zugangsart.
  * - `DELETE /bookings/{id}`: eigene oder als Admin; nur aktiv vor dem Ende (409 `INVALID_STATUS`).
@@ -524,8 +864,9 @@ export function createFakeBookingApi({
   bookings = seedFakeBookings(),
   keyboxPins = { 41: '4711' },
 }: { bookings?: FakeBooking[]; keyboxPins?: Record<number, string> } = {}): FakeBookingApi {
-  const state = { bookings, keyboxPins };
+  const state = { bookings, keyboxPins, series: [] as FakeSeries[] };
   let nextId = Math.max(600, ...state.bookings.map((booking) => booking.id)) + 1;
+  const newId = () => nextId++;
 
   const isActiveAt = (booking: FakeBooking, now: Date) =>
     booking.end > now &&
@@ -547,6 +888,7 @@ export function createFakeBookingApi({
       status: booking.status,
       checkinDeadline: iso(booking.checkinDeadline),
       ...(booking.checkedInAt ? { checkedInAt: iso(booking.checkedInAt) } : {}),
+      ...(booking.seriesId !== undefined ? { seriesId: booking.seriesId } : {}),
     };
   }
 
@@ -572,6 +914,7 @@ export function createFakeBookingApi({
           ? { keyPickupInfo: room.keyPickupInfo }
           : {}),
       },
+      ...seriesRefOf(state.series, booking),
     };
   }
 
@@ -593,6 +936,7 @@ export function createFakeBookingApi({
       ...(booking.checkedInAt ? { checkedInAt: iso(booking.checkedInAt) } : {}),
       ...(booking.checkinSource ? { checkinSource: booking.checkinSource } : {}),
       createdAt: iso(booking.createdAt),
+      ...(booking.seriesId !== undefined ? { seriesId: booking.seriesId } : {}),
     };
   }
 
@@ -603,7 +947,128 @@ export function createFakeBookingApi({
       .map((block) => ({ start: new Date(block.start), end: new Date(block.end) }));
   }
 
-  function create(body: Record<string, unknown>, user: User, now: Date): Response {
+  /** Eingabe der Auswahl aus dem Stand (wie `BookingAlternativesService`). */
+  function alternativesInput(
+    user: User,
+    room: RoomDetails,
+    wish: Span,
+    location: number | null,
+    now: Date,
+  ): AlternativesInput {
+    const day = startOfDay(wish.start);
+    const ofDay = { start: day, end: addDays(day, 1) };
+    const holding = (booking: FakeBooking) =>
+      booking.status === 'CHECKED_IN' ||
+      (booking.status === 'RESERVED' && booking.checkinDeadline > now);
+    const candidates = rooms
+      .filter((candidate) => candidate.buildingId === room.buildingId)
+      .filter((candidate) => candidate.id === room.id || candidate.active)
+      .map((candidate): AlternativeCandidate => {
+        const hours = hoursOn(candidate, day);
+        return {
+          id: candidate.id,
+          name: candidate.name,
+          buildingId: candidate.buildingId,
+          buildingName: candidate.buildingName,
+          seats: candidate.seats,
+          walkMinutes: candidate.walkMinutes,
+          active: candidate.active,
+          studentBookable: candidate.studentBookable,
+          tagIds: candidate.tags.map((tag) => tag.id),
+          open: hours?.open ?? null,
+          close: hours?.close ?? null,
+          // Wie beim Anlegen: eigene Buchungen des Ersatzes und die belegten Blöcke der Timeline
+          busy: [
+            ...state.bookings.filter(
+              (booking) =>
+                booking.roomId === candidate.id && holding(booking) && overlapsSpan(booking, ofDay),
+            ),
+            ...timelineBlocks(candidate, wish.start),
+          ].map(({ start, end }) => ({ start, end })),
+        };
+      });
+    const own = state.bookings
+      .filter(
+        (booking) => booking.userId === user.id && holding(booking) && overlapsSpan(booking, ofDay),
+      )
+      .map(({ start, end }) => ({ start, end }));
+    return {
+      now,
+      role: user.role,
+      location,
+      wish: { roomId: room.id, ...wish },
+      rooms: candidates,
+      own,
+      tagNames: Object.fromEntries(tags.map((tag) => [tag.id, tag.name])),
+    };
+  }
+
+  /** Vorschläge aus dem Stand als JSON (Route, 409 und Serien). */
+  const alternativesFor: FakeBookingApi['alternativesFor'] = (
+    user,
+    room,
+    span,
+    location,
+    now,
+    rules = BOOKING_RULES,
+    options = {},
+  ) =>
+    alternativesJson(
+      selectAlternatives(alternativesInput(user, room, span, location, now), rules, options),
+    );
+
+  /** `GET /bookings/alternatives` wie `BookingController.alternatives` (Reihenfolge der Prüfungen). */
+  function alternatives(query: URLSearchParams, headers: Headers, user: User, now: Date): Response {
+    const blank = (value: string | null) => value === null || value.trim() === '';
+    const rawRoom = query.get('roomId');
+    if (blank(rawRoom)) return invalidField('roomId', 'Raum fehlt.');
+    // `Long.parseLong`: höchstens 19 Ziffern und nicht über Long.MAX_VALUE, sonst 400 wie für 0
+    const roomText = rawRoom!.trim();
+    const roomId =
+      /^[+-]?\d{1,19}$/.test(roomText) && BigInt(roomText) <= MAX_LONG ? Number(roomText) : NaN;
+    if (!(roomId > 0)) {
+      return invalidField('roomId', 'Raum muss eine ganze Zahl größer als 0 sein.');
+    }
+    const times: Partial<Record<'start' | 'end', Date>> = {};
+    for (const [name, label] of [
+      ['start', 'Beginn'],
+      ['end', 'Ende'],
+    ] as const) {
+      const raw = query.get(name);
+      if (blank(raw)) return invalidField(name, `${label} fehlt.`);
+      const parsed = instant(raw!.trim());
+      if (!parsed) {
+        return invalidField(
+          name,
+          `${label} muss ein Zeitpunkt mit Zone sein, z. B. 2026-11-09T09:00:00Z.`,
+        );
+      }
+      times[name] = parsed;
+    }
+    const { start, end } = times as Record<'start' | 'end', Date>;
+    const network = simulatedLocation(headers.get('X-Simulated-Location'), undefined);
+    if (network instanceof Response) return network;
+    // Die Form wie beim Buchen, ohne die 30 Tage (die Wunschzeit selbst darf zu weit weg sein)
+    const shape = timesViolation(start, end, start, { ...BOOKING_RULES, maxAdvanceDays: Infinity });
+    if (shape) return invalidField(shape.field, shape.message);
+    const room = roomOf(roomId);
+    if (!room || !room.active || !mayBook(user.role, room.studentBookable)) {
+      return problem(404, `Raum ${roomId} existiert nicht.`);
+    }
+    return json(
+      200,
+      alternativesJson(
+        selectAlternatives(alternativesInput(user, room, { start, end }, network, now)),
+      ),
+    );
+  }
+
+  function create(
+    body: Record<string, unknown>,
+    headers: Headers,
+    user: User,
+    now: Date,
+  ): Response {
     const roomId = typeof body.roomId === 'number' ? body.roomId : null;
     const start = instant(body.start);
     const end = instant(body.end);
@@ -614,52 +1079,24 @@ export function createFakeBookingApi({
     if (roomId === null || !start || !end) {
       return problem(400, 'Die Eingaben sind ungültig.', { title: 'Ungültige Eingabe', errors });
     }
-    if (end <= start) return invalidField('end', 'Ende muss nach dem Beginn liegen.');
-    if (start.getTime() % (15 * MS_PER_MINUTE) !== 0) {
-      return invalidField('start', 'Beginn muss auf einer vollen Viertelstunde liegen.');
-    }
-    if (end.getTime() - start.getTime() > BOOKING_RULES.maxDurationMinutes * MS_PER_MINUTE) {
-      return invalidField(
-        'end',
-        `Eine Buchung dauert höchstens ${BOOKING_RULES.maxDurationMinutes} Minuten.`,
-      );
-    }
-    // `now.plus(Duration.ofDays(30))`: volle 24 Stunden je Tag, auch über die Zeitumstellung
-    if (start.getTime() > now.getTime() + BOOKING_RULES.maxAdvanceDays * 86_400_000) {
-      return invalidField(
-        'start',
-        `Höchstens ${BOOKING_RULES.maxAdvanceDays} Tage im Voraus buchbar.`,
-      );
-    }
+    // Wie der `BookingController`: nach dem Body, vor allen Regeln (INT-29)
+    const network = simulatedLocation(headers.get('X-Simulated-Location'), body.networkBuildingId);
+    if (network instanceof Response) return network;
+    // Dieselben Regeln wie jeder Alternativvorschlag (`timesViolation`, `leadMinutes`, …)
+    const times = timesViolation(start, end, now);
+    if (times) return invalidField(times.field, times.message);
     const room = roomOf(roomId);
-    if (!room || (user.role === 'STUDENT' && !room.studentBookable)) {
+    if (!room || !mayBook(user.role, room.studentBookable)) {
       return problem(404, `Raum ${roomId} existiert nicht.`);
     }
-    const inBuilding = body.networkBuildingId === room.buildingId;
-    const lead = inBuilding ? room.walkMinutes : BOOKING_RULES.minLeadMinutesRemote;
+    const inBuilding = network !== null && network === room.buildingId;
+    const lead = leadMinutes(room.buildingId, room.walkMinutes, network);
     if (start.getTime() < now.getTime() + lead * MS_PER_MINUTE) {
-      return invalidField(
-        'start',
-        inBuilding
-          ? `Beginn frühestens in ${lead} Minuten (Gehzeit zum Raum).`
-          : `Außerhalb des Gebäudenetzes frühestens ${lead} Minuten im Voraus buchbar.`,
-      );
+      const basis = inBuilding ? 'walk' : network === null ? 'remote' : 'otherBuilding';
+      return invalidField('start', leadTimeMessage(basis, lead, room.buildingName, now, start));
     }
-    const day = startOfDay(start);
-    const hours = hoursOn(room, day);
-    if (!hours) return invalidField('start', 'Der Raum ist an diesem Tag geschlossen.');
-    const [openH = 0, openM = 0] = hours.open.split(':').map(Number);
-    const [closeH = 0, closeM = 0] = hours.close.split(':').map(Number);
-    if (
-      startOfDay(end).getTime() !== day.getTime() ||
-      start < atMinutes(day, openH * 60 + openM) ||
-      end > atMinutes(day, closeH * 60 + closeM)
-    ) {
-      return invalidField(
-        'start',
-        `Der Raum ist an diesem Tag von ${hours.open.slice(0, 5)} bis ${hours.close.slice(0, 5)} Uhr geöffnet.`,
-      );
-    }
+    const opening = openingViolation(hoursOn(room, startOfDay(start)), start, end);
+    if (opening) return invalidField('start', opening);
     const span = { start, end };
     const parallel = state.bookings.filter(
       (booking) =>
@@ -670,9 +1107,15 @@ export function createFakeBookingApi({
           (booking.status === 'RESERVED' && booking.checkinDeadline > now)),
     );
     if (maxConcurrent(parallel, span) >= BOOKING_RULES.maxParallelPerUser) {
+      // Auch hier mit Vorschlägen: andere Zeiten im Raum, andere Räume gehen zur Wunschzeit nicht
       return conflict(
         'LIMIT_REACHED',
         `In diesem Zeitraum sind höchstens ${BOOKING_RULES.maxParallelPerUser} Buchungen gleichzeitig möglich.`,
+        {
+          alternatives: alternativesJson(
+            selectAlternatives(alternativesInput(user, room, span, network, now)),
+          ),
+        },
       );
     }
     // Reservierungen mit abgelaufener Frist gibt das Backend beim Buchen frei (INT-30), statt bis
@@ -689,11 +1132,18 @@ export function createFakeBookingApi({
       ),
       ...timelineBlocks(room, start),
     ].some((block) => block.start < end && start < block.end);
-    if (taken) return conflict('ROOM_TAKEN', 'Der Raum ist in diesem Zeitraum bereits gebucht.');
+    if (taken) {
+      // Mit Vorschlägen wie `GET /bookings/alternatives` (`BookingController.withAlternatives`)
+      return conflict('ROOM_TAKEN', 'Der Raum ist in diesem Zeitraum bereits gebucht.', {
+        alternatives: alternativesJson(
+          selectAlternatives(alternativesInput(user, room, span, network, now)),
+        ),
+      });
+    }
     for (const booking of state.bookings.filter(expired)) booking.status = 'RELEASED';
 
     const booking = fakeBooking({
-      id: nextId++,
+      id: newId(),
       roomId: room.id,
       userId: user.id,
       start,
@@ -732,7 +1182,11 @@ export function createFakeBookingApi({
     const now = new Date();
 
     if (path === '/bookings' && method === 'POST') {
-      return create(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>, user, now);
+      const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      return create(body, headers, user, now);
+    }
+    if (path === '/bookings/alternatives' && method === 'GET') {
+      return alternatives(url.searchParams, headers, user, now);
     }
     if (path === '/bookings/me' && method === 'GET') {
       const inRange = range(url.searchParams);
@@ -842,7 +1296,7 @@ export function createFakeBookingApi({
     return json(405, {});
   };
 
-  return Object.assign(state, { handle });
+  return Object.assign(state, { handle, newId, alternativesFor });
 }
 
 /** Raumsuche wie im Backend: alle Filter optional und kombiniert; das Zeitfenster filtert hier nicht. */
@@ -869,7 +1323,13 @@ function searchRooms(query: URLSearchParams) {
  * (5xx, keine Verbindung, verzögerte Antwort).
  */
 export function installFakeApi(overrides: FakeApiOverrides = {}) {
+  const defaultCalendar = createFakeCalendarApi({
+    bookings: () => defaultBookings.bookings,
+    rooms: () => rooms,
+    users: () => Object.values(users),
+  });
   const defaultBookings = createFakeBookingApi();
+  const defaultNotifications = createFakeNotificationApi();
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), 'http://localhost');
     const headers = new Headers(init?.headers);
@@ -899,14 +1359,26 @@ export function installFakeApi(overrides: FakeApiOverrides = {}) {
     }
     const override = await overrides.other?.(request);
     if (override) return override;
+    // Vor den Buchungen: deren Ersatz kennt `/bookings/42.ics` nicht und antwortet 404
+    const calendar =
+      (await overrides.calendar?.(request)) ?? (await defaultCalendar.handle(request));
+    if (calendar) return calendar;
     const booking =
       (await overrides.bookings?.(request)) ?? (await defaultBookings.handle(request));
     if (booking) return booking;
+    const notification =
+      (await overrides.notifications?.(request)) ?? defaultNotifications.handle(request);
+    if (notification) return notification;
     const facility = facilityRoute(url);
     if (facility) return facility;
     if (url.pathname.endsWith('/buildings')) return json(200, buildings);
     if (url.pathname.endsWith('/tags')) return json(200, tags);
     if (url.pathname.endsWith('/rooms')) return json(200, searchRooms(url.searchParams));
+    // Serien (INT-94) auf dem Stand der Standard-Buchungen; ohne eigenen Stand, deshalb je Anfrage
+    const series =
+      (await overrides.series?.(request)) ??
+      (await createFakeSeriesApi({ bookingApi: defaultBookings }).handle(request));
+    if (series) return series;
     return json(404, {});
   });
   vi.stubGlobal('fetch', fetchMock);
