@@ -132,25 +132,39 @@ den Tag verlieren. Mit **Behalten** brichst du ab.
 
 ## Die Statistik lesen
 
-Heute steht unter **Statistik** nur „Die Auswertung kommt bald“.
+Die Statistik zeigt, wie die Räume genutzt werden. Sie zählt nur Summen, keine Namen von Personen.
 
-> **Platzhalter – kommt mit INT-39 und INT-40.** Geplant:
->
-> 1. Tippe oben auf **Statistik**.
-> 2. Wähle den Zeitraum: diese Woche, dieser Monat oder Semester. Wähle, ob die Werte je Tag, Woche
->    oder Monat zusammengefasst werden. Bei Bedarf wähle ein Gebäude.
->
-> So liest du die Zahlen:
->
-> - **Auslastung pro Raum:** wie viel der Öffnungszeit der Raum gebucht war, in Prozent.
-> - **Buchungen über die Zeit:** wie viele Buchungen und Stunden je Tag, Woche oder Monat.
-> - **Stoßzeiten:** an welchem Wochentag zu welcher Stunde am meisten gebucht ist.
-> - **Ghost-Rate:** Anteil der Buchungen, bei denen niemand eingecheckt hat und die deshalb
->   freigegeben wurden. Ist sie hoch, buchen Leute „auf Vorrat“.
-> - **Ø Dauer**, **Top 5** und **Flop 5** der Räume.
->
-> Jedes Diagramm lässt sich als Tabelle anzeigen. **CSV** lädt die Zahlen für Excel herunter. Die
-> Statistik zeigt nur Summen, keine Namen. Bild folgt.
+1. Tippe oben auf **Statistik**.\
+   Du siehst das laufende Semester bis heute, für alle Gebäude.
+2. Wähle bei **Zeitraum** eine Schnellwahl: **Diese Woche**, **Dieser Monat** oder **Semester**.
+   Jede Wahl reicht bis heute. Für andere Tage ändere **Von** und **Bis**, höchstens 366 Tage.
+3. Wähle bei **Zeiteinheit**, wie die Buchungen zusammengefasst werden: je **Tag**, **Woche** oder
+   **Monat**.
+4. Wähle bei Bedarf ein **Gebäude**.\
+   Alle Zahlen darunter gelten sofort für deine Wahl.
+
+„Semester“ heißt: Wintersemester vom 1. September bis 31. Jänner, Sommersemester vom 1. Februar bis
+31. August.
+
+So liest du die Zahlen:
+
+- **Auslastung:** wie viel der Öffnungszeit ein Raum belegt war, also mit Check-in. In Prozent.
+- **Gebucht:** wie viel der Öffnungszeit gebucht war, auch ohne Check-in.
+- **Buchungen** und **Ø Dauer:** alle Buchungen im Zeitraum außer Stornos.
+- **Ghost-Rate:** Anteil der Buchungen, bei denen niemand eingecheckt hat. Sie wurden deshalb
+  freigegeben. Ist sie hoch, buchen Leute „auf Vorrat“.
+- **Auslastung pro Raum:** ein Balken je Raum, der höchste zuerst.
+- **Buchungen über die Zeit:** eine Linie mit den Buchungen je Tag, Woche oder Monat.
+- **Stoßzeiten:** wie viele Räume im Schnitt gleichzeitig belegt waren, je Wochentag und Stunde. Je
+  dunkler das Feld, desto mehr.
+- **Top und Flop:** die fünf Räume mit der höchsten und der niedrigsten Auslastung.
+
+Ein Strich „–“ heißt: Es gibt keinen Wert, zum Beispiel weil ein Raum keine Öffnungszeit hat.
+
+Jedes Diagramm kannst du bei **Darstellung** auf **Tabelle** umschalten. Die Tabelle hat dieselben
+Zahlen. **CSV herunterladen** speichert alle Zahlen als Datei für Excel.
+
+> Bild folgt nach dem Feature-Freeze.
 
 ## Den Türsystem-Simulator bedienen
 

@@ -2867,3 +2867,95 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Julian: Annahmen und devDependencies im Team bestätigen; Entscheidung zum Lighthouse-Kriterium; Test mit Docker Compose, VAPID-Schlüsseln und echtem Handy; dann `Fixes INT-34`, PR, Merge.
 - Offene Punkte aus dem Review (TASKS.md, INT-34): zwei Tabs nach dem Abmelden, `badge`-Icon für Android, iOS vor 16.4, Abmelden ohne Netz.
+## 2026-11-01 · Julian · INT-40 (Statistik-Dashboard mit Recharts und Tabellen)
+
+**Dauer:** ca. 3 h · **Branch:** aj8725/int-40-frontend-statistik-dashboard-mit-recharts-und-tabellen · **Commits/PR:** Commit „Fixes INT-40“, PR folgt
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Akzeptanzkriterien von INT-40: Admin-Seite „Statistik“ gegen die API aus INT-39 mit Zeitraum (Schnellwahl Woche, Monat, Semester), Zeiteinheit Tag/Woche/Monat, Gebäudefilter; Balken, Linie, Heatmap, Kennzahlen, Top/Flop; zu jedem Diagramm eine Tabelle; CSV-Download; mobil untereinander.
+
+**Gemacht:**
+- `pages/StatisticsPage.tsx` (lazy) mit `stats/`: `statsRange.ts` (Zeitraum, Semester, Prüfungen wie `StatsService`), `statsFormat.ts` (Zahlen, Einheiten, Stoßzeiten), `StatsFilters.tsx`, `KpiTiles.tsx`, `UtilizationChart.tsx`, `BookingsChart.tsx`, `PeakHours.tsx`, `TopFlop.tsx`, `StatsParts.tsx` (Umschalter „Diagramm | Tabelle“, Tabelle, scrollender Kasten), `StatsCharts.tsx` (nur hier Recharts, nachgeladen), `saveFile.ts`; `api/stats.ts`, `api/file.ts` (Download mit Token als Blob).
+- Recharts 3.10.1 und react-is 18.3.1 fest eingetragen; `vite.config.ts` legt Recharts und alles, was nur Recharts braucht, in das nachgeladene Paket „charts“ (375 kB); `index` und `vendor` bleiben gleich groß (vendor +0,04 kB Exporte), das Stylesheet wächst um 2 kB.
+- Heatmap als Tabelle mit Zahl in jeder Zelle und vier Stufen (`heat-1` bis `heat-4` in `index.css`), Kontrastpaare in `scripts/contrast.mjs`, `docs/design/tokens.md` neu erzeugt.
+- Ersatz-Backend `e2e/fake-api/stats.cjs` (feste, gewürfelte Zahlen, CSV wie `StatsCsv`), Vitest-Ersatz `src/test/fakeStatsApi.ts`.
+- Tests: `statsRange.test.ts`, `statsFormat.test.ts`, `StatisticsPage.test.tsx`, `api/file.test.ts`; E2E `statistics.spec.ts`, `a11y.spec.ts` wartet auf die Kennzahlen.
+- Doku: TASKS.md (INT-40, Hinweise bei INT-39, INT-45, INT-53), `docs/design/README.md`, README, Manual „Die Statistik lesen“.
+
+**Entscheidungen:**
+- Vorschlag der KI, im Team bestätigen (nicht in CLAUDE.md): „Semester“ = Wintersemester 1. September bis 31. Jänner, Sommersemester 1. Februar bis 31. August; Standard beim Öffnen ist das Semester bis heute, die Zeiteinheit folgt ohne Wahl der Länge (bis 31 Tage Tag, bis 250 Tage Woche, sonst Monat).
+- Heatmap ohne Recharts als echte Tabelle (Zahl in jeder Zelle); ihre „Tabelle“ ist die Rangliste der stärksten Stunden. Diagramme in `ink`/`ink-2`, ohne Blau und ohne Statusfarben (Regel in `docs/design/README.md`).
+
+**Probleme / Erkenntnisse:**
+- Mit der Seite als Ganzes nachgeladen (inklusive Recharts) dauerte das Laden in Vitest unter Last länger als 1 s, ein App-Test wurde rot; seit Recharts in einem eigenen, nachgeladenen Modul steckt, steht die Seite sofort und die Diagramme kommen nach.
+- `wrap-anywhere` in Tabellen ohne Mindestbreite bricht Namen Zeichen für Zeichen um, statt den Kasten scrollen zu lassen; Raumnamen an der Balkenachse brauchen eine großzügige Zeichenbreite (8 px bei 13 px Schrift).
+- npm hätte react-is 19 als Peer von Recharts geholt (passt nicht zu React 18), deshalb 18.3.1 fest.
+
+**KI-Einsatz:**
+- Wofür: Code und API lesen, Umsetzung, Tests, Ersatz-Backend, Sichtprüfung per Playwright (1440, 768, 375, 320 px), Doku.
+- Selbst geprüft/angepasst: Bildschirmfotos angesehen und zwei Fehler behoben (abgeschnittene Raumnamen, Tabellenspalte); Gegenprobe beim Vorlesen von Top/Flop (Test rot ohne Trennzeichen).
+
+**Getestet:** `npm run lint`, `npx tsc -b`, `npm test` (126 Dateien, 1774 Tests), `npm run build` (kein Paket über 500 kB, Start unverändert bis auf 0,04 kB vendor und 2 kB CSS), `npm run check:contrast`, `npm run e2e:fake` (55 grün). Nicht getestet: echtes Backend und Docker Compose (Docker läuft nicht), Safari/iOS, Firefox, Screenreader, Kontrastmodus der Diagramme, CSV in Excel, Download auf iOS.
+
+**Nächste Schritte:**
+- Review und Merge; Semester-Definition im Team bestätigen.
+- Gegen das echte Backend prüfen (Zahlen, CSV, Fehler), Bild für das Manual nach dem Feature-Freeze.
+
+---
+
+## 2026-11-01 · Julian · INT-40 (Prüfung und Nacharbeit)
+
+**Dauer:** ca. 1,5 h · **Branch:** aj8725/int-40-frontend-statistik-dashboard-mit-recharts-und-tabellen · **Commits/PR:** Commit „Fixes INT-40: Nacharbeit aus der Prüfung“, PR folgt
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Das Statistik-Dashboard kritisch gegen die Akzeptanzkriterien, den Code des Backends (INT-39) und die laufende App prüfen und Gefundenes beheben.
+
+**Gemacht:**
+- Backend gelesen (`StatsController`, `StatsService`, `StatsRepository`, `StatsResponse`, `StatsCsv`, `ApiExceptionHandler`, `SecurityConfig`) und mit Typen, Anzeige und Ersatz-Backend verglichen: Felder, Einheiten, Ghost-Rate, Wiener Tage und Stunden, Fehler, Rolle, CSV passen. Start-Bundle nachgebaut (`index` unverändert, nur `vendor` vorgeladen, kein Import aus „charts“).
+- Kontrastmodus: Schrift, Balken und Linie der Diagramme in Systemfarben (`@utility chart-forced-colors` in `index.css`), Stufen der Heatmap behalten ihre Flächen; neuer Test in `e2e/forced-colors.spec.ts`.
+- Fokus nach „Auswahl zurücksetzen“ (auf „Semester“) und „Alle Gebäude zeigen“ (auf „Gebäude“) statt auf `body`.
+- „Stand … Uhr“ nur, solange der Zeitraum bis jetzt reicht (vorher „Stand 00:00 Uhr“ bei vergangenen Zeiträumen); Vitest-Ersatz schneidet wie das Backend bei „jetzt“ ab.
+- Texte: „Gebucht“ und Ghost-Rate ohne Wert, Beschreibung über dem Balkendiagramm, leere Auswahl. Regel für Diagramme in `docs/design/README.md` um den Kontrastmodus ergänzt; TASKS.md (INT-40, INT-45).
+
+**Entscheidungen:**
+- Die Stufen der Heatmap behalten im Kontrastmodus ihre Farben (`forced-color-adjust: none`) wie die Leiste der Belegung, statt alle Zellen in der Farbe der Seite zu zeigen. Die Regel für die Diagramme steht als eine `@utility` in `index.css` statt als Tailwind-Varianten (spart 0,45 kB im Stylesheet jeder Seite).
+
+**Probleme / Erkenntnisse:**
+- Chrome färbt SVG im Kontrastmodus nicht um; Attribute wie `fill="var(--ink)"` bleiben. Im dunklen Systemdesign waren Raumnamen und Werte praktisch unsichtbar.
+- Recharts 3 zeichnet Achsenbeschriftungen in eigenen Ebenen (`.recharts-yAxis-tick-labels`), nicht unter `.recharts-yAxis`.
+- Der Vitest-Ersatz lieferte `to` immer um Mitternacht nach „Bis“; dadurch fiel „Stand 00:00 Uhr“ in keinem Test auf.
+
+**KI-Einsatz:**
+- Wofür: Prüfung gegen Backend und Kriterien, Sichtprüfung per Playwright (1280, 768, 375, 320 px, Kontrastmodus hell und dunkel, Tokio und Los Angeles), Korrekturen, Tests, Doku.
+- Selbst geprüft/angepasst: Jede neue Prüfung gegen den alten Code laufen lassen (Vitest 8 von 21 Tests je Zone rot, der neue E2E-Test rot), Bildschirmfotos vor und nach der Korrektur angesehen.
+
+**Getestet:** Prettier der geänderten Dateien, `npm run lint`, `npx tsc -b`, `npm test` (126 Dateien, 1778 Tests), `npm run build` (kein Paket über 500 kB; JS des Starts unverändert, Stylesheet 57,67 kB statt 57,24 kB), `npm run check:contrast`, `npm run e2e:fake` (56 grün). Nicht getestet: echtes Backend und Docker Compose, echtes Windows-Kontrastdesign (nur emuliert), Screenreader, Safari/iOS, Firefox, CSV in Excel.
+
+**Nächste Schritte:**
+- Offene Punkte aus der Prüfung in TASKS.md (Legende an Stufengrenzen, Ausrichtung der zwei Spalten ab 1280 px) im Team entscheiden; Review und Merge; Semester-Definition bestätigen.
+
+## 2026-11-01 · Julian · INT-40 (zweite Prüfung im Browser)
+
+**Dauer:** ca. 0,5 h · **Branch:** aj8725/int-40-frontend-statistik-dashboard-mit-recharts-und-tabellen · **Commits/PR:** Commit „Fixes INT-40: laufende letzte Woche kennzeichnen, Spalten bündig“, PR folgt
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Nach Umsetzung und erster Prüfung das Dashboard selbst im Browser ansehen (Ersatz-Backend, Montag 09:50) und alle Prüfungen unabhängig wiederholen.
+
+**Gemacht:**
+- Die laufende Woche fiel im Liniendiagramm auf fast 0 (Montag früh): jetzt gestrichelt mit hohlem Punkt, „läuft noch“ in Tabelle und Hinweis, eigener Satz über dem Diagramm; ebenso eine Woche oder ein Monat, die nach einem vergangenen Zeitraum enden.
+- Ab 1280 px beginnen „Buchungen über die Zeit“ und „Stoßzeiten“ gleich hoch (Umschalter immer unter der Überschrift).
+
+**Entscheidungen:**
+- Die angebrochene Einheit bleibt in der Reihe (die Zahl stimmt ja), sie wird nur als solche gezeigt und nie als Spitze markiert. Die erste Woche, die vor dem Zeitraum beginnt, bleibt wie bisher nur im Satz erwähnt.
+
+**Probleme / Erkenntnisse:**
+- Am Wochenanfang ist der Effekt am stärksten (Montag früh fast 0); die Vitest-Uhr steht auf einem Mittwoch, dort fällt er weniger auf.
+
+**KI-Einsatz:**
+- Wofür: Sichtprüfung per Playwright (1280 und 375 px), Korrektur, Tests, Doku.
+- Selbst geprüft/angepasst: Gegenprobe (Erkennung ausgeschaltet: 4 Tests rot), Bildschirmfotos vorher und nachher angesehen.
+
+**Getestet:** Prettier der geänderten Dateien, `npm run lint`, `npx tsc -b`, `npm test`, `npm run build`, `npm run e2e:fake`. Nicht getestet: echtes Backend, Screenreader, Kontrastmodus nur über die bestehende Regel (der hohle Punkt hat eine eigene Zeile in `chart-forced-colors`).
+
+**Nächste Schritte:**
+- Review und Merge; Semester-Definition im Team bestätigen.

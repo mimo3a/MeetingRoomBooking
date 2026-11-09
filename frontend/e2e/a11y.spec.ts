@@ -110,6 +110,8 @@ test.describe('Barrierefreiheit (axe, WCAG 2.2 AA)', () => {
     test('Statistik', async ({ page }) => {
       await page.goto('/statistik');
       await expect(page.getByRole('heading', { level: 1, name: 'Statistik' })).toBeVisible();
+      // Geprüft wird die geladene Auswertung, nicht der Ladezustand (Tabellen: statistics.spec.ts)
+      await expect(page.getByRole('heading', { level: 2, name: 'Kennzahlen' })).toBeVisible();
       await expectNoAxeViolations(page, 'Statistik');
     });
   });

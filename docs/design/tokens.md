@@ -8,7 +8,7 @@ beiden Tabellen ersetzen.
 „Hell“ ist die Palette auf `:root` und gilt für alle. „Dunkel“ ist die Palette unter
 `:root[data-theme='dark']`; sie ist geprüft, aber noch nicht eingeschaltet.
 
-Stand: 15.10.2026 (Paare der Türanzeige ergänzt, INT-43)
+Stand: 01.11.2026 (Paare der Statistik ergänzt: Balken, Linie, Stufen der Heatmap „Stoßzeiten“, INT-40)
 
 ## Geprüfte Paare
 
@@ -68,6 +68,12 @@ Stand: 15.10.2026 (Paare der Türanzeige ergänzt, INT-43)
 | Türanzeige reserviert: Text und Zeichen auf gelber Fläche | `ink` auf `reserved-solid` | 4.5:1 | 9.10:1 | 4.82:1 |
 | Türanzeige belegt: Text und Zeichen auf roter Fläche | `on-accent` auf `occupied-solid` | 4.5:1 | 5.58:1 | 4.90:1 |
 | Türanzeige geschlossen: Text und Zeichen auf dunkler Fläche | `surface` auf `ink` | 4.5:1 | 16.54:1 | 14.59:1 |
+| Statistik: Balken der Auslastung | `ink-2` auf `surface` | 3:1 | 7.27:1 | 9.01:1 |
+| Statistik: Linie und Punkte der Buchungen | `ink` auf `surface` | 3:1 | 16.54:1 | 14.59:1 |
+| Stoßzeiten: Zahl auf Stufe 1 | `ink` auf 8 % `ink` über `surface` (`heat-1`) | 4.5:1 | 14.11:1 | 11.73:1 |
+| Stoßzeiten: Zahl auf Stufe 2 | `ink` auf 30 % `ink` über `surface` (`heat-2`) | 4.5:1 | 8.65:1 | 5.77:1 |
+| Stoßzeiten: Zahl auf Stufe 3 | `surface` auf 65 % `ink` über `surface` (`heat-3`) | 4.5:1 | 5.19:1 | 6.92:1 |
+| Stoßzeiten: Zahl auf Stufe 4 | `surface` auf 85 % `ink` über `surface` (`heat-4`) | 4.5:1 | 10.44:1 | 10.87:1 |
 | Fokusring auf Seitenhintergrund | `focus` auf `canvas` | 3:1 | 9.21:1 | 8.66:1 |
 | Fokusring auf Fläche | `focus` auf `surface` | 3:1 | 9.21:1 | 7.88:1 |
 | Fokusring auf ruhiger Fläche | `focus` auf `surface-2` | 3:1 | 8.58:1 | 6.98:1 |
@@ -77,6 +83,10 @@ Alle Paare erfüllen den Mindestwert.
 Die Schraffur für „reserviert“ ist kein Token, sondern eine Mischfarbe: Streifen in `ink` mit 30 %
 Deckkraft über `reserved-solid` (Klasse `hatch` in `index.css`). Das Skript liest den Anteil aus der
 Klasse und rechnet die Mischfarbe selbst aus.
+
+Die Stufen der Heatmap „Stoßzeiten“ (Statistik) sind ebenfalls Mischfarben: `ink` mit 8, 30, 65 und
+85 % über `surface` (Klassen `heat-1` bis `heat-4` in `index.css`). Die Zahl in der Zelle steht auf
+Stufe 1 und 2 in `ink`, auf 3 und 4 in `surface`; das Skript liest die Anteile aus den Klassen.
 
 ## Unter dem Mindestwert, bewusst
 
@@ -92,3 +102,4 @@ davon einsetzen will, ändert zuerst die Regel hier und in der [README](README.m
 | `past` auf `surface-2` | 3:1 | 1.68:1 | 2.48:1 | Bewusst leise: Eine vergangene Buchung braucht niemand zum Handeln; ihre Zeit steht im Namen des Blocks. |
 | `brand` auf `surface` | 3:1 | 2.20:1 | 7.45:1 | Schmuck: Markenlinie und Punkt der Marke tragen keine Information. |
 | `line` auf `surface` | 3:1 | 1.28:1 | 1.42:1 | Schmuck: Haarlinien trennen nur. Bedienelemente bekommen `line-strong`. |
+| 8 % `ink` über `surface` (`heat-1`) auf `surface` | 3:1 | 1.17:1 | 1.24:1 | Bewusst leise: Die Stufe hilft nur beim Überblick, den Wert trägt die Zahl in der Zelle (Stoßzeiten). |

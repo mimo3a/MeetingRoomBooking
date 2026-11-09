@@ -164,9 +164,11 @@ sofort in Status, Timelines und Türanzeige; Tür-PIN, Beispiel-Boxcodes und `GE
 seit INT-35; der Türsystem-Simulator (INT-36, `e2e/fake-api/door.cjs`); Geräte mit
 Lüftungsschalter und Ereignislog (INT-38, `e2e/fake-api/devices.cjs`; die Simulation bestätigt
 jeden Befehl sofort, abgeglichen wird bei jeder Anfrage an Geräte oder Log statt im Takt eines
-Jobs). Was das Backend noch nicht hat
-(Alternativen INT-25), hat auch der Ersatz nicht; vom Freigabe-Job (INT-30) nur die Freigabe
-abgelaufener Reservierungen beim Buchen, keinen Lauf im Takt. Für Tests gibt
+Jobs). Die Statistik (`GET /admin/stats` und CSV, INT-39) steht in `stats.cjs`, mit denselben
+Parametern, Prüfungen und Regeln, aber mit erfundenen Zahlen: eine feste, gewürfelte Vergangenheit
+je Raum und Tag (gleicher Zeitraum, gleiche Zahlen), nicht die Buchungen im Speicher. Was das
+Backend noch nicht hat (Alternativen INT-25), hat auch der Ersatz nicht; vom Freigabe-Job (INT-30)
+nur die Freigabe abgelaufener Reservierungen beim Buchen, keinen Lauf im Takt. Für Tests gibt
 es außerhalb von `/api` eine Steuerung, die die App nie erreicht: `POST /__fake/reset` (frische
 Daten), `GET /__fake/clock` (Uhr des Ersatzes) und `POST /__fake/bookings` (Buchung ohne
 Regelprüfung, etwa eine laufende eingecheckte); `e2e:fake` gibt die Adresse als `E2E_FAKE_API_URL`
@@ -236,6 +238,7 @@ Wer kein Chrome hat: einmal `npx playwright install chromium`, dann mit `E2E_BRO
 | `forced-colors.spec.ts` | Kontrastmodus, im Browser emuliert (`forced-colors: active`): Raster der Raumseite ohne Strichellinien, Buchungsdialog mit Rahmen, gewählter Tag-Chip lesbar (keine Fläche des Browsers hinter dem Text), gewählter Reiter in „Meine Buchungen“ mit Balken |
 | `notifications.spec.ts` | Benachrichtigungen (INT-34) als Max: Glocke mit „2 ungelesen“, Liste (mit axe), beim Öffnen auf dem Server gelesen, ein Eintrag führt zu „Meine Buchungen“, Reiter „Aktuell“, Fokus auf dem Inhalt (nur gegen das Ersatz-Backend, weil Einträge über dessen Steuerung entstehen). Erinnerungen: beim Laden keine Abfrage des Browsers, nach der Erklärung auf Klick, Subscription beim Backend gespeichert (204) und beim Abmelden mit dem alten Token gelöscht (204); Service Worker und PushManager sind im Test ersetzt. iPhone in Safari (390 px): Hinweis „Zum Home-Bildschirm hinzufügen …“, schließen bleibt nach dem Neuladen, in der installierten App kein Hinweis. Ohne VAPID-Schlüssel auf dem Server werden die Tests mit Erinnerungen übersprungen |
 | `student-rooms.spec.ts` | Studierende sehen nur Räume mit Student-Flag: Liste, Belegung, direkter Link; die Verwaltung ist für sie gesperrt (Oberfläche und API) |
+| `statistics.spec.ts` | Statistik (INT-40) als Admin: Kennzahlen, Balken und Linie gezeichnet, Raster der Stoßzeiten, Top/Flop; jedes Diagramm auf „Tabelle“ umgeschaltet; „CSV herunterladen“ liefert `statistik_<von>_<bis>.csv` mit BOM; Schnellwahl, Zeiteinheit und Gebäude stehen in der Adresse und gelten nach Neu laden; bei 375 und 320 px Abschnitte untereinander, die Zeitreihe je Tag scrollt in ihrem Kasten, die Seite nicht seitlich; axe mit Diagrammen und mit Tabellen |
 | `a11y.spec.ts` | axe auf Anmeldung, Räume (Liste und Belegung), Raumseite mit Buchungsdialog, Meine Buchungen (Reiter Aktuell, Kommend mit einer eigenen Buchung, Rückfrage zum Stornieren offen, Vergangen), Verwaltung (Gebäude & Räume mit offenem Raumformular, Tags, Alle Buchungen mit offener Rückfrage), Statistik, „Seite nicht gefunden“, „Kein Zugriff“ (Studierende in der Verwaltung); Räume zusätzlich bei 768 px (eine Spalte, Filter im Sheet), Anmeldung, Räume, Raumseite, Meine Buchungen und Verwaltung (Raumformular, Alle Buchungen) zusätzlich bei 375 px |
 
 Gut zu wissen:

@@ -9,7 +9,6 @@ import { LoginPage } from '@/pages/LoginPage';
 import { MyBookingsPage } from '@/pages/MyBookingsPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { RoomsPage } from '@/pages/RoomsPage';
-import { StatisticsPage } from '@/pages/StatisticsPage';
 
 // Die Raumseite lädt beim ersten Öffnen nach: Sie bringt Rechnen und Buchungsdialog der Timeline
 // mit, die Startseite (Raumliste) bleibt schlank. Die installierte App hat sie im Cache.
@@ -28,6 +27,11 @@ const UiShowcasePage = import.meta.env.DEV ? lazy(() => import('@/pages/UiShowca
 // Die Verwaltung braucht nur ein Admin; sie lädt erst beim Öffnen und bleibt aus dem Startpaket
 const AdminPage = lazy(() =>
   import('@/pages/AdminPage').then((module) => ({ default: module.AdminPage })),
+);
+
+// Ebenso die Statistik, und mit ihr Recharts (eigenes Paket „charts“, vite.config.ts)
+const StatisticsPage = lazy(() =>
+  import('@/pages/StatisticsPage').then((module) => ({ default: module.StatisticsPage })),
 );
 
 export function App() {
@@ -92,7 +96,9 @@ export function App() {
             path="statistik"
             element={
               <RequireAuth roles={['ADMIN']}>
-                <StatisticsPage />
+                <Suspense fallback={null}>
+                  <StatisticsPage />
+                </Suspense>
               </RequireAuth>
             }
           />
