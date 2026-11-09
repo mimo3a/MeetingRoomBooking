@@ -52,6 +52,7 @@ const { createPushRoutes } = require('./push.cjs');
 const { statsRoutes } = require('./stats.cjs');
 const { createAlternatives } = require('./alternatives.cjs');
 const bookingRules = require('./booking-rules.cjs');
+const { createSeries } = require('./series.cjs');
 
 const { MS_PER_MINUTE, WEEKDAYS, instantJson: iso } = time;
 // Kalenderexport (INT-41) in calendar.cjs
@@ -64,27 +65,16 @@ const RULES = {
   maxDurationMinutes: 240,
   maxAdvanceDays: 30,
   minLeadMinutesRemote: 60,
+  /** `booking.series-max-weeks`: Serien höchstens so viele Wochen ab dem ersten Termin (INT-93) */
+  seriesMaxWeeks: 16,
 };
-/** Buchungen beginnen zur vollen Viertelstunde (`BookingService.GRID`). */
-const { GRID_MS, maxConcurrent } = bookingRules;
+/** Höchste Zahl gleichzeitig laufender Zeiträume (`TimeSlot.maxConcurrent`). */
+const { maxConcurrent } = bookingRules;
 /** Header mit dem simulierten Standort (`SimulatedLocation.HEADER`, INT-29); Node liefert ihn klein. */
 const LOCATION_HEADER = 'x-simulated-location';
 /** Meldung bei einem ungültigen Wert (`SimulatedLocation.INVALID_MESSAGE`). */
 const INVALID_LOCATION =
   'Der Standort muss „remote“ (nicht im MCI-Netz) oder „building:<ID>“ (im Netz eines Gebäudes) sein.';
-/** Uhrzeit und Tag in Wiener Zeit wie `LeadTime` (`HH:mm`, `EEEE, d. MMMM, HH:mm` mit de-AT). */
-const leadClock = new Intl.DateTimeFormat('de-AT', {
-  timeZone: 'Europe/Vienna',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
-const leadDay = new Intl.DateTimeFormat('de-AT', {
-  timeZone: 'Europe/Vienna',
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-});
 /** `app.jwt.expiration-minutes` */
 const TOKEN_MINUTES = 720;
 /** Türanzeige: so weit sucht „öffnet …“ voraus (`DisplayService.AHEAD_DAYS`). */
@@ -142,6 +132,7 @@ const BOOKING_TITLES = {
   LIMIT_REACHED: 'Buchungslimit erreicht',
   INVALID_STATUS: 'Im aktuellen Status nicht möglich',
   CHECKIN_NOT_OPEN: 'Check-in noch nicht möglich',
+  SERIES_NOTHING_FREE: 'Kein Termin frei',
 };
 /**
  * `BookingConflictException` über `BookingExceptionHandler`: 409 mit `code`; bei `ROOM_TAKEN` und
@@ -765,6 +756,7 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
       status: booking.status,
       checkinDeadline: iso(booking.checkinDeadline),
       ...(booking.checkedInAt ? { checkedInAt: iso(booking.checkedInAt) } : {}),
+      ...series.bookingSeriesId(booking),
     };
   }
 
@@ -799,6 +791,7 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
       checkinDeadline: iso(booking.checkinDeadline),
       ...(booking.checkedInAt ? { checkedInAt: iso(booking.checkedInAt) } : {}),
       access,
+      ...series.seriesRef(booking),
     };
   }
 
@@ -821,6 +814,7 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
       ...(booking.checkedInAt ? { checkedInAt: iso(booking.checkedInAt) } : {}),
       ...(booking.checkinSource ? { checkinSource: booking.checkinSource } : {}),
       createdAt: iso(booking.createdAt),
+      ...series.bookingSeriesId(booking),
     };
   }
 
@@ -841,29 +835,16 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
    */
   function checkLeadTime(room, networkBuildingId, start, at) {
     const building = buildingOf(room);
-    const inBuilding = networkBuildingId !== null && networkBuildingId === building.id;
     const lead = bookingRules.leadMinutes(building.id, room.walkMinutes, networkBuildingId, RULES);
     if (bookingRules.leadAllows(start, at, lead)) return;
-    const allowedFrom = at.getTime() + lead * MS_PER_MINUTE;
-    const earliest = new Date(Math.ceil(allowedFrom / GRID_MS) * GRID_MS);
-    const when =
-      time.dayOf(earliest) === time.dayOf(start)
-        ? `ab ${leadClock.format(earliest)}`
-        : `ab ${leadDay.format(earliest)}, ${leadClock.format(earliest)}`;
-    // „1 Minute“, sonst „4 Minuten“ (`LeadTime.minutes`)
-    const minutes = lead === 1 ? '1 Minute' : `${lead} Minuten`;
-    let message;
-    if (inBuilding) {
-      message =
-        lead > 0
-          ? `Im Netz von ${building.name} frühestens ${when} buchbar (${minutes} Gehzeit).`
-          : `Im Netz von ${building.name} frühestens ${when} buchbar.`;
-    } else if (networkBuildingId !== null) {
-      message = `Aus dem Netz eines anderen Gebäudes frühestens ${when} buchbar (${minutes} Vorlauf).`;
-    } else {
-      message = `Nicht im MCI-Netz frühestens ${when} buchbar (${minutes} Vorlauf).`;
-    }
-    throw invalidField('start', message);
+    // Die Meldung baut `booking-rules.cjs`, damit die Termine einer Serie dieselbe sagen (INT-94)
+    const basis =
+      networkBuildingId === null
+        ? 'remote'
+        : networkBuildingId === building.id
+          ? 'walk'
+          : 'otherBuilding';
+    throw invalidField('start', bookingRules.leadMessage(at, start, lead, basis, building.name));
   }
 
   /** Öffnungszeiten: Raum vor Gebäude, kein Eintrag = geschlossen, Buchung am selben Tag im Intervall. */
@@ -1595,6 +1576,37 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     defaultPassword: password,
   });
 
+  // ----- Serienbuchungen (INT-94, eigenes Modul; Termine sind normale Buchungen mit `seriesId`) -----
+
+  const series = createSeries({
+    db: () => db,
+    now,
+    iso,
+    Problem,
+    invalidField,
+    ok,
+    created,
+    RULES,
+    roomById,
+    buildingOf,
+    userById,
+    hoursFor,
+    isActiveRoom,
+    isStudent,
+    simulatedLocation,
+    locationHeader: LOCATION_HEADER,
+    newDoorPin,
+    bookingConflict,
+    alternativesFor: alternatives.forOccurrence,
+    readInteger,
+    readInstant,
+    readEnum,
+    unreadable,
+    throwIfInvalid,
+    longParam,
+    instantParam,
+  });
+
   // ----- Routen -----
 
   // Zugriff wie `SecurityConfig`: public, user (angemeldet), admin, fake (Steuerung, ohne Anmeldung)
@@ -1603,6 +1615,7 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     ...door.routes,
     ...alternatives.routes,
     ...userAdmin.routes,
+    ...series.routes,
     ['GET', /^\/actuator\/health$/, 'public', () => ok({ status: 'UP' })],
     ['POST', /^\/api\/v1\/auth\/login$/, 'public', login],
     ['GET', /^\/api\/v1\/display\/rooms\/([^/]+)$/, 'public', displayRoute],
@@ -1732,6 +1745,7 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     ...userAdmin.withBody,
     ...push.withBody,
     ...alternatives.withBody,
+    ...series.withBody,
   ]);
 
   /** Wer darf auf den Pfad, unabhängig von der Methode (`SecurityConfig`). */

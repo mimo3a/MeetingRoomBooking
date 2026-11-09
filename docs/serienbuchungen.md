@@ -750,7 +750,21 @@ Neue Dateien statt großer Änderungen in viel geänderten Dateien (`BookingDone
   Person das Datum des ersten Termins, rückt „Bis“ mit, solange sie es nicht selbst geändert hat.
   Hinweis am Feld (`aria-describedby`): „16 Termine, dienstags 10:00 bis 11:00. Höchstens 16 Wochen
   ab dem ersten Termin.“ bzw. „8 Termine, jeden zweiten Dienstag 10:00 bis 11:00. …“. Fehler am
-  Feld mit den Texten aus 2.3 (aus der 400 oder schon im Dialog geprüft, gleicher Wortlaut).
+  Feld mit den Texten aus 2.3 (aus der 400 oder schon im Dialog geprüft, gleicher Wortlaut). Kommt
+  der Fehler an „Bis“ vom Server (Vorschau oder Anlegen), fällt der Hinweis weg und nur sein Satz
+  steht am Feld: Der Server kann andere Grenzen haben (`BOOKING_SERIES_MAX_WEEKS` 12 statt 16), und
+  „Höchstens 16 Wochen …“ neben „höchstens 12 Wochen …“ widerspräche sich (Abschluss von INT-94,
+  08.11.).
+- Bekannte Grenze (Gegenprüfung, 08.11.): Die Oberfläche kennt nur 16 Wochen
+  (`BOOKING_RULES.seriesMaxWeeks` in `booking/rules.ts`, ein Spiegel wie die anderen Regeln dort;
+  die API liefert die Grenze nicht). Steht `BOOKING_SERIES_MAX_WEEKS` auf weniger, etwa 12, ist
+  „Bis“ bei jeder neuen Serie mit dem Tag nach 16 Wochen vorbelegt, und die Terminliste beginnt mit
+  dem Fehler des Servers an „Bis“. Wählt man dann einen Tag innerhalb der 12 Wochen, steht wieder der
+  eigene Hinweis „… Höchstens 16 Wochen ab dem ersten Termin.“ am Feld, für diesen Server falsch.
+  Nachgestellt in `BookingSheet.test.tsx` („nennt bei einer anderen Grenze des Servers …“, Vorschau
+  mit „höchstens 12 Wochen“); gegen das echte Backend mit 12 Wochen hat es die Gegenprüfung
+  gemessen. Ob der Wert von 16 abweichen darf oder die API die Grenze liefern soll, klärt das Team
+  (CLAUDE.md „Offene Fragen“, INT-93/INT-94, Frage 9).
 - Darunter in `ink-2`: „Checkst du an zwei Terminen hintereinander nicht ein, storniert die App die
   übrigen Termine der Serie.“
 - Mit „Wiederholen“ ersetzt die Terminliste die Vorschau des einen Termins (Zeile „Deine Auswahl …
@@ -772,14 +786,24 @@ Neue Dateien statt großer Änderungen in viel geänderten Dateien (`BookingDone
   „Frei“ (Ring, `text-free`), „Belegt“ (gefüllt, `text-occupied`), „Nicht möglich“ (Zeichen `Ban`
   aus lucide, `ink-2`, halbfett). Darunter bei Belegt und Nicht möglich `message` vom Server und,
   wenn es Vorschläge gibt, „Stattdessen frei: 11:00 bis 12:00 hier · I-0.15 Projektraum zur selben
-  Zeit · I-0.20 Seminarraum (größer, ohne Whiteboard)“; nur als Text, nicht wählbar (2.5).
+  Zeit · I-0.20 Seminarraum (größer, ohne Whiteboard)“; nur als Text, nicht wählbar (2.5). Der
+  Raumcode darin ist ein eigenes Element ohne Umbruch (`whitespace-nowrap`), sonst trennt der
+  Browser am Bindestrich („IV-“ am Zeilenende, gemessen bei 1280 px).
 - Am Handy (ab 320 px) Tag und Zeit in einer Zeile, Status darunter; bei 200 % Schrift bricht alles
   um, nichts scrollt seitlich. Im Kontrastmodus tragen Zeichen und Wort die Bedeutung.
 - Lädt: „Termine werden geprüft“ und Platzhalter in der Form der Zeilen. Fehler:
-  `Notice` „Die Termine lassen sich gerade nicht prüfen. {loadErrorText}“ mit „Erneut prüfen“.
+  `Notice` „Die Termine lassen sich gerade nicht prüfen. {loadErrorText}“ mit „Erneut prüfen“,
+  ohne `role="alert"`; den Satz sagt die höfliche Region des Formulars (unten). Ohne Liste läuft
+  nach einem Fehler kein Abruf im Takt (sonst verschwände der Hinweis samt Fokus alle 15 s und
+  käme neu); neu geprüft wird mit „Erneut prüfen“ oder einer Eingabe. „Erneut prüfen“ setzt den
+  Fokus vorher auf die Überschrift „Termine“, weil der Hinweis beim neuen Versuch verschwindet.
+  Eine 400 der Vorschau mit Feld (`until`, `start`, `end`, etwa „Der erste Termin liegt in der
+  Vergangenheit.“, wenn die Uhr des Geräts nachgeht) steht am Feld wie ein Fehler, den der Dialog
+  selbst erkennt; die Liste fällt dann weg (ergänzt in der Prüfung von INT-94 am 08.11.).
 - Live-Region: Die eine höfliche Region des Formulars (`liveText`) sagt im Serienmodus statt der
   Vorschau des einen Termins einmal je neuem Ergebnis „Vorschau der Serie: 16 Termine, 14 frei,
-  1 belegt, 1 nicht möglich.“ (nicht bei jedem gleichen Neuladen).
+  1 belegt, 1 nicht möglich.“ (nicht bei jedem gleichen Neuladen), einen Fehler als „Die Termine
+  lassen sich gerade nicht prüfen. {loadErrorText}“, eine 400 mit Feld als „{Feld}: {Text}“.
 - Tastatur: Tab erreicht „Wiederholen“, „Bis“, danach wie bisher Standort und die Fußzeile; die
   Liste ist Text in Lesereihenfolge (Screenreader: Überschrift „Termine“, Liste mit n Einträgen).
   Kriterium 2 heißt hier: alles mit der Tastatur erreichbar und vollständig vorgelesen.
@@ -788,7 +812,11 @@ Neue Dateien statt großer Änderungen in viel geänderten Dateien (`BookingDone
 
 - Die Hauptaktion heißt im Serienmodus „{n} Termine buchen“ (n = frei; „1 Termin buchen“),
   `loadingLabel` „Termine werden gebucht“. Ohne geladene Vorschau „Termine buchen“, ein Klick sagt
-  „Die Termine werden noch geprüft.“; mit 0 freien „Kein Termin ist frei. Wähle eine andere Zeit
+  „Die Termine werden noch geprüft.“, bis das nächste Ergebnis der Liste die Ansage ablöst; ist die
+  Liste gescheitert, „Die Termine lassen sich gerade nicht prüfen. Mit „Erneut prüfen“ versuchst du
+  es noch einmal.“ mit Fokus auf „Termine“ (bei einer 400 mit Feld der Satz des Feldes und der
+  Fokus dorthin). Mit 0 freien heißt die Hauptaktion ebenfalls „Termine buchen“ (nicht „0 Termine
+  buchen“), ein Klick sagt „Kein Termin ist frei. Wähle eine andere Zeit
   oder einen anderen Raum.“ Sperre gegen Doppelklick wie in `BookingSheet` (`sending`). Keine
   zweite Rückfrage: Die Liste ist die Bestätigung (drei Schritte Raum → Zeit → Bestätigen).
 - Erfolg: Das Sheet zeigt `booking/SeriesDone.tsx` (statt `BookingDone`, das fünf andere Branches
@@ -803,7 +831,8 @@ Neue Dateien statt großer Änderungen in viel geänderten Dateien (`BookingDone
 - Fehler: 400 an das Feld (`until` an „Bis“) mit „Buchen hat nicht geklappt. Bis: …“; 403 und 404
   als `Notice` mit dem Text des Servers bzw. dem Satz von `BookingForm`; 409 `SERIES_NOTHING_FREE`:
   Liste aus `occurrences` übernehmen (Cache der Vorschau), „Buchen hat nicht geklappt: Kein Termin
-  der Serie ist mehr frei.“, Fokus auf die Überschrift „Termine“; keine Antwort oder 5xx: „Ob die
+  der Serie ist mehr frei.“ (auch sichtbar als `Notice`), Fokus auf die Überschrift „Termine“;
+  keine Antwort oder 5xx: „Ob die
   Serie angelegt ist, ist offen. Sieh unter „Meine Buchungen“ nach, bevor du es noch einmal
   versuchst.“ (kein automatisches Nachsehen wie bei `bookRoom`; Vorschlag).
 
@@ -815,7 +844,9 @@ Neue Dateien statt großer Änderungen in viel geänderten Dateien (`BookingDone
   `MetaLine` (die ändert kein anderer Branch), in `CurrentBookingCard` unter Gebäude und Gehzeit.
 - Jeder Termin einer automatisch stornierten Serie (`series.status = AUTO_CANCELLED`, in jedem
   Status des Termins) sagt in der Zeile der Serie zusätzlich „Serie storniert: zweimal kein
-  Check-in“. Geändert in der Prüfung von INT-93 am 08.11. (vorher nur bei Termin `CANCELLED`): Die
+  Check-in“, als eigener Absatz unter der Zeile (sonst liest der Screenreader „… Termin 4 von 4
+  Serie storniert …“ in einem Zug). Geändert in der Prüfung von INT-93 am 08.11. (vorher nur bei
+  Termin `CANCELLED`): Die
   API sagt nicht, welcher Termin das Auto-Storno storniert hat und welchen die Person oder die
   Verwaltung vorher (ein vorher von Hand stornierter sähe gleich aus). Der Satz beschreibt deshalb
   die Serie, nicht den Grund für den einzelnen Termin. Eine Markierung je Termin im Backend wäre
@@ -824,10 +855,15 @@ Neue Dateien statt großer Änderungen in viel geänderten Dateien (`BookingDone
   kommende Buchung zu einer Serie gehört, `Notice`: „Bei Serien gilt: Checkst du an zwei Terminen
   hintereinander nicht ein, storniert die App die übrigen Termine, damit der Raum für andere frei
   wird.“ Den Kommentar dazu in der Funktion, nicht im Kopf von `MyBookingsPage` (den ändert
-  INT-41).
+  INT-41). „hintereinander“ hat dort einen weichen Trennstrich (U+00AD) an der Fuge
+  „hinter-einander“: Bei 320 px und 200 % Schrift passt das Wort im Hinweis nicht in eine Zeile
+  und brach sonst mitten im Wort um („hinterein|ander“, nach dem Merge mit INT-46
+  „hintereinande|r“; gemessen nach dem Probe-Merge 4, Seiten- und Browser-Schrift). Im Dialog und
+  im Ergebnis passt es (dort kein Trennstrich).
 - Stornieren eines Serientermins: `BookingActionDialog` mit Wahl (`Radio` in `fieldset`, `legend`
   „Was stornierst du?“), Titel „Termin stornieren?“, Beschreibung wie bisher
-  (`bookingSummary`) und „Er gehört zu einer Serie.“:
+  (`bookingSummary`) und „Der Termin gehört zu einer Serie.“ (in der Prüfung von INT-94 am 08.11.
+  statt „Er gehört …“, das sich wie der Raum las):
   - **Nur diesen Termin** (vorgewählt), Hinweis „Die anderen Termine der Serie bleiben.“ →
     `DELETE /bookings/{id}`;
   - **Diesen und alle folgenden**, Hinweis „{k} Termine, der letzte am {Tag}.“ →
@@ -1044,3 +1080,19 @@ Freigabe beim Buchen), und Push.
     (laut Protokoll des Probe-Merge 4, eines anderen Laufs: `test-compile` rot → grün, 19 Fehler →
     grün, gegen PostgreSQL 17 `BookingSeriesIntegrationTest` 17 und
     `SeriesAutoCancelIntegrationTest` 8 grün, V1 bis V9 auf 27 frischen Datenbanken).
+14. INT-94 in derselben Kette (08.11., Gegenprüfung von INT-94, nach INT-93 7c89341, vorher
+    339ab07): drei Textkonflikte, bei INT-93 keiner davon. `README.md`, Absatz „Was er kann“ zum
+    Ersatz-Backend: die Fassung von `main` nehmen (Türsystem-Simulator und Geräte seit
+    INT-36/INT-38, Statistik seit INT-40) und den Satz zu den Serien nach „… Anlegen und Vorschläge
+    nutzen dieselben)“ einsetzen; „Den Türsystem-Simulator hat er nicht“ fällt weg.
+    `docs/design/README.md`: alle fünf Stand-Absätze von INT-14 (07.11., 07.11. abends, 08.11.
+    Abschluss, 08.11. morgens, 08.11. vormittags; so steht es in INT-14 6b8056a, korrigiert nach dem
+    Probe-Merge 4, vorher stand hier „die drei“) in deren Reihenfolge vor dem von INT-94 (08.11.).
+    `BookingSheet.tsx` mit INT-46: `wrap` mit Kommentar von dort und `to` von hier behalten; `wrap`
+    an „{n} Termine buchen“ braucht es nicht (im Probe-Merge 4 bricht die Schaltfläche bei 320 px
+    und 200 % sauber um). Das Manual hat im zusammengeführten Stand 22 Seiten, ohne den Abschnitt
+    zu Serien 21 (CLAUDE.md „Offene Fragen“, INT-93/INT-94, Frage 10; mit den End-Tips
+    nachgemessen). Nach INT-46 kann dessen Liste der Wörter mit weichem Trennstrich in
+    `docs/design/README.md` („Große Schrift am Handy“) auch „hinter-einander“ im Hinweis zu Serien
+    nennen (6.4). Einzelheiten in TASKS.md bei INT-94, „Achtung (Merge, Gegenprüfung)“ und
+    „Achtung (Merge, nach dem Probe-Merge 4)“.

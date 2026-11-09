@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { ApiError, apiFetch } from '@/api/client';
 import type { Problem } from '@/api/admin';
 import type { AccessType } from '@/api/rooms';
+import type { BookingSeriesRef } from '@/api/series';
 import type { BookingStatus } from '@/api/timeline';
 
 /*
@@ -51,6 +52,8 @@ export interface Booking {
   checkinDeadline: string;
   /** Nur nach dem Check-in. */
   checkedInAt?: string;
+  /** Serie des Termins (INT-93); fehlt bei Einzelbuchungen. */
+  seriesId?: number;
 }
 
 /** Zutritt je Zugangsart des Raums (`MyBookingResponse.Access`). */
@@ -85,6 +88,8 @@ export interface MyBooking {
   /** Fehlt ohne Check-in. */
   checkedInAt?: string;
   access: BookingAccess;
+  /** Termin einer Serie (INT-93): Serie, Stelle im Plan, Zahl der Termine; fehlt bei Einzelbuchungen. */
+  series?: BookingSeriesRef;
 }
 
 /** Buchung in der Admin-Übersicht (`AdminBookingResponse`): mit Person, ohne PIN und Boxcode. */
@@ -105,6 +110,8 @@ export interface AdminBooking {
   checkedInAt?: string;
   checkinSource?: CheckinSource;
   createdAt: string;
+  /** Serie des Termins (INT-93); fehlt bei Einzelbuchungen. Die Liste zeigt sie nicht an. */
+  seriesId?: number;
 }
 
 /** Seite der Admin-Liste (`AdminBookingPageResponse`, wie die Raumsuche). */

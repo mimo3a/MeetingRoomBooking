@@ -7,6 +7,7 @@
 // Header (fehlt er, gilt „remote“), während Vitest und E2E grün blieben. Als .mjs, weil er mit Node
 // von der Platte liest: die App-Typen kennen Node bewusst nicht (wie `index.css.test.mjs`).
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SIMULATED_LOCATION_HEADER, simulatedLocationValue } from '@/booking/network';
@@ -21,6 +22,11 @@ const bookingTests = path.resolve(
   '../../../backend/src/test/java/at/mci/meetingroombooking/booking',
 );
 const fakeServer = readFileSync(path.resolve(here, '../../e2e/fake-api/server.cjs'), 'utf8');
+// Die Meldung zum Vorlauf baut im Ersatz-Backend `booking-rules.cjs` (für `POST /bookings` und die
+// Termine einer Serie, INT-94)
+const fakeRules = createRequire(import.meta.url)(
+  path.resolve(here, '../../e2e/fake-api/booking-rules.cjs'),
+);
 
 describe('Buchungsregeln wie im Backend', () => {
   it('nennt dieselben Zahlen wie application.yml (Standardwerte)', () => {
@@ -37,6 +43,8 @@ describe('Buchungsregeln wie im Backend', () => {
     expect(value('max-duration-minutes')).toBe(BOOKING_RULES.maxDurationMinutes);
     expect(value('max-advance-days')).toBe(BOOKING_RULES.maxAdvanceDays);
     expect(value('min-lead-minutes-remote')).toBe(BOOKING_RULES.minLeadMinutesRemote);
+    // Serienbuchungen (INT-94): höchstens so viele Wochen ab dem ersten Termin
+    expect(value('series-max-weeks')).toBe(BOOKING_RULES.seriesMaxWeeks);
   });
 
   it('rechnet mit demselben Raster wie BookingService', () => {
@@ -81,7 +89,8 @@ describe('Standort-Header und Meldungen zum Vorlauf wie im Backend (INT-29)', ()
   it('meldet einen zu frühen Beginn mit denselben Sätzen wie LeadTime', () => {
     const leadTime = readFileSync(path.resolve(bookingJava, 'LeadTime.java'), 'utf8');
     const leadTimeTest = readFileSync(path.resolve(bookingTests, 'LeadTimeTest.java'), 'utf8');
-    // Die Bausteine der Sätze stehen im Backend und im Ersatz-Backend
+    // Die Bausteine der Sätze stehen im Backend; das Ersatz-Backend baut sie an einer Stelle
+    expect(fakeServer).toContain('bookingRules.leadMessage(');
     for (const part of [
       'Im Netz von ',
       ' frühestens ',
@@ -94,21 +103,24 @@ describe('Standort-Header und Meldungen zum Vorlauf wie im Backend (INT-29)', ()
       ' Minuten',
     ]) {
       expect(leadTime, part).toContain(part);
-      expect(fakeServer, part).toContain(part);
     }
-    // Der Vitest-Ersatz rechnet die Fälle aus `LeadTimeTest` und kommt auf genau die Sätze, die
-    // dort gegen `LeadTime.message` geprüft sind (Montag, 2. November 2026, Wien = UTC+1)
+    // Beide Ersatz-Backends rechnen die Fälle aus `LeadTimeTest` und kommen auf genau die Sätze,
+    // die dort gegen `LeadTime.message` geprüft sind (Montag, 2. November 2026, Wien = UTC+1)
     const monday = (hour, minute, second = 0) =>
       new Date(Date.UTC(2026, 10, 2, hour - 1, minute, second));
-    const messages = [
-      leadTimeMessage('remote', 60, 'MCI I', monday(9, 50), monday(10, 30)),
-      leadTimeMessage('otherBuilding', 60, 'MCI I', monday(9, 50), monday(10, 30)),
-      leadTimeMessage('walk', 4, 'MCI I', monday(9, 50), monday(9, 45)),
-      leadTimeMessage('walk', 0, 'MCI I', monday(9, 50), monday(9, 45)),
-      leadTimeMessage('walk', 1, 'MCI I', monday(9, 59, 30), monday(10, 0)),
-      leadTimeMessage('remote', 1, 'MCI I', monday(9, 59, 30), monday(10, 0)),
-      leadTimeMessage('remote', 60, 'MCI I', monday(23, 30), monday(23, 45)),
+    const cases = [
+      ['remote', 60, monday(9, 50), monday(10, 30)],
+      ['otherBuilding', 60, monday(9, 50), monday(10, 30)],
+      ['walk', 4, monday(9, 50), monday(9, 45)],
+      ['walk', 0, monday(9, 50), monday(9, 45)],
+      ['walk', 1, monday(9, 59, 30), monday(10, 0)],
+      ['remote', 1, monday(9, 59, 30), monday(10, 0)],
+      ['remote', 60, monday(23, 30), monday(23, 45)],
     ];
-    for (const message of messages) expect(leadTimeTest, message).toContain(`"${message}"`);
+    for (const [basis, minutes, now, start] of cases) {
+      const vitest = leadTimeMessage(basis, minutes, 'MCI I', now, start);
+      expect(leadTimeTest, vitest).toContain(`"${vitest}"`);
+      expect(fakeRules.leadMessage(now, start, minutes, basis, 'MCI I')).toBe(vitest);
+    }
   });
 });

@@ -617,7 +617,7 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   `RoomService.getVisible`) und mit INT-38 auch das Gerätepanel nicht (404 in
   `DeviceService.visibleRoom`). So lassen, oder den Raum für die eigene laufende Buchung zeigen?
 - Im Team (INT-93/INT-94, Entwurf von Julian mit KI vom 08.11.2026, ADR-020, Einzelheiten in
-  `docs/serienbuchungen.md`; Backend so umgesetzt in INT-93, Oberfläche folgt mit INT-94): (1) Datenmodell bestätigen: Tabelle `booking_series` als Plan
+  `docs/serienbuchungen.md`; Backend so umgesetzt in INT-93, Oberfläche in INT-94): (1) Datenmodell bestätigen: Tabelle `booking_series` als Plan
   (Raum, Person, Rhythmus, erster Termin, Dauer, `until_date`, Status `ACTIVE`/`CANCELLED`/`AUTO_CANCELLED`,
   `ended_at`), jeder gebuchte Termin eine normale Buchung mit `booking.series_id`, keine Zeile für übersprungene
   Termine, `user_id` in jedem Status anonymisierbar (in der Prüfung am 08.11. ohne Constraint „aktive Serie braucht
@@ -636,7 +636,15 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   (16 Termine, 16 Hinweise mit Push): so lassen (wie bei mehreren Einzelbuchungen), oder ein Hinweis je Person und
   Raum? (8) Unter „Meine Buchungen“ sagt jeder Termin einer automatisch stornierten Serie „Serie storniert: zweimal
   kein Check-in“, weil die API nicht unterscheidet, welche Termine das Auto-Storno und welche vorher die Person
-  storniert hat: reicht das, oder soll das Backend die vom Auto-Storno stornierten Termine markieren?
+  storniert hat: reicht das, oder soll das Backend die vom Auto-Storno stornierten Termine markieren? (9) Die
+  Oberfläche kennt nur 16 Wochen (Spiegel in `booking/rules.ts` wie alle Regeln, die API liefert sie nicht). Steht
+  `BOOKING_SERIES_MAX_WEEKS` im Betrieb auf weniger (nachgestellt mit 12), beginnt jede neue Serie mit dem Fehler des
+  Servers an „Bis“, und innerhalb der Grenze nennt der Hinweis am Feld weiter 16 Wochen
+  (`docs/serienbuchungen.md` 6.1): Wert fest bei 16 lassen, oder liefert die API die Grenze (etwa in der Vorschau)?
+  (10) Manual (INT-53): Mit allen offenen Branches hat das PDF ohne INT-94 21, mit INT-94 22 Seiten (Grenze 20); der
+  Abschnitt „Jede Woche denselben Raum (Serie)“ ist rund 35 mm hoch, am Ende von „Für alle“ passen ohne ihn noch
+  8 mm, 11 mm nicht mehr. Als zwei Zeilen unter „Gut zu wissen“ bliebe es bei 21 (gemessen), dann ohne Terminliste,
+  Schild und Stornieren. Zusammen mit der Frage zum Seitenbudget (INT-53, kommt mit INT-14) entscheiden.
 
 ## Funktionsumfang nach Priorität
 

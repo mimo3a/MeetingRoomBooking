@@ -3,7 +3,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { API_TIMEOUT_MS } from '@/api/client';
+import type { SeriesPreview } from '@/api/series';
 import { tokenStore } from '@/auth/tokenStore';
+import type { Role } from '@/auth/types';
+import { AuthContext, type AuthContextValue } from '@/auth/useAuth';
 import { clearNetworkChoice, saveNetworkChoice } from '@/booking/network';
 import { BookingSheet, type BookingDraft } from '@/booking/BookingSheet';
 import { viennaTime } from '@/lib/zone';
@@ -17,6 +20,7 @@ import {
   users,
   type FakeBookingApi,
 } from '@/test/fakeApi';
+import { createFakeSeriesApi } from '@/test/fakeSeriesApi';
 import { wholeText } from '@/test/text';
 
 /** Mittwoch, 14. Oktober 2026 in Wien. */
@@ -1433,6 +1437,738 @@ describe('BookingSheet', () => {
       const later = calls.slice(lastBuildings + 1);
       expect(later.length).toBeGreaterThan(0);
       expect(later.every((call) => locationOf(call) === 'remote')).toBe(true);
+    });
+  });
+
+  describe('Serie (INT-94)', () => {
+    function auth(role: Role): AuthContextValue {
+      const person = users[role];
+      // Nach INT-14 verlangt `AuthContextValue` auch `updateSession`. Aus einem Spread meldet
+      // TypeScript keine überzähligen Eigenschaften: So kompiliert die Hilfe vor und nach dem Merge
+      const fromInt14 = { updateSession: () => {} };
+      return {
+        ...fromInt14,
+        status: 'authenticated',
+        user: person,
+        sessionEnd: null,
+        login: async () => person,
+        logout: () => {},
+        retry: () => {},
+        hasRole: (...roles: Role[]) => roles.includes(role),
+      };
+    }
+
+    /** Der Dialog mit angemeldeter Person: die Rolle entscheidet über „Wiederholen“. */
+    function renderAs(role: Role, draft: BookingDraft = meeting) {
+      const client = new QueryClient({
+        defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+      });
+      const onClose = vi.fn();
+      render(
+        <QueryClientProvider client={client}>
+          <MemoryRouter>
+            <AuthContext.Provider value={auth(role)}>
+              <BookingSheet draft={draft} onClose={onClose} />
+            </AuthContext.Provider>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+      return { client, onClose };
+    }
+
+    /** Ersatz mit Serien auf dem Stand von `store`; `create` fängt das Anlegen ab. */
+    function installSeries(
+      create?: (request: { url: URL; init?: RequestInit; headers: Headers }) => Promise<Response>,
+    ) {
+      const series = createFakeSeriesApi({ bookingApi: store });
+      fetchMock = installFakeApi({
+        bookings: store.handle,
+        series: (request) =>
+          create &&
+          request.url.pathname.endsWith('/booking-series') &&
+          request.init?.method === 'POST'
+            ? create(request)
+            : series.handle(request),
+      });
+    }
+
+    /**
+     * Wochen ab heute (Mittwoch, 14. Oktober) um 11:00: der dritte Termin (28. Oktober) ist für eine
+     * andere Person gebucht, am vierten (4. November) hat Lena schon zwei Buchungen (Limit).
+     */
+    function occupy() {
+      const day = (date: number, month = 10) => [
+        viennaTime(2026, month, date, 11),
+        viennaTime(2026, month, date, 12),
+      ];
+      const [takenStart, takenEnd] = day(28);
+      const [limitStart, limitEnd] = day(4, 11);
+      store.bookings.push(
+        fakeBooking({
+          id: 801,
+          roomId: 11,
+          userId: users.STUDENT.id,
+          start: takenStart!,
+          end: takenEnd!,
+        }),
+        fakeBooking({
+          id: 802,
+          roomId: 12,
+          userId: users.USER.id,
+          start: limitStart!,
+          end: limitEnd!,
+        }),
+        fakeBooking({
+          id: 803,
+          roomId: 41,
+          userId: users.USER.id,
+          start: limitStart!,
+          end: limitEnd!,
+        }),
+      );
+    }
+
+    /** „Jede Woche“ bis zum Enddatum; liefert die Terminliste, sobald der Server geantwortet hat. */
+    async function weekly(actor: UserEvent, dialog: Dialog, until = '2026-11-04') {
+      await actor.click(dialog.getByRole('button', { name: 'Jede Woche' }));
+      fireEvent.change(dialog.getByLabelText('Bis'), { target: { value: until } });
+      return dialog.findByRole('list', { name: 'Termine' });
+    }
+
+    function seriesPosts() {
+      return fetchMock.mock.calls.filter(
+        ([input, init]) =>
+          String(input).endsWith('/booking-series') &&
+          (init?.method ?? 'GET').toUpperCase() === 'POST',
+      );
+    }
+
+    beforeEach(() => {
+      installSeries();
+    });
+
+    it('Studierende sehen „Wiederholen“ nicht, Mitarbeitende und Admins schon (Kriterium 1)', async () => {
+      tokenStore.set(`token-${users.STUDENT.id}`);
+      renderAs('STUDENT');
+      let dialog = await openDialog();
+      expect(dialog.queryByRole('group', { name: 'Wiederholen' })).not.toBeInTheDocument();
+      expect(dialog.queryByText('Wiederholen')).not.toBeInTheDocument();
+      expect(dialog.queryByLabelText('Bis')).not.toBeInTheDocument();
+      cleanup();
+
+      for (const role of ['USER', 'ADMIN'] as const) {
+        tokenStore.set(`token-${users[role].id}`);
+        renderAs(role);
+        dialog = await openDialog();
+        const repeat = dialog.getByRole('group', { name: 'Wiederholen' });
+        expect(
+          within(repeat)
+            .getAllByRole('button')
+            .map((button) => [button.textContent, button.getAttribute('aria-pressed')]),
+        ).toEqual([
+          ['Einmal', 'true'],
+          ['Jede Woche', 'false'],
+          ['Alle 2 Wochen', 'false'],
+        ]);
+        // „Einmal“ ist die normale Buchung: kein „Bis“, die Hauptaktion heißt „Buchen“
+        expect(dialog.queryByLabelText('Bis')).not.toBeInTheDocument();
+        expect(dialog.getByRole('button', { name: 'Buchen' })).toBeInTheDocument();
+        cleanup();
+      }
+    });
+
+    it('füllt „Bis“ mit dem letzten möglichen Termin, rückt mit dem Datum mit und nennt die Zahl', async () => {
+      const actor = user();
+      renderAs('USER');
+      const dialog = await openDialog();
+
+      await actor.click(dialog.getByRole('button', { name: 'Jede Woche' }));
+      const until = dialog.getByLabelText('Bis');
+      expect(until).toHaveValue('2027-01-27');
+      expect(until).toHaveAttribute('min', '2026-10-21');
+      expect(until).toHaveAttribute('max', '2027-02-02');
+      expect(until).toHaveAccessibleDescription(
+        '16 Termine, mittwochs 11:00 bis 12:00. Höchstens 16 Wochen ab dem ersten Termin.',
+      );
+      expect(
+        dialog.getByText(
+          'Checkst du an zwei Terminen hintereinander nicht ein, storniert die App die übrigen Termine der Serie.',
+        ),
+      ).toBeInTheDocument();
+
+      await actor.click(dialog.getByRole('button', { name: 'Alle 2 Wochen' }));
+      expect(until).toHaveValue('2027-01-20');
+      expect(until).toHaveAccessibleDescription(
+        '8 Termine, jeden zweiten Mittwoch 11:00 bis 12:00. Höchstens 16 Wochen ab dem ersten Termin.',
+      );
+
+      // Ein anderer erster Tag: „Bis“ rückt mit, solange niemand es selbst geändert hat
+      fireEvent.change(dialog.getByLabelText('Datum'), { target: { value: '2026-10-15' } });
+      expect(dialog.getByLabelText('Bis')).toHaveValue('2027-01-21');
+      fireEvent.change(dialog.getByLabelText('Bis'), { target: { value: '2026-11-12' } });
+      fireEvent.change(dialog.getByLabelText('Datum'), { target: { value: '2026-10-16' } });
+      expect(dialog.getByLabelText('Bis')).toHaveValue('2026-11-12');
+      expect(dialog.getByLabelText('Bis')).toHaveAccessibleDescription(
+        '2 Termine, jeden zweiten Freitag 11:00 bis 12:00. Höchstens 16 Wochen ab dem ersten Termin.',
+      );
+    });
+
+    it('zeigt jeden Termin mit Zeichen und Wort, Grund und Vorschlag, und sagt die Zahlen an', async () => {
+      occupy();
+      const actor = user();
+      renderAs('USER');
+      const dialog = await openDialog();
+      // Die Vorschau des einen Termins steht da, bis die Serie gewählt ist
+      expect(dialog.getByText('Deine Auswahl')).toBeInTheDocument();
+
+      const list = await weekly(actor, dialog);
+      const items = within(list).getAllByRole('listitem');
+      expect(items).toHaveLength(4);
+      expect(items.map((item) => item.textContent)).toEqual([
+        'Mi., 14. Okt. 11:00 bis 12:00Frei',
+        'Mi., 21. Okt. 11:00 bis 12:00Frei',
+        'Mi., 28. Okt. 11:00 bis 12:00BelegtDer Raum ist in diesem Zeitraum bereits gebucht.Stattdessen frei: 10:00 bis 11:00 hier',
+        'Mi., 4. Nov. 11:00 bis 12:00Nicht möglichIn diesem Zeitraum sind höchstens 2 Buchungen gleichzeitig möglich.Stattdessen frei: 10:00 bis 11:00 hier',
+      ]);
+      // Zeichen und Wort (WCAG 1.4.1): Ring, gefüllt, Verbotszeichen; die Zeichen sind für
+      // Screenreader ausgeblendet, das Wort trägt die Bedeutung
+      expect(items[0]!.querySelector('svg[data-glyph="ring"]')).toHaveAttribute(
+        'aria-hidden',
+        'true',
+      );
+      expect(items[2]!.querySelector('svg[data-glyph="full"]')).not.toBeNull();
+      expect(items[3]!.querySelector('svg.lucide-ban')).toHaveAttribute('aria-hidden', 'true');
+      expect(dialog.getByRole('heading', { level: 3, name: 'Termine' })).toBeInTheDocument();
+      expect(dialog.getByText('4 Termine: 2 frei, 1 belegt, 1 nicht möglich.')).toBeInTheDocument();
+      // Statt der Vorschau des einen Termins und „Andere Möglichkeiten“
+      expect(dialog.queryByText('Deine Auswahl')).not.toBeInTheDocument();
+      expect(
+        dialog.queryByRole('region', { name: 'Andere Möglichkeiten' }),
+      ).not.toBeInTheDocument();
+      await waitFor(() =>
+        expect(announced()).toBe(
+          'Vorschau der Serie: 4 Termine, 2 frei, 1 belegt, 1 nicht möglich.',
+        ),
+      );
+      expect(dialog.getByRole('button', { name: '2 Termine buchen' })).toBeInTheDocument();
+      // Die Vorschau ging mit dem Standort im Header an den Server, entprellt einmal
+      const previews = fetchMock.mock.calls.filter(([input]) =>
+        String(input).endsWith('/booking-series/preview'),
+      );
+      expect(previews).toHaveLength(1);
+      expect(locationOf(previews[0])).toBe('building:1');
+    });
+
+    it('prüft „Bis“ schon im Dialog mit dem Satz des Servers und sendet dann nicht', async () => {
+      const actor = user();
+      renderAs('USER');
+      const dialog = await openDialog();
+      await actor.click(dialog.getByRole('button', { name: 'Jede Woche' }));
+      fireEvent.change(dialog.getByLabelText('Bis'), { target: { value: '2027-02-03' } });
+
+      const message =
+        'Eine Serie läuft höchstens 16 Wochen ab dem ersten Termin, also bis spätestens Dienstag, 2. Februar 2027.';
+      expect(dialog.getByLabelText('Bis')).toHaveAccessibleDescription(
+        `Höchstens 16 Wochen ab dem ersten Termin. ${message}`,
+      );
+      expect(dialog.queryByRole('heading', { name: 'Termine' })).not.toBeInTheDocument();
+      await actor.click(dialog.getByRole('button', { name: 'Termine buchen' }));
+      await waitFor(() => expect(dialog.getByLabelText('Bis')).toHaveFocus());
+      expect(announced()).toBe(`Bis: ${message}`);
+      expect(seriesPosts()).toHaveLength(0);
+
+      // Bis vor dem zweiten Termin: nur ein Termin
+      fireEvent.change(dialog.getByLabelText('Bis'), { target: { value: '2026-10-20' } });
+      expect(dialog.getByLabelText('Bis')).toHaveAccessibleDescription(
+        'Höchstens 16 Wochen ab dem ersten Termin. Bis zu diesem Enddatum gibt es nur einen Termin. Eine Serie hat mindestens zwei.',
+      );
+    });
+
+    it('bucht die freien Termine und nennt gebuchte und übersprungene (Live-Region, Fokus)', async () => {
+      occupy();
+      const actor = user();
+      const { client, onClose } = renderAs('USER');
+      const refresh = vi.spyOn(client, 'invalidateQueries');
+      const dialog = await openDialog();
+      await weekly(actor, dialog);
+
+      await actor.click(await dialog.findByRole('button', { name: '2 Termine buchen' }));
+      const done = within(await screen.findByRole('dialog', { name: 'Serie gebucht' }));
+
+      expect(seriesPosts()).toHaveLength(1);
+      expect(JSON.parse(String(seriesPosts()[0]?.[1]?.body))).toEqual({
+        roomId: 11,
+        start: at(11).toISOString(),
+        end: at(12).toISOString(),
+        rhythm: 'WEEKLY',
+        until: '2026-11-04',
+      });
+      expect(locationOf(seriesPosts()[0])).toBe('building:1');
+      expect(done.getByText('2 Termine gebucht')).toBeInTheDocument();
+      expect(
+        done.getByText('mittwochs 11:00 bis 12:00, vom Mi., 14. Okt. bis Mi., 21. Okt.'),
+      ).toBeInTheDocument();
+      const skipped = within(done.getByRole('region', { name: 'Nicht gebucht' }));
+      expect(skipped.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+        'Mi., 28. Okt.: Der Raum ist in diesem Zeitraum bereits gebucht.',
+        'Mi., 4. Nov.: In diesem Zeitraum sind höchstens 2 Buchungen gleichzeitig möglich.',
+      ]);
+      expect(
+        done.getByText('Den Zutritt für jeden Termin siehst du unter „Meine Buchungen“.'),
+      ).toBeInTheDocument();
+      expect(
+        done.getByText(/Checkst du an zwei Terminen hintereinander nicht ein/),
+      ).toBeInTheDocument();
+      await waitFor(() => expect(done.getByRole('button', { name: 'Fertig' })).toHaveFocus());
+      expect(announced()).toBe(
+        'Serie gebucht: 2 Termine in I-1.04 Meeting, mittwochs 11:00 bis 12:00. Nicht gebucht: 2 Termine, Mi., 28. Okt. und Mi., 4. Nov.',
+      );
+      expect(done.getByRole('link', { name: 'Zu meinen Buchungen' })).toHaveAttribute(
+        'href',
+        '/buchungen?ansicht=kommend',
+      );
+      // Termine sind normale Buchungen mit `seriesId`; alle Buchungsansichten laden neu
+      expect(store.bookings.filter((booking) => booking.seriesId !== undefined)).toHaveLength(2);
+      const keys = refresh.mock.calls.map(([filters]) => JSON.stringify(filters?.queryKey));
+      expect(keys).toContain('["bookings"]');
+
+      await actor.click(done.getByRole('button', { name: 'Fertig' }));
+      expect(onClose).toHaveBeenCalled();
+    });
+
+    it('lässt einen zu frühen ersten Termin in der Liste stehen statt am Feld (Vorlauf)', async () => {
+      // Nicht im MCI-Netz: 60 Minuten Vorlauf, 11:00 ist um 10:42 zu früh
+      clearNetworkChoice();
+      saveNetworkChoice('none');
+      const actor = user();
+      renderAs('USER');
+      const dialog = await openDialog();
+      // Ohne Serie steht der Vorlauf am Feld
+      expect(dialog.getByLabelText('Beginn')).toHaveAccessibleDescription(
+        /frühestens ab 11:45 möglich/,
+      );
+
+      const list = await weekly(actor, dialog);
+      expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent(
+        'Nicht möglichNicht im MCI-Netz frühestens ab 11:45 buchbar (60 Minuten Vorlauf).',
+      );
+      expect(dialog.getByLabelText('Beginn')).not.toHaveAccessibleDescription(/frühestens/);
+      expect(dialog.getByRole('button', { name: '3 Termine buchen' })).toBeInTheDocument();
+    });
+
+    it('prüft nach einem anderen Standort neu und sagt Standort und neue Zahlen an', async () => {
+      // Die Vorschau ohne MCI-Netz antwortet langsam, die im Netz von MCI I sofort
+      const series = createFakeSeriesApi({ bookingApi: store });
+      fetchMock = installFakeApi({
+        bookings: store.handle,
+        series: (request) =>
+          request.headers.get('X-Simulated-Location') === 'remote'
+            ? new Promise((resolve) =>
+                setTimeout(() => resolve(series.handle(request) as Response), 1500),
+              )
+            : series.handle(request),
+      });
+      const actor = user();
+      renderAs('USER');
+      const dialog = await openDialog();
+      await weekly(actor, dialog);
+      await waitFor(() => expect(announced()).toBe('Vorschau der Serie: 4 Termine, alle frei.'));
+
+      // Noch kein Ergebnis beim Schließen: erst der Standort, dann löst das Ergebnis ab. 11:00 ist
+      // um 10:42 mit 60 Minuten Vorlauf zu früh, der erste Termin ist nicht möglich
+      await chooseLocation(actor, dialog, 'Nicht im MCI-Netz');
+      expect(announced()).toBe(
+        'Standort übernommen: Nicht im MCI-Netz. Die Termine werden neu geprüft.',
+      );
+      await waitFor(
+        () => expect(announced()).toBe('Vorschau der Serie: 4 Termine, 3 frei, 1 nicht möglich.'),
+        { timeout: 4000 },
+      );
+      const previews = fetchMock.mock.calls.filter(([input]) =>
+        String(input).endsWith('/booking-series/preview'),
+      );
+      expect(locationOf(previews.at(-1))).toBe('remote');
+
+      // Steht das Ergebnis beim Schließen schon da: ein Satz mit beidem
+      await chooseLocation(actor, dialog, 'Im MCI-Netz von MCI I');
+      await waitFor(() =>
+        expect(announced()).toBe(
+          'Standort übernommen: Im MCI-Netz von MCI I. Vorschau der Serie: 4 Termine, alle frei.',
+        ),
+      );
+    });
+
+    it('zeigt einen Fehler des Servers zu „Bis“ am Feld und setzt den Fokus dorthin', async () => {
+      const message = 'Das Enddatum liegt vor dem ersten Termin.';
+      installSeries(async () =>
+        json(400, {
+          title: 'Ungültige Eingabe',
+          detail: 'Die Eingaben sind ungültig.',
+          errors: { until: message },
+        }),
+      );
+      const actor = user();
+      renderAs('USER');
+      const dialog = await openDialog();
+      await weekly(actor, dialog);
+
+      await actor.click(await dialog.findByRole('button', { name: '4 Termine buchen' }));
+      await waitFor(() => expect(dialog.getByLabelText('Bis')).toHaveFocus());
+      // Nur der Satz des Servers, ohne den eigenen Hinweis („4 Termine …“ widerspräche ihm)
+      expect(dialog.getByLabelText('Bis')).toHaveAccessibleDescription(message);
+      expect(announced()).toBe(`Buchen hat nicht geklappt. Bis: ${message}`);
+    });
+
+    it('übernimmt nach 409 die Termine des Servers, sagt es und setzt den Fokus auf „Termine“', async () => {
+      const actor = user();
+      renderAs('USER');
+      const dialog = await openDialog();
+      await weekly(actor, dialog);
+      expect(await dialog.findByRole('button', { name: '4 Termine buchen' })).toBeInTheDocument();
+
+      // Zwischen Vorschau und Anlegen bucht jemand jeden Termin
+      for (const [index, date] of [
+        [14, 10],
+        [21, 10],
+        [28, 10],
+        [4, 11],
+      ].entries()) {
+        store.bookings.push(
+          fakeBooking({
+            id: 820 + index,
+            roomId: 11,
+            userId: users.STUDENT.id,
+            start: viennaTime(2026, date[1]!, date[0]!, 11),
+            end: viennaTime(2026, date[1]!, date[0]!, 12),
+          }),
+        );
+      }
+      await actor.click(dialog.getByRole('button', { name: '4 Termine buchen' }));
+
+      const heading = dialog.getByRole('heading', { level: 3, name: 'Termine' });
+      await waitFor(() => expect(heading).toHaveFocus());
+      expect(announced()).toBe('Buchen hat nicht geklappt: Kein Termin der Serie ist mehr frei.');
+      expect(await dialog.findByText('4 Termine: 4 belegt.')).toBeInTheDocument();
+      // Auch sichtbar, nicht nur in der Live-Region (Regel des Sheets: Fehler nach dem Absenden
+      // zusätzlich als `Notice` oder am Feld)
+      expect(
+        dialog.getByText('Buchen hat nicht geklappt. Kein Termin der Serie ist mehr frei.'),
+      ).toBeInTheDocument();
+      // Ohne freien Termin heißt die Hauptaktion „Termine buchen“, nicht „0 Termine buchen“
+      expect(dialog.getByRole('button', { name: 'Termine buchen' })).toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: 'Serie gebucht' })).not.toBeInTheDocument();
+      expect(store.series).toHaveLength(0);
+
+      // Mit keinem freien Termin sendet ein weiterer Klick nichts
+      await actor.click(dialog.getByRole('button', { name: 'Termine buchen' }));
+      expect(announced()).toBe(
+        'Kein Termin ist frei. Wähle eine andere Zeit oder einen anderen Raum.',
+      );
+      expect(seriesPosts()).toHaveLength(1);
+    });
+
+    it('sagt ohne Antwort, dass offen ist, ob die Serie angelegt ist, und sieht nicht selbst nach', async () => {
+      installSeries(() => networkError());
+      const actor = user();
+      renderAs('USER');
+      const dialog = await openDialog();
+      await weekly(actor, dialog);
+
+      await actor.click(await dialog.findByRole('button', { name: '4 Termine buchen' }));
+      const text =
+        'Ob die Serie angelegt ist, ist offen. Sieh unter „Meine Buchungen“ nach, bevor du es noch einmal versuchst.';
+      await waitFor(() => expect(announced()).toBe(text));
+      expect(dialog.getByRole('link', { name: 'Meine Buchungen' })).toHaveAttribute(
+        'href',
+        '/buchungen?ansicht=kommend',
+      );
+      expect(seriesPosts()).toHaveLength(1);
+      expect(screen.queryByRole('dialog', { name: 'Serie gebucht' })).not.toBeInTheDocument();
+    });
+
+    it('nennt eine Ablehnung des Servers (403) mit seinem Satz', async () => {
+      installSeries(async () =>
+        json(403, {
+          title: 'Forbidden',
+          status: 403,
+          detail: 'Serienbuchungen sind für Studierende nicht möglich.',
+        }),
+      );
+      const actor = user();
+      renderAs('USER');
+      const dialog = await openDialog();
+      await weekly(actor, dialog);
+
+      await actor.click(await dialog.findByRole('button', { name: '4 Termine buchen' }));
+      const text = 'Buchen hat nicht geklappt. Serienbuchungen sind für Studierende nicht möglich.';
+      await waitFor(() => expect(announced()).toBe(text));
+      expect(dialog.getByText(text, { selector: 'span' })).toBeInTheDocument();
+    });
+
+    it('schickt bei Doppelklick nur eine Serie', async () => {
+      const series = createFakeSeriesApi({ bookingApi: store });
+      installSeries(
+        (request) =>
+          new Promise((resolve) =>
+            setTimeout(() => resolve(series.handle(request) as Response), 500),
+          ),
+      );
+      const actor = user();
+      renderAs('USER');
+      const dialog = await openDialog();
+      await weekly(actor, dialog);
+
+      const book = await dialog.findByRole('button', { name: '4 Termine buchen' });
+      fireEvent.click(book);
+      fireEvent.click(book);
+      expect(await screen.findByRole('dialog', { name: 'Serie gebucht' })).toBeInTheDocument();
+      expect(seriesPosts()).toHaveLength(1);
+    });
+
+    /** Wie `installSeries`, aber `preview` beantwortet die Vorschau (sonst der Ersatz). */
+    function installPreview(
+      preview: (
+        request: { url: URL; init?: RequestInit; headers: Headers },
+        real: () => Response | undefined | Promise<Response | undefined>,
+      ) => Response | undefined | Promise<Response | undefined>,
+    ) {
+      const series = createFakeSeriesApi({ bookingApi: store });
+      fetchMock = installFakeApi({
+        bookings: store.handle,
+        series: (request) =>
+          request.url.pathname.endsWith('/booking-series/preview')
+            ? preview(request, () => series.handle(request))
+            : series.handle(request),
+      });
+    }
+
+    function previewCalls() {
+      return fetchMock.mock.calls.filter(([input]) =>
+        String(input).endsWith('/booking-series/preview'),
+      );
+    }
+
+    /** „Jede Woche“ bis zum Enddatum, ohne auf die Liste zu warten. */
+    async function weeklyUntil(actor: UserEvent, dialog: Dialog, until = '2026-11-04') {
+      await actor.click(dialog.getByRole('button', { name: 'Jede Woche' }));
+      fireEvent.change(dialog.getByLabelText('Bis'), { target: { value: until } });
+    }
+
+    const PREVIEW_ERROR =
+      'Die Termine lassen sich gerade nicht prüfen. Der Server hat einen Fehler gemeldet. Versuch es gleich noch einmal.';
+
+    it('nach einem Fehler der Liste: kein Abruf im Takt, Fehler einmal höflich, „Erneut prüfen“ setzt den Fokus auf „Termine“', async () => {
+      let fail = true;
+      installPreview((_request, real) => (fail ? json(503, { status: 503 }) : real()));
+      const actor = user();
+      renderAs('USER');
+      const dialog = await openDialog();
+      await weeklyUntil(actor, dialog);
+
+      const retry = await dialog.findByRole('button', { name: 'Erneut prüfen' });
+      // Eine Live-Region für alles (Regel des Sheets), keine Warnung mit `role="alert"`
+      expect(dialog.queryByRole('alert')).not.toBeInTheDocument();
+      await waitFor(() => expect(announced()).toBe(PREVIEW_ERROR));
+      const calls = previewCalls().length;
+
+      // 15 s ohne Eingabe: kein neuer Abruf, der Hinweis bleibt und behält den Fokus
+      retry.focus();
+      await act(() => vi.advanceTimersByTimeAsync(15_500));
+      expect(previewCalls()).toHaveLength(calls);
+      expect(dialog.getByRole('button', { name: 'Erneut prüfen' })).toHaveFocus();
+
+      // Scheitert auch der neue Versuch, steht der Fokus auf „Termine“, Tab führt zu „Erneut prüfen“
+      const heading = dialog.getByRole('heading', { level: 3, name: 'Termine' });
+      await actor.keyboard('{Enter}');
+      await waitFor(() => expect(heading).toHaveFocus());
+      await actor.tab();
+      expect(await dialog.findByRole('button', { name: 'Erneut prüfen' })).toHaveFocus();
+      expect(previewCalls()).toHaveLength(calls + 1);
+
+      // Klappt er, bleibt der Fokus auf „Termine“, und die Liste wird angesagt
+      fail = false;
+      await actor.keyboard('{Enter}');
+      expect(await dialog.findByRole('list', { name: 'Termine' })).toBeInTheDocument();
+      expect(heading).toHaveFocus();
+      await waitFor(() => expect(announced()).toMatch(/^Vorschau der Serie: 4 Termine/));
+    });
+
+    it('„Termine buchen“ nach einem Fehler der Liste sagt, wie es weitergeht, nicht „werden noch geprüft“', async () => {
+      installPreview(() => json(503, { status: 503 }));
+      const actor = user();
+      renderAs('USER');
+      const dialog = await openDialog();
+      await weeklyUntil(actor, dialog);
+      await dialog.findByRole('button', { name: 'Erneut prüfen' });
+
+      await actor.click(dialog.getByRole('button', { name: 'Termine buchen' }));
+      expect(announced()).toBe(
+        'Die Termine lassen sich gerade nicht prüfen. Mit „Erneut prüfen“ versuchst du es noch einmal.',
+      );
+      await waitFor(() =>
+        expect(dialog.getByRole('heading', { level: 3, name: 'Termine' })).toHaveFocus(),
+      );
+      expect(seriesPosts()).toHaveLength(0);
+    });
+
+    it('sagt nach „Die Termine werden noch geprüft.“ das Ergebnis der Liste an, auch einen Fehler', async () => {
+      // Bis 21. Oktober scheitert die Liste, sonst antwortet der Ersatz
+      installPreview((request, real) =>
+        String(request.init?.body).includes('"until":"2026-10-21"')
+          ? json(503, { status: 503 })
+          : real(),
+      );
+      const actor = user();
+      renderAs('USER');
+      const dialog = await openDialog();
+      await weekly(actor, dialog);
+
+      // Neues Enddatum und sofort Enter, noch in der Entprellung (300 ms)
+      fireEvent.change(dialog.getByLabelText('Bis'), { target: { value: '2026-10-28' } });
+      await actor.click(dialog.getByRole('button', { name: 'Termine buchen' }));
+      expect(announced()).toBe('Die Termine werden noch geprüft.');
+      await waitFor(() => expect(announced()).toMatch(/^Vorschau der Serie: 3 Termine/));
+
+      fireEvent.change(dialog.getByLabelText('Bis'), { target: { value: '2026-10-21' } });
+      await actor.click(dialog.getByRole('button', { name: 'Termine buchen' }));
+      expect(announced()).toBe('Die Termine werden noch geprüft.');
+      await waitFor(() => expect(announced()).toBe(PREVIEW_ERROR));
+      expect(seriesPosts()).toHaveLength(0);
+    });
+
+    it('zeigt eine 400 der Liste mit Feld am Feld statt „lassen sich nicht prüfen“, auch beim Buchen', async () => {
+      let errors: Record<string, string> = {
+        start: 'Der erste Termin liegt in der Vergangenheit.',
+      };
+      installPreview(() =>
+        json(400, { title: 'Ungültige Eingabe', detail: 'Die Eingaben sind ungültig.', errors }),
+      );
+      const actor = user();
+      renderAs('USER');
+      const dialog = await openDialog();
+      await weeklyUntil(actor, dialog);
+
+      await waitFor(() =>
+        expect(announced()).toBe('Beginn: Der erste Termin liegt in der Vergangenheit.'),
+      );
+      expect(dialog.getByLabelText('Beginn')).toHaveAccessibleDescription(
+        /Der erste Termin liegt in der Vergangenheit\.$/,
+      );
+      expect(dialog.queryByRole('button', { name: 'Erneut prüfen' })).not.toBeInTheDocument();
+      expect(dialog.queryByText(/lassen sich gerade nicht prüfen/)).not.toBeInTheDocument();
+
+      await actor.click(dialog.getByRole('button', { name: 'Termine buchen' }));
+      await waitFor(() => expect(dialog.getByLabelText('Beginn')).toHaveFocus());
+      expect(seriesPosts()).toHaveLength(0);
+
+      // Ein Fehler an `until` (etwa eine andere Grenze im Betrieb) steht an „Bis“
+      errors = { until: 'Eine Serie läuft höchstens 8 Wochen ab dem ersten Termin.' };
+      fireEvent.change(dialog.getByLabelText('Bis'), { target: { value: '2026-10-28' } });
+      await waitFor(() =>
+        expect(announced()).toBe('Bis: Eine Serie läuft höchstens 8 Wochen ab dem ersten Termin.'),
+      );
+      expect(dialog.getByLabelText('Bis')).toHaveAccessibleDescription(
+        /Eine Serie läuft höchstens 8 Wochen ab dem ersten Termin\.$/,
+      );
+    });
+
+    it('nennt bei einer anderen Grenze des Servers an „Bis“ nur dessen Satz, nicht „Höchstens 16 Wochen“', async () => {
+      // Im Betrieb kann `BOOKING_SERIES_MAX_WEEKS` kleiner sein als die 16 Wochen der App
+      const message =
+        'Eine Serie läuft höchstens 12 Wochen ab dem ersten Termin, also bis spätestens Dienstag, 5. Jänner 2027.';
+      installPreview((request, real) => {
+        const { until } = JSON.parse(String(request.init?.body)) as { until: string };
+        return until > '2027-01-05'
+          ? json(400, {
+              title: 'Ungültige Eingabe',
+              detail: 'Die Eingaben sind ungültig.',
+              errors: { until: message },
+            })
+          : real();
+      });
+      const actor = user();
+      renderAs('USER');
+      const dialog = await openDialog();
+      // „Bis“ steht dann auf dem 27. Jänner, nach der Grenze des Servers
+      await actor.click(dialog.getByRole('button', { name: 'Jede Woche' }));
+
+      await waitFor(() => expect(announced()).toBe(`Bis: ${message}`));
+      const until = dialog.getByLabelText('Bis');
+      expect(until).toHaveAccessibleDescription(message);
+      expect(dialog.queryByText(/Höchstens 16 Wochen/)).not.toBeInTheDocument();
+
+      // Innerhalb der Grenze des Servers wieder der eigene Hinweis. Er nennt die 16 Wochen der App,
+      // weil die API die Grenze nicht liefert: bekannte Grenze, docs/serienbuchungen.md 6.1 und
+      // CLAUDE.md „Offene Fragen“ (INT-93/INT-94, Frage 9)
+      fireEvent.change(until, { target: { value: '2027-01-05' } });
+      await dialog.findByRole('list', { name: 'Termine' });
+      expect(until).toHaveAccessibleDescription(
+        '12 Termine, mittwochs 11:00 bis 12:00. Höchstens 16 Wochen ab dem ersten Termin.',
+      );
+    });
+
+    it('trennt Raumcodes in „Stattdessen frei“ nie am Bindestrich', async () => {
+      occupy();
+      const room = (roomId: number, roomName: string, missingTags: string[] = []) => ({
+        roomId,
+        roomName,
+        buildingName: 'MCI IV',
+        seats: 10,
+        walkMinutes: 4,
+        missingTags,
+        start: '2026-10-28T10:00:00Z',
+        end: '2026-10-28T11:00:00Z',
+      });
+      installPreview(async (_request, real) => {
+        const body = (await (await real())!.json()) as SeriesPreview;
+        const taken = body.occurrences.find((occurrence) => occurrence.status === 'TAKEN')!;
+        taken.alternatives = {
+          sameRoom: [],
+          otherRooms: [room(14, 'IV-1.06 Projektraum')],
+          largerRooms: [room(15, 'IV-0.01 Altbau Salon', ['Whiteboard'])],
+        };
+        return json(200, body);
+      });
+      const actor = user();
+      renderAs('USER');
+      const dialog = await openDialog();
+      const list = await weekly(actor, dialog);
+
+      // Der belegte Termin (28. Oktober) steht vor dem am Limit
+      const [offer] = await within(list).findAllByText(/^Stattdessen frei/);
+      expect(offer!).toHaveTextContent(
+        'Stattdessen frei: IV-1.06 Projektraum zur selben Zeit · IV-0.01 Altbau Salon (größer, ohne Whiteboard)',
+      );
+      // Der Code ist ein eigenes Element ohne Umbruch, der Name bricht wie Text
+      for (const code of ['IV-1.06', 'IV-0.01']) {
+        expect(within(offer!).getByText(code)).toHaveClass('whitespace-nowrap');
+      }
+    });
+
+    it('ist mit der Tastatur erreichbar: Dauer, Wiederholen, Bis, dann der Standort', async () => {
+      const actor = user();
+      renderAs('USER');
+      const dialog = await openDialog();
+      dialog.getByRole('button', { name: '120 Min' }).focus();
+
+      await actor.tab();
+      expect(dialog.getByRole('button', { name: 'Einmal' })).toHaveFocus();
+      await actor.tab();
+      expect(dialog.getByRole('button', { name: 'Jede Woche' })).toHaveFocus();
+      await actor.keyboard(' ');
+      expect(dialog.getByRole('button', { name: 'Jede Woche' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await actor.tab();
+      expect(dialog.getByRole('button', { name: 'Alle 2 Wochen' })).toHaveFocus();
+      await actor.tab();
+      expect(dialog.getByLabelText('Bis')).toHaveFocus();
+      await actor.tab();
+      expect(changeLocation(dialog)).toHaveFocus();
+      // Die Liste ist Text in Lesereihenfolge, ohne eigenen Tab-Stopp
+      const list = await dialog.findByRole('list', { name: 'Termine' });
+      expect(list.querySelectorAll('button, a, input, [tabindex]')).toHaveLength(0);
     });
   });
 });

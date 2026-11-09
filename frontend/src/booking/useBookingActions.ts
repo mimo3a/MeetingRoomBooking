@@ -12,13 +12,16 @@ import {
   type MyBooking,
 } from '@/api/bookings';
 import { ApiError } from '@/api/client';
+import { cancelSeries, type SeriesCancelResult } from '@/api/series';
 import type {
   BookingActionDialogProps,
   BookingAction,
   BookingRequest,
   ActionBooking,
+  CancelScope,
 } from '@/booking/BookingActionDialog';
 import { bookingSummary, cancelConflictText, checkoutConflictText } from '@/booking/bookingState';
+import { seriesDay } from '@/booking/series';
 import { loadErrorText } from '@/lib/loadError';
 
 /** ID der Schaltfläche, die den Dialog für diese Buchung öffnet; dorthin kehrt der Fokus zurück. */
@@ -95,6 +98,10 @@ function finalFailure(
  * Buchungsansichten neu laden (Raumsuche, Raumseiten, Timelines, Türanzeigen, Listen). Der Fokus
  * geht zurück auf die Schaltfläche, die den Dialog geöffnet hat; gibt es sie nicht mehr, an
  * `fallbackFocus` (Reiter bzw. Überschrift der Liste).
+ *
+ * Termin einer Serie (INT-94): „Nur diesen Termin“ storniert wie jede Buchung, „Diesen und alle
+ * folgenden“ über `DELETE /booking-series/{id}?from=` mit dem Beginn des Termins; jede stornierte
+ * ID steht danach sofort als storniert in den Listen.
  */
 export function useBookingActions({
   now,
@@ -110,22 +117,47 @@ export function useBookingActions({
   const [open, setOpen] = useState(false);
   const [request, setRequest] = useState<BookingRequest | null>(null);
   const [error, setError] = useState<string>();
+  const [scope, setScope] = useState<CancelScope>('one');
   // Ob der Fokus nach dem Schließen auf die Schaltfläche zurück soll (abgebrochen) oder nicht
   // (erledigt: die Schaltfläche verschwindet, auch wenn das Neuladen noch läuft)
   const done = useRef(false);
 
   const mutation = useMutation({
-    mutationFn: ({ action, booking }: BookingRequest): Promise<Booking | void> =>
-      action === 'cancel' ? cancelBooking(booking.id) : checkoutBooking(booking.id),
-    onSuccess: (result, { action, booking }) => {
+    mutationFn: ({
+      action,
+      booking,
+      scope: chosen,
+    }: BookingRequest & { scope: CancelScope }): Promise<Booking | SeriesCancelResult | void> =>
+      action === 'checkout'
+        ? checkoutBooking(booking.id)
+        : chosen === 'following' && booking.following
+          ? cancelSeries(booking.following.seriesId, new Date(booking.start))
+          : cancelBooking(booking.id),
+    onSuccess: (result, { action, booking, scope: chosen }) => {
       done.current = true;
-      if (action === 'cancel') {
+      if (action === 'cancel' && result && 'cancelledBookingIds' in result) {
+        // Die Termine ab diesem (INT-94); nichts mehr zu tun ist kein Fehler
+        const ids = result.cancelledBookingIds;
+        for (const id of ids) patchCachedBooking(client, id, { status: 'CANCELLED' });
+        if (ids.length === 0) {
+          toast('Nichts mehr zu stornieren', {
+            description: 'Die Termine sind schon storniert, beendet oder freigegeben.',
+          });
+        } else {
+          toast.success(ids.length === 1 ? 'Termin storniert' : `${ids.length} Termine storniert`, {
+            description: `${booking.roomName} ab ${seriesDay(new Date(booking.start), new Date())}`,
+          });
+        }
+      } else if (action === 'cancel') {
         patchCachedBooking(client, booking.id, { status: 'CANCELLED' });
-        toast.success('Buchung storniert', { description: bookingSummary(booking, new Date()) });
+        toast.success(
+          booking.following && chosen === 'one' ? 'Termin storniert' : 'Buchung storniert',
+          { description: bookingSummary(booking, new Date()) },
+        );
       } else {
         patchCachedBooking(client, booking.id, {
           status: 'COMPLETED',
-          end: result ? result.end : new Date().toISOString(),
+          end: result && 'end' in result ? result.end : new Date().toISOString(),
         });
         toast.success('Ausgecheckt', {
           description:
@@ -156,6 +188,7 @@ export function useBookingActions({
     done.current = false;
     mutation.reset();
     setError(undefined);
+    setScope('one');
     setRequest({ action, booking });
     setOpen(true);
   }
@@ -184,10 +217,12 @@ export function useBookingActions({
       pending: mutation.isPending,
       error,
       onConfirm: () => {
-        if (request && !mutation.isPending) mutation.mutate(request);
+        if (request && !mutation.isPending) mutation.mutate({ ...request, scope });
       },
       onCloseAutoFocus,
       now,
+      scope,
+      onScopeChange: setScope,
     },
   };
 }

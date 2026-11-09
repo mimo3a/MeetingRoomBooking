@@ -201,6 +201,15 @@ Gut zu wissen:
 - Hast du zu dieser Zeit schon 2 Buchungen, hilft ein anderer Raum nicht. Die App sagt das bei den
   Räumen, schlägt andere Zeiten vor, an denen es geht, und zeigt einen Link zu **Meine Buchungen**.
 
+## Jede Woche denselben Raum (Serie)
+
+Mitarbeitende und Admins (nicht Studierende) wählen in **Raum buchen** unter **Wiederholen** **Jede
+Woche** oder **Alle 2 Wochen** und unter **Bis** den letzten Tag (höchstens 16 Wochen). Die Liste
+zeigt jeden Termin mit **Frei**, **Belegt** oder **Nicht möglich** und dem Grund; **… Termine
+buchen** bucht die freien. Unter **Meine Buchungen** tragen die Termine das Schild **Serie**; beim
+Stornieren wählst du **Nur diesen Termin** oder **Diesen und alle folgenden**. Checkst du zweimal
+hintereinander nicht ein, storniert die App die übrigen Termine.
+
 ## Wo du gerade bist (Standort)
 
 Wie kurzfristig du buchen kannst, hängt davon ab, wo du bist. Bist du im MCI-Netz des Gebäudes, in
