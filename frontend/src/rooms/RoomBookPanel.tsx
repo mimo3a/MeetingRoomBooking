@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import type { RoomDetails } from '@/api/rooms';
 import { BookingSheet, type BookingDraft } from '@/booking/BookingSheet';
-import { earliestStart, proposedStart, remoteLeadText, type LeadTime } from '@/booking/rules';
+import { proposedStart, remoteLeadText, type LeadTime } from '@/booking/rules';
 import { Button } from '@/components/ui/Button';
 import type { RoomStatus } from '@/components/ui/StatusBadge';
 import { Surface } from '@/components/ui/Surface';
@@ -40,12 +40,12 @@ function describeNow(
   const remote = lead ? remoteLeadText(lead) : null;
   if (status === 'FREE' && state.spontaneous && state.freeUntil) {
     const { start, end } = state.spontaneous;
-    // Die Gehzeit gilt nur nach der ausdrücklichen Simulation „Im Netz von …“ im Dialog: das sagen,
-    // sonst sähe der kurze Vorlauf aus, als wüsste die App, dass man vor Ort ist
+    // Die Gehzeit gilt nur nach der ausdrücklichen Simulation „Im MCI-Netz von …“ im Standort-Dialog
+    // (INT-29): das sagen, sonst sähe der kurze Vorlauf aus, als wüsste die App, dass man vor Ort ist
     return {
       text: `Jetzt frei bis ${timeFormat.format(state.freeUntil)}.`,
       hint: remote
-        ? `Vorschlag: ${timeRange(start, end)}. ${remote} Im nächsten Schritt kannst du die Zeit ändern und das MCI-Netz simulieren.`
+        ? `Vorschlag: ${timeRange(start, end)}. ${remote} Im nächsten Schritt kannst du die Zeit und den Standort ändern.`
         : lead?.basis === 'walk'
           ? `Vorschlag: ${timeRange(start, end)}. Im Netz von ${room.buildingName} (Simulation) reicht die Gehzeit als Vorlauf. Die Zeit kannst du im nächsten Schritt ändern.`
           : `Vorschlag: ${timeRange(start, end)}. Die Zeit kannst du im nächsten Schritt ändern.`,
@@ -92,7 +92,8 @@ function describeNow(
     remote &&
     state.freeUntil.getTime() - onSite.getTime() >= SPONTANEOUS_MIN_MINUTES * 60_000
   ) {
-    const earliest = earliestStart(now, lead);
+    // Derselbe früheste Beginn wie Zeitplan und Buchungsdialog (eine Minute Luft)
+    const earliest = proposedStart(now, lead);
     const when = formatWhen(earliest, now);
     // Liegt der früheste Beginn am Schluss oder danach, geht heute nichts mehr: „frühestens ab
     // 22:00“ hätte bei Schluss um 22:00 wie eine Möglichkeit geklungen

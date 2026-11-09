@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { App } from '@/App';
 import { AuthProvider } from '@/auth/AuthContext';
 import { tokenStore } from '@/auth/tokenStore';
+import { clearNetworkChoice, saveNetworkChoice } from '@/booking/network';
 import { installFakeApi, users } from '@/test/fakeApi';
 
 // Nach einem Update gibt es die alte Datei der Raumseite nicht mehr: das Nachladen scheitert mit
@@ -19,6 +20,8 @@ vi.mock('@/pages/RoomDetailPage', () => ({
 describe('App nach einem Update', () => {
   beforeEach(() => {
     tokenStore.clear();
+    // Standort schon gewählt, sonst verdeckt der Standort-Dialog (INT-29) die Seite
+    saveNetworkChoice('none');
     installFakeApi();
     vi.stubGlobal('scrollTo', vi.fn());
     // React meldet den abgefangenen Fehler selbst noch einmal
@@ -28,6 +31,7 @@ describe('App nach einem Update', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+    clearNetworkChoice();
   });
 
   it('zeigt statt einer weißen Seite „Neue Version verfügbar“ im Rahmen, die Navigation bleibt', async () => {

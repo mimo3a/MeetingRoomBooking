@@ -1,8 +1,8 @@
-import { UserRound } from 'lucide-react';
+import { Clock, UserRound } from 'lucide-react';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { cn } from '@/lib/cn';
 import { blockClasses, blockTextClasses } from '@/timeline/kindStyles';
-import { kindWord } from '@/timeline/labels';
+import { kindWord, noLongerText, soonText, soonWord } from '@/timeline/labels';
 import type { BlockKind } from '@/timeline/slots';
 
 /**
@@ -36,10 +36,40 @@ export function KindGlyph({ kind }: { kind: BlockKind }) {
 }
 
 /**
- * Status einer Zeile in der Liste: frei, reserviert und belegt wie überall mit `StatusBadge`
- * (Zeichen und Wort), die eigene Buchung blau, Vergangenes gedämpft.
+ * Zeichen für freie Zeit, die der Mindestvorlauf noch sperrt (INT-29): eine Uhr, im Raster auf den
+ * Punkten (`lead-dots`), in Liste und Legende neben dem Wort.
  */
-export function EntryStatus({ kind }: { kind: BlockKind | 'free' }) {
+export function SoonGlyph({ className }: { className?: string }) {
+  return <Clock className={cn('size-3.5 shrink-0', className)} strokeWidth={2.25} aria-hidden />;
+}
+
+/**
+ * Status einer Zeile in der Liste: frei, reserviert und belegt wie überall mit `StatusBadge`
+ * (Zeichen und Wort), die eigene Buchung blau, Vergangenes gedämpft. Freie Zeit vor dem frühesten
+ * Beginn (`tooSoon`) nennt mit einer Uhr, ab wann sie buchbar ist („Erst ab 11:00 buchbar“), oder
+ * dass an diesem Tag nichts mehr geht.
+ */
+export function EntryStatus({
+  kind,
+  bookableFrom,
+  on,
+}: {
+  kind: BlockKind | 'free' | 'tooSoon';
+  /** Bei `tooSoon`: ab wann gebucht werden kann, und der Tag der Zeile (`on`). */
+  bookableFrom?: Date;
+  on?: Date;
+}) {
+  if (kind === 'tooSoon') {
+    // Ohne frühesten Beginn kommt an diesem Tag nichts Buchbares mehr („An diesem Tag nicht mehr buchbar“)
+    const text = bookableFrom ? soonText(bookableFrom, on ?? bookableFrom) : noLongerText;
+    return (
+      <span className="inline-flex items-center gap-2 text-sm font-semibold text-ink-2">
+        <SoonGlyph />
+        {/* „Erst ab 11:00 buchbar“: groß am Satzanfang */}
+        {text.charAt(0).toUpperCase() + text.slice(1)}
+      </span>
+    );
+  }
   if (kind === 'free') return <StatusBadge status="FREE" size="sm" />;
   if (kind === 'reserved') return <StatusBadge status="RESERVED" size="sm" />;
   if (kind === 'occupied') return <StatusBadge status="OCCUPIED" size="sm" />;
@@ -70,12 +100,15 @@ const legendKinds: BlockKind[] = ['reserved', 'occupied', 'mine', 'past'];
 export function TimelineLegend({
   kinds,
   showFree,
+  showSoon = false,
   showNow,
   showClosed,
 }: {
   /** Arten von Blöcken, die im Raster vorkommen. */
   kinds: ReadonlySet<BlockKind>;
   showFree: boolean;
+  /** Freie Zeit, die der Mindestvorlauf noch sperrt (INT-29). */
+  showSoon?: boolean;
   showNow: boolean;
   showClosed: boolean;
 }) {
@@ -92,6 +125,18 @@ export function TimelineLegend({
             className="h-4 w-7 rounded-block border border-line-strong bg-surface-2 forced-color-adjust-none"
           />
           {kindWord.free}
+        </li>
+      )}
+      {/* Punkte mit Uhr wie im Raster: frei, aber erst nach dem Mindestvorlauf buchbar */}
+      {showSoon && (
+        <li className="flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="lead-dots flex h-4 w-7 items-center justify-center rounded-block border border-line-strong text-ink-2 forced-color-adjust-none"
+          >
+            <SoonGlyph className="size-3 rounded-block bg-surface-2" />
+          </span>
+          {soonWord}
         </li>
       )}
       {legendKinds

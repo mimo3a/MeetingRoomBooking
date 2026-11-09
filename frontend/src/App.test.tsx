@@ -6,6 +6,7 @@ import { apiFetch } from '@/api/client';
 import { App } from '@/App';
 import { AuthProvider } from '@/auth/AuthContext';
 import { tokenStore } from '@/auth/tokenStore';
+import { clearNetworkChoice, saveNetworkChoice } from '@/booking/network';
 import type { Role } from '@/auth/types';
 import {
   areaFor,
@@ -46,6 +47,9 @@ async function signIn(user: UserEvent, email: string) {
 describe('App', () => {
   beforeEach(() => {
     tokenStore.clear();
+    // Standort schon gewählt: sonst fragt nach dem Anmelden der Standort-Dialog (INT-29) und
+    // verdeckt die Seite; den Dialog selbst prüfen die Tests unten unter „Standort“
+    saveNetworkChoice('none');
     installFakeApi();
     // jsdom kennt scrollTo nicht
     vi.stubGlobal('scrollTo', vi.fn());
@@ -54,6 +58,7 @@ describe('App', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    clearNetworkChoice();
   });
 
   it('schickt Abgemeldete zur Login-Seite', () => {
@@ -253,6 +258,10 @@ describe('App', () => {
       expired = false;
       await signIn(user, users.USER.email);
 
+      // Mit der Sitzung ist auch der Standort vergessen (INT-29): der Dialog fragt neu
+      expect(await screen.findByRole('dialog', { name: 'Standort' })).toBeInTheDocument();
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
       expect(
         await screen.findByRole('heading', { level: 1, name: 'Meine Buchungen' }),
       ).toBeInTheDocument();
@@ -289,6 +298,9 @@ describe('App', () => {
       await user.click(screen.getByRole('button', { name: 'Abmelden' }));
       await signIn(user, users.STUDENT.email);
 
+      // Abmelden vergisst den Standort: Die nächste Person wird gefragt (INT-29)
+      await screen.findByRole('dialog', { name: 'Standort' });
+      await user.keyboard('{Escape}');
       expect(await screen.findByRole('heading', { level: 1, name: 'Räume' })).toBeInTheDocument();
       expect(screen.queryByText(FORBIDDEN)).not.toBeInTheDocument();
     });
@@ -316,11 +328,11 @@ describe('App', () => {
       renderAt('/', tokenFor('ADMIN'));
       const header = await screen.findByRole('banner');
 
-      // Im Header stehen genau zwei Schaltflächen: die Glocke (INT-34) und „Abmelden“, einmal
-      const names = within(header)
-        .getAllByRole('button')
-        .map((button) => button.getAttribute('aria-label') ?? button.textContent);
-      expect(names).toEqual(['Benachrichtigungen', 'Abmelden']);
+      // Genau eine heißt „Abmelden“; davor stehen seit INT-29 der Standort und seit INT-34 die Glocke
+      const buttons = within(header).getAllByRole('button');
+      expect(
+        buttons.map((button) => button.getAttribute('aria-label') ?? button.textContent),
+      ).toEqual(['Standort (Simulation): Nicht im MCI-Netz, ändern', 'Benachrichtigungen', 'Abmelden']);
       const button = within(header).getByRole('button', { name: 'Abmelden' });
       expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
 

@@ -2,9 +2,10 @@ import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
 import { CloudOff, SearchX, SlidersHorizontal } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  fetchBuildings,
+  buildingsQuery,
   fetchRooms,
   fetchTags,
+  MASTER_DATA_STALE_MS,
   type Building,
   type Room,
   type RoomPage,
@@ -12,7 +13,7 @@ import {
 import { fetchBuildingTimeline } from '@/api/timeline';
 import { CheckinBanner } from '@/booking/CheckinBanner';
 import { firstFreeHour } from '@/booking/drafts';
-import { effectiveNetworkChoice, networkBuildingIdFor, useNetworkChoice } from '@/booking/network';
+import { effectiveNetworkBuildingId, useNetworkChoice } from '@/booking/network';
 import { leadTime, proposedStart } from '@/booking/rules';
 import { BookingSheet, type BookingDraft } from '@/booking/BookingSheet';
 import { Clock } from '@/components/Clock';
@@ -57,8 +58,6 @@ function focusPageHeading(): HTMLElement | null {
 
 /** Raumstatus alle 15 s neu laden (CLAUDE.md: Polling 10–30 s), zusätzlich bei Fenster-Fokus. */
 const POLL_INTERVAL_MS = 15_000;
-/** Gebäude und Tags ändern sich selten. */
-const MASTER_DATA_STALE_MS = 5 * 60_000;
 
 // Die Belegung lädt erst, wenn jemand sie öffnet: die Liste ist die Startseite und bleibt schlank
 const BuildingSchedule = lazy(() =>
@@ -131,11 +130,7 @@ export function RoomsPage() {
     refetchInterval: POLL_INTERVAL_MS,
     refetchOnWindowFocus: 'always',
   });
-  const buildings = useQuery({
-    queryKey: ['buildings'],
-    queryFn: fetchBuildings,
-    staleTime: MASTER_DATA_STALE_MS,
-  });
+  const buildings = useQuery(buildingsQuery);
   const tags = useQuery({
     queryKey: ['tags'],
     queryFn: fetchTags,
@@ -225,10 +220,7 @@ export function RoomsPage() {
    */
   function book(room: Room) {
     const clickedAt = new Date();
-    const lead = leadTime(
-      room,
-      networkBuildingIdFor(effectiveNetworkChoice(network, buildings.data)),
-    );
+    const lead = leadTime(room, effectiveNetworkBuildingId(network, buildings.data));
     const proposal =
       span.kind === 'valid'
         ? { start: span.from, end: span.to }
@@ -262,6 +254,11 @@ export function RoomsPage() {
   const scheduleWaiting =
     filtersBeyondBuilding && ((!page && !rooms.isError) || rooms.isPlaceholderData);
   const scheduleUnfiltered = filtersBeyondBuilding && !page && rooms.isError;
+  // Gehzeit je Raum für den Mindestvorlauf in der Belegung (Netzwerk-Regel, INT-29)
+  const walkMinutes = useMemo(
+    () => new Map((rooms.data?.content ?? []).map((room) => [room.id, room.walkMinutes])),
+    [rooms.data],
+  );
 
   // Kennzahl in der Randspalte des Titels (wie auf der Zeichenfläche): wie viele Räume jetzt frei
   // sind bzw. mit Zeitfenster, wie viele in dem Fenster frei sind. Zugleich Live-Region: Screenreader
@@ -494,6 +491,7 @@ export function RoomsPage() {
                     date={filters.date || isoDate(new Date())}
                     roomIds={scheduleRoomIds}
                     waiting={scheduleWaiting}
+                    walkMinutes={walkMinutes}
                   />
                 </Suspense>
               )}

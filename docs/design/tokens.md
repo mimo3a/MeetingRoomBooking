@@ -8,7 +8,7 @@ beiden Tabellen ersetzen.
 „Hell“ ist die Palette auf `:root` und gilt für alle. „Dunkel“ ist die Palette unter
 `:root[data-theme='dark']`; sie ist geprüft, aber noch nicht eingeschaltet.
 
-Stand: 01.11.2026 (Paare der Statistik ergänzt: Balken, Linie, Stufen der Heatmap „Stoßzeiten“, INT-40)
+Stand: 05.11.2026 (Punkte „noch nicht buchbar“ im Zeitplan ergänzt, INT-29; davor 01.11.2026, Paare der Statistik ergänzt: Balken, Linie, Stufen der Heatmap „Stoßzeiten“, INT-40; davor 15.10.2026, Paare der Türanzeige, INT-43)
 
 ## Geprüfte Paare
 
@@ -64,6 +64,7 @@ Stand: 01.11.2026 (Paare der Statistik ergänzt: Balken, Linie, Stufen der Heatm
 | Tagesleiste: eigene Buchung und Jetzt-Linie | `accent` auf `surface-2` | 3:1 | 8.58:1 | 6.98:1 |
 | Tagesleiste: Block reserviert, Streifen der Schraffur | 30 % `ink` über `reserved-solid` auf `surface-2` | 3:1 | 3.04:1 | 4.53:1 |
 | Legende: reserviert, Streifen der Schraffur | 30 % `ink` über `reserved-solid` auf `surface` | 3:1 | 3.26:1 | 5.11:1 |
+| Zeitplan: Punkte „noch nicht buchbar“ (`lead-dots`, Vorlauf) | `ink-3` auf `surface-2` | 3:1 | 4.92:1 | 5.68:1 |
 | Türanzeige frei: Text und Zeichen auf grüner Fläche | `on-accent` auf `free-solid` | 4.5:1 | 5.02:1 | 7.24:1 |
 | Türanzeige reserviert: Text und Zeichen auf gelber Fläche | `ink` auf `reserved-solid` | 4.5:1 | 9.10:1 | 4.82:1 |
 | Türanzeige belegt: Text und Zeichen auf roter Fläche | `on-accent` auf `occupied-solid` | 4.5:1 | 5.58:1 | 4.90:1 |

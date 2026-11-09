@@ -126,6 +126,7 @@ const pairs = [
   ['accent', 'surface-2', 3, 'Tagesleiste: eigene Buchung und Jetzt-Linie'],
   [HATCH, 'surface-2', 3, 'Tagesleiste: Block reserviert, Streifen der Schraffur'],
   [HATCH, 'surface', 3, 'Legende: reserviert, Streifen der Schraffur'],
+  ['ink-3', 'surface-2', 3, 'Zeitplan: Punkte „noch nicht buchbar“ (`lead-dots`, Vorlauf)'],
   // Türanzeige (/display): Ampel als Fläche über die ganze Breite, Wort, Zeit, Hinweis und
   // Statuszeichen in derselben Farbe darauf. Gleiche Paare wie die Blöcke, hier ausdrücklich
   // für Text in jeder Größe.

@@ -13,9 +13,10 @@
  *   `DisplayController`)
  * - Verwaltung von Gebäuden, Stockwerken, Räumen und Tags (`Admin…Controller`)
  * - Buchungen (`BookingController`, `AdminBookingController`, INT-24 und INT-26): anlegen mit allen
- *   Regeln aus `BookingService`, eigene Buchungen mit Zutrittsinformation, stornieren, vorzeitig
- *   auschecken, Admin-Liste mit Filtern und Seiten. Neue Buchungen erscheinen sofort in Status,
- *   Timelines und Türanzeige.
+ *   Regeln aus `BookingService` (Standort für den Mindestvorlauf aus dem Header
+ *   `X-Simulated-Location`, Rückfall `networkBuildingId`, INT-29), eigene Buchungen mit
+ *   Zutrittsinformation, stornieren, vorzeitig auschecken, Admin-Liste mit Filtern und Seiten. Neue
+ *   Buchungen erscheinen sofort in Status, Timelines und Türanzeige.
  *
  * Quelle der Wahrheit bleibt das Backend (`backend/src/main/java/at/mci/meetingroombooking`). Wer
  * dort eine Regel, ein DTO oder eine Meldung ändert, zieht sie hier nach (TASKS.md, INT-45). Was
@@ -59,6 +60,24 @@ const RULES = {
 };
 /** Buchungen beginnen zur vollen Viertelstunde (`BookingService.GRID`). */
 const GRID_MS = 15 * MS_PER_MINUTE;
+/** Header mit dem simulierten Standort (`SimulatedLocation.HEADER`, INT-29); Node liefert ihn klein. */
+const LOCATION_HEADER = 'x-simulated-location';
+/** Meldung bei einem ungültigen Wert (`SimulatedLocation.INVALID_MESSAGE`). */
+const INVALID_LOCATION =
+  'Der Standort muss „remote“ (nicht im MCI-Netz) oder „building:<ID>“ (im Netz eines Gebäudes) sein.';
+/** Uhrzeit und Tag in Wiener Zeit wie `LeadTime` (`HH:mm`, `EEEE, d. MMMM, HH:mm` mit de-AT). */
+const leadClock = new Intl.DateTimeFormat('de-AT', {
+  timeZone: 'Europe/Vienna',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+const leadDay = new Intl.DateTimeFormat('de-AT', {
+  timeZone: 'Europe/Vienna',
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+});
 /** `app.jwt.expiration-minutes` */
 const TOKEN_MINUTES = 720;
 /** Türanzeige: so weit sucht „öffnet …“ voraus (`DisplayService.AHEAD_DAYS`). */
@@ -122,6 +141,22 @@ const bookingConflict = (code, detail) =>
   new Problem(409, detail, { title: BOOKING_TITLES[code], code });
 
 // ---------- Werte aus Body und Adresse lesen, wie Jackson und Spring sie umwandeln ----------
+
+/**
+ * Standort für die Netzwerk-Regel wie `SimulatedLocation.resolve` (INT-29): der Header, wenn er da
+ * ist (`remote` oder `building:<id>`, sonst 400 an `X-Simulated-Location`); ohne Header das
+ * veraltete Feld `networkBuildingId` als Rückfall; ohne beides nicht im MCI-Netz. Liefert die
+ * Gebäude-ID oder `null`.
+ */
+function simulatedLocation(header, bodyBuildingId) {
+  if (header === undefined) return bodyBuildingId;
+  // Mehrfach gesendet: Spring verbindet die Werte mit Komma, das ist dann ungültig
+  const value = (Array.isArray(header) ? header.join(',') : header).trim();
+  if (value === 'remote') return null;
+  const building = /^building:([1-9][0-9]{0,17})$/.exec(value);
+  if (building) return Number(building[1]);
+  throw invalidField('X-Simulated-Location', INVALID_LOCATION);
+}
 
 const isBlank = (value) => value == null || String(value).trim() === '';
 const blankToNull = (value) => (isBlank(value) ? null : String(value).trim());
@@ -796,20 +831,36 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
   }
 
   /**
-   * Netzwerk-Regel (simuliert, `checkLeadTime`): Im Netz des Gebäudes, in dem der Raum liegt, reicht
-   * die Gehzeit als Vorlauf; sonst (anderes Gebäude oder leer) `min-lead-minutes-remote`.
+   * Netzwerk-Regel (simuliert, `checkLeadTime` mit `LeadTime`): Im Netz des Gebäudes, in dem der Raum
+   * liegt, reicht die Gehzeit als Vorlauf; sonst (anderes Gebäude oder nicht im MCI-Netz)
+   * `min-lead-minutes-remote`. Die Meldung nennt den frühesten Beginn (jetzt plus Vorlauf, auf die
+   * Viertelstunde aufgerundet) in Wiener Zeit, an einem anderen Tag als dem Beginn mit dem Tag.
    */
   function checkLeadTime(room, networkBuildingId, start, at) {
-    const inBuilding = networkBuildingId === buildingOf(room).id;
+    const building = buildingOf(room);
+    const inBuilding = networkBuildingId !== null && networkBuildingId === building.id;
     const lead = inBuilding ? room.walkMinutes : RULES.minLeadMinutesRemote;
-    if (start < new Date(at.getTime() + lead * MS_PER_MINUTE)) {
-      throw invalidField(
-        'start',
-        inBuilding
-          ? `Beginn frühestens in ${lead} Minuten (Gehzeit zum Raum).`
-          : `Außerhalb des Gebäudenetzes frühestens ${lead} Minuten im Voraus buchbar.`,
-      );
+    const allowedFrom = at.getTime() + lead * MS_PER_MINUTE;
+    if (start.getTime() >= allowedFrom) return;
+    const earliest = new Date(Math.ceil(allowedFrom / GRID_MS) * GRID_MS);
+    const when =
+      time.dayOf(earliest) === time.dayOf(start)
+        ? `ab ${leadClock.format(earliest)}`
+        : `ab ${leadDay.format(earliest)}, ${leadClock.format(earliest)}`;
+    // „1 Minute“, sonst „4 Minuten“ (`LeadTime.minutes`)
+    const minutes = lead === 1 ? '1 Minute' : `${lead} Minuten`;
+    let message;
+    if (inBuilding) {
+      message =
+        lead > 0
+          ? `Im Netz von ${building.name} frühestens ${when} buchbar (${minutes} Gehzeit).`
+          : `Im Netz von ${building.name} frühestens ${when} buchbar.`;
+    } else if (networkBuildingId !== null) {
+      message = `Aus dem Netz eines anderen Gebäudes frühestens ${when} buchbar (${minutes} Vorlauf).`;
+    } else {
+      message = `Nicht im MCI-Netz frühestens ${when} buchbar (${minutes} Vorlauf).`;
     }
+    throw invalidField('start', message);
   }
 
   /** Öffnungszeiten: Raum vor Gebäude, kein Eintrag = geschlossen, Buchung am selben Tag im Intervall. */
@@ -829,16 +880,19 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     }
   }
 
-  function createBooking({ body, user }) {
+  function createBooking({ body, user, headers }) {
     const roomId = readInteger(body.roomId);
     const start = readInstant(body.start);
     const end = readInstant(body.end);
-    const networkBuildingId = readInteger(body.networkBuildingId);
+    // Veraltetes Feld, nur noch Rückfall ohne Header (Jackson liest es trotzdem mit)
+    const bodyBuildingId = readInteger(body.networkBuildingId);
     const errors = {};
     if (roomId === null) errors.roomId = 'Raum fehlt.';
     if (start === null) errors.start = 'Beginn fehlt.';
     if (end === null) errors.end = 'Ende fehlt.';
     throwIfInvalid(errors);
+    // Wie im `BookingController`: nach der Prüfung des Bodys, vor allen Regeln
+    const networkBuildingId = simulatedLocation(headers[LOCATION_HEADER], bodyBuildingId);
 
     const at = now();
     checkTimes(start, end, at);

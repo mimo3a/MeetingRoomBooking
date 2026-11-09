@@ -7,8 +7,10 @@ import {
   formatTime,
   kindWord,
   slotLabel,
+  soonText,
   splitRoomName,
   timeRange,
+  tooSoonText,
 } from '@/timeline/labels';
 import {
   fractionOf,
@@ -18,8 +20,9 @@ import {
   type SlotSelection,
   type TimelineModel,
   type TimelineRowModel,
+  type TimelineSlot,
 } from '@/timeline/slots';
-import { KindGlyph } from '@/timeline/TimelineParts';
+import { KindGlyph, SoonGlyph } from '@/timeline/TimelineParts';
 
 /** `room`: Zeilen sind Räume (Gebäudeansicht); `day`: Zeilen sind Tage eines Raums. */
 export type RowKind = 'room' | 'day';
@@ -176,6 +179,33 @@ function RowTrack({
           </span>
         </span>
       ))}
+      {/* Frei, aber noch im Mindestvorlauf (INT-29): Punkte mit Uhr und, wo Platz ist, „erst ab
+          11:00“. Kein Block, keine Farbe: die ruhige Fläche bleibt, das Muster unterscheidet */}
+      {rowModel.soon.map((run) => (
+        <span
+          key={`soon-${run.from}`}
+          data-soon=""
+          className="@container lead-dots absolute inset-y-[11px] flex items-center overflow-clip rounded-block text-ink-2"
+          style={{
+            left: percent(fractionOf(run.from, model)),
+            width: percent((run.to - run.from) / span),
+          }}
+        >
+          <span className="sticky left-(--head) flex min-w-0 items-center gap-1 rounded-block bg-surface-2 px-1 text-meta leading-none font-semibold whitespace-nowrap">
+            <SoonGlyph />
+            {/* Kommt danach an diesem Tag nichts Buchbares mehr (Schluss, belegt), kein „erst ab
+                22:30“ bei Schluss um 22:00: „nicht mehr“, den ganzen Satz sagen Name und Titel */}
+            {rowModel.gaps.length > 0 ? (
+              <span className="tnum hidden @min-[5.5rem]:inline">
+                <span className="hidden @min-[7.75rem]:inline">erst </span>
+                ab {formatTime(rowModel.bookableFrom)}
+              </span>
+            ) : (
+              <span className="hidden @min-[6.25rem]:inline">nicht mehr</span>
+            )}
+          </span>
+        </span>
+      ))}
       {rowModel.now !== null && (
         <span
           data-now=""
@@ -230,6 +260,9 @@ export function TimelineGrid({ model, label, rowKind, onSelectSlot }: TimelineGr
       : Math.floor((nowMinutes - model.from) / SLOT_MINUTES);
   const firstCell = useRef(cellKey({ row: current.row, col: Math.min(current.col, nowCol) }));
   const ticks = tickBackground(model);
+  // Wer eine Viertelstunde im Mindestvorlauf wählt, erfährt, ab wann es geht (statt dass nichts
+  // passiert); `n` macht denselben Satz beim zweiten Mal wieder vorlesbar
+  const [soonHint, setSoonHint] = useState<{ text: string; n: number } | null>(null);
 
   // Scrollt das Raster in sich (Handy), steht zu Beginn „jetzt“ mit einer halben Stunde davor
   // vorn, nicht 07:00
@@ -251,8 +284,25 @@ export function TimelineGrid({ model, label, rowKind, onSelectSlot }: TimelineGr
 
   function choose(row: number, col: number) {
     const rowModel = model.rows[row];
+    const slot = rowModel?.slots[col];
+    if (slot?.state === 'tooSoon') {
+      explainSoon(slot);
+      return;
+    }
     const selection = rowModel ? selectionAt(rowModel, col) : null;
-    if (selection) onSelectSlot(selection);
+    if (selection) {
+      setSoonHint(null);
+      onSelectSlot(selection);
+    }
+  }
+
+  function explainSoon(slot: TimelineSlot) {
+    // Ohne frühesten Beginn an diesem Tag (Schluss oder belegt) nicht „Wähle eine Zeit ab 22:30“
+    // bei Schluss um 22:00 (wie die Liste)
+    const text = slot.bookableFrom
+      ? `${formatTime(slot.start)} ist frei, aber ${soonText(slot.bookableFrom, slot.start)}. Wähle eine Zeit ab ${formatTime(slot.bookableFrom)}.`
+      : `${formatTime(slot.start)} ist frei, aber mit dem Vorlauf ist an diesem Tag nichts mehr buchbar.`;
+    setSoonHint((current) => ({ text, n: (current?.n ?? 0) + 1 }));
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>, row: number, col: number) {
@@ -369,6 +419,7 @@ export function TimelineGrid({ model, label, rowKind, onSelectSlot }: TimelineGr
               {rowModel.slots.map((slot) => {
                 const cell = { row, col: slot.index };
                 const free = slot.state === 'free';
+                const soon = slot.state === 'tooSoon';
                 const isActive = current.row === row && current.col === slot.index;
                 return (
                   <div
@@ -387,7 +438,9 @@ export function TimelineGrid({ model, label, rowKind, onSelectSlot }: TimelineGr
                     title={
                       free
                         ? `Ab ${formatTime(slot.start)} buchen`
-                        : slot.block && blockLabel(slot.block)
+                        : soon
+                          ? `Frei, ${tooSoonText(slot.bookableFrom, slot.start)}`
+                          : slot.block && blockLabel(slot.block)
                     }
                     onFocus={() => {
                       if (!isActive) setActive(cell);
@@ -418,6 +471,11 @@ export function TimelineGrid({ model, label, rowKind, onSelectSlot }: TimelineGr
           ))}
         </div>
       </div>
+      {/* Antwort auf die Wahl einer Viertelstunde im Mindestvorlauf, sichtbar und vorgelesen. Die
+          Region steht immer im Dokument, nur der Text wechselt */}
+      <p role="status" className={cn('tnum text-meta text-ink', soonHint && 'pt-2')}>
+        {soonHint ? soonHint.text + (soonHint.n % 2 === 0 ? ' ' : '') : ''}
+      </p>
     </div>
   );
 }

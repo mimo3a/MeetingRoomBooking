@@ -223,7 +223,7 @@ describe('RoomDetailPage', () => {
       'Spontan, so früh wie möglich. Prüf die Zeit und bestätige mit „Buchen“.',
     );
     const dialog = within(sheet);
-    expect(dialog.getByLabelText('MCI-Netz (Simulation)')).toHaveValue('1');
+    expect(dialog.getByText('Im MCI-Netz von MCI I')).toBeInTheDocument();
     expect(dialog.getByText('I-1.04 Meeting')).toBeInTheDocument();
     expect(dialog.getByText(wholeText(', MCI I'))).toBeInTheDocument();
     expect(dialog.getByLabelText('Beginn')).toHaveValue('11:00');
@@ -237,6 +237,65 @@ describe('RoomDetailPage', () => {
     expect(dialog.getByRole('button', { name: 'Buchen' })).toBeEnabled();
   });
 
+  // INT-29: Der Wochenplan bietet heute erst ab dem frühesten Beginn an und sagt, warum
+  it('kennzeichnet im Wochenplan die Zeit vor dem frühesten Beginn und nennt Beginn und Grund', async () => {
+    const actor = user();
+    renderAt('/raeume/11');
+
+    // Ohne Wahl nicht im MCI-Netz: 10:42 plus 60 Minuten und eine Minute Luft, also ab 11:45
+    expect(
+      await screen.findByText('Nicht im MCI-Netz: buchbar ab 11:45, 60 Minuten Vorlauf.'),
+    ).toBeInTheDocument();
+    const today = screen
+      .getByRole('rowheader', { name: /, heute$/ })
+      .closest<HTMLElement>('[role="row"]')!;
+    const soon = within(today).getByRole('gridcell', {
+      name: '11:00 bis 11:15, frei, erst ab 11:45 buchbar',
+    });
+    expect(soon).toHaveAttribute('aria-disabled', 'true');
+    // Enter dort öffnet keine Buchung, sondern erklärt
+    await actor.click(soon);
+    expect(screen.queryByRole('dialog', { name: 'Raum buchen' })).not.toBeInTheDocument();
+    expect(
+      screen.getByText('11:00 ist frei, aber erst ab 11:45 buchbar. Wähle eine Zeit ab 11:45.'),
+    ).toBeInTheDocument();
+    // Ab 11:45 öffnet sie den Buchungsdialog
+    await actor.click(within(today).getByRole('gridcell', { name: '11:45 bis 12:00, frei' }));
+    expect(await screen.findByRole('dialog', { name: 'Raum buchen' })).toBeInTheDocument();
+  });
+
+  it('sagt vor der Öffnung nichts zum Vorlauf, wenn er nichts sperrt', async () => {
+    // 05:30 nicht im MCI-Netz: ab 06:45, der Raum öffnet aber erst um 07:00 (kein „buchbar ab 06:45“)
+    vi.setSystemTime(viennaTime(2026, 10, 14, 5, 30));
+    renderAt('/raeume/11');
+
+    const today = (await screen.findByRole('rowheader', { name: /, heute$/ })).closest<HTMLElement>(
+      '[role="row"]',
+    )!;
+    expect(
+      within(today).getByRole('gridcell', { name: '07:00 bis 07:15, frei' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/buchbar ab/)).not.toBeInTheDocument();
+  });
+
+  it('nennt im simulierten Netz des Gebäudes die Gehzeit als Grund', async () => {
+    saveNetworkChoice(1);
+    renderAt('/raeume/11');
+
+    expect(
+      await screen.findByText('Im Netz von MCI I (Simulation): buchbar ab 11:00, Gehzeit 4 Min.'),
+    ).toBeInTheDocument();
+    const today = screen
+      .getByRole('rowheader', { name: /, heute$/ })
+      .closest<HTMLElement>('[role="row"]')!;
+    expect(
+      within(today).getByRole('gridcell', { name: '10:45 bis 11:00, frei, erst ab 11:00 buchbar' }),
+    ).toBeInTheDocument();
+    expect(
+      within(today).getByRole('gridcell', { name: '11:00 bis 11:15, frei' }),
+    ).toBeInTheDocument();
+  });
+
   it('rechnet „Jetzt buchen“ ohne Wahl wie außerhalb des MCI-Netzes und nach der Simulation mit der Gehzeit', async () => {
     // Entscheidung 21.10.2026: die App nimmt nicht an, dass jemand vor Ort ist
     const actor = user();
@@ -246,18 +305,26 @@ describe('RoomDetailPage', () => {
     const bookNow = await screen.findByRole('button', { name: 'Jetzt buchen' });
     await waitFor(() =>
       expect(bookNow).toHaveAccessibleDescription(
-        'Jetzt frei bis 13:00. Vorschlag: 11:45 bis 12:45. Außerhalb des MCI-Netzes gilt ein Vorlauf von 60 Minuten. Im nächsten Schritt kannst du die Zeit ändern und das MCI-Netz simulieren.',
+        'Jetzt frei bis 13:00. Vorschlag: 11:45 bis 12:45. Außerhalb des MCI-Netzes gilt ein Vorlauf von 60 Minuten. Im nächsten Schritt kannst du die Zeit und den Standort ändern.',
       ),
     );
     expect(bookNow).not.toHaveAttribute('aria-disabled');
 
-    // Im Dialog ausdrücklich „Im Netz von MCI I“ simulieren; danach rechnet die Seite mit der Gehzeit
+    // Im Dialog über „Ändern“ ausdrücklich „Im MCI-Netz von MCI I“ simulieren: der Vorschlag rückt
+    // auf die Gehzeit nach (INT-29), danach rechnet auch die Seite mit ihr
     await actor.click(bookNow);
     const dialog = within(await screen.findByRole('dialog', { name: 'Raum buchen' }));
     expect(dialog.getByLabelText('Beginn')).toHaveValue('11:45');
-    const network = await dialog.findByLabelText('MCI-Netz (Simulation)');
-    expect(network).toHaveValue('none');
-    await actor.selectOptions(network, 'Im Netz von MCI I');
+    expect(await dialog.findByText('Nicht im MCI-Netz')).toBeInTheDocument();
+    await actor.click(dialog.getByRole('button', { name: 'Standort ändern' }));
+    const location = within(await screen.findByRole('dialog', { name: 'Standort' }));
+    await actor.click(await location.findByRole('radio', { name: 'Im MCI-Netz von MCI I' }));
+    await actor.click(location.getByRole('button', { name: 'Übernehmen' }));
+    await waitFor(() =>
+      expect(dialog.getByRole('button', { name: 'Standort ändern' })).toHaveFocus(),
+    );
+    expect(dialog.getByLabelText('Beginn')).toHaveValue('11:00');
+    expect(dialog.getByLabelText('Ende')).toHaveValue('12:00');
     await actor.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await waitFor(() =>
@@ -275,10 +342,11 @@ describe('RoomDetailPage', () => {
       'Jetzt frei bis 22:00. Außerhalb des MCI-Netzes gilt ein Vorlauf von 60 Minuten. Buchungen gehen also frühestens ab 21:45. Eine freie Zeit wählst du im Wochenplan.',
     ],
     [
-      // 21:00: vor Ort ginge es ab 21:15; außerhalb wäre der früheste Beginn 22:00, der Schluss.
-      // „frühestens ab 22:00“ klänge wie eine Möglichkeit, heute geht aber nichts mehr
+      // 21:00: vor Ort ginge es ab 21:15; außerhalb wäre der früheste Beginn (mit einer Minute
+      // Luft wie im Zeitplan) 22:15, nach dem Schluss. „frühestens ab 22:15“ klänge wie eine
+      // Möglichkeit, heute geht aber nichts mehr
       '21:00',
-      'Jetzt frei bis 22:00. Außerhalb des MCI-Netzes gilt ein Vorlauf von 60 Minuten. Frühester Beginn wäre 22:00, der Raum ist heute aber nur bis 22:00 offen. Eine freie Zeit an einem anderen Tag wählst du im Wochenplan.',
+      'Jetzt frei bis 22:00. Außerhalb des MCI-Netzes gilt ein Vorlauf von 60 Minuten. Frühester Beginn wäre 22:15, der Raum ist heute aber nur bis 22:00 offen. Eine freie Zeit an einem anderen Tag wählst du im Wochenplan.',
     ],
   ])(
     'sagt um %s, wenn nur der längere Vorlauf außerhalb des MCI-Netzes „Jetzt buchen“ verhindert',
@@ -302,7 +370,7 @@ describe('RoomDetailPage', () => {
     const bookNow = await screen.findByRole('button', { name: 'Jetzt buchen' });
     await waitFor(() =>
       expect(bookNow).toHaveAccessibleDescription(
-        'Jetzt frei bis 13:00. Vorschlag: 11:45 bis 12:45. Außerhalb des MCI-Netzes gilt ein Vorlauf von 60 Minuten. Im nächsten Schritt kannst du die Zeit ändern und das MCI-Netz simulieren.',
+        'Jetzt frei bis 13:00. Vorschlag: 11:45 bis 12:45. Außerhalb des MCI-Netzes gilt ein Vorlauf von 60 Minuten. Im nächsten Schritt kannst du die Zeit und den Standort ändern.',
       ),
     );
   });

@@ -3,6 +3,7 @@ import {
   checkRules,
   overlapping,
   parallelCount,
+  proposedStart,
   BOOKING_RULES,
   type BookingField,
   type BusyTime,
@@ -10,6 +11,8 @@ import {
   type OwnBooking,
 } from '@/booking/rules';
 import { atClockTime, parseIsoDate, startOfDay } from '@/lib/zone';
+import { spontaneousEnd } from '@/timeline/roomNow';
+import { DEFAULT_BOOKING_MINUTES } from '@/timeline/slots';
 
 /*
  * Vorschau des Buchungsdialogs ohne React: aus den Feldern (Tag, Beginn, Ende), der Uhr, dem
@@ -158,4 +161,48 @@ export function freeWindow(
   return next && next.start < day.opening.close
     ? { until: next.start, next }
     : { until: day.opening.close, next: null };
+}
+
+const MS_PER_MINUTE = 60_000;
+
+/**
+ * Vorschlag aus „Jetzt buchen“ nach einem Wechsel des Standorts (INT-29, Lücke aus INT-27): Hat die
+ * Person den Beginn nicht selbst geändert, rückt er auf den neuen frühesten Beginn (jetzt plus
+ * Vorlauf mit einer Minute Luft, wie `roomNow`). Das Ende rechnet wie „Jetzt buchen“ mit derselben
+ * Funktion (`spontaneousEnd`): eine Stunde, höchstens bis zur nächsten Buchung, wenn dann noch
+ * 30 Minuten bleiben. Bleiben bis zur nächsten Buchung weniger, rückt der Vorschlag trotzdem nach,
+ * mit einer Stunde, und die Vorschau sagt, was im Weg ist, samt anderen Zeiten („Jetzt buchen“ böte hier nichts an; der
+ * Dialog ist aber schon offen, Annahme in TASKS.md INT-29). Hat die Person die Dauer gewählt
+ * (`duration`), bleibt sie. Kurz vor Schluss endet der Vorschlag mit dem Schluss.
+ *
+ * Liegt der neue früheste Beginn erst nach Schluss des Tages, gibt es nichts nachzurücken (`null`):
+ * Die Zeit bleibt, und die Vorschau sagt, dass sie mit diesem Standort zu früh ist und heute nichts
+ * mehr geht. Sonst stünde dort eine Zeit nach Schluss samt Fehler zur Öffnungszeit, die die Person
+ * nicht gewählt hat.
+ */
+export function followProposal({
+  now,
+  lead,
+  day,
+  serverTaken,
+  duration,
+}: {
+  now: Date;
+  lead: LeadTime;
+  day: DayContext;
+  serverTaken: { start: Date; end: Date } | null;
+  /** Gewählte Dauer in Minuten; `null`, solange die vorgeschlagene gilt. */
+  duration: number | null;
+}): { start: Date; end: Date } | null {
+  const start = proposedStart(now, lead);
+  if (day.opening && start >= day.opening.close) return null;
+  const at = (minutes: number) => new Date(start.getTime() + minutes * MS_PER_MINUTE);
+  if (duration !== null) return { start, end: at(duration) };
+  const free = freeWindow(day, start, serverTaken);
+  // Weniger als 30 Minuten bis Schluss (keine Buchung im Weg): bis Schluss statt einer Stunde, die
+  // über die Öffnungszeit hinausginge; Alternativen am selben Tag gäbe es dann keine
+  const end =
+    (free && (spontaneousEnd(start, free.until) ?? (free.next ? null : free.until))) ??
+    at(DEFAULT_BOOKING_MINUTES);
+  return { start, end };
 }

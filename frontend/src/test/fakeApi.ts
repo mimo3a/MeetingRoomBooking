@@ -11,6 +11,7 @@ import type { DisplayBooking, DisplayRoom } from '@/api/display';
 import type { Building, OpeningHours, RoomDetails, Tag, Weekday } from '@/api/rooms';
 import type { BookingStatus, RoomTimeline } from '@/api/timeline';
 import type { Role, User } from '@/auth/types';
+import { dateFormat, timeFormat } from '@/lib/time';
 import { addDays, atMinutes, isoDate, parseIsoDate, startOfDay, weekIndex } from '@/lib/zone';
 import { createFakeNotificationApi } from '@/test/fakeNotificationApi';
 
@@ -474,6 +475,53 @@ function problem(status: number, detail: string, extra: Record<string, unknown> 
   return json(status, { type: 'about:blank', status, detail, ...extra });
 }
 
+/** Meldung bei einem ungültigen Standort (`SimulatedLocation.INVALID_MESSAGE`, INT-29). */
+export const INVALID_LOCATION_MESSAGE =
+  'Der Standort muss „remote“ (nicht im MCI-Netz) oder „building:<ID>“ (im Netz eines Gebäudes) sein.';
+
+/**
+ * Standort wie `SimulatedLocation.resolve`: der Header `X-Simulated-Location` hat Vorrang
+ * (`remote`, `building:<id>`, sonst 400), ohne Header das alte Feld `networkBuildingId`, ohne
+ * beides nicht im MCI-Netz. Liefert die Gebäude-ID, `null` oder die 400-Antwort.
+ */
+function simulatedLocation(header: string | null, body: unknown): number | null | Response {
+  if (header === null) return typeof body === 'number' ? body : null;
+  const value = header.trim();
+  if (value === 'remote') return null;
+  const building = /^building:([1-9][0-9]{0,17})$/.exec(value);
+  if (building) return Number(building[1]);
+  return invalidField('X-Simulated-Location', INVALID_LOCATION_MESSAGE);
+}
+
+/**
+ * Meldung des Backends bei zu frühem Beginn (`LeadTime.message`): frühester Beginn in Wiener Zeit,
+ * auf die Viertelstunde aufgerundet, an einem anderen Tag mit dem Tag, dazu der Grund.
+ */
+export function leadTimeMessage(
+  basis: 'walk' | 'otherBuilding' | 'remote',
+  minutes: number,
+  buildingName: string,
+  now: Date,
+  start: Date,
+): string {
+  const grid = 15 * 60_000;
+  const earliest = new Date(Math.ceil((now.getTime() + minutes * 60_000) / grid) * grid);
+  const when =
+    isoDate(earliest) === isoDate(start)
+      ? `ab ${timeFormat.format(earliest)}`
+      : `ab ${dateFormat.format(earliest)}, ${timeFormat.format(earliest)}`;
+  // „1 Minute“, sonst „4 Minuten“ (`LeadTime.minutes`)
+  const count = minutes === 1 ? '1 Minute' : `${minutes} Minuten`;
+  if (basis === 'walk') {
+    return minutes > 0
+      ? `Im Netz von ${buildingName} frühestens ${when} buchbar (${count} Gehzeit).`
+      : `Im Netz von ${buildingName} frühestens ${when} buchbar.`;
+  }
+  return basis === 'otherBuilding'
+    ? `Aus dem Netz eines anderen Gebäudes frühestens ${when} buchbar (${count} Vorlauf).`
+    : `Nicht im MCI-Netz frühestens ${when} buchbar (${count} Vorlauf).`;
+}
+
 function invalidField(field: string, message: string) {
   return problem(400, 'Die Eingaben sind ungültig.', {
     title: 'Ungültige Eingabe',
@@ -616,7 +664,12 @@ export function createFakeBookingApi({
       .map((block) => ({ start: new Date(block.start), end: new Date(block.end) }));
   }
 
-  function create(body: Record<string, unknown>, user: User, now: Date): Response {
+  function create(
+    body: Record<string, unknown>,
+    headers: Headers,
+    user: User,
+    now: Date,
+  ): Response {
     const roomId = typeof body.roomId === 'number' ? body.roomId : null;
     const start = instant(body.start);
     const end = instant(body.end);
@@ -627,6 +680,9 @@ export function createFakeBookingApi({
     if (roomId === null || !start || !end) {
       return problem(400, 'Die Eingaben sind ungültig.', { title: 'Ungültige Eingabe', errors });
     }
+    // Wie der `BookingController`: nach dem Body, vor allen Regeln (INT-29)
+    const network = simulatedLocation(headers.get('X-Simulated-Location'), body.networkBuildingId);
+    if (network instanceof Response) return network;
     if (end <= start) return invalidField('end', 'Ende muss nach dem Beginn liegen.');
     if (start.getTime() % (15 * MS_PER_MINUTE) !== 0) {
       return invalidField('start', 'Beginn muss auf einer vollen Viertelstunde liegen.');
@@ -648,15 +704,11 @@ export function createFakeBookingApi({
     if (!room || (user.role === 'STUDENT' && !room.studentBookable)) {
       return problem(404, `Raum ${roomId} existiert nicht.`);
     }
-    const inBuilding = body.networkBuildingId === room.buildingId;
+    const inBuilding = network !== null && network === room.buildingId;
     const lead = inBuilding ? room.walkMinutes : BOOKING_RULES.minLeadMinutesRemote;
     if (start.getTime() < now.getTime() + lead * MS_PER_MINUTE) {
-      return invalidField(
-        'start',
-        inBuilding
-          ? `Beginn frühestens in ${lead} Minuten (Gehzeit zum Raum).`
-          : `Außerhalb des Gebäudenetzes frühestens ${lead} Minuten im Voraus buchbar.`,
-      );
+      const basis = inBuilding ? 'walk' : network === null ? 'remote' : 'otherBuilding';
+      return invalidField('start', leadTimeMessage(basis, lead, room.buildingName, now, start));
     }
     const day = startOfDay(start);
     const hours = hoursOn(room, day);
@@ -745,7 +797,8 @@ export function createFakeBookingApi({
     const now = new Date();
 
     if (path === '/bookings' && method === 'POST') {
-      return create(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>, user, now);
+      const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      return create(body, headers, user, now);
     }
     if (path === '/bookings/me' && method === 'GET') {
       const inRange = range(url.searchParams);

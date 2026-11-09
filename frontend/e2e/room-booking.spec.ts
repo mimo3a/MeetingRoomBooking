@@ -67,8 +67,9 @@ test.describe('Raum suchen und buchen', () => {
     await expect(page).toHaveURL(/\/raeume\/\d+$/);
     await expect(page.getByRole('heading', { level: 1, name: bookingRoom.name })).toBeVisible();
 
-    // „Jetzt buchen“: Ohne Wahl ist die App nicht im MCI-Netz (Entscheidung 21.10.2026), es gilt
-    // der längere Vorlauf: 09:50 plus 60 Minuten (und eine Minute Luft) → ab 11:00 eine Stunde
+    // „Jetzt buchen“: Ohne Wahl ist die App nicht im MCI-Netz (Entscheidung 21.10.2026; der
+    // Standort-Dialog nach dem Anmelden ist hier schon ohne Wahl geschlossen), es gilt der längere
+    // Vorlauf: 09:50 plus 60 Minuten (und eine Minute Luft) → ab 11:00 eine Stunde
     const bookNow = page.getByRole('button', { name: 'Jetzt buchen' });
     await expect(bookNow).not.toHaveAttribute('aria-disabled', 'true');
     await expect(
@@ -80,16 +81,25 @@ test.describe('Raum suchen und buchen', () => {
     await bookNow.click();
     await expectBookingSheet(page, '11:00', '12:00');
 
-    // Im Dialog ausdrücklich das MCI-Netz des Gebäudes simulieren: dann reicht die Gehzeit
+    // Im Dialog über „Ändern“ ausdrücklich das MCI-Netz des Gebäudes simulieren (Standort-Dialog,
+    // INT-29): dann reicht die Gehzeit, und der Vorschlag rückt auf 10:00 nach
     const sheet = page.getByRole('dialog', { name: 'Raum buchen' });
-    const network = sheet.getByLabel('MCI-Netz (Simulation)', { exact: true });
-    await expect(network).toHaveValue('none');
-    await network.selectOption({ label: `Im Netz von ${bookingRoom.building}` });
+    await expect(sheet.getByText('Standort (Simulation)')).toBeVisible();
+    await expect(sheet.getByText('Nicht im MCI-Netz', { exact: true })).toBeVisible();
+    await sheet.getByRole('button', { name: 'Standort ändern' }).click();
+    const location = page.getByRole('dialog', { name: 'Standort' });
+    await location
+      .getByRole('radio', { name: `Im MCI-Netz von ${bookingRoom.building}`, exact: true })
+      .check();
+    await location.getByRole('button', { name: 'Übernehmen' }).click();
+    await expect(location).toBeHidden();
+    await expect(sheet.getByRole('button', { name: 'Standort ändern' })).toBeFocused();
     await expect(
       sheet.getByText(`Im Netz von ${bookingRoom.building} reicht die Gehzeit als Vorlauf`, {
         exact: false,
       }),
     ).toBeVisible();
+    await expectBookingSheet(page, '10:00', '11:00');
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
     await expect(bookNow).toBeFocused();
@@ -171,12 +181,15 @@ test.describe.serial('Buchen, Einchecken, Auschecken', () => {
     await expect(sheet.getByLabel('Beginn', { exact: true })).toHaveValue('10:00');
     await expect(sheet.getByLabel('Ende', { exact: true })).toHaveValue('11:00');
     await expect(sheet.getByText('Deine Auswahl')).toBeVisible();
-    // Die Buchung schickt das simulierte Netz mit; der Server prüft damit den Vorlauf
+    // Die Buchung schickt das simulierte Netz als Header mit (INT-29); der Server prüft damit den
+    // Vorlauf. Im Body steht kein Gebäude mehr
     const posted = page.waitForRequest(
       (request) => request.method() === 'POST' && request.url().endsWith('/api/v1/bookings'),
     );
     await sheet.getByRole('button', { name: 'Buchen', exact: true }).click();
-    expect((await posted).postDataJSON()).toMatchObject({ networkBuildingId });
+    const request = await posted;
+    expect(request.headers()['x-simulated-location']).toBe(`building:${networkBuildingId}`);
+    expect(request.postDataJSON()).not.toHaveProperty('networkBuildingId');
 
     const done = page.getByRole('dialog', { name: 'Buchung bestätigt' });
     await expect(done).toContainText('10:00 bis 11:00');
@@ -390,7 +403,7 @@ async function createBooking(
   const token = await apiToken(request, user);
   const response = await request.post('/api/v1/bookings', {
     headers: authHeaders(token),
-    data: { roomId, start: start.toISOString(), end: end.toISOString(), networkBuildingId: null },
+    data: { roomId, start: start.toISOString(), end: end.toISOString() },
   });
   expect(response.status(), `Buchung von ${user.email} über die API`).toBe(201);
   return ((await response.json()) as { id: number }).id;

@@ -462,6 +462,115 @@ describe('Liste', () => {
   });
 });
 
+// Netzwerk-Regel (INT-29): freie Zeit vor dem frühesten Beginn ist „erst ab … buchbar“
+describe('Mindestvorlauf', () => {
+  it('sperrt freie Viertelstunden vor dem frühesten Beginn, ohne Buchungen zu überdecken', () => {
+    // 10:42, nicht im MCI-Netz: buchbar ab 11:45 (jetzt plus 60 Minuten und eine Minute Luft)
+    const timeline = buildTimeline(
+      [row({ bookings: [booking([11, 0], [11, 30], 'CHECKED_IN')] })],
+      NOW,
+      () => at(11, 45),
+    )!;
+    const rowModel = timeline.rows[0]!;
+
+    expect(slotAt(rowModel, 10, 30).state).toBe('elapsed');
+    expect(slotAt(rowModel, 10, 45).state).toBe('tooSoon');
+    expect(slotAt(rowModel, 11, 0).state).toBe('occupied');
+    expect(slotAt(rowModel, 11, 30).state).toBe('tooSoon');
+    expect(slotAt(rowModel, 11, 45).state).toBe('free');
+    expect(rowModel.bookableFrom).toEqual(at(11, 45));
+    expect(rowModel.soon.map((run) => [run.from, run.to])).toEqual([
+      [645, 660],
+      [690, 705],
+    ]);
+    expect(rowModel.gaps[0]!.start).toEqual(at(11, 45));
+    // Name und Auswahl: frei, aber nicht wählbar
+    expect(slotLabel(slotAt(rowModel, 10, 45))).toBe(
+      '10:45 bis 11:00, frei, erst ab 11:45 buchbar',
+    );
+    expect(selectionAt(rowModel, slotAt(rowModel, 10, 45).index)).toBeNull();
+    expect(selectionAt(rowModel, slotAt(rowModel, 11, 45).index)?.start).toEqual(at(11, 45));
+  });
+
+  it('nennt gesperrte Zeit in der Liste als eigene Zeile vor den freien Lücken', () => {
+    const rowModel = buildTimeline([row()], NOW, () => at(11, 45))!.rows[0]!;
+
+    expect(listEntries(rowModel).map((entry) => [entry.kind, entry.from])).toEqual([
+      ['tooSoon', 645],
+      ['free', 705],
+    ]);
+    const soon = listEntries(rowModel)[0]!;
+    expect(soon.kind === 'tooSoon' && soon.bookableFrom).toEqual(at(11, 45));
+  });
+
+  it('gilt nur heute: an späteren Tagen und ohne Angabe ist alles ab jetzt buchbar', () => {
+    const tomorrow = addDays(DAY, 1);
+    const timeline = buildTimeline([row(), row({ id: 'morgen', day: tomorrow })], NOW, () =>
+      at(11, 45),
+    )!;
+    expect(timeline.rows[1]!.soon).toEqual([]);
+    expect(slotAt(timeline.rows[1]!, 7, 0).state).toBe('free');
+    // Ohne Vorlauf (Standard) wie bisher
+    expect(model(row()).soon).toEqual([]);
+    expect(slotAt(model(row()), 10, 45).state).toBe('free');
+  });
+
+  it('am Rand der Öffnungszeit: ab der Öffnung frei, nach dem Schluss nichts mehr buchbar', () => {
+    // 06:10 mit Gehzeit: frühester Beginn 06:30, vor der Öffnung um 07:00: alles frei
+    const early = buildTimeline([row()], at(6, 10), () => at(6, 30))!.rows[0]!;
+    expect(early.soon).toEqual([]);
+    expect(slotAt(early, 7, 0).state).toBe('free');
+    // Genau zur Öffnung: 07:00 ist buchbar
+    const atOpening = buildTimeline([row()], at(6, 10), () => at(7, 0))!.rows[0]!;
+    expect(slotAt(atOpening, 7, 0).state).toBe('free');
+    // 21:00 nicht im MCI-Netz: frühester Beginn 22:15, nach dem Schluss um 22:00. Kein „erst ab
+    // 22:15“: an diesem Tag geht nichts mehr (die Zeile kennt den Beginn trotzdem)
+    const late = buildTimeline([row()], at(21, 0), () => at(22, 15))!.rows[0]!;
+    expect(late.gaps).toEqual([]);
+    expect(late.soon.map((run) => [run.start, run.end])).toEqual([[at(21, 0), at(22, 0)]]);
+    expect(late.bookableFrom).toEqual(at(22, 15));
+    expect(slotAt(late, 21, 45).bookableFrom).toBeUndefined();
+    expect(slotLabel(slotAt(late, 21, 45))).toBe(
+      '21:45 bis 22:00, frei, an diesem Tag nicht mehr buchbar',
+    );
+    expect(listEntries(late)).toContainEqual(
+      expect.objectContaining({ kind: 'tooSoon', start: at(21, 0), bookableFrom: undefined }),
+    );
+  });
+
+  it('sagt auch dann „nicht mehr buchbar“, wenn nach dem Vorlauf alles belegt ist', () => {
+    // 20:30, frühester Beginn 21:45; von 21:30 bis zum Schluss ist der Raum reserviert
+    const busy = row({ bookings: [booking([21, 30], [22, 0], 'RESERVED')] });
+    const rowModel = buildTimeline([busy], at(20, 30), () => at(21, 45))!.rows[0]!;
+    expect(rowModel.gaps).toEqual([]);
+    expect(slotLabel(slotAt(rowModel, 20, 45))).toBe(
+      '20:45 bis 21:00, frei, an diesem Tag nicht mehr buchbar',
+    );
+    // Kommt danach noch freie Zeit, nennt sie den Beginn wie bisher
+    const open = buildTimeline([row()], at(20, 30), () => at(21, 45))!.rows[0]!;
+    expect(slotLabel(slotAt(open, 20, 45))).toBe('20:45 bis 21:00, frei, erst ab 21:45 buchbar');
+  });
+
+  it.each([
+    // 25. Oktober 2026: seit 03:00 wieder Winterzeit (UTC+1)
+    ['Winterzeit', viennaTime(2026, 10, 25), '2026-10-25T08:50:00Z', '2026-10-25T10:00:00Z'],
+    // 28. März 2027: seit 02:00 Sommerzeit (UTC+2)
+    ['Sommerzeit', viennaTime(2027, 3, 28), '2027-03-28T07:50:00Z', '2027-03-28T09:00:00Z'],
+  ])(
+    'rechnet am Tag der Umstellung auf %s mit Zeitpunkten (09:50, buchbar ab 11:00)',
+    (_name, day, now, from) => {
+      const rowModel = buildTimeline([row({ day })], new Date(now), () => new Date(from))!.rows[0]!;
+      expect(slotAt(rowModel, 9, 45).state).toBe('elapsed');
+      expect(slotAt(rowModel, 10, 45).state).toBe('tooSoon');
+      expect(slotAt(rowModel, 11, 0).state).toBe('free');
+      expect(rowModel.soon.map((run) => [run.from, run.to])).toEqual([[600, 660]]);
+      expect(slotLabel(slotAt(rowModel, 10, 45))).toBe(
+        '10:45 bis 11:00, frei, erst ab 11:00 buchbar',
+      );
+    },
+  );
+});
+
 describe('Antworten der API', () => {
   it('macht aus der Gebäude-Timeline eine Zeile je Raum mit der Öffnungszeit des Tages', () => {
     const response: BuildingTimeline = {
