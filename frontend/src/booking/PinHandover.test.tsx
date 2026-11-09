@@ -40,7 +40,8 @@ function user() {
 async function book(draft: BookingDraft) {
   renderSheet(draft);
   const dialog = within(await screen.findByRole('dialog', { name: 'Raum buchen' }));
-  await dialog.findByLabelText('MCI-Netz (Simulation)');
+  // Seit INT-29 steht der Standort als Zeile mit „Standort ändern“ im Dialog
+  await dialog.findByRole('button', { name: 'Standort ändern' });
   await user().click(dialog.getByRole('button', { name: 'Buchen' }));
   return within(await screen.findByRole('dialog', { name: 'Buchung bestätigt' }));
 }

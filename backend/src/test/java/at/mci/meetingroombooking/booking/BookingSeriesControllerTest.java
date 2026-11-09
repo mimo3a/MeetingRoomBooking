@@ -17,6 +17,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import at.mci.meetingroombooking.config.JwtConfig;
 import at.mci.meetingroombooking.config.SecurityConfig;
+import at.mci.meetingroombooking.identity.AccountLookup;
+import at.mci.meetingroombooking.identity.AccountTokenValidator;
 import at.mci.meetingroombooking.identity.JwtProperties;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -41,7 +43,7 @@ import org.springframework.web.server.ResponseStatusException;
  * {@code null}, fehlende Felder). Die Regeln selbst prüfen {@code BookingSeriesServiceTest} und die Integrationstests.
  */
 @WebMvcTest(controllers = BookingSeriesController.class)
-@Import({SecurityConfig.class, JwtConfig.class})
+@Import({SecurityConfig.class, JwtConfig.class, AccountTokenValidator.class})
 @EnableConfigurationProperties(JwtProperties.class)
 class BookingSeriesControllerTest {
 
@@ -53,6 +55,8 @@ class BookingSeriesControllerTest {
 
     @Autowired MockMvc mvc;
     @MockitoBean BookingSeriesService seriesService;
+    /** Kontostand für die Token-Prüfung (INT-14). */
+    @MockitoBean AccountLookup accountLookup;
 
     private static MockHttpServletRequestBuilder asLena(MockHttpServletRequestBuilder request) {
         return request.with(jwt().jwt(token -> token.subject("2")));

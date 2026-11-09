@@ -28,6 +28,7 @@ const { createFakeApi } = require('./fake-api/server.cjs') as {
 };
 
 const TOKEN_KEY = 'mrb.token';
+const NETWORK_KEY = 'mrb.network';
 const DOOR_ROOM = 'I-0.12 Besprechung';
 const KEYBOX_ROOM = 'II-1.07 Seminar';
 const VENTILATION = '**/api/v1/rooms/*/devices/ventilation';
@@ -79,6 +80,11 @@ test.describe('Gerätepanel und Ereignislog', () => {
       TOKEN_KEY,
       body.accessToken,
     ] as const);
+    // Wie `signIn`: „nicht im MCI-Netz“, sonst verdeckt die Frage nach dem Standort die Seite
+    // (INT-29); eine Wahl, die schon da ist, bleibt
+    await page.addInitScript((key) => {
+      if (window.sessionStorage.getItem(key) === null) window.sessionStorage.setItem(key, 'none');
+    }, NETWORK_KEY);
     await page.clock.setFixedTime(now);
     return { page, userId: body.user.id, token: body.accessToken };
   }

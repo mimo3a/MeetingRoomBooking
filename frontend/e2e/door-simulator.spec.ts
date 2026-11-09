@@ -77,6 +77,11 @@ test.describe('Türsystem-Simulator', () => {
       TOKEN_KEY,
       accessToken,
     ] as const);
+    // Wie `signIn`: „nicht im MCI-Netz“, sonst verdeckt die Frage nach dem Standort die Seite
+    // (INT-29); eine Wahl, die schon da ist, bleibt
+    await page.addInitScript((key) => {
+      if (window.sessionStorage.getItem(key) === null) window.sessionStorage.setItem(key, 'none');
+    }, NETWORK_KEY);
     return page;
   }
 

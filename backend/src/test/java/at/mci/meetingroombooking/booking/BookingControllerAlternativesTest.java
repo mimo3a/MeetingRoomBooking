@@ -18,6 +18,8 @@ import at.mci.meetingroombooking.booking.BookingConflictException.Code;
 import at.mci.meetingroombooking.config.InvalidFieldException;
 import at.mci.meetingroombooking.config.JwtConfig;
 import at.mci.meetingroombooking.config.SecurityConfig;
+import at.mci.meetingroombooking.identity.AccountLookup;
+import at.mci.meetingroombooking.identity.AccountTokenValidator;
 import at.mci.meetingroombooking.identity.JwtProperties;
 import java.time.Instant;
 import java.util.List;
@@ -38,7 +40,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * {@code alternatives}. Web-Schicht mit der echten Sicherheitskonfiguration, ohne Datenbank.
  */
 @WebMvcTest(controllers = BookingController.class)
-@Import({SecurityConfig.class, JwtConfig.class})
+@Import({SecurityConfig.class, JwtConfig.class, AccountTokenValidator.class})
 @EnableConfigurationProperties(JwtProperties.class)
 class BookingControllerAlternativesTest {
 
@@ -60,6 +62,8 @@ class BookingControllerAlternativesTest {
     @MockitoBean BookingService bookingService;
     @MockitoBean BookingListService bookingListService;
     @MockitoBean CheckInService checkInService;
+    /** Kontostand für die Token-Prüfung (INT-14). */
+    @MockitoBean AccountLookup accountLookup;
     @MockitoBean BookingAlternativesService alternativesService;
 
     private static MockHttpServletRequestBuilder alternatives(String query) {

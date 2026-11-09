@@ -15,8 +15,9 @@
  * wie `NotificationTexts`). Erinnerung vor Beginn und vor Ablauf der Frist, „Buchung freigegeben“
  * (kein Check-in) und „Buchung beendet“ bzw. „Schlüssel zurücklegen“ nach dem regulären Ende. Jede
  * höchstens einmal pro Buchung; Freigabe und Ende nur, wenn sie nach dem Start des Ersatzes liegen,
- * damit der Seed keine Flut alter Nachrichten auslöst. Storno durch die Verwaltung und Wechsel der Zugangsart
- * (`CANCELLED`, `ACCESS_CHANGED`) entstehen hier nicht; Tests legen Einträge über die Steuerung an.
+ * damit der Seed keine Flut alter Nachrichten auslöst. Storno durch die Verwaltung, Wechsel der
+ * Zugangsart und Auto-Storno einer Serie (`CANCELLED`, `ACCESS_CHANGED`, `SERIES_CANCELLED`; der Ersatz
+ * hat kein Auto-Storno) entstehen hier nicht; Tests legen Einträge über die Steuerung an.
  *
  * Steuerung (nur Tests): `POST /__fake/notifications` legt einen Eintrag an (`userId` oder
  * `email`, `kind`, `title`, `body`, optional `url`, `bookingId`, `createdAt`, `read`),
@@ -42,6 +43,7 @@ const KINDS = [
   'ENDED',
   'CANCELLED',
   'ACCESS_CHANGED',
+  'SERIES_CANCELLED',
 ];
 
 const clock = new Intl.DateTimeFormat('de-AT', {

@@ -24,7 +24,7 @@ describe('tabLabelWithBreaks', () => {
   });
 
   it('lässt Namen ohne Eintrag unverändert', () => {
-    expect(tabLabelWithBreaks('Konto')).toBe('Konto');
+    expect(tabLabelWithBreaks('Hilfe')).toBe('Hilfe');
     expect(tabLabelWithBreaks('Check-in')).toBe('Check-in');
   });
 });

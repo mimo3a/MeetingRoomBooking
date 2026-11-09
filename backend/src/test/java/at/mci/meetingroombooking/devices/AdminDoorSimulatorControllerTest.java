@@ -16,9 +16,14 @@ import at.mci.meetingroombooking.booking.CheckinSource;
 import at.mci.meetingroombooking.config.JwtConfig;
 import at.mci.meetingroombooking.config.SecurityConfig;
 import at.mci.meetingroombooking.devices.DoorEntryRejectedException.Code;
+import at.mci.meetingroombooking.identity.AccountLookup;
+import at.mci.meetingroombooking.identity.AccountLookup.Account;
+import at.mci.meetingroombooking.identity.AccountTokenValidator;
 import at.mci.meetingroombooking.identity.AuthService;
 import at.mci.meetingroombooking.identity.JwtProperties;
+import at.mci.meetingroombooking.identity.Role;
 import java.time.Instant;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -41,7 +46,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * ohne Docker.
  */
 @WebMvcTest(controllers = AdminDoorSimulatorController.class)
-@Import({SecurityConfig.class, JwtConfig.class})
+@Import({SecurityConfig.class, JwtConfig.class, AccountTokenValidator.class})
 @EnableConfigurationProperties(JwtProperties.class)
 class AdminDoorSimulatorControllerTest {
 
@@ -50,12 +55,19 @@ class AdminDoorSimulatorControllerTest {
     @Autowired MockMvc mvc;
     @Autowired JwtEncoder jwtEncoder;
     @MockitoBean DoorSimulatorService simulator;
+    /** Kontostand für die Token-Prüfung (INT-14), je Token mit dessen Rolle beantwortet. */
+    @MockitoBean AccountLookup accounts;
+
+    private static final String STAMP = "stamp";
 
     /** Token wie beim Login ({@code AuthService}), mit Rolle als Claim. */
     private String token(String role) {
         Instant now = Instant.now();
         JwtClaimsSet claims = JwtClaimsSet.builder().issuer("meetingroombooking").subject("1").issuedAt(now)
-                .expiresAt(now.plusSeconds(600)).claim(AuthService.ROLE_CLAIM, role).build();
+                .expiresAt(now.plusSeconds(600)).claim(AuthService.ROLE_CLAIM, role)
+                .claim(AuthService.PASSWORD_STAMP_CLAIM, STAMP).claim(AuthService.SESSION_CLAIM, 0).build();
+        // Ein Stub für alle Rollen machte aus den 403 für USER und STUDENT ein 401 (Rolle passt nicht)
+        when(accounts.cached(1L)).thenReturn(Optional.of(new Account(Role.valueOf(role), true, STAMP, 0)));
         return jwtEncoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
                 .getTokenValue();
     }

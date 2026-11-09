@@ -19,6 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import at.mci.meetingroombooking.booking.Booking;
+import at.mci.meetingroombooking.booking.BookingAlternativesService;
 import at.mci.meetingroombooking.booking.BookingCalendar;
 import at.mci.meetingroombooking.booking.BookingController;
 import at.mci.meetingroombooking.booking.BookingListService;
@@ -38,6 +39,8 @@ import at.mci.meetingroombooking.facility.AccessType;
 import at.mci.meetingroombooking.facility.Building;
 import at.mci.meetingroombooking.facility.Floor;
 import at.mci.meetingroombooking.facility.Room;
+import at.mci.meetingroombooking.identity.AccountLookup;
+import at.mci.meetingroombooking.identity.AccountTokenValidator;
 import at.mci.meetingroombooking.identity.JwtProperties;
 import at.mci.meetingroombooking.identity.Role;
 import at.mci.meetingroombooking.identity.User;
@@ -75,7 +78,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
  * öffnet und nichts sonst, ersetzte und gelöschte Links, und dass {@code me.ics} nicht als Buchungs-ID gilt.
  */
 @WebMvcTest(controllers = {CalendarController.class, BookingController.class})
-@Import({SecurityConfig.class, JwtConfig.class, CalendarFeedService.class, BookingCalendar.class,
+@Import({SecurityConfig.class, JwtConfig.class, AccountTokenValidator.class, CalendarFeedService.class, BookingCalendar.class,
         CalendarControllerTest.Beans.class})
 @EnableConfigurationProperties(JwtProperties.class)
 class CalendarControllerTest {
@@ -103,6 +106,9 @@ class CalendarControllerTest {
     @MockitoBean CalendarFeedRepository feeds;
     @MockitoBean BookingService bookingService;
     @MockitoBean BookingListService bookingListService;
+    @MockitoBean BookingAlternativesService alternativesService;
+    /** Kontostand für die Token-Prüfung (INT-14). */
+    @MockitoBean AccountLookup accountLookup;
     @MockitoBean CheckInService checkInService;
 
     private final User admin = user(1L, Role.ADMIN);
@@ -207,7 +213,7 @@ class CalendarControllerTest {
     void icsMappingsDoNotTakeOverTheJsonEndpoints() throws Exception {
         MyBookingResponse mine = new MyBookingResponse(42L, 15L, "I-0.15 Projektraum", "Erdgeschoss", "MCI I", 3,
                 booking.getStart(), booking.getEnd(), BookingStatus.RESERVED, booking.getCheckinDeadline(), null,
-                new MyBookingResponse.Access(AccessType.DIGITAL, null, null));
+                new MyBookingResponse.Access(AccessType.DIGITAL, null, null), null);
         when(bookingListService.one(42L, 2L)).thenReturn(mine);
         when(bookingListService.mine(eq(2L), isNull(), isNull())).thenReturn(List.of(mine));
 

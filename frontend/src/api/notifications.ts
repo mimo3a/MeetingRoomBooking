@@ -6,9 +6,18 @@ import { apiFetch } from '@/api/client';
  * `url` ist ein Pfad der App (`/buchungen?ansicht=aktuell`, `/raeume/12`).
  */
 
-/** Art einer Benachrichtigung (`NotificationKind`); `ACCESS_CHANGED` seit INT-96. */
+/**
+ * Art einer Benachrichtigung (`NotificationKind`); `ACCESS_CHANGED` seit INT-96, `SERIES_CANCELLED`
+ * (Auto-Storno einer Serie) seit INT-93.
+ */
 export type NotificationKind =
-  'REMINDER_START' | 'REMINDER_DEADLINE' | 'RELEASED' | 'ENDED' | 'CANCELLED' | 'ACCESS_CHANGED';
+  | 'REMINDER_START'
+  | 'REMINDER_DEADLINE'
+  | 'RELEASED'
+  | 'ENDED'
+  | 'CANCELLED'
+  | 'ACCESS_CHANGED'
+  | 'SERIES_CANCELLED';
 
 /** Ein Eintrag der In-App-Liste (`NotificationResponse`). */
 export interface AppNotification {

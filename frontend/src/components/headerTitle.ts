@@ -9,9 +9,10 @@
  * „Verwaltung“ bei 320 px und 200 % mit 2 px Luft (254 von 256 px). Die Silben sind die Reserve
  * für andere Schriftbilder und neue Titel. Ein neuer Titel bekommt hier seine Silben;
  * `headerTitle.test.ts` prüft, dass keinem Wort mit mehr als fünf Buchstaben welche fehlen. Mit
- * dabei sind die Titel offener Branches („Simulator“ aus INT-36, „Ereignislog“ aus INT-38).
+ * dabei die Titel „Simulator“ (INT-36) und „Ereignislog“ (INT-38). Die Tab-Leiste nimmt dieselbe
+ * Liste (`tabLabel.ts`).
  */
-const SYLLABLES: Record<string, string> = {
+export const SYLLABLES: Record<string, string> = {
   Räume: 'Räu|me',
   Buchungen: 'Bu|chun|gen',
   Verwaltung: 'Ver|wal|tung',

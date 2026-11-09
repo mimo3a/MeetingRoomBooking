@@ -5,6 +5,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import at.mci.meetingroombooking.config.JwtConfig;
 import at.mci.meetingroombooking.config.SecurityConfig;
+import at.mci.meetingroombooking.identity.AccountLookup;
+import at.mci.meetingroombooking.identity.AccountTokenValidator;
 import at.mci.meetingroombooking.identity.JwtProperties;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -33,7 +35,7 @@ import org.springframework.test.web.servlet.MockMvc;
  * Vorschläge.
  */
 @WebMvcTest(controllers = BookingController.class)
-@Import({SecurityConfig.class, JwtConfig.class})
+@Import({SecurityConfig.class, JwtConfig.class, AccountTokenValidator.class})
 @EnableConfigurationProperties(JwtProperties.class)
 @ImportAutoConfiguration({SpringDocConfiguration.class, SpringDocConfigProperties.class,
         SpringDocSpecPropertiesConfiguration.class, SpringDocWebMvcConfiguration.class,
@@ -44,6 +46,8 @@ class BookingApiDocsTest {
     @MockitoBean BookingService bookingService;
     @MockitoBean BookingListService bookingListService;
     @MockitoBean CheckInService checkInService;
+    /** Kontostand für die Token-Prüfung (INT-14). */
+    @MockitoBean AccountLookup accountLookup;
     @MockitoBean BookingAlternativesService alternativesService;
 
     private JsonNode docs;
