@@ -4,6 +4,7 @@ import { bookingKeys, fetchMyBookings, type Booking, type BookingAccess } from '
 import type { RoomDetails } from '@/api/rooms';
 import { usePinHandoverNotice } from '@/booking/pinHandover';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { PushOffer } from '@/notifications/PushSettings';
 import { dateFormat, timeFormat } from '@/lib/time';
 import { splitRoomName, timeRange } from '@/timeline/labels';
 
@@ -161,6 +162,9 @@ export function BookingDone({
       <p role="status" className="sr-only">
         {handover}
       </p>
+
+      {/* Der Moment, in dem eine Erinnerung zählt: Angebot, sie einzuschalten (INT-34) */}
+      <PushOffer />
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { RequireAuth } from '@/auth/RequireAuth';
 import { Layout } from '@/components/Layout';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { RouteAnnouncer } from '@/components/RouteAnnouncer';
+import { ServiceWorkerBridge } from '@/notifications/ServiceWorkerBridge';
 import { LoginPage } from '@/pages/LoginPage';
 import { MyBookingsPage } from '@/pages/MyBookingsPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
@@ -33,6 +34,8 @@ export function App() {
   return (
     <>
       <RouteAnnouncer />
+      {/* Push und Tipp auf eine Mitteilung aus dem Service Worker (INT-34) */}
+      <ServiceWorkerBridge />
       <Routes>
         <Route path="login" element={<LoginPage />} />
         {/* Außerhalb von RequireAuth und Layout: kein Login, kein Header, keine Weiterleitung. Alles

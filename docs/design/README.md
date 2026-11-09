@@ -190,7 +190,8 @@ Dazu gilt auf jeder Breite:
   in `ink` mit halbfetter Schrift und trägt einen 3 px hohen Balken in `accent`: im Header an der
   Unterkante, in der Tab-Leiste an der Oberkante. Inaktive Einträge stehen in `ink-2`.
 - Im Header am Handy steht rechts neben der Uhrzeit „Abmelden“ als Icon (44 × 44 px, mit Namen für
-  Screenreader); die Zeichenflächen zeigen es nicht, es muss aber erreichbar bleiben. Die Uhrzeit
+  Screenreader); die Zeichenflächen zeigen es nicht, es muss aber erreichbar bleiben. Davor steht seit
+  INT-34 die Glocke (ebenso 44 × 44 px, auf jeder Breite; bei 320 px geprüft). Die Uhrzeit
   steht ab 320 px auf jeder Breite da. Der Seitentitel im Header und die Namen in der Tab-Leiste
   werden nie abgeschnitten: Reicht der Platz nicht (320 px, stark vergrößerte Schrift), brechen sie
   um. Nur wer die Schrift im Browser stark vergrößert, sieht am Handy keine Uhrzeit: unter 20 rem
@@ -283,6 +284,7 @@ Behälter, die den Fokus per Skript bekommen (Dialog, Sheet, `main`).
 | `ListStatusBadge` (in `frontend/src/rooms/`) | Status in der Raumliste | `StatusBadge` mit Zeit („bis 11:30“, wie Raumseite und Türanzeige) oder außerhalb der Öffnungszeit „Geschlossen“ mit Schloss und „öffnet morgen um 07:00“. Gerechnet in `rooms/roomStatus.ts` (`listStatus`): der Server rechnet den Status bis INT-24 nur aus Buchungen. |
 | `JoinedValues` | Werte aus Daten mit Trennzeichen („MCI I, Erdgeschoss, Universitätsstraße 15“) | Jeder Wert in `<bdi>`, leere fallen ohne hängendes Komma weg. |
 | `ErrorBoundary` | Fehlergrenze um jede Seite (im `Layout`) und um die Türanzeige | Scheitert das Nachladen nach einem Update, „Neue Version verfügbar“, sonst „Seite konnte nicht angezeigt werden“, jeweils mit „Neu laden“; Header und Navigation bleiben. Setzt sich beim Seitenwechsel zurück. Erkennung der Meldungen in `components/chunkError.ts`. |
+| `NotificationBell`, `PushSettings`, `IosInstallHint` (in `frontend/src/notifications/`) | Benachrichtigungen und Erinnerungen (INT-34) | Glocke im Header auf jeder Breite, links von „Abmelden“: `Button` `ghost` nur mit Icon (44 × 44 px), Name „Benachrichtigungen, 2 ungelesen“. Die Zahl steht als kleines Schild oben rechts am Icon (`accent` mit `on-accent`, Radius 4 px wie jedes Bedienelement, ab zehn „9+“), nur fürs Auge; im Kontrastmodus mit Rahmen. Ein Klick öffnet ein `Sheet` „Benachrichtigungen“: oben der Abschnitt „Erinnerungen“ (`h3` in `schild text-xl`) mit der Erklärung „Wir erinnern dich an den Check-in …“ und „Erinnerungen aktivieren“ (`secondary`; erst dieser Klick fragt den Browser, nie das Laden einer Seite), danach „Erinnerungen ausschalten“ an derselben Stelle (der Fokus bleibt), sonst ein Satz, warum es nicht geht (blockiert, iPhone ohne Installation, Browser ohne Push); ohne VAPID-Schlüssel auf dem Server fehlt der Abschnitt. Darunter die Einträge als Zeilen mit Haarlinien, jede Zeile ein Link zur Seite der Buchung: Titel (ungelesen halbfett), Text in `ink-2`, Zeit in `text-meta` („heute, 09:55“), davor „Neu“ in `accent`. Öffnen markiert alles als gelesen, „Neu“ bleibt bis zum Schließen. Ein Tipp schließt das Sheet und setzt den Fokus auf den Inhalt der neuen Seite. Neue Einträge beim Polling sagt eine höfliche Live-Region an. Dasselbe Angebot steht nach dem Buchen in der Bestätigung (`PushOffer`, Abschnitt „Erinnerung“). `IosInstallHint`: nur auf iPhone und iPad in Safari ohne installierte App, ruhige Fläche über dem Inhalt mit Teilen-Icon, „Zum Home-Bildschirm hinzufügen, um Erinnerungen zu erhalten“ und kurzer Anleitung, „Hinweis schließen“ (X) merkt sich das Gerät (localStorage). Keine eigene Zeichenfläche; gebaut aus den Bausteinen oben. |
 
 Icons kommen aus `lucide-react`, als Striche mit 1,75 px Stärke, 18 bis 20 px groß, in leeren
 Zuständen 24 px. Die Regel in `index.css` ersetzt nur die Strichstärke 2 der Bibliothek; wer einem
@@ -379,8 +381,8 @@ Regeln:
 Orange außerhalb der Marke, rot gefüllte Schaltflächen, getönte Status-Pillen, Kartenraster,
 Schatten auf Flächen, Karten mit farbigem linken Rand, Verläufe als Schmuck, durchscheinende
 Leisten, die Schildstimme für Sätze oder unter 18 px, Großbuchstaben-Labels, Pfeile hinter
-Linktexten, Emojis als Icons, Icons ohne Text (Ausnahme: „Schließen“, „Passwort anzeigen“ und
-„Abmelden“ im Header am Handy, immer mit Namen für Screenreader), Farbe als einziges Merkmal,
+Linktexten, Emojis als Icons, Icons ohne Text (Ausnahme: „Schließen“, „Passwort anzeigen“,
+„Abmelden“ im Header am Handy und die Glocke im Header, immer mit Namen für Screenreader), Farbe als einziges Merkmal,
 Animationen zur Zierde.
 
 ## Prüfen

@@ -25,5 +25,7 @@
     "baseUrl": ".",
     "paths": { "@/*": ["src/*"] }
   },
-  "include": ["src"]
+  "include": ["src"],
+  // Der Service Worker läuft ohne DOM, mit den Typen eines Workers: eigene Datei tsconfig.sw.json
+  "exclude": ["src/sw.ts"]
 }

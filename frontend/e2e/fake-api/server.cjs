@@ -42,6 +42,7 @@ const time = require('./time.cjs');
 const { DEMO_PASSWORD, createSeed, newDoorPin } = require('./seed.cjs');
 const { createDevices } = require('./devices.cjs');
 const { createDoorSystem } = require('./door.cjs');
+const { createPushRoutes } = require('./push.cjs');
 
 const { MS_PER_MINUTE, MS_PER_DAY, WEEKDAYS, instantJson: iso } = time;
 
@@ -315,6 +316,8 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     offset = date.getTime() - Date.now();
   };
   let db = createSeed(now(), RULES.checkinWindowMinutes);
+  // Benachrichtigungen und Web Push (INT-34) in push.cjs
+  const push = createPushRoutes({ now, db: () => db, invalid, Problem });
 
   // ----- Anmeldung -----
 
@@ -1432,6 +1435,7 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
 
   function reset() {
     db = createSeed(now(), RULES.checkinWindowMinutes);
+    push.reset();
   }
 
   // ----- Geräte mit Ereignislog (INT-38) und Türsystem-Simulator (INT-36), eigene Module -----
@@ -1570,6 +1574,7 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     ],
     ['GET', /^\/__fake\/clock$/, 'fake', () => ok({ now: iso(now()) })],
     ['POST', /^\/__fake\/bookings$/, 'fake', insertBooking],
+    ...push.routes,
   ];
 
   // Handler mit `@RequestBody`; die übrigen lesen keinen Body (etwa Auschecken)
@@ -1587,6 +1592,7 @@ function createFakeApi({ start = null, password = DEMO_PASSWORD } = {}) {
     insertBooking,
     ...devices.withBody,
     ...door.withBody,
+    ...push.withBody,
   ]);
 
   /** Wer darf auf den Pfad, unabhängig von der Methode (`SecurityConfig`). */

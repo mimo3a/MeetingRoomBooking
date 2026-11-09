@@ -5,6 +5,7 @@ import { tokenStore } from '@/auth/tokenStore';
 import type { LoginResponse, User } from '@/auth/types';
 import { AuthContext, type AuthContextValue } from '@/auth/useAuth';
 import { clearNetworkChoice } from '@/booking/network';
+import { push } from '@/notifications/push';
 
 type SessionEnd = NonNullable<AuthContextValue['sessionEnd']>;
 
@@ -38,6 +39,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const endSession = useCallback(
     (sessionEnd: SessionEnd) => {
+      // Erinnerungen dieses Geräts (INT-34): Wer sich abmeldet, bekommt keine mehr; das Token
+      // geht mit, weil es gleich gelöscht ist. Läuft nur die Sitzung ab, bleiben sie.
+      if (sessionEnd === 'logout') void push.releaseOnLogout(tokenStore.get());
+      else push.reset();
       tokenStore.clear();
       queryClient.clear();
       // Der Standort aus dem Buchungsdialog gehört zur Person, die sich abmeldet (INT-27)

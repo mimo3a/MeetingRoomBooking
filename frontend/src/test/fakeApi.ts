@@ -11,6 +11,7 @@ import type { Building, OpeningHours, RoomDetails, Tag, Weekday } from '@/api/ro
 import type { BookingStatus, RoomTimeline } from '@/api/timeline';
 import type { Role, User } from '@/auth/types';
 import { addDays, atMinutes, isoDate, parseIsoDate, startOfDay, weekIndex } from '@/lib/zone';
+import { createFakeNotificationApi } from '@/test/fakeNotificationApi';
 
 export const users: Record<Role, User> = {
   ADMIN: { id: 1, name: 'Admin Demo', email: 'admin@demo.mci.local', role: 'ADMIN' },
@@ -348,6 +349,11 @@ export interface FakeApiOverrides {
    * selbst an und gibt hier `handle` mit.
    */
   bookings?: FakeHandler;
+  /**
+   * Benachrichtigungen und Web Push (`/notifications…`, `/push/…`, INT-34), nach den Buchungen.
+   * Standard: ein frischer `createFakeNotificationApi()` (leere Liste) aus `fakeNotificationApi.ts`.
+   */
+  notifications?: FakeHandler;
 }
 
 // ---------- Buchungen ----------
@@ -870,6 +876,7 @@ function searchRooms(query: URLSearchParams) {
  */
 export function installFakeApi(overrides: FakeApiOverrides = {}) {
   const defaultBookings = createFakeBookingApi();
+  const defaultNotifications = createFakeNotificationApi();
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), 'http://localhost');
     const headers = new Headers(init?.headers);
@@ -902,6 +909,9 @@ export function installFakeApi(overrides: FakeApiOverrides = {}) {
     const booking =
       (await overrides.bookings?.(request)) ?? (await defaultBookings.handle(request));
     if (booking) return booking;
+    const notification =
+      (await overrides.notifications?.(request)) ?? defaultNotifications.handle(request);
+    if (notification) return notification;
     const facility = facilityRoute(url);
     if (facility) return facility;
     if (url.pathname.endsWith('/buildings')) return json(200, buildings);
