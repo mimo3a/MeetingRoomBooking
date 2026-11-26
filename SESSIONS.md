@@ -3908,3 +3908,31 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - 3–5 Kommilitonen bis 03.12. testen, `auswertung.md` füllen, Ergebnis in die Präsentation.
+
+---
+
+### 26.11.2026 · Maksym · INT-53 Manual mit Handybildern aus dem iOS-Simulator
+
+**Ziel:** Manual für die mobile Präsentation mit echten Bildern vom iPhone, veraltete Stellen und Platzhalter ersetzen.
+
+**Gemacht:**
+- App im iOS-Simulator (iPhone 18 Pro Max) als PWA installiert, alle Abläufe von Anmelden bis Auschecken durchgespielt, 18 Bilder aufgenommen (`docs/manual/bilder/handy-*.png`).
+- `nutzer.md` mobile-first neu, Platzhalter ersetzt; `studierende.md`, `admin.md`, `README.md` des Manuals angepasst. PDF 19 Seiten (vorher 22).
+
+**Entscheidungen:**
+- Handybilder aus dem Simulator statt aus dem Playwright-Skript (Wunsch Maksym: echtes iPhone-Aussehen für die mobile Präsentation); das Skript bleibt für Admin- und Studierendenbilder.
+
+**Probleme / Erkenntnisse:**
+- iOS-Fehler: Datums- und Zeitfelder ragen über den Rand (eigene Story).
+- Am iPhone (Simulator) bietet die Glocke kein „Erinnerungen aktivieren“ an; ob echtes iOS Push anbietet, ist offen.
+- Text lässt sich im Simulator nicht einfügen; eingetippt über die Bildschirmtastatur.
+
+**KI-Einsatz:**
+- Wofür: Claude Code steuerte den Simulator, nahm die Bilder auf und schrieb die Texte.
+- Selbst geprüft/angepasst: Texte gegen die App und CLAUDE.md abgeglichen; Gegenlesen durch Julian offen.
+
+**Getestet:** `npm run manual:pdf` (19 Seiten, angesehen), `vitest run scripts/diagrams.test.mjs` grün. Nicht getestet: echtes iPhone, Android, Screenreader mit den neuen Alternativtexten, PDF gedruckt.
+
+**Nächste Schritte:**
+- Nach dem iOS-Fix `handy-filter.png` und `handy-buchen.png` neu aufnehmen.
+- Julian: Manual gegenlesen.
