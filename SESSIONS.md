@@ -3911,3 +3911,33 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Am echten iPhone gegenprüfen, dann PR mergen.
+---
+
+## 2026-11-26 · Josef · INT-101 (Bug: Raspberry PI API Calls, Licht von Hand)
+
+**Dauer:** ca. 1,5 h · **Branch:** wj5336/int-101-Bug-Raspberry-PI-API-Calls · **Commits/PR:** noch keiner
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** 400 „value muss 0 oder 1 sein“ vom Pi beheben (Pi-Projekt `KnxWebMeetingRoomBooking` bleibt unverändert); Licht während einer Buchung in der Web-App von Hand schalten.
+
+**Gemacht:**
+- Ursache: `KnxLightAdapter` schickte den JSON-Body ohne `Content-Length` (`Transfer-Encoding: chunked`); Pythons `http.server` auf dem Pi liest dann 0 Bytes. Fix: Body als Bytes mit Länge.
+- `FakePi` verhält sich wie der Pi, HTTP/1.0-Test prüft Header und Body; Fehler damit vor dem Fix nachgestellt (3 rote Tests mit genau der Log-Meldung).
+- Backend: `POST /api/v1/rooms/{id}/devices/light`, `DeviceService.override`, `lightOverridable`, `DeviceSwitchRequest`; Wahl der Person gilt bis zum Ende der Nutzung.
+- Frontend: Schalter für Licht und Lüftung im Gerätepanel, Ersatz-Backends und E2E-Spec nachgezogen.
+- TASKS.md (INT-101), CLAUDE.md (Rollen, Hauptszenario, Must, Entscheidung).
+
+**Entscheidungen:**
+- Licht schalten wie Lüftung: nur die eingecheckte buchende Person, Endpunkt je Gerät, am Ende Licht sofort aus (Auftrag Josef, Einzelheiten Vorschlag der KI). In CLAUDE.md eingetragen: ja.
+
+**Probleme / Erkenntnisse:**
+- Lokal weder JDK noch `node_modules`; Tests in Docker. Auf dem schwachen Laptop scheitern Zeitmessungen und einige Vitest-Tests unter Last zufällig; bewusst nicht optimiert.
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Fehlersuche (Pi-Code gelesen, Test nachgestellt), Fix, Lichtschalter in Backend und Frontend, Tests, Doku.
+- Selbst geprüft/angepasst: Josef hat die Lichtsteuerung am echten Pi getestet, funktioniert wie gewünscht.
+
+**Getestet:** Backend 620/621 (Rest Zeitmessung, einzeln grün), Geräte-Tests alle grün; Frontend tsc, ESLint, Prettier grün, Vitest-Geräte grün, 8 andere, wechselnde Tests unter Last rot (unverändert, nicht untersucht). Am echten Pi von Josef getestet: Lichtsteuerung wie gewünscht. Nicht getestet: Playwright, Browser, Docker-Stack.
+
+**Nächste Schritte:**
+- Committen (`Fixes INT-101`), PR, Merge.

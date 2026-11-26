@@ -4,16 +4,16 @@
  * Geräte im Ersatz-Backend (INT-37, INT-38), als eigenes Modul neben `server.cjs` und `door.cjs`:
  * - `GET /api/v1/rooms/{id}/devices` (`DeviceController`): Soll-Zustand von Tür, Licht und Lüftung
  *   eines sichtbaren Raums (sonst 404, Students nur mit Student-Flag), `pending` für einen noch
- *   nicht bestätigten Befehl, `ventilationOverridable` für die buchende Person der laufenden
- *   eingecheckten Buchung. Räume ohne Zugangsart DIGITAL: `controlled: false`, keine Geräte.
- * - `POST /api/v1/rooms/{id}/devices/ventilation` `{on}`: 400 ohne `on`, 409 ohne Steuerung oder
+ *   nicht bestätigten Befehl, `ventilationOverridable` und `lightOverridable` für die buchende Person
+ *   der laufenden eingecheckten Buchung. Räume ohne Zugangsart DIGITAL: `controlled: false`, keine Geräte.
+ * - `POST /api/v1/rooms/{id}/devices/ventilation` und `…/light` (INT-101) `{on}`: 400 ohne `on`, 409 ohne Steuerung oder
  *   ohne eingecheckte Buchung, 403 für alle anderen (auch Admins). Gilt bis zum Ende der Nutzung.
  *   Die Antwort kommt wie im Backend vor dem Senden, mit `pending: true`.
  * - `GET /api/v1/admin/devices/events?room=&page=&size=` (`AdminDeviceController`): das
  *   Ereignislog, neueste zuerst, seitenweise. Hier schreibt auch das Türsystem (`door.cjs`) hinein.
  *
  * Wie `DeviceService`: Abgleich mit der Buchungslage (eingecheckt und laufend: alles an, eine
- * Übersteuerung der Lüftung bleibt; sonst Tür und Licht aus, die Lüftung nach
+ * Übersteuerung von Licht oder Lüftung bleibt; sonst Tür und Licht aus, die Lüftung nach
  * `devices.ventilation-follow-up-minutes`), dann Senden. Die Simulation bestätigt jeden Befehl
  * sofort und schreibt ihn ins Log. Einen Abgleich-Job im Takt hat der Ersatz nicht: abgeglichen
  * wird bei jeder Anfrage an Geräte oder Log und nach einem Check-in an der Tür. Ein Check-in in der
@@ -118,7 +118,7 @@ function createDevices(ctx) {
       state.deviceUse[roomId] = booking.id;
       for (const device of DEVICES) {
         const row = rows[device];
-        const userChoice = device === 'VENTILATION' && row.desiredBy === 'USER' && !fresh;
+        const userChoice = device !== 'DOOR' && row.desiredBy === 'USER' && !fresh;
         if (!userChoice && (fresh || !row.desired || row.offAt)) want(row, true, 'SYSTEM');
       }
     } else if (state.deviceStates[roomId]) {
@@ -156,10 +156,12 @@ function createDevices(ctx) {
     const controlled = room.accessType === 'DIGITAL';
     const rows = store().deviceStates[room.id];
     const booking = controlled ? running(room.id, now()) : undefined;
+    const overridable = Boolean(booking && booking.userId === user.id);
     return {
       roomId: room.id,
       controlled,
-      ventilationOverridable: Boolean(booking && booking.userId === user.id),
+      ventilationOverridable: overridable,
+      lightOverridable: overridable,
       devices: controlled
         ? DEVICES.map((device) => {
             const row = rows?.[device];
@@ -182,7 +184,9 @@ function createDevices(ctx) {
     return ok(devicesResponse(room, user));
   }
 
-  function ventilation({ match, user, body }) {
+  /** `DeviceService.override`: Lüftung (INT-38) oder Licht (INT-101) von Hand. */
+  function switchDevice(device, { match, user, body }) {
+    const subject = device === 'LIGHT' ? 'das Licht' : 'die Lüftung';
     const on = readBoolean(body.on);
     if (on === null) throw invalid({ on: 'on fehlt.' });
     const room = visibleRoom(longParam('id', match[1]), isStudent(user));
@@ -194,18 +198,21 @@ function createDevices(ctx) {
     if (!booking || booking.userId === null) {
       throw new Problem(
         409,
-        'Die Lüftung lässt sich nur während einer eingecheckten Buchung steuern.',
+        `${subject[0].toUpperCase()}${subject.slice(1)} lässt sich nur während einer eingecheckten Buchung steuern.`,
       );
     }
     if (booking.userId !== user.id) {
-      throw new Problem(403, 'Nur die eingecheckte buchende Person kann die Lüftung steuern.');
+      throw new Problem(403, `Nur die eingecheckte buchende Person kann ${subject} steuern.`);
     }
-    want(rowsOf(room.id).VENTILATION, on, 'USER');
+    want(rowsOf(room.id)[device], on, 'USER');
     // Antwort vor dem Senden wie im Backend: der Befehl ist noch unterwegs
     const answer = devicesResponse(room, user);
     send(room.id);
     return ok(answer);
   }
+
+  const ventilation = (request) => switchDevice('VENTILATION', request);
+  const light = (request) => switchDevice('LIGHT', request);
 
   /** `DeviceService.events`: neueste zuerst (Zeitpunkt, dann ID), Seiten wie im Backend. */
   function events({ params }) {
@@ -241,9 +248,10 @@ function createDevices(ctx) {
     routes: [
       ['GET', /^\/api\/v1\/rooms\/([^/]+)\/devices$/, 'user', state],
       ['POST', /^\/api\/v1\/rooms\/([^/]+)\/devices\/ventilation$/, 'user', ventilation],
+      ['POST', /^\/api\/v1\/rooms\/([^/]+)\/devices\/light$/, 'user', light],
       ['GET', /^\/api\/v1\/admin\/devices\/events$/, 'admin', events],
     ],
-    withBody: [ventilation],
+    withBody: [ventilation, light],
     record,
     reconcile,
   };

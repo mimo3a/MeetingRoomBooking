@@ -106,6 +106,7 @@ function row(group: ReturnType<typeof within>, name: string) {
 }
 
 const VENT_PATH = '/api/v1/rooms/12/devices/ventilation';
+const LIGHT_PATH = '/api/v1/rooms/12/devices/light';
 
 describe('Gerätepanel auf der Karte „Aktuell“', () => {
   beforeEach(() => {
@@ -126,13 +127,16 @@ describe('Gerätepanel auf der Karte „Aktuell“', () => {
     const group = await devicesOf('I-2.01');
 
     const toggle = await group.findByRole('switch', { name: 'Lüftung' });
+    const light = group.getByRole('switch', { name: 'Licht' });
     expect(row(group, 'Tür')).toHaveTextContent('TürEntriegelt');
-    expect(row(group, 'Licht')).toHaveTextContent('LichtAn');
+    expect(light).toHaveAttribute('aria-checked', 'true');
+    expect(light).not.toHaveAttribute('aria-disabled');
     expect(toggle).toHaveAttribute('aria-checked', 'true');
     expect(toggle).not.toHaveAttribute('aria-disabled');
-    expect(toggle).toHaveAccessibleDescription(
-      'Die Lüftung schaltest du selbst, solange deine Buchung läuft. Ist sie am Ende an, läuft sie noch 10 Minuten nach.',
-    );
+    const hint =
+      'Licht und Lüftung schaltest du selbst, solange deine Buchung läuft. Am Ende geht das Licht aus, eine laufende Lüftung noch 10 Minuten später.';
+    expect(toggle).toHaveAccessibleDescription(hint);
+    expect(light).toHaveAccessibleDescription(hint);
     // Zeichen gibt es zu jedem Gerät, für Screenreader ausgeblendet
     for (const name of ['Tür', 'Licht', 'Lüftung']) {
       expect(row(group, name).querySelector('svg[aria-hidden="true"]')).not.toBeNull();
@@ -192,6 +196,54 @@ describe('Gerätepanel auf der Karte „Aktuell“', () => {
     });
   });
 
+  it('schaltet das Licht während der Buchung von Hand aus und wieder an (INT-101)', async () => {
+    const ui = user();
+    const { devices, fetchMock } = renderPage();
+    const group = await devicesOf('I-2.01');
+    const light = await group.findByRole('switch', { name: 'Licht' });
+
+    await ui.click(light);
+
+    expect(JSON.parse(String(requests(fetchMock, 'POST', LIGHT_PATH)[0]?.[1]?.body))).toEqual({
+      on: false,
+    });
+    await waitFor(() => expect(light).not.toHaveAttribute('aria-busy'));
+    expect(light).toHaveAttribute('aria-checked', 'false');
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    await waitFor(() => expect(row(group, 'Licht')).toHaveTextContent('Von dir geschaltet'));
+    // Die Lüftung bleibt davon unberührt
+    expect(group.getByRole('switch', { name: 'Lüftung' })).toHaveAttribute('aria-checked', 'true');
+    expect(requests(fetchMock, 'POST', VENT_PATH)).toHaveLength(0);
+    expect(devices.events.at(-1)).toMatchObject({
+      roomId: 12,
+      device: 'LIGHT',
+      action: 'OFF',
+      actor: 'USER',
+    });
+
+    await ui.click(light);
+    await waitFor(() => expect(light).toHaveAttribute('aria-checked', 'true'));
+    await waitFor(() =>
+      expect(devices.events.at(-1)).toMatchObject({ device: 'LIGHT', action: 'ON', actor: 'USER' }),
+    );
+  });
+
+  it('sagt beim Licht ohne Verbindung, dass es an bleibt', async () => {
+    const ui = user();
+    renderPage({
+      before: (request) => (request.url.pathname === LIGHT_PATH ? networkError() : undefined),
+    });
+    const group = await devicesOf('I-2.01');
+    const light = await group.findByRole('switch', { name: 'Licht' });
+
+    await ui.click(light);
+
+    await waitFor(() => expect(light).toHaveAttribute('aria-checked', 'true'));
+    expect(group.getByRole('status', { name: 'Ergebnis beim Umschalten' })).toHaveTextContent(
+      'Das Licht bleibt an. Keine Verbindung zum Server.',
+    );
+  });
+
   it('behält die Wahl, wenn eine Abfrage von vor dem Umschalten erst danach zurückkommt', async () => {
     const ui = user();
     let answerPost: () => void = () => {};
@@ -244,7 +296,7 @@ describe('Gerätepanel auf der Karte „Aktuell“', () => {
     await ui.click(toggle);
 
     await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'true'));
-    const result = group.getByRole('status', { name: 'Ergebnis beim Umschalten der Lüftung' });
+    const result = group.getByRole('status', { name: 'Ergebnis beim Umschalten' });
     expect(result).toHaveTextContent(
       'Die Lüftung bleibt an. Keine Verbindung zum Server. Prüfe deine Verbindung und versuch es noch einmal.',
     );
@@ -280,9 +332,7 @@ describe('Gerätepanel auf der Karte „Aktuell“', () => {
     await ui.click(toggle);
 
     await waitFor(() =>
-      expect(
-        group.getByRole('status', { name: 'Ergebnis beim Umschalten der Lüftung' }),
-      ).toHaveTextContent(
+      expect(group.getByRole('status', { name: 'Ergebnis beim Umschalten' })).toHaveTextContent(
         'Die Lüftung bleibt an. Die Lüftung lässt sich nur während einer eingecheckten Buchung steuern.',
       ),
     );
@@ -328,7 +378,7 @@ describe('Gerätepanel auf der Karte „Aktuell“', () => {
     await waitFor(() => expect(row(group, 'Tür')).toHaveTextContent(/^TürEntriegelt$/));
   });
 
-  it('sperrt den Schalter, wenn die Lüftung gerade nicht übersteuerbar ist, und sagt warum', async () => {
+  it('sperrt die Schalter, wenn Licht und Lüftung gerade nicht übersteuerbar sind, und sagt warum', async () => {
     const ui = user();
     const { fetchMock } = renderPage({
       before: async (request) => {
@@ -337,6 +387,7 @@ describe('Gerätepanel auf der Karte „Aktuell“', () => {
           roomId: 12,
           controlled: true,
           ventilationOverridable: false,
+          lightOverridable: false,
           devices: [
             {
               device: 'DOOR',
@@ -369,12 +420,17 @@ describe('Gerätepanel auf der Karte „Aktuell“', () => {
     const group = await devicesOf('I-2.01');
     const toggle = await group.findByRole('switch', { name: 'Lüftung' });
 
+    const light = group.getByRole('switch', { name: 'Licht' });
+
     expect(toggle).toHaveAttribute('aria-disabled', 'true');
+    expect(light).toHaveAttribute('aria-disabled', 'true');
     expect(toggle).toHaveAccessibleDescription(
-      'Die Lüftung lässt sich nur während deiner eingecheckten Buchung schalten.',
+      'Licht und Lüftung lassen sich nur während deiner eingecheckten Buchung schalten.',
     );
     await ui.click(toggle);
+    await ui.click(light);
     expect(requests(fetchMock, 'POST', VENT_PATH)).toHaveLength(0);
+    expect(requests(fetchMock, 'POST', LIGHT_PATH)).toHaveLength(0);
   });
 
   it('zeigt vor dem Check-in noch kein Panel', async () => {
