@@ -3911,3 +3911,24 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Am echten iPhone gegenprüfen, dann PR mergen.
+
+---
+
+### 26.11.2026 · Maksym · INT-100 Öffentliche Testinstanz (Oracle Cloud)
+
+**Ziel:** Alle sollen die App ohne lokale Installation live testen können, auch am Handy als installierte App; kostenlos, mit der Testdomain von Maksym.
+
+**Gemacht:**
+- `deploy/oracle/compose.oracle.yml`, `deploy/oracle/Caddyfile`, Anleitung `docs/deployment-oracle.md`, Hinweis in der README.
+
+**Entscheidungen:**
+- Oracle Always Free mit Caddy statt Render/Railway/Koyeb (schlafen ein, zu wenig RAM, Datenbank läuft ab); Demo-Passwörter bleiben (Wunsch Maksym: schnell anmelden). Eingetragen in TASKS.md INT-100.
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Vergleich der Anbieter, Compose-Ergänzung, Caddyfile und Anleitung.
+- Selbst geprüft/angepasst: Maksym richtet die VM nach der Anleitung ein.
+
+**Getestet:** nur `docker compose … config` und die Architektur der Images. Nicht getestet: Start auf der VM, ARM-Build, Anleitung auf Ubuntu 24.04.
+
+**Nächste Schritte:**
+- INT-98 mergen, VM einrichten, Akzeptanzkriterien prüfen, Link ans Team.

@@ -156,6 +156,13 @@ node scripts/render-diagrams.mjs --mermaid <ordner-außerhalb>/node_modules/merm
 
 `npm test` prüft mit `scripts/diagrams.test.mjs`, dass jedes Bild zu seiner Quelle passt.
 
+## Öffentliche Testinstanz (Oracle Cloud)
+
+Für Tests von außen (Team, Testpersonen, Auftraggeber) läuft derselbe Stack auf einer kostenlosen
+Oracle-VM mit HTTPS über eine eigene Domain: `deploy/oracle/compose.oracle.yml` (nur Caddy auf
+80/443 nach außen) und `deploy/oracle/Caddyfile`. Anleitung Schritt für Schritt:
+[docs/deployment-oracle.md](docs/deployment-oracle.md) (INT-100).
+
 ## Lokale Entwicklung
 
 Voraussetzungen: Java 21 (oder neuer), Node 22, Docker Desktop (für die Datenbank und die Tests).

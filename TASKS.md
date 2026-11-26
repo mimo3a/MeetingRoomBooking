@@ -1523,6 +1523,14 @@ Status: 🟡 In Arbeit · Zuständig: Julian · Branch: aj8725/int-54-architectu
 - Offen (21.10.): Team entscheidet ADR-016 (Safe vor jedem Raum, PIN pro Raum oder pro Buchung, wer PINs wechselt); `booking/network.ts` auf „nicht im MCI-Netz“ umstellen (INT-27/INT-29); pushen, PR.
 - KI (21.10.): Claude Code (Opus 5.5) – Julians Antworten ausgewertet, Code auf Josefs Branches gelesen, ADR-006 ergänzt und gestrafft, ADR-016 geschrieben, Index, CLAUDE.md, Notizen, Seitenlänge gemessen.
 
+### INT-100 · Öffentliche Testinstanz auf Oracle Cloud (Always Free) mit HTTPS über eigene Domain
+Status: 🟡 In Arbeit · Zuständig: Maksym · Branch: maksymgulenko/int-100-offentliche-testinstanz-auf-oracle · Betrieb · Must · Sprint 8
+- Entschieden (Maksym, 26.11.): Oracle Cloud „Always Free“ (ARM-VM, 4 OCPU, 24 GB), darauf das bestehende `docker compose` mit Caddy für HTTPS über die Testdomain. Verworfen: Render, Railway, Koyeb (kostenlose Stufe schläft ein, 512 MB reichen knapp für Spring Boot, Datenbank bei Render nach 30 Tagen gelöscht), Fly.io (nicht mehr kostenlos). Demo-Daten und Demo-Passwörter bleiben, damit sich alle schnell anmelden können (nur Testdaten eintragen). Notlösung für die Präsentation: Cloudflare Tunnel vom Laptop.
+- Erledigt (26.11.): `deploy/oracle/compose.oracle.yml` (Ports von Postgres, Backend, Frontend und Mailhog mit `!reset []` entfernt, nur Caddy auf 80/443; Mailpit statt Mailhog, weil es Mailhog nur für amd64 gibt; `restart: unless-stopped`; `APP_PUBLIC_URL` aus `DOMAIN`), `deploy/oracle/Caddyfile`, Anleitung `docs/deployment-oracle.md` (Konto, VM, Security List, iptables, Docker, Code, `.env` mit zufälligen Geheimnissen, DNS, Start, Tests, Betrieb, Fehlersuche), Hinweis in der README.
+- Geprüft (26.11.): `docker compose -f docker-compose.yml -f deploy/oracle/compose.oracle.yml config` (Compose 5.1): nur Caddy veröffentlicht Ports; Images `caddy:2.8-alpine` und `axllent/mailpit:v1.21` gibt es für arm64; Backend- und Frontend-Images bauen auf Basis-Images, die es für arm64 gibt.
+- Voraussetzung: INT-98 auf `main` (PR), bevor die Instanz öffentlich ist.
+- Offen: Maksym richtet Oracle-Konto, VM und DNS nach der Anleitung ein; danach die Akzeptanzkriterien aus Linear prüfen. Nicht getestet: der Stack auf ARM und auf der VM (nur die Konfiguration geprüft), die Befehle der Anleitung auf Ubuntu 24.04.
+
 ### INT-91 · Use-Case-Diagramme sowie Kontroll- und Informationsfluss für Präsentation und Bericht
 Status: 🟡 In Arbeit (umgesetzt, lokal committet) · Zuständig: Julian · Branch: aj8725/int-91-use-case-diagramme-sowie-kontroll-und (auf a80279c, main mit INT-97) · Doku · Must · Sprint 8
 - Wunsch des Auftraggebers beim Zwischenstand 14.10.: Abläufe in der echten Welt statt Technik, Entscheidungen begründen (Andrea).
