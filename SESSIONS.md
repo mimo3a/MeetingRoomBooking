@@ -3883,3 +3883,31 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Julian: Merge gegenlesen, die 6 Tests zu großer Schrift auf dem Mac prüfen.
 - Alle: `git switch main && git pull`.
+
+---
+
+### 26.11.2026 · Maksym · INT-99 Datums- und Zeitfelder auf iOS
+
+**Ziel:** Fehler aus der Aufnahme der Manual-Bilder beheben: Datums- und Zeitfelder ragen am iPhone über den Rand, wichtig für die mobile Präsentation am 04.12.
+
+**Gemacht:**
+- Story INT-99 in Linear angelegt.
+- `frontend/src/index.css`: iOS-Regel für Datum und Uhrzeit (`appearance: none`, `min-width: 0`, Wert links), nur unter `@supports (-webkit-touch-callout: none)`.
+- Geprüft im Simulator: Filter, Buchungsdialog, Serie, Statistik, Alle Buchungen, Öffnungszeiten; dazu Seitenzoom 150 % und 200 %.
+- `handy-filter.png` und `handy-buchen.png` auf dem Branch von INT-53 neu aufgenommen, damit dieser Fix unabhängig von den Doku-Branches gemergt werden kann.
+
+**Entscheidungen:**
+- Regel nur für iOS statt für alle Browser, damit Chrome und Firefox unverändert bleiben (Kriterium der Story).
+
+**Probleme / Erkenntnisse:**
+- Nach dem Neubau des Frontends lieferte der Service Worker in Safari zuerst noch das alte CSS; erst nach einem Neuladen griff die Regel. Beim Testen von Frontend-Änderungen am Handy daran denken.
+- Lokal fehlte `recharts` in `node_modules` (36 rote Tests in `StatisticsPage.test.tsx`); nach `npm ci` alle grün.
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Ursache, CSS-Regel, Prüfung im iOS-Simulator und im Browser-Pane, Bilder, Doku.
+- Selbst geprüft/angepasst: Maksym prüft am echten iPhone.
+
+**Getestet:** iOS-Simulator (Filter, Buchungsdialog, Serie „Bis“, Statistik, Alle Buchungen, Öffnungszeiten; Seitenzoom 150 % und 200 %), Chrome (Regel greift nicht), Vitest 3164/3164, ESLint, Prettier. Nicht getestet: echtes iPhone, Geräte mit 320/375 pt, Firefox (startete in der Sandbox nicht).
+
+**Nächste Schritte:**
+- Am echten iPhone gegenprüfen, dann PR mergen.
