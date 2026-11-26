@@ -1,6 +1,6 @@
 import { problemDetail } from '@/api/admin';
 import { ApiError } from '@/api/client';
-import type { Device, DeviceState, RoomDevices } from '@/api/devices';
+import type { Device, DeviceState, RoomDevices, SwitchableDevice } from '@/api/devices';
 import type { AccessType } from '@/api/rooms';
 import { loadErrorText } from '@/lib/loadError';
 import { timeFormat } from '@/lib/time';
@@ -59,8 +59,8 @@ export function stateWord(device: Device, on: boolean): string {
 
 /**
  * Was zum Zustand dazugehört, in der Reihenfolge der Wichtigkeit: ein Befehl ist unterwegs, das
- * Gerät meldet etwas anderes (etwa ein Taster am Aktor), der Nachlauf läuft, oder die Lüftung steht
- * so, weil die Person sie selbst geschaltet hat. Sonst nichts.
+ * Gerät meldet etwas anderes (etwa ein Taster am Aktor), der Nachlauf läuft, oder Licht bzw. Lüftung
+ * stehen so, weil die Person sie selbst geschaltet hat. Sonst nichts.
  */
 export function stateDetail(state: DeviceState): string | undefined {
   if (state.pending) {
@@ -71,7 +71,7 @@ export function stateDetail(state: DeviceState): string | undefined {
     return `Meldet: ${stateWord(state.device, state.reported).toLowerCase()}`;
   }
   if (state.offAt) return `Nachlauf bis ${timeFormat.format(new Date(state.offAt))}`;
-  if (state.device === 'VENTILATION' && state.changedBy === 'USER') return 'Von dir geschaltet';
+  if (state.device !== 'DOOR' && state.changedBy === 'USER') return 'Von dir geschaltet';
   return undefined;
 }
 
@@ -89,13 +89,19 @@ export function stateOf(data: RoomDevices, device: Device): DeviceState {
   );
 }
 
-/** Hinweis unter dem Schalter: was die eigene Wahl bewirkt und was danach passiert. */
-export function ventilationHint(overridable: boolean): string {
+/** Hinweis unter den Schaltern: was die eigene Wahl bewirkt und was danach passiert. */
+export function switchHint(overridable: boolean): string {
   if (!overridable) {
-    return 'Die Lüftung lässt sich nur während deiner eingecheckten Buchung schalten.';
+    return 'Licht und Lüftung lassen sich nur während deiner eingecheckten Buchung schalten.';
   }
-  return `Die Lüftung schaltest du selbst, solange deine Buchung läuft. Ist sie am Ende an, läuft sie noch ${VENTILATION_FOLLOW_UP_MINUTES} Minuten nach.`;
+  return `Licht und Lüftung schaltest du selbst, solange deine Buchung läuft. Am Ende geht das Licht aus, eine laufende Lüftung noch ${VENTILATION_FOLLOW_UP_MINUTES} Minuten später.`;
 }
+
+/** „Das Licht“ bzw. „Die Lüftung“: Satzanfang für Meldungen. */
+const subject: Record<SwitchableDevice, string> = {
+  LIGHT: 'Das Licht',
+  VENTILATION: 'Die Lüftung',
+};
 
 /**
  * Der Raum ist für die Person gerade nicht abrufbar: 404 aus `DeviceService.visibleRoom`, weil der
@@ -116,13 +122,13 @@ export const ROOM_HIDDEN_TEXT =
  * Server abgelehnt (403 fremde Buchung, 409 nicht mehr eingecheckt oder keine Steuerung), steht
  * seine Meldung da, bei 404 der Satz zum verborgenen Raum, sonst was mit der Verbindung ist.
  */
-export function ventilationFailure(error: unknown, kept: boolean): string {
+export function switchFailure(device: SwitchableDevice, error: unknown, kept: boolean): string {
   const refused = roomHidden(error)
     ? ROOM_HIDDEN_TEXT
     : error instanceof ApiError && error.status !== 401 && error.status < 500
       ? problemDetail(error)
       : undefined;
-  return `Die Lüftung bleibt ${kept ? 'an' : 'aus'}. ${refused ?? loadErrorText(error)}`;
+  return `${subject[device]} bleibt ${kept ? 'an' : 'aus'}. ${refused ?? loadErrorText(error)}`;
 }
 
 /**

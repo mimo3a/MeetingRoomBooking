@@ -168,7 +168,7 @@ Raum, WCAG-konform.
     - Buchen, spontan buchen, stornieren
     - Einchecken, vorzeitig auschecken
     - Zutrittsinformation der eigenen Buchung sehen (PIN bzw. Schlüsselhinweis)
-    - Raumsteuerung in digitalen Räumen manuell übersteuern (Lüftung)
+    - Raumsteuerung in digitalen Räumen manuell übersteuern (Licht und Lüftung; Licht seit INT-101)
 - **Student**
     - Wie User, aber nur für Räume mit Student-Flag; alle anderen sind ausgeblendet
     - Buchungsprozess, Limits und Check-in identisch
@@ -257,7 +257,7 @@ aus und ruft den Geräte-Adapter. Fällt er aus, bleibt die Anzeige trotzdem kor
    zweite Erinnerung vor Ablauf.
 8. Check-in: DIGITAL über Türsystem (Simulator) oder Button; KEYBOX/OPEN über Button. Status
    "belegt"; Geräte-Adapter: Tür entriegelt, Licht/Lüftung an (nur DIGITAL, simuliert).
-9. Während der Buchung kann der Nutzer die Lüftung manuell übersteuern (DIGITAL) und jederzeit
+9. Während der Buchung kann der Nutzer Licht und Lüftung manuell übersteuern (DIGITAL) und jederzeit
    vorzeitig auschecken oder stornieren.
 10. Nach `end_ts` oder Auschecken: Status "frei", Geräte aus (Lüftung mit Nachlauf), bei KEYBOX
     Hinweis "Schlüssel zurücklegen".
@@ -524,6 +524,16 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   „Zurück zu …“ in den vorigen Raum. Geändert in der Prüfung (07.11.): (c) vorher „mehr als 2 Plätze mehr“ (ein Raum
   mit 1 bis 2 Plätzen mehr ohne die Tags stand in keiner Gruppe), die 409 `LIMIT_REACHED` vorher ohne Vorschläge.
 
+- **Licht von Hand schalten und KNX-Body mit Länge (INT-101, 26.11.2026, Josef; Einzelheiten Vorschlag der
+  KI).** (1) Wie die Lüftung darf die eingecheckte buchende Person während ihrer Buchung auch das Licht schalten:
+  `POST /api/v1/rooms/{id}/devices/light` `{on}`, gleiche Regeln und Fehler wie `…/ventilation` (403 für alle
+  anderen, auch Admins; 409 ohne Steuerung oder ohne eingecheckte Buchung), `RoomDevicesResponse.lightOverridable`.
+  Check-in schaltet weiter alles an, die Wahl gilt bis zum Ende der Nutzung, dann schaltet das System das Licht
+  sofort aus (kein Nachlauf); die Tür schaltet nur das System. Im Ereignislog als `LIGHT ON/OFF` mit Auslöser
+  `USER`. (2) `KnxLightAdapter` schickt `{"value": 0|1}` als fertige Bytes mit `Content-Length`; vorher ging der
+  Body als Stream mit `Transfer-Encoding: chunked` hinaus, Pythons `http.server` auf dem Pi las 0 Bytes und
+  antwortete 400 „value muss 0 oder 1 sein“. Das Pi-Projekt bleibt unverändert.
+
 ## Offene Fragen
 
 - Beim Auftraggeber (Termin Mitte Oktober): Netzwerk-Regel in der simulierten Form
@@ -652,7 +662,7 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
 Zugangsart und Student-Flag; Raumsuche mit Filter; Timeline pro Raum; Buchung mit Konfliktprüfung
 und Alternativen; Spontanbuchung; Stornieren; Check-in (Button + Türsystem-Simulator), Countdown,
 vorzeitiges Auschecken; Serienbuchungen mit Auto-Storno; Auto-Freigabe; Web-Push-Erinnerungen; Zutrittsinfo je Zugangsart;
-Geräte-Simulation mit Ereignislog und Lüftungs-Übersteuerung; Statistik; Gehzeit; PWA; WCAG.
+Geräte-Simulation mit Ereignislog und Übersteuerung von Licht und Lüftung; Statistik; Gehzeit; PWA; WCAG.
 
 **Should:** SSE statt Polling; ICS-Export; Kiosk-Seite; CSV-Export der Statistik.
 

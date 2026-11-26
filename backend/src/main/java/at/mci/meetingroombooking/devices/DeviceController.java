@@ -49,9 +49,24 @@ public class DeviceController {
                     @ApiResponse(responseCode = "403", description = "Eingecheckt hat eine andere Person"),
                     @ApiResponse(responseCode = "404", description = "Raum existiert nicht oder ist nicht sichtbar"),
                     @ApiResponse(responseCode = "409", description = "Keine Gerätesteuerung oder keine eingecheckte Buchung")})
-    public RoomDevicesResponse ventilation(@PathVariable Long id, @Valid @RequestBody VentilationRequest request,
+    public RoomDevicesResponse ventilation(@PathVariable Long id, @Valid @RequestBody DeviceSwitchRequest request,
             @AuthenticationPrincipal Jwt jwt) {
-        return deviceService.overrideVentilation(id, userId(jwt), isStudent(jwt), request.on());
+        return deviceService.override(id, userId(jwt), isStudent(jwt), Device.VENTILATION, request.on());
+    }
+
+    @PostMapping("/light")
+    @Operation(summary = "Licht manuell schalten",
+            description = "Nur die buchende Person während ihrer eingecheckten Buchung. Gilt bis zum Ende der "
+                    + "Nutzung; danach schaltet das System das Licht sofort aus. Der Befehl wird asynchron "
+                    + "gesendet (pending).",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Neuer Soll-Zustand"),
+                    @ApiResponse(responseCode = "403", description = "Eingecheckt hat eine andere Person"),
+                    @ApiResponse(responseCode = "404", description = "Raum existiert nicht oder ist nicht sichtbar"),
+                    @ApiResponse(responseCode = "409", description = "Keine Gerätesteuerung oder keine eingecheckte Buchung")})
+    public RoomDevicesResponse light(@PathVariable Long id, @Valid @RequestBody DeviceSwitchRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        return deviceService.override(id, userId(jwt), isStudent(jwt), Device.LIGHT, request.on());
     }
 
     private static long userId(Jwt jwt) {

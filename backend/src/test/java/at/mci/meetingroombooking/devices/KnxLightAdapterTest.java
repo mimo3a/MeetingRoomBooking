@@ -151,6 +151,8 @@ class KnxLightAdapterTest {
     @Test
     void understandsHttp10ResponsesWithoutContentLength() throws Exception {
         List<String> requestLines = new CopyOnWriteArrayList<>();
+        List<String> requestBodies = new CopyOnWriteArrayList<>();
+        List<String> transferEncodings = new CopyOnWriteArrayList<>();
         try (ServerSocket server = new ServerSocket(0, 2, InetAddress.getLoopbackAddress())) {
             Thread pi = new Thread(() -> {
                 for (String body : List.of(FakePi.OK, FakePi.state(1))) {
@@ -158,13 +160,26 @@ class KnxLightAdapterTest {
                         BufferedReader in = new BufferedReader(
                                 new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
                         requestLines.add(in.readLine());
+                        // wie Pythons http.server: nur Content-Length zählt, chunked kennt er nicht (INT-101)
                         int length = 0;
                         for (String line = in.readLine(); line != null && !line.isEmpty(); line = in.readLine()) {
-                            if (line.toLowerCase(Locale.ROOT).startsWith("content-length:")) {
+                            String lower = line.toLowerCase(Locale.ROOT);
+                            if (lower.startsWith("content-length:")) {
                                 length = Integer.parseInt(line.substring(15).trim());
+                            } else if (lower.startsWith("transfer-encoding:")) {
+                                transferEncodings.add(line.substring(18).trim());
                             }
                         }
-                        in.read(new char[length]);
+                        char[] chars = new char[length];
+                        int read = 0;
+                        while (read < length) {
+                            int n = in.read(chars, read, length - read);
+                            if (n < 0) {
+                                break;
+                            }
+                            read += n;
+                        }
+                        requestBodies.add(new String(chars, 0, read));
                         OutputStream out = socket.getOutputStream();
                         out.write(("HTTP/1.0 200 OK\r\nContent-Type: application/json\r\n\r\n" + body)
                                 .getBytes(StandardCharsets.UTF_8));
@@ -187,6 +202,8 @@ class KnxLightAdapterTest {
 
             pi.join(2000);
             assertThat(requestLines).containsExactly("POST /api/send HTTP/1.1", "GET /api/state HTTP/1.1");
+            assertThat(transferEncodings).isEmpty();
+            assertThat(requestBodies.get(0)).isEqualTo("{\"value\": 1}");
         }
     }
 
