@@ -3883,3 +3883,28 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Julian: Merge gegenlesen, die 6 Tests zu großer Schrift auf dem Mac prüfen.
 - Alle: `git switch main && git pull`.
+
+---
+
+### 26.11.2026 · Maksym · INT-47 Usability-Test vorbereiten und Pilotlauf
+
+**Ziel:** Material für den Usability-Test mit Kommilitonen und ein erster Durchlauf, damit der echte Test vor dem 04.12. reibungslos läuft.
+
+**Gemacht:**
+- `docs/usability/`: Leitfaden mit 10 Aufgaben, SUS-Fragebogen (deutsch), Protokollvorlage, Auswertung.
+- Pilotlauf aller Aufgaben im Browser gegen den echten Stack (Handy-Ansicht), Beobachtungen und Hypothesen in `auswertung.md`, Leitfaden danach angepasst.
+
+**Entscheidungen:**
+- Keine. Die Hypothesen aus dem Pilot werden erst nach dem Test mit Menschen zu Stories.
+
+**Probleme / Erkenntnisse:**
+- Seit dem Sammel-Merge vom 09.11. keine Commits auf Gitea und keine Bewegung in Linear; Präsentation, Usability-Test und Bericht noch nicht begonnen.
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Leitfaden, Fragebogen, Pilotlauf im Browser-Pane und Doku.
+- Selbst geprüft/angepasst: Maksym führt den Test mit echten Personen selbst durch.
+
+**Getestet:** Pilot der 10 Aufgaben gegen Docker Compose mit echtem Backend (375 px). Nicht getestet: Test mit Menschen (kein SUS-Wert), optionale Student-Aufgabe, Kalender-Download, echtes Handy.
+
+**Nächste Schritte:**
+- 3–5 Kommilitonen bis 03.12. testen, `auswertung.md` füllen, Ergebnis in die Präsentation.

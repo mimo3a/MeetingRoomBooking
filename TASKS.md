@@ -1310,8 +1310,12 @@ Status: 🟡 In Arbeit · Zuständig: Julian · Branch: aj8725/int-76-frontend-f
 - Erledigt (Julian, 16.10., Sichtprüfung): Das Startpaket war mit den Raumzeilen auf 505 kB gewachsen (Vite warnt ab 500 kB). Bibliotheken liegen jetzt in einem eigenen Paket `vendor` (437 kB, `manualChunks` in `vite.config.ts`), der App-Code bei 74 kB; nach einem Update lädt der Browser nur den neuen App-Code. Produktions-Build mit `vite preview` auf Raumliste, Verwaltung, Raumseite und Türanzeige ohne Konsolenfehler geprüft.
 
 ### INT-47 · Usability-Test mit 3–5 Kommilitonen (SUS) und Auswertung
-Status: ⬜ Offen · Zuständig: – · Branch: – · Qualität/Doku · Must · Sprint 7
-- (noch keine Notizen)
+Status: 🟡 In Arbeit · Zuständig: Maksym · Branch: maksymgulenko/int-47-usability-test-mit-3-5-kommilitonen-sus-und-auswertung · Qualität/Doku · Must · Sprint 7
+- Erledigt (26.11.): Testmaterial in `docs/usability/`: `leitfaden.md` (Vorbereitung, Einführung zum Vorlesen, 10 Aufgaben mit Erfolgskriterium, offene Fragen, Auswertung), `sus-fragebogen.md` (10 SUS-Aussagen auf Deutsch), `protokoll-vorlage.md`, `auswertung.md`.
+- Erledigt (26.11.): Pilotlauf des Leitfadens im Browser gegen den echten Stack (Docker Compose, frische Seed-Daten, 375 px, Konto Lena). Alle 10 Aufgaben lösbar; Beobachtungen und vier Hypothesen für den echten Test in `auswertung.md`. Wichtigste: Konflikthinweis im Buchungsdialog am Handy unter dem sichtbaren Bereich, „Bis“ einer Serie steht von selbst auf 16 Wochen, „Jetzt buchen“ beginnt bis zu 19 Min später, Auschecken nur unter „Buchungen“ nach Scrollen.
+- Daraus am Leitfaden geändert: pro Testperson frisches Konto statt Lena (Seed-Buchungen verwirren), Hinweis zum Zeitpunkt von Aufgabe 7 (Raster).
+- Offen: Test mit 3–5 echten Personen (vor 04.12., mindestens zwei am Handy), Auswertung mit SUS, Stories für bestätigte Probleme, Ergebnis in Präsentation (Kriterium Benutzerfreundlichkeit) und Bericht.
+- Nicht getestet: Der Pilot ist kein Test mit Menschen und liefert keinen SUS-Wert. Optionale Aufgabe (Student) im Pilot nicht durchgespielt. Download „Zum Kalender hinzufügen“ nicht ausgelöst. Zeitfelder ließen sich im Browser-Pane nicht per Tastatur füllen (Werte direkt gesetzt); ob das an der App oder am Pane liegt, ist offen und im echten Test zu beobachten.
 
 ### INT-48 · Lasttest mit k6 und Datenschutz-Check (Anonymisierung, Logs)
 Status: ⬜ Offen · Zuständig: – · Branch: – · Qualität/Backend · Should · Sprint 7
