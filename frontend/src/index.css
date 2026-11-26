@@ -532,6 +532,26 @@
     background: var(--accent-soft);
     color: var(--ink);
   }
+
+  /*
+   * Datum und Uhrzeit auf iOS (Bug INT-99): Mit dem nativen Aussehen haben die Felder dort eine
+   * eigene Mindestbreite und ignorieren `w-full`; im Filter und im Buchungsdialog ragten sie rechts
+   * über den Rand, „Von“ lag unter „Bis“. Ohne natives Aussehen nehmen sie die Breite der Spalte an,
+   * Antippen öffnet weiter die Auswahl von iOS. Der Wert steht links wie in allen anderen Feldern
+   * (iOS zentriert ihn sonst). Nur iOS kennt `-webkit-touch-callout`: Chrome, Firefox und Safari
+   * am Mac bleiben unverändert.
+   */
+  @supports (-webkit-touch-callout: none) {
+    input:is([type='date'], [type='time'], [type='datetime-local']) {
+      -webkit-appearance: none;
+      appearance: none;
+      min-width: 0;
+    }
+
+    input::-webkit-date-and-time-value {
+      text-align: left;
+    }
+  }
 }
 
 /*
