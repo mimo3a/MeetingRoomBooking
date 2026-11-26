@@ -78,7 +78,7 @@ Raum, WCAG-konform.
 |---|---|
 | Zwischenstand (ca. 20 Min pro Gruppe, BigBlueButton) | Mi 14.10.2026, 18:00–20:30 |
 | Sprechstunden (nur nach Bestätigung bis 2 Tage vorher) | 06.10., 27.10., 01.12. jeweils 18:00 |
-| Abschlusspräsentation, lauffähige Anwendung (60 %) | Fr 04.12.2026, 9:00–14:45, Präsenz |
+| Abschlusspräsentation, lauffähige Anwendung (60 %) | Fr 04.12.2026, Präsenz, Gruppe 3: 10:15–10:40 (max. 20 Min Präsentation mit Schwerpunkt laufende App, 5 Min Fragen, 5 Min Benotung durch die anderen Gruppen; Mail Andrea/Stefan). Kriterien: Umsetzbarkeit/Kosten, Benutzerfreundlichkeit, Skalierbarkeit; klarer Ablauf, Struktur, Fokus, Sprache für technisches und nicht technisches Publikum, Zeitmanagement |
 | Portfolio: Code, Manual, technischer Bericht (40 %) | Fr 18.12.2026, 23:55 |
 
 ## Tech-Stack

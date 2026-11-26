@@ -3936,3 +3936,25 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Nach dem iOS-Fix `handy-filter.png` und `handy-buchen.png` neu aufnehmen.
 - Julian: Manual gegenlesen.
+
+---
+
+### 26.11.2026 · Maksym · INT-51 „So funktioniert es“ und Präsentationstermin
+
+**Ziel:** Die Logik der App in einfachen Worten, damit jede Person im Team sie bei Präsentation und Fragen auch Nichttechnikern erklären kann.
+
+**Gemacht:**
+- `docs/so-funktioniert-es.md` neu, gegliedert nach den Bewertungskriterien (Umsetzbarkeit/Kosten, Benutzerfreundlichkeit, Skalierbarkeit).
+- CLAUDE.md, Termine: Slot der Gruppe 3 am 04.12. (10:15–10:40, 20 + 5 + 5 Min) und Bewertungskriterien aus der Mail von Andrea und Stefan.
+
+**Entscheidungen:**
+- Keine.
+
+**KI-Einsatz:**
+- Wofür: Claude Code für den Text, abgeglichen mit CLAUDE.md, ADRs und dem Verhalten der App.
+- Selbst geprüft/angepasst: Gegenlesen durch das Team offen.
+
+**Getestet:** Nichts ausführbar (nur Doku). Zahlen (Kosten, Limits) aus CLAUDE.md übernommen, nicht neu recherchiert.
+
+**Nächste Schritte:**
+- Storyline, Demo-Skript, Fallback-Video, Generalprobe.
