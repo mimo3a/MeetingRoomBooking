@@ -3911,3 +3911,26 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Am echten iPhone gegenprüfen, dann PR mergen.
+
+---
+
+### 26.11.2026 · Maksym · INT-98 Push-Endpoint nur für bekannte Push-Dienste
+
+**Ziel:** Sicherheitslücke schließen (Server-Side Request Forgery über den Push-Endpoint), bevor die App öffentlich erreichbar ist (INT-100).
+
+**Gemacht:**
+- `notification/PushEndpoints` mit der Liste der erlaubten Push-Dienste; Prüfung beim Anmelden eines Geräts (400) und vor jedem Senden (alte Einträge werden gelöscht); Weiterleitungen ausdrücklich aus.
+- Dieselbe Regel im Ersatz-Backend; Test-Endpoints in Backend- und E2E-Tests auf einen echten Push-Dienst umgestellt.
+- Story von Josef übernommen (Wunsch Maksym), Linear angepasst.
+
+**Entscheidungen:**
+- Feste Liste im Code statt Konfiguration, wie in der Story vorgeschlagen: Die Push-Dienste der Browser ändern sich selten, und eine Konfiguration wäre wieder eine Stelle, an der man versehentlich alles erlaubt.
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Umsetzung, Tests und Doku.
+- Selbst geprüft/angepasst: Review durch Maksym/Team im PR.
+
+**Getestet:** Backend 651/651 (Testcontainers), davon neu `PushEndpointsTest` und zwei Fälle in `NotificationIntegrationTest`; E2E `notifications.spec.ts` gegen das Ersatz-Backend 4/4; ESLint. Nicht getestet: Zustellung an echte Push-Dienste.
+
+**Nächste Schritte:**
+- PR mergen, dann öffentliche Testinstanz (INT-100). Im Bericht erwähnen.

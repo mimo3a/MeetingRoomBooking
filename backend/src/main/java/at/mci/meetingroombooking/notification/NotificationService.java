@@ -58,7 +58,7 @@ public class NotificationService {
 
     /**
      * Schickt eine Push-Nachricht an alle Geräte der Person. Ungültige Subscriptions (404/410 vom Push-Dienst,
-     * unbrauchbare Schlüssel) werden gelöscht; andere Fehler nur geloggt, die Subscription bleibt. Ohne
+     * unbrauchbare Schlüssel, kein bekannter Push-Dienst, siehe {@link PushEndpoints}) werden gelöscht; andere Fehler nur geloggt, die Subscription bleibt. Ohne
      * VAPID-Schlüssel passiert nichts.
      *
      * @return Anzahl der Geräte, an die der Push-Dienst die Nachricht angenommen hat
@@ -75,6 +75,11 @@ public class NotificationService {
         String payload = payload(message);
         int delivered = 0;
         for (PushSubscription subscription : subscriptions.findByUserId(userId)) {
+            // Gespeichert vor der Prüfung beim Anmelden (INT-98): nie anschreiben, sondern löschen
+            if (!PushEndpoints.isAllowed(subscription.getEndpoint())) {
+                remove(subscription, "kein bekannter Push-Dienst");
+                continue;
+            }
             PushClient.Target target = new PushClient.Target(subscription.getEndpoint(), subscription.getP256dh(),
                     subscription.getAuth());
             try {
