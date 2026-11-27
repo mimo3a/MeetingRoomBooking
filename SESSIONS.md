@@ -4005,3 +4005,26 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Committen (`Fixes INT-101`), PR, Merge.
+
+---
+
+### 27.11.2026 · Maksym · INT-102 Schnell-Login auf der Testinstanz
+
+**Ziel:** Auf der Testinstanz schnell mit den Demo-Konten anmelden, mit einem Zugangspasswort einmal pro Tag; Seite nicht in Suchmaschinen.
+
+**Gemacht:**
+- Buttons für die Demo-Konten auf der Anmeldeseite, Tagesabfrage im Dialog, Schalter über Build-Argumente in Docker Compose.
+- nginx-Beispiel mit `X-Robots-Tag` und `robots.txt`.
+- Tests für den Ablauf.
+
+**Entscheidungen:**
+- Prüfung des Zugangspassworts im Browser statt im Backend: Die Demo-Passwörter sind öffentlich, das Passwort soll nur Fremde von den Buttons fernhalten (Wunsch Maksym). Lokal standardmäßig an, ohne Abfrage.
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Umsetzung, Tests und Doku.
+- Selbst geprüft/angepasst: Maksym prüft auf der Testinstanz.
+
+**Getestet:** Vitest (neue 6 Fälle, gesamt 3179/3180, siehe TASKS.md zum wackligen Sheet-Test), ESLint, Prettier, TypeScript. Nicht getestet: E2E, Screenreader, iPhone.
+
+**Nächste Schritte:**
+- PR mergen, auf der Testinstanz einspielen, Gruppe informieren.

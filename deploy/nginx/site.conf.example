@@ -9,6 +9,13 @@ server {
     listen [::]:80;
     server_name DOMAIN;
 
+    # Testinstanz nicht in Suchmaschinen (INT-102): Kopfzeile für jede Antwort und eine robots.txt
+    add_header X-Robots-Tag "noindex, nofollow, noarchive" always;
+    location = /robots.txt {
+        default_type text/plain;
+        return 200 "User-agent: *\nDisallow: /\n";
+    }
+
     # Wie lokal: Das Frontend (nginx im Container) liefert die App und reicht /api an das Backend weiter
     location / {
         proxy_pass http://127.0.0.1:8090;

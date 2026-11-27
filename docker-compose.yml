@@ -76,6 +76,11 @@ services:
   frontend:
     build:
       context: ./frontend
+      args:
+        # Schnell-Login mit den Demo-Konten (INT-102), wie die Demo-Daten standardmäßig an
+        VITE_DEMO_LOGINS: ${DEMO_LOGINS:-true}
+        # SHA-256 (hex) des Zugangspassworts für die Buttons, leer = keine Abfrage
+        VITE_DEMO_PASSPHRASE_SHA256: ${DEMO_PASSPHRASE_SHA256:-}
     depends_on:
       backend:
         condition: service_healthy
