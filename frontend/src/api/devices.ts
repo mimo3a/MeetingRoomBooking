@@ -6,11 +6,15 @@ import { apiFetch } from '@/api/client';
  * oder (Licht des KNX-Demoraums) über den Raspberry Pi. Das Backend schaltet nach der Buchungslage
  * (Check-in: alles an; Ende: Tür und Licht aus, Lüftung nach `devices.ventilation-follow-up-minutes`)
  * und schickt Befehle asynchron: Ein neuer Soll-Zustand ist `pending`, bis der Adapter ihn bestätigt.
- * Die Lüftung darf nur die buchende Person während ihrer eingecheckten Buchung übersteuern (403 für
- * alle anderen, auch Admins; 409 ohne Gerätesteuerung oder ohne laufende eingecheckte Buchung).
+ * Licht (INT-101) und Lüftung darf nur die buchende Person während ihrer eingecheckten Buchung
+ * übersteuern (403 für alle anderen, auch Admins; 409 ohne Gerätesteuerung oder ohne laufende
+ * eingecheckte Buchung). Die Tür schaltet nur das System.
  */
 
 export type Device = 'DOOR' | 'LIGHT' | 'VENTILATION';
+
+/** Geräte, die die eingecheckte buchende Person selbst schalten darf. */
+export type SwitchableDevice = Exclude<Device, 'DOOR'>;
 
 /** Wer einen Zustand oder Befehl ausgelöst hat: die Buchungslage oder eine Person von Hand. */
 export type DeviceActor = 'SYSTEM' | 'USER';
@@ -23,7 +27,7 @@ export interface DeviceState {
   device: Device;
   /** Soll-Zustand. */
   on: boolean;
-  /** SYSTEM (Buchungslage) oder USER (manuelle Übersteuerung der Lüftung). */
+  /** SYSTEM (Buchungslage) oder USER (manuelle Übersteuerung von Licht oder Lüftung). */
   changedBy: DeviceActor;
   /** Befehl noch nicht bestätigt gesendet; das Backend wiederholt ihn. */
   pending: boolean;
@@ -44,6 +48,8 @@ export interface RoomDevices {
   controlled: boolean;
   /** Die angemeldete Person darf die Lüftung gerade übersteuern (eigene eingecheckte Buchung läuft). */
   ventilationOverridable: boolean;
+  /** Die angemeldete Person darf das Licht gerade schalten (gleiche Regel wie die Lüftung, INT-101). */
+  lightOverridable: boolean;
   devices: DeviceState[];
 }
 
@@ -52,23 +58,41 @@ export function fetchRoomDevices(roomId: number): Promise<RoomDevices> {
   return apiFetch<RoomDevices>(`/rooms/${roomId}/devices`);
 }
 
+const switchPath: Record<SwitchableDevice, string> = {
+  LIGHT: 'light',
+  VENTILATION: 'ventilation',
+};
+
 /**
- * Lüftung von Hand ein- oder ausschalten (`POST /rooms/{id}/devices/ventilation`). Gilt bis zum
- * Ende der Nutzung; die Antwort ist der neue Soll-Zustand, meist noch `pending`.
+ * Licht oder Lüftung von Hand ein- oder ausschalten (`POST /rooms/{id}/devices/light` bzw.
+ * `…/ventilation`). Gilt bis zum Ende der Nutzung; die Antwort ist der neue Soll-Zustand, meist
+ * noch `pending`.
  */
-export function setVentilation(roomId: number, on: boolean): Promise<RoomDevices> {
-  return apiFetch<RoomDevices>(`/rooms/${roomId}/devices/ventilation`, {
+export function switchDevice(
+  roomId: number,
+  device: SwitchableDevice,
+  on: boolean,
+): Promise<RoomDevices> {
+  return apiFetch<RoomDevices>(`/rooms/${roomId}/devices/${switchPath[device]}`, {
     method: 'POST',
     body: JSON.stringify({ on }),
   });
+}
+
+/** Ob die angemeldete Person dieses Gerät gerade schalten darf. */
+export function isOverridable(data: RoomDevices, device: SwitchableDevice): boolean {
+  return device === 'LIGHT' ? data.lightOverridable : data.ventilationOverridable;
 }
 
 /** Abfrage-Schlüssel des Gerätezustands, eigener Bereich neben `['rooms']` und `['room']`. */
 export const deviceKeys = {
   all: ['devices'] as const,
   room: (roomId: number) => ['devices', roomId] as const,
-  /** Schlüssel der Übersteuerung (`useIsMutating`): Polling ruht, solange sie läuft. */
-  ventilation: (roomId: number) => ['devices', roomId, 'ventilation'] as const,
+  /**
+   * Schlüssel einer Übersteuerung; `useIsMutating` mit `room(roomId)` findet alle des Raums (Teil-
+   * Schlüssel): Polling ruht, solange eine läuft.
+   */
+  switch: (roomId: number, device: SwitchableDevice) => ['devices', roomId, device] as const,
 };
 
 /** Eintrag im Geräte-Ereignislog (`DeviceEventResponse`). */

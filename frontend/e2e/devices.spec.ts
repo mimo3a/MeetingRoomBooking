@@ -10,8 +10,9 @@ import { seedUsers, type SeedUser } from './support/seed';
  * Gerätepanel und Ereignislog (INT-38): Lena ist am nächsten Werktag seit 10:01 in I-0.12 (Tür mit
  * PIN, DIGITAL) und in II-1.07 (Schlüsselbox) eingecheckt. Auf der Karte von I-0.12 stehen Tür,
  * Licht und Lüftung; sie schaltet die Lüftung aus, zuerst ohne Verbindung (die Wahl springt zurück),
- * dann mit einem langsamen Server (die Wahl steht sofort da). Bei II-1.07 steht statt des Panels der
- * Hinweis zur Zugangsart. Der Admin sieht die Übersteuerung im Ereignislog des Raums.
+ * dann mit einem langsamen Server (die Wahl steht sofort da), danach das Licht (INT-101). Bei
+ * II-1.07 steht statt des Panels der Hinweis zur Zugangsart. Der Admin sieht beide Übersteuerungen
+ * im Ereignislog des Raums.
  *
  * Wie `door-simulator.spec.ts` mit eigenem Ersatz-Backend im Testprozess: Eingecheckte Buchungen,
  * die gerade laufen, legt der Test dort ohne Regelprüfung an (`POST /__fake/bookings`), ohne den
@@ -125,7 +126,7 @@ test.describe('Gerätepanel und Ereignislog', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
   }
 
-  test('Lena schaltet die Lüftung, das Panel spiegelt es sofort, der Admin sieht es im Log', async ({
+  test('Lena schaltet Lüftung und Licht, das Panel spiegelt es sofort, der Admin sieht es im Log', async ({
     browser,
   }) => {
     // ----- Lena ist in einem Raum mit Türsystem und in einem mit Schlüsselbox eingecheckt -----
@@ -149,7 +150,7 @@ test.describe('Gerätepanel und Ereignislog', () => {
     // ----- Ohne Verbindung: die Wahl springt zurück, darunter steht ruhig, warum -----
     await lena.route(VENTILATION, (route) => route.abort('connectionfailed'));
     await toggle.click();
-    const result = devices.getByRole('status', { name: 'Ergebnis beim Umschalten der Lüftung' });
+    const result = devices.getByRole('status', { name: 'Ergebnis beim Umschalten' });
     await expect(result).toContainText('Die Lüftung bleibt an.');
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
     await lena.unroute(VENTILATION);
@@ -172,9 +173,16 @@ test.describe('Gerätepanel und Ereignislog', () => {
     await expect(toggle).toHaveAttribute('aria-checked', 'false');
     await lena.unroute(VENTILATION);
 
+    // ----- Das Licht schaltet sie während der Buchung ebenso von Hand (INT-101) -----
+    const light = devices.getByRole('switch', { name: 'Licht' });
+    await light.click();
+    await expect(light).toHaveAttribute('aria-checked', 'false');
+    await expect(devices.getByRole('listitem').nth(1)).toContainText('Von dir geschaltet');
+
     // Nach dem Neuladen steht der Stand des Servers da
     await lena.reload();
     await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await expect(light).toHaveAttribute('aria-checked', 'false');
 
     // ----- Schlüsselbox: kein Panel, ein Hinweis zur Zugangsart -----
     const keyCard = cards.filter({ hasText: KEYBOX_ROOM });
@@ -195,10 +203,16 @@ test.describe('Gerätepanel und Ereignislog', () => {
     const log = admin.getByRole('table', { name: `Ereignislog von ${DOOR_ROOM}, neueste zuerst` });
     await expect(log.getByRole('columnheader')).toHaveText(['Zeit', 'Gerät', 'Aktion', 'Auslöser']);
     const newest = log.getByRole('row').nth(1).getByRole('cell');
-    await expect(newest).toHaveText([/^\d{2}:\d{2}:\d{2}$/, 'Lüftung', 'aus', 'Person']);
+    await expect(newest).toHaveText([/^\d{2}:\d{2}:\d{2}$/, 'Licht', 'aus', 'Person']);
+    await expect(log.getByRole('row').nth(2).getByRole('cell')).toHaveText([
+      /^\d{2}:\d{2}:\d{2}$/,
+      'Lüftung',
+      'aus',
+      'Person',
+    ]);
     // Davor ging mit dem Check-in alles an, ausgelöst vom System
     await expect(log).toContainText('entriegelt');
-    await expect(admin.getByText('4 Einträge in I-0.12 Besprechung, neueste zuerst')).toBeVisible();
+    await expect(admin.getByText('5 Einträge in I-0.12 Besprechung, neueste zuerst')).toBeVisible();
     await expectNoAxeViolations(admin, 'Ereignislog eines Raums');
     await expectNoSideScroll(admin, 320);
 

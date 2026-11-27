@@ -14,10 +14,12 @@ import { refreshAfterBookingChange, type MyBooking } from '@/api/bookings';
 import {
   deviceKeys,
   fetchRoomDevices,
-  setVentilation,
+  isOverridable,
+  switchDevice,
   type Device,
   type DeviceState,
   type RoomDevices,
+  type SwitchableDevice,
 } from '@/api/devices';
 import type { AccessType } from '@/api/rooms';
 import {
@@ -30,8 +32,8 @@ import {
   stateDetail,
   stateOf,
   stateWord,
-  ventilationFailure,
-  ventilationHint,
+  switchFailure,
+  switchHint,
 } from '@/booking/deviceState';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -42,9 +44,9 @@ import { loadErrorText } from '@/lib/loadError';
 /**
  * Geräte zur laufenden eingecheckten Buchung, auf der Karte „Aktuell“ in „Meine Buchungen“
  * (INT-38). In einem Raum mit Zugangsart „Digital“ das Panel mit Tür, Licht und Lüftung, je mit
- * Zeichen und Wort, die Lüftung als Schalter. Bei Schlüsselbox und offenem Raum gibt es keine
- * Steuerung, dort steht stattdessen ein Hinweis zur Zugangsart. Eine Gruppe mit Namen, keine
- * Landmarke: Es können zwei Buchungen gleichzeitig laufen.
+ * Zeichen und Wort, Licht (INT-101) und Lüftung als Schalter. Bei Schlüsselbox und offenem Raum
+ * gibt es keine Steuerung, dort steht stattdessen ein Hinweis zur Zugangsart. Eine Gruppe mit
+ * Namen, keine Landmarke: Es können zwei Buchungen gleichzeitig laufen.
  */
 export function BookingDevices({ booking }: { booking: MyBooking }) {
   const headingId = useId();
@@ -92,20 +94,15 @@ const icons: Record<Device, { on: LucideIcon; off: LucideIcon }> = {
  * Das Panel eines DIGITAL-Raums (`GET /rooms/{id}/devices`). Es fragt alle 10 s nach, alle 2 s
  * solange ein Befehl unterwegs ist oder der Check-in gerade erst war (`devicePollInterval`); bei
  * verborgener Seite ruht das Polling (TanStack Query fragt im Hintergrund nicht nach), beim
- * Zurückkommen lädt es sofort. Die Lüftung schaltet die buchende Person selbst
- * (`POST /rooms/{id}/devices/ventilation`): Der Schalter zeigt die Wahl sofort, bis der Server
- * antwortet; scheitert es, steht wieder der Stand des Servers da und darunter ruhig, warum.
- * Solange die Übersteuerung läuft, ruht das Polling, und eine Abfrage, die trotzdem unterwegs war
- * (Fokus, Verbindung wieder da), wird verworfen, damit eine ältere Antwort die Wahl nicht
- * zurückdreht. Verbirgt der Admin den Raum während der Buchung (404), steht statt eines veralteten
- * Stands warum, und das Panel fragt nicht weiter nach.
+ * Zurückkommen lädt es sofort. Licht und Lüftung schaltet die buchende Person selbst
+ * (`POST /rooms/{id}/devices/light` bzw. `…/ventilation`, `SwitchRow`). Solange ein Umschalten
+ * läuft, ruht das Polling. Verbirgt der Admin den Raum während der Buchung (404), steht statt
+ * eines veralteten Stands warum, und das Panel fragt nicht weiter nach.
  */
 function DevicePanel({ roomId, checkedInAt }: { roomId: number; checkedInAt: Date | null }) {
-  const client = useQueryClient();
   const key = deviceKeys.room(roomId);
-  const switching = useIsMutating({ mutationKey: deviceKeys.ventilation(roomId) }) > 0;
-  const ventilationId = useId();
-  const detailId = useId();
+  // Teil-Schlüssel: jede Übersteuerung des Raums (Licht oder Lüftung)
+  const switching = useIsMutating({ mutationKey: key }) > 0;
   const hintId = useId();
   const [failure, setFailure] = useState<string | null>(null);
 
@@ -119,31 +116,6 @@ function DevicePanel({ roomId, checkedInAt }: { roomId: number; checkedInAt: Dat
             ? false
             : devicePollInterval(query.state.data, checkedInAt, Date.now()),
     refetchOnWindowFocus: 'always',
-  });
-
-  const ventilation = useMutation({
-    mutationKey: deviceKeys.ventilation(roomId),
-    mutationFn: (on: boolean) => setVentilation(roomId, on),
-    onMutate: async () => {
-      // Leer bis zur Antwort: Ein zweiter gleicher Fehler wird sonst nicht noch einmal vorgelesen
-      setFailure(null);
-      await client.cancelQueries({ queryKey: key });
-    },
-    onSuccess: async (data) => {
-      // Eine Abfrage, die während des Umschaltens losging (Fokus, Verbindung wieder da), kann den
-      // Stand von vorher bringen und käme sonst nach dieser Antwort an: verwerfen
-      await client.cancelQueries({ queryKey: key });
-      client.setQueryData<RoomDevices>(key, data);
-    },
-    onError: (error) => {
-      const current = client.getQueryData<RoomDevices>(key);
-      setFailure(ventilationFailure(error, current ? stateOf(current, 'VENTILATION').on : false));
-      // Beendet, storniert, fremd oder Raum verborgen: Karte und Panel zeigen gleich den neuen Stand
-      if (bookingChangedMeanwhile(error)) {
-        void client.invalidateQueries({ queryKey: key });
-        refreshAfterBookingChange(client);
-      }
-    },
   });
 
   if (devices.isPending) {
@@ -189,14 +161,7 @@ function DevicePanel({ roomId, checkedInAt }: { roomId: number; checkedInAt: Dat
   if (!devices.data.controlled) return <NoDevices type="DIGITAL" />;
 
   const data = devices.data;
-  const vent = stateOf(data, 'VENTILATION');
-  // Die Wahl gilt sofort, bis der Server antwortet
-  const ventOn = ventilation.isPending ? ventilation.variables : vent.on;
-  const ventDetail = ventilation.isPending
-    ? ventOn
-      ? 'Wird eingeschaltet …'
-      : 'Wird ausgeschaltet …'
-    : stateDetail(vent);
+  const anyOverridable = isOverridable(data, 'LIGHT') || isOverridable(data, 'VENTILATION');
 
   return (
     <>
@@ -208,31 +173,27 @@ function DevicePanel({ roomId, checkedInAt }: { roomId: number; checkedInAt: Dat
       {/* Ab 768 px drei Spalten mit senkrechten Haarlinien wie die Angaben der Raumseite */}
       <ul className="grid md:grid-cols-3 md:divide-x md:divide-line md:py-1">
         <DeviceRow state={stateOf(data, 'DOOR')} />
-        <DeviceRow state={stateOf(data, 'LIGHT')} />
-        <DeviceRowFrame
+        <SwitchRow
+          roomId={roomId}
+          device="LIGHT"
+          data={data}
+          hintId={hintId}
+          onFailure={setFailure}
+        />
+        <SwitchRow
+          roomId={roomId}
           device="VENTILATION"
-          on={ventOn}
-          nameId={ventilationId}
-          detail={ventDetail}
-          detailId={detailId}
-        >
-          <Switch
-            checked={ventOn}
-            onCheckedChange={(on) => ventilation.mutate(on)}
-            disabled={!data.ventilationOverridable}
-            busy={ventilation.isPending}
-            aria-labelledby={ventilationId}
-            aria-describedby={cn(ventDetail && detailId, hintId)}
-            className="md:-ml-1"
-          />
-        </DeviceRowFrame>
+          data={data}
+          hintId={hintId}
+          onFailure={setFailure}
+        />
       </ul>
       <div>
         <p id={hintId} className="text-meta text-ink-2">
-          {ventilationHint(data.ventilationOverridable)}
+          {switchHint(anyOverridable)}
         </p>
         {/* Steht immer im Dokument (leer ohne Höhe), damit jede Ablehnung vorgelesen wird */}
-        <div role="status" aria-label="Ergebnis beim Umschalten der Lüftung">
+        <div role="status" aria-label="Ergebnis beim Umschalten">
           {failure && (
             <p className="mt-2 flex items-start gap-2 text-sm text-ink">
               <CircleAlert className="mt-px size-4.5 shrink-0 text-danger" aria-hidden />
@@ -242,6 +203,79 @@ function DevicePanel({ roomId, checkedInAt }: { roomId: number; checkedInAt: Dat
         </div>
       </div>
     </>
+  );
+}
+
+/**
+ * Licht oder Lüftung mit Schalter. Der Schalter zeigt die Wahl sofort, bis der Server antwortet;
+ * scheitert es, steht wieder der Stand des Servers da und unter dem Panel ruhig, warum
+ * (`onFailure`). Eine Abfrage, die während des Umschaltens trotzdem unterwegs war (Fokus,
+ * Verbindung wieder da), wird verworfen, damit eine ältere Antwort die Wahl nicht zurückdreht.
+ */
+function SwitchRow({
+  roomId,
+  device,
+  data,
+  hintId,
+  onFailure,
+}: {
+  roomId: number;
+  device: SwitchableDevice;
+  data: RoomDevices;
+  hintId: string;
+  onFailure: (text: string | null) => void;
+}) {
+  const client = useQueryClient();
+  const key = deviceKeys.room(roomId);
+  const nameId = useId();
+  const detailId = useId();
+
+  const mutation = useMutation({
+    mutationKey: deviceKeys.switch(roomId, device),
+    mutationFn: (on: boolean) => switchDevice(roomId, device, on),
+    onMutate: async () => {
+      // Leer bis zur Antwort: Ein zweiter gleicher Fehler wird sonst nicht noch einmal vorgelesen
+      onFailure(null);
+      await client.cancelQueries({ queryKey: key });
+    },
+    onSuccess: async (answer) => {
+      // Eine Abfrage, die während des Umschaltens losging (Fokus, Verbindung wieder da), kann den
+      // Stand von vorher bringen und käme sonst nach dieser Antwort an: verwerfen
+      await client.cancelQueries({ queryKey: key });
+      client.setQueryData<RoomDevices>(key, answer);
+    },
+    onError: (error) => {
+      const current = client.getQueryData<RoomDevices>(key);
+      onFailure(switchFailure(device, error, current ? stateOf(current, device).on : false));
+      // Beendet, storniert, fremd oder Raum verborgen: Karte und Panel zeigen gleich den neuen Stand
+      if (bookingChangedMeanwhile(error)) {
+        void client.invalidateQueries({ queryKey: key });
+        refreshAfterBookingChange(client);
+      }
+    },
+  });
+
+  const state = stateOf(data, device);
+  // Die Wahl gilt sofort, bis der Server antwortet
+  const on = mutation.isPending ? mutation.variables : state.on;
+  const detail = mutation.isPending
+    ? on
+      ? 'Wird eingeschaltet …'
+      : 'Wird ausgeschaltet …'
+    : stateDetail(state);
+
+  return (
+    <DeviceRowFrame device={device} on={on} nameId={nameId} detail={detail} detailId={detailId}>
+      <Switch
+        checked={on}
+        onCheckedChange={(next) => mutation.mutate(next)}
+        disabled={!isOverridable(data, device)}
+        busy={mutation.isPending}
+        aria-labelledby={nameId}
+        aria-describedby={cn(detail && detailId, hintId)}
+        className="md:-ml-1"
+      />
+    </DeviceRowFrame>
   );
 }
 

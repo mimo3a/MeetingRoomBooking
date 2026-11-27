@@ -3,10 +3,10 @@ package at.mci.meetingroombooking.devices;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.MissingNode;
 import java.net.http.HttpClient;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Map;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -84,15 +84,22 @@ public class KnxLightAdapter implements RoomDeviceController, DeviceRoute {
     /**
      * {@code POST /api/send} mit {@code {"value": 0|1}}. Bestätigt ist der Befehl nur bei 200 mit {@code ok: true};
      * das heißt „Telegramm auf 1/1/1 gesendet“, ob das Licht wirklich schaltet, sagt erst {@link #readState}.
+     *
+     * <p>Der Body geht als fertige Bytes hinaus, damit die Anfrage {@code Content-Length} trägt. Ein Objekt (etwa
+     * eine Map) schreibt Jackson als Stream, ohne Länge; der {@link HttpClient} schickt es dann mit
+     * {@code Transfer-Encoding: chunked}. Pythons {@code http.server} auf dem Pi kennt das nicht, liest
+     * {@code Content-Length} (fehlt: 0 Bytes) und antwortet 400 „value muss 0 oder 1 sein“ (INT-101).
      */
     @Override
     public void setLight(long roomId, boolean on) {
+        byte[] body = sendBody(on);
         Response response;
         try {
             response = http.post()
                     .uri("/api/send")
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("value", on ? 1 : 0))
+                    .contentLength(body.length)
+                    .body(body)
                     .exchange((request, res) -> new Response(res.getStatusCode(), readJson(res.bodyTo(JsonNode.class))));
         } catch (RuntimeException e) {
             // RestClientException (Timeout, Verbindung abgelehnt, unlesbare Antwort) und Ähnliches
@@ -163,6 +170,11 @@ public class KnxLightAdapter implements RoomDeviceController, DeviceRoute {
     }
 
     private record Response(HttpStatusCode status, JsonNode body) {
+    }
+
+    /** {@code {"value": 1}} bzw. {@code {"value": 0}} als UTF-8. */
+    static byte[] sendBody(boolean on) {
+        return ("{\"value\": " + (on ? 1 : 0) + "}").getBytes(StandardCharsets.UTF_8);
     }
 
     private static JsonNode readJson(JsonNode body) {

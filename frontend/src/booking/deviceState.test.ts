@@ -11,8 +11,8 @@ import {
   stateDetail,
   stateOf,
   stateWord,
-  ventilationFailure,
-  ventilationHint,
+  switchFailure,
+  switchHint,
 } from '@/booking/deviceState';
 import { viennaTime } from '@/lib/zone';
 
@@ -24,7 +24,14 @@ function state(patch: Partial<DeviceState> & Pick<DeviceState, 'device'>): Devic
 }
 
 function room(devices: DeviceState[], patch: Partial<RoomDevices> = {}): RoomDevices {
-  return { roomId: 12, controlled: true, ventilationOverridable: true, devices, ...patch };
+  return {
+    roomId: 12,
+    controlled: true,
+    ventilationOverridable: true,
+    lightOverridable: true,
+    devices,
+    ...patch,
+  };
 }
 
 describe('Gerätepanel: Rechnen und Texte', () => {
@@ -58,6 +65,9 @@ describe('Gerätepanel: Rechnen und Texte', () => {
     expect(stateDetail(state({ device: 'VENTILATION', on: false, changedBy: 'USER' }))).toBe(
       'Von dir geschaltet',
     );
+    expect(stateDetail(state({ device: 'LIGHT', on: false, changedBy: 'USER' }))).toBe(
+      'Von dir geschaltet',
+    );
     expect(stateDetail(state({ device: 'VENTILATION' }))).toBeUndefined();
   });
 
@@ -89,40 +99,45 @@ describe('Gerätepanel: Rechnen und Texte', () => {
     expect(DEVICE_FAST_POLL_MS).toBe(2_000);
   });
 
-  it('erklärt unter dem Schalter Wahl und Nachlauf, oder warum er gesperrt ist', () => {
-    expect(ventilationHint(true)).toBe(
-      'Die Lüftung schaltest du selbst, solange deine Buchung läuft. Ist sie am Ende an, läuft sie noch 10 Minuten nach.',
+  it('erklärt unter den Schaltern Wahl und Nachlauf, oder warum sie gesperrt sind', () => {
+    expect(switchHint(true)).toBe(
+      'Licht und Lüftung schaltest du selbst, solange deine Buchung läuft. Am Ende geht das Licht aus, eine laufende Lüftung noch 10 Minuten später.',
     );
-    expect(ventilationHint(false)).toBe(
-      'Die Lüftung lässt sich nur während deiner eingecheckten Buchung schalten.',
+    expect(switchHint(false)).toBe(
+      'Licht und Lüftung lassen sich nur während deiner eingecheckten Buchung schalten.',
     );
   });
 
   it('sagt nach einem Fehler, welcher Zustand bleibt und warum', () => {
-    expect(ventilationFailure(new TypeError('Failed to fetch'), true)).toBe(
+    expect(switchFailure('VENTILATION', new TypeError('Failed to fetch'), true)).toBe(
       'Die Lüftung bleibt an. Keine Verbindung zum Server. Prüfe deine Verbindung und versuch es noch einmal.',
     );
     const ended = new ApiError(409, {
       status: 409,
       detail: 'Die Lüftung lässt sich nur während einer eingecheckten Buchung steuern.',
     });
-    expect(ventilationFailure(ended, false)).toBe(
+    expect(switchFailure('VENTILATION', ended, false)).toBe(
       'Die Lüftung bleibt aus. Die Lüftung lässt sich nur während einer eingecheckten Buchung steuern.',
     );
     const foreign = new ApiError(403, {
       detail: 'Nur die eingecheckte buchende Person kann die Lüftung steuern.',
     });
-    expect(ventilationFailure(foreign, true)).toBe(
+    expect(switchFailure('VENTILATION', foreign, true)).toBe(
       'Die Lüftung bleibt an. Nur die eingecheckte buchende Person kann die Lüftung steuern.',
     );
     // 5xx: nicht die Meldung des Servers, sondern was zu tun ist
-    expect(ventilationFailure(new ApiError(500, { detail: 'NullPointerException' }), true)).toBe(
+    expect(
+      switchFailure('VENTILATION', new ApiError(500, { detail: 'NullPointerException' }), true),
+    ).toBe(
       'Die Lüftung bleibt an. Der Server hat einen Fehler gemeldet. Versuch es gleich noch einmal.',
     );
     // 404: Raum deaktiviert oder Student-Flag weg; „Raum 12 existiert nicht.“ stimmt für die Person nicht
     const hidden = new ApiError(404, { detail: 'Raum 12 existiert nicht.' });
-    expect(ventilationFailure(hidden, true)).toBe(
+    expect(switchFailure('VENTILATION', hidden, true)).toBe(
       'Die Lüftung bleibt an. Der Raum ist gerade deaktiviert oder für dich nicht mehr freigegeben.',
+    );
+    expect(switchFailure('LIGHT', new TypeError('Failed to fetch'), false)).toBe(
+      'Das Licht bleibt aus. Keine Verbindung zum Server. Prüfe deine Verbindung und versuch es noch einmal.',
     );
     expect(roomHidden(hidden)).toBe(true);
     expect(roomHidden(ended)).toBe(false);

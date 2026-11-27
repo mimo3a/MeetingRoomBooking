@@ -45,6 +45,9 @@ public class PushSubscriptionService {
         User user = users.findById(userId)
                 .filter(User::isActive)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Konto nicht gefunden."));
+        if (!PushEndpoints.isAllowed(request.endpoint())) {
+            throw new InvalidFieldException("endpoint", "ist kein bekannter Push-Dienst");
+        }
         String p256dh = request.keys().p256dh().trim();
         String auth = request.keys().auth().trim();
         if (decodedLength(p256dh) != P256_POINT_LENGTH || Base64.getUrlDecoder().decode(p256dh)[0] != 0x04) {

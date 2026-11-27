@@ -73,12 +73,22 @@ public final class FakePi implements AutoCloseable {
     }
 
     private void send(HttpExchange exchange) throws IOException {
+        // Wie der Pi (Pythons http.server): Er liest genau Content-Length Bytes und kennt kein
+        // Transfer-Encoding: chunked; ohne Content-Length ist der Body leer und die Antwort 400 (INT-101)
+        String contentLength = exchange.getRequestHeaders().getFirst("Content-Length");
         String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+        if (contentLength == null) {
+            body = "";
+        }
         Matcher matcher = VALUE.matcher(body);
         Integer value = matcher.find() ? Integer.valueOf(matcher.group(1)) : null;
         int startedIn = generation.get();
         int status = sendStatus;
         String response = sendBody;
+        if (value == null || (value != 0 && value != 1)) {
+            status = 400;
+            response = "{\"ok\": false, \"error\": \"value muss 0 oder 1 sein\"}";
+        }
         long delay = sendDelayMillis;
         sendAttempts.add(value);
         if (delay > 0) {

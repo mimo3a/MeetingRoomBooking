@@ -225,7 +225,7 @@ class NotificationIntegrationTest {
     }
 
     private PushSubscription device(User user, String name) {
-        return subscriptions.save(new PushSubscription(user, "https://push.example.org/" + name, P256DH, AUTH));
+        return subscriptions.save(new PushSubscription(user, "https://fcm.googleapis.com/fcm/send/" + name, P256DH, AUTH));
     }
 
     private Booking reserved(Room room, User user, Instant start, Instant end) {
@@ -330,13 +330,13 @@ class NotificationIntegrationTest {
         ResponseEntity<JsonNode> http = call(HttpMethod.POST, "/api/v1/push/subscriptions", token,
                 subscription("http://push.example.org/x", P256DH, AUTH));
         ResponseEntity<JsonNode> badKey = call(HttpMethod.POST, "/api/v1/push/subscriptions", token,
-                subscription("https://push.example.org/x", "AAAA", AUTH));
+                subscription("https://fcm.googleapis.com/fcm/send/x", "AAAA", AUTH));
         ResponseEntity<JsonNode> badAuth = call(HttpMethod.POST, "/api/v1/push/subscriptions", token,
-                subscription("https://push.example.org/x", P256DH, "kurz"));
+                subscription("https://fcm.googleapis.com/fcm/send/x", P256DH, "kurz"));
         ResponseEntity<JsonNode> noKeys = call(HttpMethod.POST, "/api/v1/push/subscriptions", token,
-                Map.of("endpoint", "https://push.example.org/x"));
+                Map.of("endpoint", "https://fcm.googleapis.com/fcm/send/x"));
         ResponseEntity<JsonNode> anonymous = call(HttpMethod.POST, "/api/v1/push/subscriptions", null,
-                subscription("https://push.example.org/x", P256DH, AUTH));
+                subscription("https://fcm.googleapis.com/fcm/send/x", P256DH, AUTH));
 
         assertThat(http.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(http.getBody().path("errors").has("endpoint")).isTrue();
@@ -348,6 +348,43 @@ class NotificationIntegrationTest {
         assertThat(noKeys.getBody().path("errors").has("keys")).isTrue();
         assertThat(anonymous.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(subscriptions.count()).isZero();
+    }
+
+    @Test
+    void subscribeAcceptsOnlyKnownPushServices() {
+        // Bug INT-98: Der Server darf nur die Push-Dienste der Browser anschreiben, keine internen Adressen
+        String token = tokenFor(uwe);
+        List<String> rejected = List.of(
+                "https://localhost/push",
+                "https://10.0.0.1/push",
+                "https://backend:8080/actuator",
+                "https://push.example.org/x",
+                "https://fcm.googleapis.com.example.org/fcm/send/x",
+                "https://fcm.googleapis.com:8443/fcm/send/x",
+                "https://jemand@fcm.googleapis.com/fcm/send/x",
+                "https://push.services.mozilla.com.example.org/wpush/x");
+        for (String endpoint : rejected) {
+            ResponseEntity<JsonNode> response = call(HttpMethod.POST, "/api/v1/push/subscriptions", token,
+                    subscription(endpoint, P256DH, AUTH));
+            assertThat(response.getStatusCode()).as(endpoint).isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat(response.getBody().path("errors").path("endpoint").asText()).as(endpoint)
+                    .isEqualTo("ist kein bekannter Push-Dienst");
+        }
+        assertThat(subscriptions.count()).isZero();
+
+        List<String> accepted = List.of(
+                "https://fcm.googleapis.com/fcm/send/chrome",
+                "https://FCM.googleapis.com/wp/chrome-gross",
+                "https://updates.push.services.mozilla.com/wpush/v2/firefox",
+                "https://wns2-db5p.notify.windows.com/w/?token=edge",
+                "https://web.push.apple.com/safari",
+                "https://web.push.apple.com:443/safari-port");
+        for (String endpoint : accepted) {
+            assertThat(call(HttpMethod.POST, "/api/v1/push/subscriptions", token,
+                    subscription(endpoint, P256DH, AUTH)).getStatusCode()).as(endpoint)
+                    .isEqualTo(HttpStatus.NO_CONTENT);
+        }
+        assertThat(subscriptions.findByUserId(uwe.getId())).hasSize(accepted.size());
     }
 
     @Test
@@ -400,6 +437,22 @@ class NotificationIntegrationTest {
         assertThat(first.payload().get("title").asText()).isEqualTo("Titel");
         assertThat(first.payload().get("body").asText()).isEqualTo("Text");
         assertThat(first.payload().get("url").asText()).isEqualTo("/buchungen");
+    }
+
+    @Test
+    void sendSkipsAndDeletesSubscriptionsOfUnknownHosts() throws IOException {
+        // Vor INT-98 gespeichert, mit einer internen Adresse: wird nie angeschrieben, sondern gelöscht
+        PushSubscription ok = device(uwe, "ok");
+        PushSubscription internal = subscriptions.save(
+                new PushSubscription(uwe, "https://backend:8080/actuator/x", P256DH, AUTH));
+        when(pushClient.send(any(), any(), any(), any(), anyBoolean())).thenReturn(201);
+
+        int delivered = notificationService.send(uwe.getId(), "Titel", "Text", "/buchungen");
+
+        assertThat(delivered).isEqualTo(1);
+        assertThat(sentPushes()).extracting(sent -> sent.target().endpoint()).containsExactly(ok.getEndpoint());
+        assertThat(subscriptions.existsById(internal.getId())).isFalse();
+        assertThat(subscriptions.existsById(ok.getId())).isTrue();
     }
 
     @Test

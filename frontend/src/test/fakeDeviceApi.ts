@@ -20,14 +20,15 @@ export interface FakeDeviceRow {
  * Geräte in Vitest (INT-37, INT-38), neben `fakeApi.ts` und `fakeDoorApi.ts`, auf dem Stand eines
  * `createFakeBookingApi()`:
  * - `GET /rooms/{id}/devices`: Zustand wie `DeviceService.state` (nicht sichtbare Räume 404,
- *   Students nur mit Student-Flag), `ventilationOverridable` für die buchende Person der laufenden
- *   eingecheckten Buchung.
- * - `POST /rooms/{id}/devices/ventilation` `{on}`: 400 ohne `on`, 404, 409 ohne Steuerung oder ohne
- *   eingecheckte Buchung, 403 für alle anderen (auch Admins). Antwort mit `pending`, wie im Backend.
+ *   Students nur mit Student-Flag), `ventilationOverridable` und `lightOverridable` für die buchende
+ *   Person der laufenden eingecheckten Buchung.
+ * - `POST /rooms/{id}/devices/ventilation` und `…/light` `{on}`: 400 ohne `on`, 404, 409 ohne
+ *   Steuerung oder ohne eingecheckte Buchung, 403 für alle anderen (auch Admins). Antwort mit
+ *   `pending`, wie im Backend.
  * - `GET /admin/devices/events?room=&page=&size=`: das Log, neueste zuerst, seitenweise.
  *
  * Abgeglichen wird wie im Backend (`DeviceService.reconcile`) bei jeder Anfrage: läuft eine
- * eingecheckte Buchung, ist alles an (eine Übersteuerung der Lüftung bleibt), sonst gehen Tür und
+ * eingecheckte Buchung, ist alles an (eine Übersteuerung von Licht oder Lüftung bleibt), sonst gehen Tür und
  * Licht aus und die Lüftung nach dem Nachlauf. Befehle bestätigt die Simulation sofort, außer
  * `hold` ist gesetzt: dann bleiben sie offen (`pending`), bis ein Test `release()` ruft.
  */
@@ -135,7 +136,7 @@ export function createFakeDeviceApi(store: FakeBookingApi): FakeDeviceApi {
       inUseBy[roomId] = booking.id;
       for (const device of DEVICES) {
         const row = rows[device];
-        const userChoice = device === 'VENTILATION' && row.desiredBy === 'USER' && !fresh;
+        const userChoice = device !== 'DOOR' && row.desiredBy === 'USER' && !fresh;
         if (!userChoice && (fresh || !row.desired || row.offAt)) want(row, true, 'SYSTEM');
       }
     } else if (state.rows[roomId]) {
@@ -182,10 +183,12 @@ export function createFakeDeviceApi(store: FakeBookingApi): FakeDeviceApi {
           };
         })
       : [];
+    const overridable = controlled && running(roomId, new Date())?.userId === userId;
     return {
       roomId,
       controlled,
-      ventilationOverridable: controlled && running(roomId, new Date())?.userId === userId,
+      ventilationOverridable: overridable,
+      lightOverridable: overridable,
       devices,
     };
   }
@@ -193,7 +196,7 @@ export function createFakeDeviceApi(store: FakeBookingApi): FakeDeviceApi {
   const handle: FakeHandler = ({ url, init, headers }) => {
     const path = url.pathname.replace(/^\/api\/v1/, '');
     const method = (init?.method ?? 'GET').toUpperCase();
-    const roomMatch = /^\/rooms\/(\d+)\/devices(\/ventilation)?$/.exec(path);
+    const roomMatch = /^\/rooms\/(\d+)\/devices(?:\/(ventilation|light))?$/.exec(path);
     const log = path === '/admin/devices/events';
     if (!roomMatch && !log) return undefined;
     const user = userOf(headers.get('Authorization'));
@@ -243,22 +246,24 @@ export function createFakeDeviceApi(store: FakeBookingApi): FakeDeviceApi {
       return problem(409, 'Dieser Raum hat keine Gerätesteuerung.', 'Conflict');
     }
     reconcile(roomId);
+    const device: Device = roomMatch![2] === 'light' ? 'LIGHT' : 'VENTILATION';
+    const subject = device === 'LIGHT' ? 'das Licht' : 'die Lüftung';
     const booking = running(roomId, new Date());
     if (!booking) {
       return problem(
         409,
-        'Die Lüftung lässt sich nur während einer eingecheckten Buchung steuern.',
+        `${subject[0]!.toUpperCase()}${subject.slice(1)} lässt sich nur während einer eingecheckten Buchung steuern.`,
         'Conflict',
       );
     }
     if (booking.userId !== user.id) {
       return problem(
         403,
-        'Nur die eingecheckte buchende Person kann die Lüftung steuern.',
+        `Nur die eingecheckte buchende Person kann ${subject} steuern.`,
         'Forbidden',
       );
     }
-    want(rowsOf(roomId).VENTILATION, body.on, 'USER');
+    want(rowsOf(roomId)[device], body.on, 'USER');
     // Wie das Backend: Antwort vor dem Senden (der Befehl ist noch unterwegs), dann senden
     const answer = response(roomId, user.id);
     send(roomId);
