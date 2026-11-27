@@ -11,20 +11,49 @@ import { isoDate } from '@/lib/zone';
  * Buttons fern, ist aber keine Sicherheitsgrenze (wer `demo1234` kennt, meldet sich auch so an).
  */
 
+/** Rollengruppe für das Monogramm: gleiche Rechte, gleiche Farbe. */
+export type DemoGroup = 'staff' | 'student' | 'admin';
+
 export interface DemoAccount {
   email: string;
-  /** Name auf dem Button */
+  /** Name in der Liste */
   name: string;
-  /** Rolle in Worten, unter dem Namen */
-  role: string;
+  /** Rolle und was man mit dem Konto ausprobieren kann, unter dem Namen */
+  hint: string;
+  group: DemoGroup;
 }
 
 export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
-  { email: 'lena@demo.mci.local', name: 'Lena', role: 'Mitarbeitende' },
-  { email: 'max@demo.mci.local', name: 'Max', role: 'Mitarbeitende' },
-  { email: 'sara@demo.mci.local', name: 'Sara', role: 'Studentin' },
-  { email: 'tom@demo.mci.local', name: 'Tom', role: 'Student' },
-  { email: 'admin@demo.mci.local', name: 'Admin', role: 'Verwaltung' },
+  {
+    email: 'lena@demo.mci.local',
+    name: 'Lena',
+    hint: 'Lehrende, bucht alle Räume und Serien',
+    group: 'staff',
+  },
+  {
+    email: 'max@demo.mci.local',
+    name: 'Max',
+    hint: 'Mitarbeiter, bucht alle Räume und Serien',
+    group: 'staff',
+  },
+  {
+    email: 'sara@demo.mci.local',
+    name: 'Sara',
+    hint: 'Studentin, nur freigegebene Räume',
+    group: 'student',
+  },
+  {
+    email: 'tom@demo.mci.local',
+    name: 'Tom',
+    hint: 'Student, nur freigegebene Räume',
+    group: 'student',
+  },
+  {
+    email: 'admin@demo.mci.local',
+    name: 'Admin',
+    hint: 'Verwaltung, Statistik und Türsystem',
+    group: 'admin',
+  },
 ];
 
 export const DEMO_PASSWORD = 'demo1234';
