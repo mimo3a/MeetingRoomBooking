@@ -1603,11 +1603,11 @@ Status: ✅ Fertig · Zuständig: Maksym · Branch: maksymgulenko/int-103-testda
 - Gemergt (#53) und eingespielt (27.11., `main` 31f190f, `DEMO_TEST_DATA=true` in der `.env` des Servers): Der Seeder ergänzte die vorhandenen 13 Buchungen um 12 Personen, 1114 Buchungen, 3 Serien und 2245 Status-Events. Über die API geprüft: Statistik der letzten 30 Tage mit 15,3 % Auslastung, 18,6 % Ghost-Rate, Top II-0.03 Lernraum (26,1 %), Flop IV-1.02 Besprechung (6,5 %); künftige Buchungen je Demo-Konto 9 bis 27; zwei Räume gerade belegt. Nicht im Browser angesehen.
 
 ### INT-104 · Schnell-Login: Testkonten als übersichtliche Liste mit klaren Texten
-Status: 🔵 Review · Zuständig: Maksym · Branch: maksymgulenko/int-104-schnell-login-testkonten-als · Frontend · Must · Sprint 8
+Status: ✅ Fertig · Zuständig: Maksym · Branch: maksymgulenko/int-104-schnell-login-testkonten-als · Frontend · Must · Sprint 8
 - Rückmeldung Maksym (27.11.) zur Testinstanz: Name und Rolle standen als linksbündiger Block mittig in den Buttons von INT-102 und wirkten verschoben; „Mitarbeitende“ für eine Person und „Nur Testdaten eintragen.“ waren unklar.
 - Erledigt (27.11.): `DemoLoginButtons.tsx` als Liste in einer Fläche mit Trennlinien, eine Zeile je Konto (min. 64 px hoch): Monogramm (Farbe nach Rollengruppe: Lehrende/Mitarbeiter Akzent hell, Studierende umrandet, Verwaltung dunkel), Name, darunter was man mit dem Konto ausprobieren kann, Winkel; während der Anmeldung Spinner in der gewählten Zeile, die übrigen gedimmt. Fokusrahmen nach innen (`outline-offset: -3px`), damit er in der Liste bleibt. Überschrift „Mit Testkonto anmelden“, Einleitung „Ein Tipp genügt. Alle Konten haben Beispielbuchungen, trag bitte nur erfundene Daten ein.“, Trennlinie zum Formular. `demoLogins.ts`: `role` ersetzt durch `hint` und `group`, Lena „Lehrende“, Max „Mitarbeiter“. Name der Buttons: „Anmelden als Lena, Lehrende, bucht alle Räume und Serien“.
 - Getestet: Vitest 3180/3180 (DemoLoginButtons 6/6 angepasst), ESLint, Prettier, `check:contrast`, TypeScript. Im Browser gegen den Ersatz (`dev:fake`): 1280 und 320 px (keine seitliche Scrollleiste, Zeilen 88 px mit zwei Zeilen Text), dunkle Palette per `data-theme`, Fokus per Tab sichtbar, Enter meldet an. Nicht getestet: Screenreader, iPhone, Playwright.
-- Offen: PR, Merge, Testinstanz einspielen.
+- Eingespielt (27.11., nur Frontend neu gebaut, Datenbank unverändert) und auf https://mci-book.mg-srv-tst.de im Browser bei 1280 px angesehen; nach dem Einspielen lieferte der Service Worker einmal die alte Version, ein Neuladen genügte.
 
 ## Außerhalb von Stories
 

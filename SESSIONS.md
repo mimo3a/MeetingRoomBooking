@@ -4071,4 +4071,4 @@ und Installation als PWA in einem echten Browser.
 **Getestet:** Vitest 3180/3180, ESLint, Prettier, Kontrast, TypeScript; Browser gegen Ersatz bei 1280 und 320 px, dunkle Palette, Tastatur. Nicht getestet: Screenreader, iPhone, Playwright.
 
 **Nächste Schritte:**
-- PR mergen, auf der Testinstanz einspielen.
+- Erledigt: auf der Testinstanz eingespielt und angesehen; PR mergen.
