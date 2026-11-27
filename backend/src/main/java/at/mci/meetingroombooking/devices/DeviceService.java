@@ -34,7 +34,8 @@ import org.springframework.web.server.ResponseStatusException;
  * <p>Zwei Schritte, beide auf dem Geräte-Thread ({@link DeviceTaskRunner}):
  * <ol>
  *   <li><b>Abgleich</b> setzt den Soll-Zustand: läuft eine eingecheckte Buchung, ist alles an (eine manuelle
- *   Lüftungsübersteuerung der buchenden Person bleibt bestehen); sonst sind Tür und Licht sofort aus, die Lüftung
+ *   Übersteuerung von Licht oder Lüftung durch die buchende Person bleibt bestehen); sonst sind Tür und Licht sofort
+ *   aus, die Lüftung
  *   nach {@code devices.ventilation-follow-up-minutes}.</li>
  *   <li><b>Senden</b> schickt nur Befehle, deren Soll-Zustand noch nicht bestätigt gesendet wurde. Scheitert ein
  *   Befehl (Fehler, Timeout), bleibt er offen und der Abgleich-Job wiederholt ihn. Weicht der vom Gerät gemeldete
@@ -152,7 +153,7 @@ public class DeviceService {
             boolean inUse = bookings.isDigital(roomId) && bookings.isInUse(roomId, now);
             if (inUse) {
                 for (RoomDeviceState state : load(roomId, now).values()) {
-                    boolean userChoice = state.getDevice() == Device.VENTILATION && state.getDesiredBy() == Actor.USER;
+                    boolean userChoice = isUserSwitchable(state.getDevice()) && state.getDesiredBy() == Actor.USER;
                     if (!userChoice && (!state.isDesired() || state.getOffAt() != null)) {
                         state.want(true, Actor.SYSTEM, now);
                     }
@@ -294,31 +295,45 @@ public class DeviceService {
     }
 
     /**
-     * Manuelle Lüftungsübersteuerung durch die buchende Person während ihrer eingecheckten Buchung. Gilt bis zum
-     * Ende der Nutzung; danach übernimmt wieder das System (Nachlauf).
+     * Manuelle Übersteuerung von Licht (INT-101) oder Lüftung (INT-37) durch die buchende Person während ihrer
+     * eingecheckten Buchung. Gilt bis zum Ende der Nutzung; danach übernimmt wieder das System (Licht sofort aus,
+     * Lüftung mit Nachlauf). Die Tür lässt sich nicht von Hand schalten.
      */
-    public RoomDevicesResponse overrideVentilation(long roomId, long userId, boolean student, boolean on) {
+    public RoomDevicesResponse override(long roomId, long userId, boolean student, Device device, boolean on) {
+        if (!isUserSwitchable(device)) {
+            throw new IllegalArgumentException("Nicht von Hand schaltbar: " + device);
+        }
         Room room = visibleRoom(roomId, student);
         if (room.getAccessType() != AccessType.DIGITAL) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Dieser Raum hat keine Gerätesteuerung.");
         }
+        String subject = device == Device.LIGHT ? "das Licht" : "die Lüftung";
         Instant now = clock.instant();
         RoomDevicesResponse response = inTx(() -> {
             Optional<Long> owner = bookings.runningCheckInOwner(roomId, now);
             if (owner.isEmpty()) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT,
-                        "Die Lüftung lässt sich nur während einer eingecheckten Buchung steuern.");
+                throw new ResponseStatusException(HttpStatus.CONFLICT, capitalize(subject)
+                        + " lässt sich nur während einer eingecheckten Buchung steuern.");
             }
             if (!owner.get().equals(userId)) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                        "Nur die eingecheckte buchende Person kann die Lüftung steuern.");
+                        "Nur die eingecheckte buchende Person kann " + subject + " steuern.");
             }
-            load(roomId, now).get(Device.VENTILATION).want(on, Actor.USER, now);
+            load(roomId, now).get(device).want(on, Actor.USER, now);
             states.flush();
             return toResponse(room, userId, now);
         });
         runner.submit(() -> send(roomId));
         return response;
+    }
+
+    /** Licht und Lüftung schaltet die eingecheckte buchende Person auch selbst, die Tür nur das System. */
+    static boolean isUserSwitchable(Device device) {
+        return device == Device.LIGHT || device == Device.VENTILATION;
+    }
+
+    private static String capitalize(String text) {
+        return Character.toUpperCase(text.charAt(0)) + text.substring(1);
     }
 
     /** Ereignislog für den Admin, neueste zuerst. */
@@ -357,7 +372,7 @@ public class DeviceService {
                 : List.of();
         boolean overridable = controlled
                 && bookings.runningCheckInOwner(room.getId(), now).filter(owner -> owner == userId).isPresent();
-        return new RoomDevicesResponse(room.getId(), controlled, overridable, devices);
+        return new RoomDevicesResponse(room.getId(), controlled, overridable, overridable, devices);
     }
 
     private <T> T inTx(Supplier<T> work) {

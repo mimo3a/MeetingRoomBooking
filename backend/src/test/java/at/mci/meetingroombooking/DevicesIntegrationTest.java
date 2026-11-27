@@ -394,6 +394,54 @@ class DevicesIntegrationTest {
                 .isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
+    /** INT-101: Das Licht schaltet die buchende Person während der Buchung selbst; Auschecken macht es aus. */
+    @Test
+    void ownerCanSwitchTheLightDuringTheBookingAndCheckoutSwitchesItOff() {
+        String path = "/api/v1/rooms/" + digital.getId() + "/devices/light";
+        Booking booking = reservation(digital, uwe);
+        String uweToken = tokenFor("uwe@test.local");
+        String lenaToken = tokenFor("lena@test.local");
+
+        clock.now = START.plus(Duration.ofMinutes(1));
+        ResponseEntity<JsonNode> early = call(HttpMethod.POST, path, uweToken, Map.of("on", true));
+        assertThat(early.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(early.getBody().get("detail").asText())
+                .isEqualTo("Das Licht lässt sich nur während einer eingecheckten Buchung steuern.");
+
+        checkIn(booking, uweToken);
+        assertThat(devices(digital, uweToken).get("lightOverridable").asBoolean()).isTrue();
+        assertThat(devices(digital, lenaToken).get("lightOverridable").asBoolean()).isFalse();
+        assertThat(call(HttpMethod.POST, path, lenaToken, Map.of("on", false)).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+
+        ResponseEntity<JsonNode> off = call(HttpMethod.POST, path, uweToken, Map.of("on", false));
+        assertThat(off.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(on(off.getBody(), "LIGHT")).isFalse();
+        assertThat(device(off.getBody(), "LIGHT").get("changedBy").asText()).isEqualTo("USER");
+        // Die Lüftung bleibt davon unberührt
+        assertThat(on(off.getBody(), "VENTILATION")).isTrue();
+
+        // Der Abgleich-Job dreht die Wahl während der Buchung nicht zurück
+        clock.now = START.plus(Duration.ofMinutes(20));
+        deviceService.reconcileAndSendAll();
+        assertThat(on(devices(digital, uweToken), "LIGHT")).isFalse();
+
+        assertThat(call(HttpMethod.POST, path, uweToken, Map.of("on", true)).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+        deviceService.reconcileAndSendAll();
+        assertThat(on(devices(digital, uweToken), "LIGHT")).isTrue();
+        assertThat(eventLog(digital)).containsSubsequence("LIGHT ON SYSTEM", "LIGHT OFF USER", "LIGHT ON USER");
+
+        clock.now = START.plus(Duration.ofMinutes(30));
+        assertThat(call(HttpMethod.POST, "/api/v1/bookings/" + booking.getId() + "/checkout", uweToken, null)
+                .getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode ended = devices(digital, uweToken);
+        assertThat(on(ended, "LIGHT")).isFalse();
+        assertThat(device(ended, "LIGHT").get("changedBy").asText()).isEqualTo("SYSTEM");
+        assertThat(ended.get("lightOverridable").asBoolean()).isFalse();
+        assertThat(eventLog(digital)).containsSubsequence("LIGHT ON USER", "LIGHT OFF SYSTEM");
+    }
+
     @Test
     void studentsSeeOnlyTheirRoomsAndAdminsGetTheEventLog() {
         String studentToken = tokenFor("stella@test.local");
