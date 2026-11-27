@@ -2,6 +2,8 @@ import { Clock, Eye, EyeOff } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import { Navigate, useLocation, type Location } from 'react-router-dom';
 import { ApiError } from '@/api/client';
+import { DemoLoginButtons } from '@/auth/DemoLoginButtons';
+import { DEMO_PASSWORD, demoLoginsEnabled, type DemoAccount } from '@/auth/demoLogins';
 import type { Role } from '@/auth/types';
 import { useAuth } from '@/auth/useAuth';
 import { Brand, BrandLine } from '@/components/Brand';
@@ -98,6 +100,25 @@ export function LoginPage() {
 
   if (status === 'authenticated' && user) {
     return <Navigate to={targetAfterLogin(location.state, user.role)} replace />;
+  }
+
+  /** Schnell-Login (INT-102): dieselbe Anmeldung wie das Formular, Fehler als Meldung über den Feldern. */
+  async function loginAsDemo(account: DemoAccount) {
+    setNoticeDismissed(true);
+    setFormError(null);
+    setErrors({});
+    setSubmitting(true);
+    try {
+      await login(account.email, DEMO_PASSWORD);
+    } catch (error) {
+      setFormError(
+        error instanceof ApiError
+          ? 'Die Anmeldung hat gerade nicht geklappt. Versuche es gleich noch einmal.'
+          : 'Keine Verbindung zum Server. Prüfe dein Netz und versuche es erneut.',
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -249,6 +270,8 @@ export function LoginPage() {
                 </p>
                 <ErrorSummary count={Object.keys(errors).length} />
               </form>
+
+              {demoLoginsEnabled() && <DemoLoginButtons onLogin={loginAsDemo} busy={submitting} />}
             </div>
           </div>
         </div>
