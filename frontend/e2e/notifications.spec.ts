@@ -64,7 +64,7 @@ async function stubPush(page: Page): Promise<void> {
         getSubscription: async () => current,
         subscribe: async () => {
           calls.subscribe += 1;
-          const endpoint = `https://push.example.test/e2e-${calls.subscribe}`;
+          const endpoint = `https://fcm.googleapis.com/fcm/send/e2e-${calls.subscribe}`;
           current = {
             endpoint,
             options: { applicationServerKey: null },
@@ -205,7 +205,7 @@ test.describe('Benachrichtigungen (INT-34)', () => {
     await section.getByRole('button', { name: 'Erinnerungen aktivieren' }).click();
     const request = await saved;
     expect(request.postDataJSON()).toMatchObject({
-      endpoint: 'https://push.example.test/e2e-1',
+      endpoint: 'https://fcm.googleapis.com/fcm/send/e2e-1',
       keys: { p256dh: expect.any(String), auth: expect.any(String) },
     });
     expect((await request.response())?.status(), 'Subscription beim Backend gespeichert').toBe(204);
@@ -217,7 +217,7 @@ test.describe('Benachrichtigungen (INT-34)', () => {
     if (fakeApi) {
       const stored = await page.request.get(`${fakeApi}/__fake/push/subscriptions`);
       expect(await stored.json()).toContainEqual(
-        expect.objectContaining({ endpoint: 'https://push.example.test/e2e-1' }),
+        expect.objectContaining({ endpoint: 'https://fcm.googleapis.com/fcm/send/e2e-1' }),
       );
     }
 
@@ -230,7 +230,9 @@ test.describe('Benachrichtigungen (INT-34)', () => {
     // „Abmelden“ steht seit INT-14 auf der Seite „Konto“, nicht mehr im Header
     await signOut(page);
     const deletion = await removed;
-    expect(deletion.postDataJSON()).toEqual({ endpoint: 'https://push.example.test/e2e-1' });
+    expect(deletion.postDataJSON()).toEqual({
+      endpoint: 'https://fcm.googleapis.com/fcm/send/e2e-1',
+    });
     // Mit dem Token von vorher, obwohl die App schon abgemeldet ist
     expect(deletion.headers().authorization).toMatch(/^Bearer /);
     expect((await deletion.response())?.status(), 'Subscription beim Backend gelöscht').toBe(204);
@@ -239,7 +241,7 @@ test.describe('Benachrichtigungen (INT-34)', () => {
     if (fakeApi) {
       const stored = await page.request.get(`${fakeApi}/__fake/push/subscriptions`);
       expect(await stored.json()).not.toContainEqual(
-        expect.objectContaining({ endpoint: 'https://push.example.test/e2e-1' }),
+        expect.objectContaining({ endpoint: 'https://fcm.googleapis.com/fcm/send/e2e-1' }),
       );
     }
   });
