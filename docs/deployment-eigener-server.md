@@ -36,7 +36,8 @@ offen für 80 und 443.
 2. **`.env`** im Ordner anlegen, mit zufälligen Geheimnissen (Block wie in
    [deployment-oracle.md](deployment-oracle.md), Schritt 9), dazu:
    `DOMAIN=mci-book.mg-srv-tst.de`, `APP_LOCAL_PORT=8090` (ein freier Port auf dem Server),
-   `VAPID_SUBJECT=https://mci-book.mg-srv-tst.de`, `SPRING_PROFILES_ACTIVE=dev`. Danach
+   `VAPID_SUBJECT=https://mci-book.mg-srv-tst.de`, `SPRING_PROFILES_ACTIVE=dev`, `DEMO_TEST_DATA=true` (vier
+   Wochen Verlauf, zwei Wochen voraus, Serien, weitere Testpersonen; INT-103). Danach
    `chmod 600 .env`. **`APP_ENCRYPTION_KEY` nie mehr ändern.**
 3. **Starten:**
 
@@ -77,6 +78,7 @@ alias mrb='docker compose -p meetingroombooking -f docker-compose.yml -f deploy/
 
   Danach im Browser einmal neu laden (Service Worker).
 - **Demo-Daten zurücksetzen** (löscht alle Buchungen und Änderungen): `mrb down -v && mrb up -d`
+  (mit `DEMO_TEST_DATA=true` entstehen die Testdaten dabei neu, rund um den Tag des Starts)
 - **Logs:** `mrb logs -f backend`
 - **Stoppen nach dem Projekt:** `mrb down -v`, nginx-Seite entfernen
   (`rm /etc/nginx/sites-enabled/mci-book && systemctl reload nginx`), DNS-Eintrag löschen.

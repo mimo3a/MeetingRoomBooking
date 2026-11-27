@@ -150,6 +150,7 @@ Raum, WCAG-konform.
 | `devices.knx.read-timeout` | 15s | Antwort des Pi (`POST /api/send` blockiert bis zu 10 s) |
 | `calendar.app-url` | `http://localhost:5173` | Öffentliche Adresse der App (`APP_PUBLIC_URL`, mit `/api` dahinter): Abo-Link und Link in jedem Termin des Kalenderexports (nicht die UID, die endet fest auf `@raumbuchung.mci.edu`). Muss von dort erreichbar sein, wo der Kalender abholt: für Google und Outlook im Web aus dem Internet, für ein iPhone mindestens im WLAN; `localhost` geht nur am selben Rechner (INT-41) |
 | `calendar.feed-past-days` | 30 | So viele Tage zurück enthält das Kalender-Abo noch beendete, stornierte und freigegebene Buchungen; künftige immer alle (INT-41) |
+| `demo.test-data` | false | Nur Profile `dev`/`demo`: einmalig zusätzliche Testdaten (12 Testpersonen, 4 Wochen Verlauf mit Status-Events, 2 Wochen Reservierungen, 3 Serien), additiv auf vorhandenen Buchungen (`DEMO_TEST_DATA`, auf der Testinstanz an; INT-103) |
 
 ## Rollenmodell
 
