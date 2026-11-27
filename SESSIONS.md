@@ -4049,4 +4049,4 @@ und Installation als PWA in einem echten Browser.
 **Getestet:** `TestDataSeederTest` 6/6, `DemoDataSeederTest` 3/3, ganzes Backend 658/658. Nicht getestet: E2E, Statistikseite im Browser.
 
 **Nächste Schritte:**
-- PR mergen, auf der Testinstanz einspielen.
+- Erledigt: #53 gemergt, auf der Testinstanz eingespielt, Statistik über die API geprüft (siehe TASKS.md). Offen: im Browser ansehen.
