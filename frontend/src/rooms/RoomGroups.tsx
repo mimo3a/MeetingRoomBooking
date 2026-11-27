@@ -140,38 +140,48 @@ function TrackLegend({ day }: { day: ListDay }) {
   );
 }
 
-/** Kopfzeile ab 1280 px: Spaltennamen und die Stunden über den Leisten (nur zum Ansehen). */
+/**
+ * Stundenskala über den Leisten (nur zum Ansehen, INT-105): auf jeder Breite, und sie bleibt beim
+ * Scrollen unter dem Header stehen, damit man in jeder Zeile die Uhrzeit ablesen kann. Die Zahlen
+ * stehen auf den geraden Stunden, wo die Leisten kräftigere Striche haben; ab 1536 px ist Platz für
+ * jede Stunde. Unter 1280 px liegt die Leiste über die ganze Zeile, also auch die Skala; ab 1280 px
+ * steht sie in der Spalte der Leisten, mit den Spaltennamen davor.
+ */
 function HourScale({ day }: { day: ListDay }) {
   const span = day.dayEnd - day.dayStart;
   const hours: number[] = [];
-  for (let minutes = day.dayStart; minutes <= day.dayEnd; minutes += 60) hours.push(minutes / 60);
+  for (let minutes = Math.ceil(day.dayStart / 60) * 60; minutes <= day.dayEnd; minutes += 60) {
+    hours.push(minutes / 60);
+  }
   return (
     <div
       aria-hidden="true"
       className={cn(
-        'mt-4 hidden border-b border-line-strong pb-1.5 text-xs text-ink-2 xl:grid',
+        'sticky top-[var(--header-block)] z-10 mt-4 border-b border-line-strong bg-canvas pt-2 pb-1.5 text-xs text-ink-2',
         roomRowGrid,
       )}
     >
-      <span className="font-medium">Raum</span>
-      <span className="font-medium">Jetzt</span>
-      <span className="tnum relative h-4">
-        {hours.map((hour, index) => (
-          <span
-            key={hour}
-            className={cn(
-              'absolute top-0',
-              index > 0 && (index === hours.length - 1 ? '-translate-x-full' : '-translate-x-1/2'),
-              // Bis 1536 px ist die Spalte schmal: nur jede zweite Stunde, sonst stoßen sie aneinander
-              index % 2 === 1 && 'max-2xl:hidden',
-            )}
-            style={{ left: `${((hour * 60 - day.dayStart) / span) * 100}%` }}
-          >
-            {String(hour).padStart(2, '0')}
-          </span>
-        ))}
+      <span className="hidden font-medium xl:block">Raum</span>
+      <span className="hidden font-medium xl:block">Jetzt</span>
+      <span className="tnum relative col-span-full h-4 xl:col-span-1 xl:col-start-3">
+        {hours.map((hour) => {
+          const left = (hour * 60 - day.dayStart) / span;
+          return (
+            <span
+              key={hour}
+              className={cn(
+                'absolute top-0',
+                left <= 0 ? '' : left >= 1 ? '-translate-x-full' : '-translate-x-1/2',
+                // Ungerade Stunden erst ab 1536 px, sonst stoßen die Zahlen aneinander
+                hour % 2 === 1 && 'max-2xl:hidden',
+              )}
+              style={{ left: `${left * 100}%` }}
+            >
+              {String(hour).padStart(2, '0')}
+            </span>
+          );
+        })}
       </span>
-      <span />
     </div>
   );
 }

@@ -4072,3 +4072,25 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Erledigt: auf der Testinstanz eingespielt und angesehen; PR mergen.
+
+---
+
+### 27.11.2026 · Maksym · INT-105 Uhrzeit in der Raumliste
+
+**Ziel:** In der Raumliste am Handy erkennen, um welche Uhrzeit es bei den Blöcken geht.
+
+**Gemacht:**
+- Stundenskala auf jeder Breite, bleibt beim Scrollen oben; kräftigere Striche zu den geraden Stunden; Vergangenes grau; Beginnzeit im Block, wenn Platz ist.
+- Tests für die Leiste, auf der Testinstanz eingespielt.
+
+**Entscheidungen:**
+- Nur in der Raumliste (Schalter `readable` an `DayTrack`), Türanzeige und Statistik bleiben gleich. Vorschlag der KI, von Maksym mit „Hauptsache am Handy gut zu erkennen“ freigegeben.
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Vorschläge (Entwurf vorher/nachher), Umsetzung, Prüfung im Browser, Einspielen.
+- Selbst geprüft/angepasst: Maksym prüft am Handy.
+
+**Getestet:** Vitest (gesamt grün bis auf den bekannten wackligen Sheet-Test, einzeln grün), ESLint, TypeScript, Kontrast; Browser bei 320, 375, 390 und 1440 px. Nicht getestet: echtes iPhone, Screenreader, Playwright.
+
+**Nächste Schritte:**
+- PR mergen.
