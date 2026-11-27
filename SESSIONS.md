@@ -4050,3 +4050,25 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Erledigt: #53 gemergt, auf der Testinstanz eingespielt, Statistik über die API geprüft (siehe TASKS.md). Offen: im Browser ansehen.
+
+---
+
+### 27.11.2026 · Maksym · INT-104 Schnell-Login schöner
+
+**Ziel:** Die Testkonten auf der Anmeldeseite sahen verschoben aus und die Texte waren unklar.
+
+**Gemacht:**
+- Liste statt Buttons: Monogramm, Name, was man mit dem Konto testen kann, Winkel; Spinner in der gewählten Zeile.
+- Texte neu (Überschrift, Einleitung, Rollen richtig benannt), Tests angepasst.
+
+**Entscheidungen:**
+- Monogrammfarbe nach Rollengruppe, nicht Statusfarben (grün/gelb/rot sind für den Raumstatus reserviert). Vorschlag der KI.
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Gestaltung (Skills apple-design, frontend-design), Umsetzung, Prüfung im Browser.
+- Selbst geprüft/angepasst: Maksym prüft auf der Testinstanz.
+
+**Getestet:** Vitest 3180/3180, ESLint, Prettier, Kontrast, TypeScript; Browser gegen Ersatz bei 1280 und 320 px, dunkle Palette, Tastatur. Nicht getestet: Screenreader, iPhone, Playwright.
+
+**Nächste Schritte:**
+- PR mergen, auf der Testinstanz einspielen.

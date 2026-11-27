@@ -26,7 +26,10 @@ function renderLogin() {
   );
 }
 
-const lenaButton = () => screen.getByRole('button', { name: 'Anmelden als Lena Mitarbeitende' });
+const lenaButton = () =>
+  screen.getByRole('button', {
+    name: 'Anmelden als Lena, Lehrende, bucht alle Räume und Serien',
+  });
 const passphraseField = () => screen.getByLabelText(/^Zugangspasswort/, { selector: 'input' });
 
 describe('Schnell-Login mit Demo-Konten', () => {
@@ -45,7 +48,7 @@ describe('Schnell-Login mit Demo-Konten', () => {
     renderLogin();
 
     expect(
-      screen.queryByRole('heading', { name: 'Schnell anmelden (Demo)' }),
+      screen.queryByRole('heading', { name: 'Mit Testkonto anmelden' }),
     ).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Anmelden als/ })).not.toBeInTheDocument();
   });
