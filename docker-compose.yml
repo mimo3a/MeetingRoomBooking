@@ -35,6 +35,8 @@ services:
     environment:
       # dev = Demo-Daten (Gebäude, Räume, Testnutzer, Buchungen) beim ersten Start anlegen
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      # INT-103: zusätzlich 4 Wochen Verlauf, 2 Wochen voraus und Serien (nur beim ersten Start mit Demo-Daten)
+      DEMO_TEST_DATA: ${DEMO_TEST_DATA:-false}
       # Die Extension btree_gist legt Flyway (V1) an; der Compose-Nutzer ist Superuser
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-meetingroom}
       DB_USER: ${POSTGRES_USER:-meetingroom}

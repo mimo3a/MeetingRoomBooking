@@ -4028,3 +4028,25 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - PR mergen, auf der Testinstanz einspielen, Gruppe informieren.
+
+---
+
+### 27.11.2026 · Maksym · INT-103 Testdaten für die Testinstanz
+
+**Ziel:** Auf der Testinstanz alles testen können: Statistik, Timeline, Meine Buchungen, Serien, Check-in.
+
+**Gemacht:**
+- `TestDataSeeder` mit Schalter `DEMO_TEST_DATA`: 12 weitere Testpersonen, 4 Wochen Verlauf mit Status-Events, 2 Wochen Reservierungen, gerade belegte Räume, 3 Serien (eine automatisch storniert). Ergänzt vorhandene Buchungen ohne Überschneidung.
+- Test mit Testcontainers, Doku in README, CLAUDE.md (Parameter), `.env.example`, Anleitung für den Server.
+
+**Entscheidungen:**
+- Lokal aus, auf der Testinstanz an: Die E2E- und Integrationstests mit Profil `dev` rechnen mit den bisherigen Demo-Daten (Vorschlag der KI).
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Umsetzung, Test, Doku und Einspielen.
+- Selbst geprüft/angepasst: Maksym prüft auf der Testinstanz.
+
+**Getestet:** `TestDataSeederTest` 6/6, `DemoDataSeederTest` 3/3, ganzes Backend 658/658. Nicht getestet: E2E, Statistikseite im Browser.
+
+**Nächste Schritte:**
+- PR mergen, auf der Testinstanz einspielen.

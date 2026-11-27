@@ -78,6 +78,11 @@ devices:
   door-simulator:
     enabled: ${DEVICES_DOOR_SIMULATOR_ENABLED:true}
 
+# Zusätzliche Testdaten für die Testinstanz (INT-103, config/TestDataSeeder): 4 Wochen Verlauf, 2 Wochen voraus,
+# Serien, weitere Testpersonen. Nur in den Profilen dev und demo; aus, damit die Tests bei den Demo-Daten bleiben.
+demo:
+  test-data: ${DEMO_TEST_DATA:false}
+
 # JWT: INT-12, AES: INT-35, Mail-Absender: später. VAPID (Web Push, INT-33): ohne Schlüssel kein Push, nur In-App;
 # die Erinnerungen (booking.reminder-*) verschickt ein eigener Job im Takt von booking.release-job-interval-seconds.
 app:
