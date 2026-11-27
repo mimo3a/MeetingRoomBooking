@@ -3914,6 +3914,47 @@ und Installation als PWA in einem echten Browser.
 
 ---
 
+### 26.11.2026 · Maksym · INT-100 Öffentliche Testinstanz (Oracle Cloud)
+
+**Ziel:** Alle sollen die App ohne lokale Installation live testen können, auch am Handy als installierte App; kostenlos, mit der Testdomain von Maksym.
+
+**Gemacht:**
+- `deploy/oracle/compose.oracle.yml`, `deploy/oracle/Caddyfile`, Anleitung `docs/deployment-oracle.md`, Hinweis in der README.
+
+**Entscheidungen:**
+- Oracle Always Free mit Caddy statt Render/Railway/Koyeb (schlafen ein, zu wenig RAM, Datenbank läuft ab); Demo-Passwörter bleiben (Wunsch Maksym: schnell anmelden). Eingetragen in TASKS.md INT-100.
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Vergleich der Anbieter, Compose-Ergänzung, Caddyfile und Anleitung.
+- Selbst geprüft/angepasst: Maksym richtet die VM nach der Anleitung ein.
+
+**Getestet:** nur `docker compose … config` und die Architektur der Images. Nicht getestet: Start auf der VM, ARM-Build, Anleitung auf Ubuntu 24.04.
+
+**Nächste Schritte:**
+- INT-98 mergen, VM einrichten, Akzeptanzkriterien prüfen, Link ans Team.
+
+---
+
+### 27.11.2026 · Maksym · INT-100 Testinstanz auf eigenem Server
+
+**Ziel:** Die App öffentlich erreichbar machen, nachdem Oracle die Anmeldung abgelehnt hat.
+
+**Gemacht:**
+- Domain `mg-srv-tst.de`: Nameserver bei INWX auf Cloudflare umgestellt, Park-Einträge von INWX gelöscht, A-Eintrag `mci-book` → eigener Server.
+- Auf dem eigenen Server (nginx schon vorhanden): Stack mit `deploy/nginx/compose.nginx.yml`, nginx-Seite, Zertifikat per certbot, `.env` mit zufälligen Geheimnissen.
+- Anleitung `docs/deployment-eigener-server.md`, README-Hinweis.
+
+**Entscheidungen:**
+- Eigener Server statt Oracle (Wunsch Maksym, nur er hat Zugang); Cloudflare nur für DNS, ohne Proxy (Zertifikat direkt vom Server).
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Cloudflare- und INWX-Einstellungen im Browser, Einrichtung des Servers per SSH, Doku.
+- Selbst geprüft/angepasst: Maksym hat Server und Domain freigegeben.
+
+**Getestet:** HTTPS und Umleitung, Login, Räume, Push aktiv, Ports von außen zu, andere App auf dem Server unverändert. Nicht getestet: iPhone-Installation, Push-Zustellung, Buchen auf der Instanz.
+
+**Nächste Schritte:**
+- INT-98 und INT-100 mergen; danach den Server auf `main` bringen. Link ans Team.
 ### 26.11.2026 · Maksym · INT-98 Push-Endpoint nur für bekannte Push-Dienste
 
 **Ziel:** Sicherheitslücke schließen (Server-Side Request Forgery über den Push-Endpoint), bevor die App öffentlich erreichbar ist (INT-100).

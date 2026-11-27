@@ -156,6 +156,16 @@ node scripts/render-diagrams.mjs --mermaid <ordner-außerhalb>/node_modules/merm
 
 `npm test` prüft mit `scripts/diagrams.test.mjs`, dass jedes Bild zu seiner Quelle passt.
 
+## Öffentliche Testinstanz
+
+Für Tests von außen (Team, Testpersonen, Auftraggeber) läuft derselbe Stack unter
+**https://mci-book.mg-srv-tst.de** (Demo-Konten wie oben). Er läuft auf einem eigenen Server hinter dessen
+nginx: `deploy/nginx/compose.nginx.yml` (nur das Frontend auf `127.0.0.1`) und
+`deploy/nginx/site.conf.example`, Anleitung [docs/deployment-eigener-server.md](docs/deployment-eigener-server.md).
+Für eine leere VM ohne nginx (zum Beispiel Oracle Cloud „Always Free“) gibt es die Variante mit Caddy:
+`deploy/oracle/`, Anleitung [docs/deployment-oracle.md](docs/deployment-oracle.md) (INT-100).
+Lokal ändert sich nichts: `docker compose up` nutzt die Zusatzdateien nicht.
+
 ## Lokale Entwicklung
 
 Voraussetzungen: Java 21 (oder neuer), Node 22, Docker Desktop (für die Datenbank und die Tests).

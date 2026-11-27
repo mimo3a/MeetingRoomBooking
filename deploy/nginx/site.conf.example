@@ -1,0 +1,29 @@
+# nginx-Seite für die Testinstanz (INT-100). Nach /etc/nginx/sites-available/<name> kopieren, DOMAIN ersetzen,
+# verlinken, testen und laden; danach holt `certbot --nginx -d DOMAIN` das Zertifikat und ergänzt den
+# HTTPS-Teil samt Umleitung selbst. Anleitung: docs/deployment-eigener-server.md
+#
+# Bewusst ohne `upstream`-Block: Auf einem Server mit mehreren Seiten kollidieren gleichnamige Upstreams.
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name DOMAIN;
+
+    # Wie lokal: Das Frontend (nginx im Container) liefert die App und reicht /api an das Backend weiter
+    location / {
+        proxy_pass http://127.0.0.1:8090;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Kalender-Abo (INT-41): Der geheime Schlüssel steht in der Adresse; nicht ins Zugriffslog schreiben
+    location = /api/v1/bookings/me.ics {
+        access_log off;
+        proxy_pass http://127.0.0.1:8090;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}

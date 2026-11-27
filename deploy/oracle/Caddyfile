@@ -1,0 +1,7 @@
+# Öffentliche Testinstanz (INT-100): Caddy holt das HTTPS-Zertifikat für DOMAIN (aus .env) selbst bei
+# Let's Encrypt und leitet http auf https um. Alles geht an das Frontend (nginx), das /api an das Backend
+# weiterreicht, wie lokal.
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy frontend:80
+}
