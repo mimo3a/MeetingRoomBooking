@@ -3932,3 +3932,26 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - INT-98 mergen, VM einrichten, Akzeptanzkriterien prüfen, Link ans Team.
+
+---
+
+### 27.11.2026 · Maksym · INT-100 Testinstanz auf eigenem Server
+
+**Ziel:** Die App öffentlich erreichbar machen, nachdem Oracle die Anmeldung abgelehnt hat.
+
+**Gemacht:**
+- Domain `mg-srv-tst.de`: Nameserver bei INWX auf Cloudflare umgestellt, Park-Einträge von INWX gelöscht, A-Eintrag `mci-book` → eigener Server.
+- Auf dem eigenen Server (nginx schon vorhanden): Stack mit `deploy/nginx/compose.nginx.yml`, nginx-Seite, Zertifikat per certbot, `.env` mit zufälligen Geheimnissen.
+- Anleitung `docs/deployment-eigener-server.md`, README-Hinweis.
+
+**Entscheidungen:**
+- Eigener Server statt Oracle (Wunsch Maksym, nur er hat Zugang); Cloudflare nur für DNS, ohne Proxy (Zertifikat direkt vom Server).
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Cloudflare- und INWX-Einstellungen im Browser, Einrichtung des Servers per SSH, Doku.
+- Selbst geprüft/angepasst: Maksym hat Server und Domain freigegeben.
+
+**Getestet:** HTTPS und Umleitung, Login, Räume, Push aktiv, Ports von außen zu, andere App auf dem Server unverändert. Nicht getestet: iPhone-Installation, Push-Zustellung, Buchen auf der Instanz.
+
+**Nächste Schritte:**
+- INT-98 und INT-100 mergen; danach den Server auf `main` bringen. Link ans Team.
