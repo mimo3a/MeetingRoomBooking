@@ -1609,6 +1609,13 @@ Status: ✅ Fertig · Zuständig: Maksym · Branch: maksymgulenko/int-104-schnel
 - Getestet: Vitest 3180/3180 (DemoLoginButtons 6/6 angepasst), ESLint, Prettier, `check:contrast`, TypeScript. Im Browser gegen den Ersatz (`dev:fake`): 1280 und 320 px (keine seitliche Scrollleiste, Zeilen 88 px mit zwei Zeilen Text), dunkle Palette per `data-theme`, Fokus per Tab sichtbar, Enter meldet an. Nicht getestet: Screenreader, iPhone, Playwright.
 - Eingespielt (27.11., nur Frontend neu gebaut, Datenbank unverändert) und auf https://mci-book.mg-srv-tst.de im Browser bei 1280 px angesehen; nach dem Einspielen lieferte der Service Worker einmal die alte Version, ein Neuladen genügte.
 
+### INT-105 · Raumliste: Uhrzeit in den Tagesleisten ablesbar, besonders am Handy
+Status: ✅ Fertig · Zuständig: Maksym · Branch: maksymgulenko/int-105-raumliste-uhrzeiten · Frontend · Must · Sprint 8
+- Rückmeldung Maksym (27.11.): In der Raumliste war nicht zu erkennen, um welche Uhrzeit es geht. Die Stundenskala gab es nur ab 1280 px oben in der Liste, sie scrollte weg; die Zeiten der Blöcke standen nur im Tooltip.
+- Erledigt (27.11.): `DayTrack` mit `readable` (nur Raumliste, Türanzeige und Statistik unverändert): kräftigere Striche (`--line-strong`) zu jeder geraden Stunde, vergangener Teil des Tages bis zur Jetzt-Linie grau hinterlegt (`data-past`, 8 % ink), Beginnzeit „HH:MM“ im Block, nur wenn sie ganz hineinpasst (Block als Container, `@min-[2.25rem]`), auf der Schraffur auf gelber Fläche ohne Streifen; für Screenreader bleibt der Name des Blocks die Auskunft. `RoomGroups/HourScale`: auf jeder Breite, `sticky` unter dem Header (`top: var(--header-block)`), Zahlen zu den geraden Stunden (ab 1536 px jede Stunde), unter 1280 px über die ganze Zeile wie die Leiste.
+- Getestet: Vitest 3180/3180 im Gesamtlauf bis auf den bekannten wackligen Sheet-Test (einzeln 2× grün), neue Fälle in `DayTrack.test.tsx` (5), ESLint, TypeScript, `check:contrast`. Im Browser gegen den Ersatz mit Buchungen von heute: 375 px (Skala bleibt beim Scrollen unter dem Header bei 59 px), 320 px (Zahlen ohne Überlappung, keine seitliche Scrollleiste), 1440 px (Skala und Leisten auf den Pixel übereinander, 885–1181 px). Auf der Testinstanz bei 390 px angesehen. Nicht getestet: echtes iPhone, Screenreader, Playwright.
+- Grenze: Am Handy ist eine Stunde rund 23 px breit; die Beginnzeit erscheint erst ab etwa 1,5 Stunden Länge. Kürzere Blöcke liest man an der Skala ab, die nächste Zeit steht ohnehin im Status („Frei bis 20:30“).
+
 ## Außerhalb von Stories
 
 Kleinere Aufgaben, die keiner Story zugeordnet sind (Format: Datum · Name · Aufgabe · Status).

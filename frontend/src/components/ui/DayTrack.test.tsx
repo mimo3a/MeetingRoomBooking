@@ -124,4 +124,52 @@ describe('DayTrack', () => {
     rerender(<DayTrack blocks={[]} size="sm" />);
     expect(container.firstChild).toHaveClass('h-6');
   });
+
+  describe('readable (Raumliste, INT-105)', () => {
+    it('schreibt die Beginnzeit in jeden Block, für Screenreader nur einmal im Namen', () => {
+      render(<DayTrack blocks={blocks} readable />);
+
+      const occupied = screen.getByRole('img', { name: 'Belegt 10:00 bis 11:30' });
+      expect(occupied).toHaveTextContent('10:00');
+      // Ob die Zeit zu sehen ist, entscheidet die Breite des Blocks (Container-Abfrage im CSS)
+      expect(occupied.firstElementChild).toHaveAttribute('aria-hidden', 'true');
+      expect(occupied.firstElementChild).toHaveClass('hidden', '@min-[2.25rem]:block');
+      expect(screen.getByRole('img', { name: 'Reserviert 15:00 bis 17:00' })).toHaveTextContent(
+        '15:00',
+      );
+    });
+
+    it('steht auf der Schraffur auf einer gelben Fläche', () => {
+      render(<DayTrack blocks={blocks} readable />);
+
+      expect(
+        screen.getByRole('img', { name: 'Reserviert 15:00 bis 17:00' }).firstElementChild,
+      ).toHaveClass('bg-reserved-solid', 'text-ink');
+    });
+
+    it('hinterlegt den vergangenen Teil des Tages bis jetzt', () => {
+      const { container } = render(<DayTrack blocks={[]} now={12 * 60} readable />);
+
+      // 12:00 ist 300 von 900 Minuten nach Tagesbeginn
+      expect(container.querySelector('[data-past]')).toHaveStyle({ width: '33.333%' });
+    });
+
+    it('hinterlegt nichts vor Tagesbeginn und ohne Uhrzeit', () => {
+      const { container, rerender } = render(<DayTrack blocks={[]} now={6 * 60} readable />);
+      expect(container.querySelector('[data-past]')).toBeNull();
+
+      rerender(<DayTrack blocks={[]} readable />);
+      expect(container.querySelector('[data-past]')).toBeNull();
+    });
+
+    it('zeichnet kräftigere Striche zu den geraden Stunden, ohne readable nur die Stunden', () => {
+      const { container, rerender } = render(<DayTrack blocks={[]} readable />);
+      const track = container.firstChild as HTMLElement;
+      expect(track.style.backgroundImage).toContain('var(--line-strong)');
+
+      rerender(<DayTrack blocks={blocks} />);
+      expect(track.style.backgroundImage).not.toContain('var(--line-strong)');
+      expect(screen.getByRole('img', { name: 'Belegt 10:00 bis 11:30' })).toBeEmptyDOMElement();
+    });
+  });
 });

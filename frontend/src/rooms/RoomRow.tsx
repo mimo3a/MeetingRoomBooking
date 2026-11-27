@@ -135,6 +135,7 @@ export function RoomRow({
           dayStart={day.dayStart}
           dayEnd={day.dayEnd}
           size="sm"
+          readable
           className="col-span-full md:h-8 xl:col-span-1 xl:col-start-3 xl:row-start-1"
         />
       )}
