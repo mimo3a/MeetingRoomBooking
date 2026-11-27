@@ -140,12 +140,20 @@ function TrackLegend({ day }: { day: ListDay }) {
   );
 }
 
+/** Minuten seit Mitternacht als „HH:MM“ für das Jetzt-Schild der Skala. */
+function clockText(minutes: number): string {
+  const whole = Math.floor(minutes);
+  return `${String(Math.floor(whole / 60)).padStart(2, '0')}:${String(whole % 60).padStart(2, '0')}`;
+}
+
 /**
- * Stundenskala über den Leisten (nur zum Ansehen, INT-105): auf jeder Breite, und sie bleibt beim
- * Scrollen unter dem Header stehen, damit man in jeder Zeile die Uhrzeit ablesen kann. Die Zahlen
- * stehen auf den geraden Stunden, wo die Leisten kräftigere Striche haben; ab 1536 px ist Platz für
- * jede Stunde. Unter 1280 px liegt die Leiste über die ganze Zeile, also auch die Skala; ab 1280 px
- * steht sie in der Spalte der Leisten, mit den Spaltennamen davor.
+ * Stundenskala über den Leisten (nur zum Ansehen, INT-105, INT-106): auf jeder Breite, und sie
+ * bleibt beim Scrollen unter dem Header stehen, damit man in jeder Zeile die Uhrzeit ablesen kann.
+ * Zahlen mit kurzem Strich stehen auf den geraden Stunden, wo die Leisten kräftigere Striche haben;
+ * die ungeraden kommen erst dazu, wenn die Spalte der Skala breit genug ist (Container-Abfrage,
+ * nicht die Bildschirmbreite: ab 1280 px ist die Spalte schmal). Heute steht die aktuelle Uhrzeit als
+ * Schild über der Jetzt-Linie. Unter 1280 px liegt die Leiste über die ganze Zeile, also auch die
+ * Skala; ab 1280 px steht sie in der Spalte der Leisten, mit den Spaltennamen davor.
  */
 function HourScale({ day }: { day: ListDay }) {
   const span = day.dayEnd - day.dayStart;
@@ -153,34 +161,56 @@ function HourScale({ day }: { day: ListDay }) {
   for (let minutes = Math.ceil(day.dayStart / 60) * 60; minutes <= day.dayEnd; minutes += 60) {
     hours.push(minutes / 60);
   }
+  const place = (fraction: number) =>
+    fraction <= 0.02 ? '' : fraction >= 0.98 ? '-translate-x-full' : '-translate-x-1/2';
+  const nowAt = day.now === undefined ? undefined : (day.now - day.dayStart) / span;
   return (
     <div
       aria-hidden="true"
       className={cn(
-        'sticky top-[var(--header-block)] z-10 mt-4 border-b border-line-strong bg-canvas pt-2 pb-1.5 text-xs text-ink-2',
+        'sticky top-[var(--header-block)] z-10 mt-4 border-b border-line-strong bg-canvas pt-2 pb-1.5 text-meta text-ink-2',
         roomRowGrid,
       )}
     >
-      <span className="hidden font-medium xl:block">Raum</span>
-      <span className="hidden font-medium xl:block">Jetzt</span>
-      <span className="tnum relative col-span-full h-4 xl:col-span-1 xl:col-start-3">
+      <span className="hidden self-end text-xs font-medium xl:block">Raum</span>
+      <span className="hidden self-end text-xs font-medium xl:block">Jetzt</span>
+      <span className="tnum @container relative col-span-full h-5 xl:col-span-1 xl:col-start-3">
         {hours.map((hour) => {
           const left = (hour * 60 - day.dayStart) / span;
+          const odd = hour % 2 === 1;
           return (
             <span
               key={hour}
               className={cn(
-                'absolute top-0',
-                left <= 0 ? '' : left >= 1 ? '-translate-x-full' : '-translate-x-1/2',
-                // Ungerade Stunden erst ab 1536 px, sonst stoßen die Zahlen aneinander
-                hour % 2 === 1 && 'max-2xl:hidden',
+                'absolute top-0 font-medium',
+                odd ? 'hidden text-ink-3 @min-[40rem]:block' : 'text-ink',
+                place(left),
               )}
               style={{ left: `${left * 100}%` }}
             >
               {String(hour).padStart(2, '0')}
+              {/* Kurzer Strich von der Zahl hinunter zur Linie über den Leisten */}
+              <span
+                className={cn(
+                  'absolute -bottom-1.5 h-1.5 w-px bg-line-strong',
+                  left <= 0.02 ? 'left-0' : left >= 0.98 ? 'right-0' : 'left-1/2',
+                )}
+              />
             </span>
           );
         })}
+        {nowAt !== undefined && (
+          <span
+            data-now-label=""
+            className={cn(
+              'absolute top-0 z-10 rounded-block bg-accent px-1 text-xs leading-5 font-semibold text-on-accent',
+              place(nowAt),
+            )}
+            style={{ left: `${nowAt * 100}%` }}
+          >
+            {clockText(day.now!)}
+          </span>
+        )}
       </span>
     </div>
   );

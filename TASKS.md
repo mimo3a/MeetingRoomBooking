@@ -1616,6 +1616,13 @@ Status: ✅ Fertig · Zuständig: Maksym · Branch: maksymgulenko/int-105-raumli
 - Getestet: Vitest 3180/3180 im Gesamtlauf bis auf den bekannten wackligen Sheet-Test (einzeln 2× grün), neue Fälle in `DayTrack.test.tsx` (5), ESLint, TypeScript, `check:contrast`. Im Browser gegen den Ersatz mit Buchungen von heute: 375 px (Skala bleibt beim Scrollen unter dem Header bei 59 px), 320 px (Zahlen ohne Überlappung, keine seitliche Scrollleiste), 1440 px (Skala und Leisten auf den Pixel übereinander, 885–1181 px). Auf der Testinstanz bei 390 px angesehen. Nicht getestet: echtes iPhone, Screenreader, Playwright.
 - Grenze: Am Handy ist eine Stunde rund 23 px breit; die Beginnzeit erscheint erst ab etwa 1,5 Stunden Länge. Kürzere Blöcke liest man an der Skala ab, die nächste Zeit steht ohnehin im Status („Frei bis 20:30“).
 
+### INT-106 · Stundenskala der Raumliste: Jetzt-Zeit, Teilstriche, keine zusammenklebenden Zahlen
+Status: ✅ Fertig · Zuständig: Maksym · Branch: maksymgulenko/int-106-stundenskala · Frontend · Must · Sprint 8
+- Rückmeldung Maksym (27.11., Safari am Mac, Fenster ab 1536 px) nach INT-105: Skala immer noch schlecht erkennbar; ab 1536 px jede Stunde in einer rund 340 px schmalen Spalte, „0708“ und „2122“ klebten zusammen; Zahlen klein und hellgrau.
+- Erledigt (27.11.): `RoomGroups/HourScale`: ungerade Stunden nur, wenn die Spalte der Skala mindestens 40 rem breit ist (Container-Abfrage statt `2xl`), heller als die geraden; gerade Stunden in `text-ink`, Schrift `text-meta`, je ein kurzer Strich bis zur Linie; Zahlen am Rand bündig statt zentriert; heute die aktuelle Uhrzeit als blaues Schild (`data-now-label`) über der Jetzt-Linie, es deckt die Zahl darunter ab.
+- Getestet: neuer Fall in `RoomsPage.test.tsx` (Jetzt-Schild „10:42“, sticky, ungerade Stunde nur mit Container-Abfrage); Vitest gesamt 3191/3192 (der bekannte wacklige Sheet-Test), ESLint, Prettier, TypeScript, Kontrast. Browser gegen den Ersatz: 1680 px (Spalte 296 px, nur gerade Stunden, keine Überlappung, Schild 1 px neben der Jetzt-Linie) und 375 px. Nicht getestet: Safari selbst, echtes iPhone.
+- Notiz außerhalb der Story: Ab 1280 px ist die Spalte der Leisten schmal (Name 17 rem, Status 9,5 rem, Button 6 rem); breiter würde sie nur, wenn die anderen Spalten schmaler werden. Im Team entscheiden.
+
 ## Außerhalb von Stories
 
 Kleinere Aufgaben, die keiner Story zugeordnet sind (Format: Datum · Name · Aufgabe · Status).

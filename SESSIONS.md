@@ -4094,3 +4094,25 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - PR mergen.
+
+---
+
+### 27.11.2026 · Maksym · INT-106 Stundenskala lesbarer
+
+**Ziel:** Die Skala über den Leisten auch am Mac in Safari gut lesbar machen.
+
+**Gemacht:**
+- Jetzt-Zeit als Schild über der Jetzt-Linie, Teilstriche, dunklere Zahlen; ungerade Stunden nur bei genug Platz in der Spalte.
+- Test für die Skala, auf der Testinstanz eingespielt.
+
+**Entscheidungen:**
+- Ungerade Stunden nach Breite der Spalte statt nach Bildschirmbreite (Vorschlag der KI).
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Analyse des Screenshots, Umsetzung, Prüfung im Browser, Einspielen.
+- Selbst geprüft/angepasst: Maksym prüft in Safari und am Handy.
+
+**Getestet:** Vitest gesamt grün bis auf den bekannten wackligen Sheet-Test, ESLint, Prettier, TypeScript, Kontrast; Browser bei 1680 und 375 px. Nicht getestet: Safari, echtes iPhone.
+
+**Nächste Schritte:**
+- Breite der Leistenspalte ab 1280 px im Team klären (Notiz in TASKS.md, INT-106).
