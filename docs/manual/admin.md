@@ -171,27 +171,27 @@ Ein Strich „–“ heißt: Es gibt keinen Wert, zum Beispiel weil ein Raum kei
 Jedes Diagramm kannst du bei **Darstellung** auf **Tabelle** umschalten. Die Tabelle hat dieselben
 Zahlen. **CSV herunterladen** speichert alle Zahlen als Datei für Excel.
 
-> Bild folgt nach dem Feature-Freeze.
-
 ## Den Türsystem-Simulator bedienen
 
-> **Platzhalter – kommt mit INT-35 und INT-36.** Das MCI hat in diesem Projekt kein echtes
-> Türsystem angebunden. Der Simulator zeigt, wie es wäre: Er tut so, als hätte jemand an der Tür
-> einen PIN eingegeben. Geplant:
->
-> 1. Öffne in der Verwaltung den **Türsystem-Simulator**. Die Seite ist deutlich als Simulation
->    gekennzeichnet.
-> 2. Wähle den Raum. Er muss die Zugangsart Digital haben.
-> 3. Gib den PIN der Buchung ein.
-> 4. Tippe auf **An Tür eingeben**.\
->    Ist der PIN gültig und die Zeit passt, ist die Buchung eingecheckt. Der Raum ist **Belegt**.
->
-> Sonst sagt der Simulator, warum nicht: „PIN ungültig“, „zu früh“ oder „Frist abgelaufen“. Darunter
-> stehen die letzten 20 Ereignisse des Raums, zum Beispiel Tür entriegelt oder Licht an. Bild
-> folgt.
+Das MCI hat in diesem Projekt kein echtes Türsystem angebunden. Der Simulator zeigt, wie es wäre: Er
+tut so, als hätte jemand an der Tür eines Raums mit **Zutritt per PIN** den PIN eingegeben. Die
+Seite ist deutlich als Simulation gekennzeichnet.
 
-> **Platzhalter – alle Buchungen, kommt mit INT-26 und INT-28.** Eine Seite **Alle Buchungen**
-> mit Filter nach Raum, Zeitraum und Person. Dort kannst du jede Buchung stornieren.
+1. Öffne in der Verwaltung **Türsystem-Simulator**.
+2. Wähle bei **Raum** den Raum. Zur Wahl stehen nur Räume mit Zugangsart Digital.
+3. Gib bei **PIN** den 6-stelligen PIN der Buchung ein und tippe auf **An Tür eingeben**.   Passt alles, steht da „Tür geöffnet, eingecheckt“ mit Name und Zeit der Buchung. Die Buchung ist
+   eingecheckt, der Raum **Belegt**, Tür, Licht und Lüftung gehen an.
+
+Sonst sagt der Simulator, warum nicht: „PIN ungültig“, „Zu früh“ (vor Beginn der Buchung) oder „Frist
+abgelaufen“. Darunter stehen die letzten 20 Ereignisse des Raums, etwa „Tür
+entriegelt“, „Licht an“. Alle Ereignisse aller Räume stehen unter **Ereignislog**.
+
+## Alle Buchungen
+
+Unter **Alle Buchungen** siehst du die Buchungen aller Personen, nach Beginn sortiert, mit Filter nach
+Raum, Person und Zeitraum. Mit **Stornieren** stornierst du jede Buchung, auch eine laufende; die Person
+bekommt dann einen Hinweis. PIN und Boxcode siehst auch du nicht, sie gehören nur der buchenden
+Person.
 
 ## Die Türanzeige am Tablet
 

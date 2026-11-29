@@ -3886,6 +3886,78 @@ und Installation als PWA in einem echten Browser.
 
 ---
 
+### 26.11.2026 · Maksym · INT-47 Usability-Test vorbereiten und Pilotlauf
+
+**Ziel:** Material für den Usability-Test mit Kommilitonen und ein erster Durchlauf, damit der echte Test vor dem 04.12. reibungslos läuft.
+
+**Gemacht:**
+- `docs/usability/`: Leitfaden mit 10 Aufgaben, SUS-Fragebogen (deutsch), Protokollvorlage, Auswertung.
+- Pilotlauf aller Aufgaben im Browser gegen den echten Stack (Handy-Ansicht), Beobachtungen und Hypothesen in `auswertung.md`, Leitfaden danach angepasst.
+
+**Entscheidungen:**
+- Keine. Die Hypothesen aus dem Pilot werden erst nach dem Test mit Menschen zu Stories.
+
+**Probleme / Erkenntnisse:**
+- Seit dem Sammel-Merge vom 09.11. keine Commits auf Gitea und keine Bewegung in Linear; Präsentation, Usability-Test und Bericht noch nicht begonnen.
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Leitfaden, Fragebogen, Pilotlauf im Browser-Pane und Doku.
+- Selbst geprüft/angepasst: Maksym führt den Test mit echten Personen selbst durch.
+
+**Getestet:** Pilot der 10 Aufgaben gegen Docker Compose mit echtem Backend (375 px). Nicht getestet: Test mit Menschen (kein SUS-Wert), optionale Student-Aufgabe, Kalender-Download, echtes Handy.
+
+**Nächste Schritte:**
+- 3–5 Kommilitonen bis 03.12. testen, `auswertung.md` füllen, Ergebnis in die Präsentation.
+
+---
+
+### 26.11.2026 · Maksym · INT-53 Manual mit Handybildern aus dem iOS-Simulator
+
+**Ziel:** Manual für die mobile Präsentation mit echten Bildern vom iPhone, veraltete Stellen und Platzhalter ersetzen.
+
+**Gemacht:**
+- App im iOS-Simulator (iPhone 18 Pro Max) als PWA installiert, alle Abläufe von Anmelden bis Auschecken durchgespielt, 18 Bilder aufgenommen (`docs/manual/bilder/handy-*.png`).
+- `nutzer.md` mobile-first neu, Platzhalter ersetzt; `studierende.md`, `admin.md`, `README.md` des Manuals angepasst. PDF 19 Seiten (vorher 22).
+
+**Entscheidungen:**
+- Handybilder aus dem Simulator statt aus dem Playwright-Skript (Wunsch Maksym: echtes iPhone-Aussehen für die mobile Präsentation); das Skript bleibt für Admin- und Studierendenbilder.
+
+**Probleme / Erkenntnisse:**
+- iOS-Fehler: Datums- und Zeitfelder ragen über den Rand (eigene Story).
+- Am iPhone (Simulator) bietet die Glocke kein „Erinnerungen aktivieren“ an; ob echtes iOS Push anbietet, ist offen.
+- Text lässt sich im Simulator nicht einfügen; eingetippt über die Bildschirmtastatur.
+
+**KI-Einsatz:**
+- Wofür: Claude Code steuerte den Simulator, nahm die Bilder auf und schrieb die Texte.
+- Selbst geprüft/angepasst: Texte gegen die App und CLAUDE.md abgeglichen; Gegenlesen durch Julian offen.
+
+**Getestet:** `npm run manual:pdf` (19 Seiten, angesehen), `vitest run scripts/diagrams.test.mjs` grün. Nicht getestet: echtes iPhone, Android, Screenreader mit den neuen Alternativtexten, PDF gedruckt.
+
+**Nächste Schritte:**
+- Nach dem iOS-Fix `handy-filter.png` und `handy-buchen.png` neu aufnehmen.
+- Julian: Manual gegenlesen.
+
+---
+
+### 26.11.2026 · Maksym · INT-51 „So funktioniert es“ und Präsentationstermin
+
+**Ziel:** Die Logik der App in einfachen Worten, damit jede Person im Team sie bei Präsentation und Fragen auch Nichttechnikern erklären kann.
+
+**Gemacht:**
+- `docs/so-funktioniert-es.md` neu, gegliedert nach den Bewertungskriterien (Umsetzbarkeit/Kosten, Benutzerfreundlichkeit, Skalierbarkeit).
+- CLAUDE.md, Termine: Slot der Gruppe 3 am 04.12. (10:15–10:40, 20 + 5 + 5 Min) und Bewertungskriterien aus der Mail von Andrea und Stefan.
+
+**Entscheidungen:**
+- Keine.
+
+**KI-Einsatz:**
+- Wofür: Claude Code für den Text, abgeglichen mit CLAUDE.md, ADRs und dem Verhalten der App.
+- Selbst geprüft/angepasst: Gegenlesen durch das Team offen.
+
+**Getestet:** Nichts ausführbar (nur Doku). Zahlen (Kosten, Limits) aus CLAUDE.md übernommen, nicht neu recherchiert.
+
+**Nächste Schritte:**
+- Storyline, Demo-Skript, Fallback-Video, Generalprobe.
 ### 26.11.2026 · Maksym · INT-99 Datums- und Zeitfelder auf iOS
 
 **Ziel:** Fehler aus der Aufnahme der Manual-Bilder beheben: Datums- und Zeitfelder ragen am iPhone über den Rand, wichtig für die mobile Präsentation am 04.12.
@@ -4116,3 +4188,26 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Breite der Leistenspalte ab 1280 px im Team klären (Notiz in TASKS.md, INT-106).
+
+---
+
+### 29.11.2026 · Maksym · INT-51 Doku-Stapel nach main, Plan für Präsentation
+
+**Ziel:** Usability-Material (INT-47), Manual mit Handybildern (INT-53) und „So funktioniert es“ mit Präsentationstermin (INT-51) nach `main` bringen, bevor das Team die PDFs erzeugt.
+
+**Gemacht:**
+- `main` in den INT-51-Branch gemergt (er enthält INT-47 und INT-53), keine Konflikte; Statuszeilen INT-51 und INT-53 in `TASKS.md` nachgezogen, Plan aus dem Team-Chat bei INT-51 notiert.
+- Lasttest (INT-48) in einer eigenen Sitzung gestartet.
+
+**Entscheidungen:**
+- Kein Fallback-Video, Demo live auf der Testinstanz; keine Sprechstunde am 01.12. (Maksym).
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Merge, Antwort an das Team, Planung.
+- Selbst geprüft/angepasst: Maksym hat die Antwort an das Team angepasst.
+
+**Getestet:** nichts ausgeführt (nur Doku); Merge ohne Konflikte, keine Konfliktmarker in TASKS, SESSIONS, CLAUDE.md, README.
+
+**Nächste Schritte:**
+- Usability-Test mit 3–5 echten Personen (INT-47) vor dem 04.12., sonst fehlen die Ergebnisse für die Folie Benutzerfreundlichkeit.
+- Präsentation und Sprechtext (INT-51), Ergebnis des Lasttests (INT-48) einbauen.
