@@ -1,0 +1,48 @@
+
+     ✓ login 200
+     ✓ buildings 200
+     ✓ rooms 200
+     ✓ building_timeline 200
+     ✓ my_bookings 200
+     ✓ notifications 200
+     ✓ room 200
+     ✓ room_timeline 200
+     ✓ room_devices 200
+     ✓ booking 201 or 409
+     ✓ cancel 204
+     ✓ stats 200
+
+     bookings_conflict.........................: 29      0.17275/s
+     bookings_created..........................: 59      0.351457/s
+   ✓ checks....................................: 100.00% 7289 out of 7289
+     data_received.............................: 33 MB   194 kB/s
+     data_sent.................................: 2.6 MB  16 kB/s
+     http_req_blocked..........................: avg=12.32µs min=625ns    med=2.33µs  p(90)=8.5µs    p(95)=16.08µs  p(99)=280.8µs  max=8.23ms  
+     http_req_connecting.......................: avg=6.55µs  min=0s       med=0s      p(90)=0s       p(95)=0s       p(99)=213.3µs  max=8.15ms  
+     http_req_duration.........................: avg=3.61ms  min=332µs    med=1.8ms   p(90)=4.89ms   p(95)=8.73ms   p(99)=84.32ms  max=98.45ms 
+       { expected_response:true }..............: avg=3.61ms  min=332µs    med=1.8ms   p(90)=4.89ms   p(95)=8.73ms   p(99)=84.32ms  max=98.45ms 
+     ✓ { name:login }..........................: avg=88.72ms min=61.36ms  med=91.22ms p(90)=96.02ms  p(95)=96.31ms  p(99)=97.09ms  max=98.45ms 
+     ✓ { phase:hold,name:booking_cancel }......: avg=7.47ms  min=2.7ms    med=6.98ms  p(90)=11.9ms   p(95)=12.28ms  p(99)=12.91ms  max=13.35ms 
+     ✓ { phase:hold,name:booking_create }......: avg=5.39ms  min=3.05ms   med=5.22ms  p(90)=7.59ms   p(95)=7.94ms   p(99)=8.78ms   max=9.28ms  
+     ✓ { phase:hold,name:building_timeline }...: avg=2.13ms  min=625.62µs med=1.84ms  p(90)=3.68ms   p(95)=4.42ms   p(99)=5.44ms   max=8.94ms  
+     ✓ { phase:hold,name:my_bookings }.........: avg=2.51ms  min=957.91µs med=2.46ms  p(90)=3.42ms   p(95)=3.69ms   p(99)=4.63ms   max=7.79ms  
+     ✓ { phase:hold,name:notifications }.......: avg=1.04ms  min=449.37µs med=1.04ms  p(90)=1.34ms   p(95)=1.49ms   p(99)=1.88ms   max=6ms     
+     ✓ { phase:hold,name:room_devices }........: avg=1ms     min=362.2µs  med=848.5µs p(90)=1.59ms   p(95)=1.78ms   p(99)=2.75ms   max=2.86ms  
+     ✓ { phase:hold,name:room_timeline }.......: avg=1.36ms  min=696.45µs med=1.37ms  p(90)=1.7ms    p(95)=1.83ms   p(99)=2.48ms   max=3.3ms   
+     ✓ { phase:hold,name:room }................: avg=1.78ms  min=935.2µs  med=1.78ms  p(90)=2.3ms    p(95)=2.55ms   p(99)=3.37ms   max=3.49ms  
+     ✓ { phase:hold,name:rooms }...............: avg=5.9ms   min=1.22ms   med=5.49ms  p(90)=10.18ms  p(95)=10.62ms  p(99)=12.16ms  max=13.03ms 
+     ✓ { phase:hold,name:stats }...............: avg=18.07ms min=13.45ms  med=16.76ms p(90)=22.35ms  p(95)=24.26ms  p(99)=25.78ms  max=26.16ms 
+     ✓ { phase:hold }..........................: avg=2.64ms  min=362.2µs  med=1.96ms  p(90)=4.99ms   p(95)=8.15ms   p(99)=10.62ms  max=26.16ms 
+     http_req_failed...........................: 0.00%   0 out of 7289
+     ✓ { phase:hold }..........................: 0.00%   0 out of 5938
+     http_req_receiving........................: avg=77.37µs min=7.87µs   med=56.29µs p(90)=157.37µs p(95)=200.96µs p(99)=292.75µs max=3.16ms  
+     http_req_sending..........................: avg=12.68µs min=1.7µs    med=6.37µs  p(90)=25.54µs  p(95)=49.1µs   p(99)=105µs    max=622.37µs
+     http_req_tls_handshaking..................: avg=0s      min=0s       med=0s      p(90)=0s       p(95)=0s       p(99)=0s       max=0s      
+     http_req_waiting..........................: avg=3.52ms  min=295.7µs  med=1.74ms  p(90)=4.73ms   p(95)=8.5ms    p(99)=84.15ms  max=98.18ms 
+     http_reqs.................................: 7289    43.419836/s
+     ✓ { phase:hold }..........................: 5938    35.372066/s
+     iteration_duration........................: avg=15.13s  min=12.02s   med=15.08s  p(90)=17.46s   p(95)=17.78s   p(99)=18.95s   max=20.83s  
+   ✓ iterations................................: 944     5.623313/s
+     vus.......................................: 1       min=1            max=100
+     vus_max...................................: 100     min=100          max=100
+

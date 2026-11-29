@@ -4214,6 +4214,36 @@ und Installation als PWA in einem echten Browser.
 
 ---
 
+### 29.11.2026 · Maksym · INT-48 Lasttest mit k6 und Datenschutz-Check
+
+**Dauer:** ca. 2 h · **Branch:** maksymgulenko/int-48-lasttest-mit-k6-und-datenschutz-check · **Commits/PR:** siehe Branch, PR folgt
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Eine gemessene Zahl für die Folie „Skalierbarkeit“ (Abschlusspräsentation 04.12.) und ein kurzer Datenschutz-Check.
+
+**Gemacht:**
+- k6-Szenario und Skripte in `loadtest/`: Anmelden, Raumliste mit Polling 15 s, Raumseite, Buchen/Stornieren, Statistik. k6 als Docker-Image im Compose-Netz.
+- Läufe gegen den lokalen Stack mit `DEMO_TEST_DATA=true`: 10/50/100/200/400/800/1600 VUs, 200 VUs über 5 min, Stresslast mit 800 VUs und Polling 3/1,5/0,75 s.
+- SQL-Prüfung auf Doppelbuchungen und Limit (`loadtest/checks.sql`), Diagramm (`docs/lasttest/antwortzeit.svg`/`.png`), Bericht `docs/lasttest.md`.
+- Datenschutz: Anonymisierung als dokumentiertes SQL (`docs/sql/anonymisierung.sql`), Logs in Code und Laufzeit geprüft.
+
+**Ergebnis:**
+- 200 gleichzeitige Nutzer über 5 min: p95 5,7 ms, 0 % Fehler, keine Doppelbuchung.
+- Grenze bei etwa 3.250 Anfragen/s (≈ 8.000 Nutzer mit 15 s Polling), Ursache CPU, nicht der DB-Pool.
+
+**Entscheidungen:**
+- Kein Umbau beim Datenschutz: Löschkonzept als SQL statt Job, Funde als Vorschläge in TASKS.md (nicht in CLAUDE.md eingetragen).
+- Stresslast über 1600 VUs mit kürzerem Polling statt mehr VUs (Speicher von k6), im Bericht umgerechnet und gekennzeichnet.
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Szenario und Skripte, Ausführen der Läufe, Auswertung, Diagramm, SQL, Doku.
+- Selbst geprüft/angepasst: Maksym prüft Folien-Satz und Zahlen im Review.
+
+**Getestet:** alle Läufe wie oben ausgeführt; `checks.sql` nach allen Läufen (0/0/0); Anonymisierungs-SQL zweimal mit `ROLLBACK` gegen die lokale DB; Diagramm in Chrome gerendert und angesehen. Nicht getestet: mit Netz/TLS/nginx dazwischen, eigener Server, mehrere Backend-Instanzen, mehr Räume, Check-in/Geräte/Serien unter Last, Langzeitlauf, das SQL mit `COMMIT`.
+
+**Nächste Schritte:**
+- PR anlegen und mergen.
+- Im Team: Anonymisierung als Job? Logger für erwartete 409 leiser? Log-Aufbewahrung im Betrieb?
 ### 29.11.2026 · Maksym · INT-51 Folien und Sprechtext für die Abschlusspräsentation
 
 **Ziel:** Präsentation für den 04.12. (20 Minuten mit Live-Demo) als .pptx und den vollständigen Sprechtext mit Demo-Skript als .docx erstellen.

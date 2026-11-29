@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" font-family="'Noto Sans', 'Helvetica Neue', Arial, sans-serif" role="img" aria-labelledby="t">
+<title id="t">Antwortzeit der API bei steigender Zahl gleichzeitiger Nutzer</title>
+<rect width="1920" height="1080" fill="#ffffff"/>
+<text x="190" y="92" font-size="52" font-weight="700" fill="#14202b">Antwortzeit bei steigender Zahl gleichzeitiger Nutzer</text>
+<text x="190" y="146" font-size="28" fill="#3d4a56">Testumgebung: Backend und Datenbank in Docker, 5 CPU-Kerne und 4,8 GB RAM (inkl. Lastgenerator k6)</text>
+<line x1="190" x2="1800" y1="890.0" y2="890.0" stroke="#d5dbe0" stroke-width="2"/>
+<text x="170" y="899.0" font-size="28" text-anchor="end" fill="#3d4a56">0</text>
+<line x1="190" x2="1800" y1="717.5" y2="717.5" stroke="#d5dbe0" stroke-width="2"/>
+<text x="170" y="726.5" font-size="28" text-anchor="end" fill="#3d4a56">200</text>
+<line x1="190" x2="1800" y1="545.0" y2="545.0" stroke="#d5dbe0" stroke-width="2"/>
+<text x="170" y="554.0" font-size="28" text-anchor="end" fill="#3d4a56">400</text>
+<line x1="190" x2="1800" y1="372.5" y2="372.5" stroke="#d5dbe0" stroke-width="2"/>
+<text x="170" y="381.5" font-size="28" text-anchor="end" fill="#3d4a56">600</text>
+<line x1="190" x2="1800" y1="200.0" y2="200.0" stroke="#d5dbe0" stroke-width="2"/>
+<text x="170" y="209.0" font-size="28" text-anchor="end" fill="#3d4a56">800</text>
+<text x="60" y="545.0" font-size="30" fill="#14202b" text-anchor="middle" transform="rotate(-90 60 545.0)">Antwortzeit in ms</text>
+<line x1="190.0" x2="190.0" y1="200" y2="890" stroke="#eef1f3" stroke-width="2"/>
+<text x="190.0" y="936" font-size="28" text-anchor="middle" fill="#3d4a56">10</text>
+<line x1="541.2" x2="541.2" y1="200" y2="890" stroke="#eef1f3" stroke-width="2"/>
+<text x="541.2" y="936" font-size="28" text-anchor="middle" fill="#3d4a56">50</text>
+<line x1="692.5" x2="692.5" y1="200" y2="890" stroke="#eef1f3" stroke-width="2"/>
+<text x="692.5" y="936" font-size="28" text-anchor="middle" fill="#3d4a56">100</text>
+<line x1="843.7" x2="843.7" y1="200" y2="890" stroke="#eef1f3" stroke-width="2"/>
+<text x="843.7" y="936" font-size="28" text-anchor="middle" fill="#3d4a56">200</text>
+<line x1="995.0" x2="995.0" y1="200" y2="890" stroke="#eef1f3" stroke-width="2"/>
+<text x="995.0" y="936" font-size="28" text-anchor="middle" fill="#3d4a56">400</text>
+<line x1="1146.3" x2="1146.3" y1="200" y2="890" stroke="#eef1f3" stroke-width="2"/>
+<text x="1146.3" y="936" font-size="28" text-anchor="middle" fill="#3d4a56">800</text>
+<line x1="1297.5" x2="1297.5" y1="200" y2="890" stroke="#eef1f3" stroke-width="2"/>
+<text x="1297.5" y="936" font-size="28" text-anchor="middle" fill="#3d4a56">1600</text>
+<line x1="1497.5" x2="1497.5" y1="200" y2="890" stroke="#eef1f3" stroke-width="2"/>
+<text x="1497.5" y="936" font-size="28" text-anchor="middle" fill="#3d4a56">4000</text>
+<line x1="1648.7" x2="1648.7" y1="200" y2="890" stroke="#eef1f3" stroke-width="2"/>
+<text x="1648.7" y="936" font-size="28" text-anchor="middle" fill="#3d4a56">8000</text>
+<line x1="1800.0" x2="1800.0" y1="200" y2="890" stroke="#eef1f3" stroke-width="2"/>
+<text x="1800.0" y="936" font-size="28" text-anchor="middle" fill="#3d4a56">16000</text>
+<text x="995.0" y="1020" font-size="30" fill="#14202b" text-anchor="middle">gleichzeitige Nutzer mit Polling alle 15 s (logarithmisch)</text>
+<line x1="1397.5" x2="1397.5" y1="200" y2="890" stroke="#7a8794" stroke-width="3" stroke-dasharray="8 8"/>
+<text x="1413.5" y="236" font-size="26" fill="#3d4a56">rechts: 800 VUs mit</text>
+<text x="1413.5" y="270" font-size="26" fill="#3d4a56">kürzerem Polling</text>
+<line x1="190" x2="1800" y1="458.8" y2="458.8" stroke="#14202b" stroke-width="3" stroke-dasharray="14 10"/>
+<text x="206" y="444.8" font-size="28" fill="#14202b">Ziel: p95 unter 500 ms</text>
+<polyline points="190.0,886.8 541.2,887.9 692.5,888.3 843.7,888.6 995.0,888.9 1146.3,889.2 1297.5,889.3 1497.5,889.2 1648.7,884.0 1800.0,726.1" fill="none" stroke="#7a8794" stroke-width="4" stroke-linejoin="round"/>
+<circle cx="190.0" cy="886.8" r="7" fill="#7a8794"/>
+<circle cx="541.2" cy="887.9" r="7" fill="#7a8794"/>
+<circle cx="692.5" cy="888.3" r="7" fill="#7a8794"/>
+<circle cx="843.7" cy="888.6" r="7" fill="#7a8794"/>
+<circle cx="995.0" cy="888.9" r="7" fill="#7a8794"/>
+<circle cx="1146.3" cy="889.2" r="7" fill="#7a8794"/>
+<circle cx="1297.5" cy="889.3" r="7" fill="#7a8794"/>
+<circle cx="1497.5" cy="889.2" r="7" fill="#7a8794"/>
+<circle cx="1648.7" cy="884.0" r="7" fill="#7a8794"/>
+<circle cx="1800.0" cy="726.1" r="7" fill="#7a8794"/>
+<polyline points="190.0,876.9 541.2,880.9 692.5,883.0 843.7,885.2 995.0,886.9 1146.3,887.8 1297.5,888.0 1497.5,886.8 1648.7,762.6 1800.0,538.0" fill="none" stroke="#0b5cad" stroke-width="7" stroke-linejoin="round"/>
+<circle cx="190.0" cy="876.9" r="10" fill="#0b5cad"/>
+<circle cx="541.2" cy="880.9" r="10" fill="#0b5cad"/>
+<circle cx="692.5" cy="883.0" r="10" fill="#0b5cad"/>
+<circle cx="843.7" cy="885.2" r="10" fill="#0b5cad"/>
+<circle cx="995.0" cy="886.9" r="10" fill="#0b5cad"/>
+<circle cx="1146.3" cy="887.8" r="10" fill="#0b5cad"/>
+<circle cx="1297.5" cy="888.0" r="10" fill="#0b5cad"/>
+<circle cx="1497.5" cy="886.8" r="10" fill="#0b5cad"/>
+<circle cx="1648.7" cy="762.6" r="10" fill="#0b5cad"/>
+<circle cx="1800.0" cy="538.0" r="10" fill="#0b5cad"/>
+<polyline points="190.0,875.1 541.2,878.6 692.5,880.8 843.7,882.0 995.0,884.2 1146.3,886.4 1297.5,886.5 1497.5,882.7 1648.7,636.5 1800.0,399.1" fill="none" stroke="#c2410c" stroke-width="4" stroke-linejoin="round"/>
+<circle cx="190.0" cy="875.1" r="7" fill="#c2410c"/>
+<circle cx="541.2" cy="878.6" r="7" fill="#c2410c"/>
+<circle cx="692.5" cy="880.8" r="7" fill="#c2410c"/>
+<circle cx="843.7" cy="882.0" r="7" fill="#c2410c"/>
+<circle cx="995.0" cy="884.2" r="7" fill="#c2410c"/>
+<circle cx="1146.3" cy="886.4" r="7" fill="#c2410c"/>
+<circle cx="1297.5" cy="886.5" r="7" fill="#c2410c"/>
+<circle cx="1497.5" cy="882.7" r="7" fill="#c2410c"/>
+<circle cx="1648.7" cy="636.5" r="7" fill="#c2410c"/>
+<circle cx="1800.0" cy="399.1" r="7" fill="#c2410c"/>
+<text x="190.0" y="850.9" font-size="26" font-weight="700" text-anchor="middle" fill="#0b5cad">15</text>
+<text x="541.2" y="854.9" font-size="26" font-weight="700" text-anchor="middle" fill="#0b5cad">11</text>
+<text x="692.5" y="857.0" font-size="26" font-weight="700" text-anchor="middle" fill="#0b5cad">8</text>
+<text x="843.7" y="859.2" font-size="26" font-weight="700" text-anchor="middle" fill="#0b5cad">6</text>
+<text x="995.0" y="860.9" font-size="26" font-weight="700" text-anchor="middle" fill="#0b5cad">4</text>
+<text x="1146.3" y="861.8" font-size="26" font-weight="700" text-anchor="middle" fill="#0b5cad">3</text>
+<text x="1297.5" y="862.0" font-size="26" font-weight="700" text-anchor="middle" fill="#0b5cad">2</text>
+<text x="1497.5" y="860.8" font-size="26" font-weight="700" text-anchor="middle" fill="#0b5cad">4</text>
+<text x="1626.7" y="771.6" font-size="26" font-weight="700" text-anchor="end" fill="#0b5cad">148</text>
+<text x="1778.0" y="547.0" font-size="26" font-weight="700" text-anchor="end" fill="#0b5cad">408</text>
+<line x1="230" x2="290" y1="240" y2="240" stroke="#7a8794" stroke-width="4"/>
+<text x="306" y="249" font-size="28" fill="#14202b">p50 der Antwortzeit</text>
+<line x1="230" x2="290" y1="286" y2="286" stroke="#0b5cad" stroke-width="7"/>
+<text x="306" y="295" font-size="28" fill="#14202b">p95 der Antwortzeit</text>
+<line x1="230" x2="290" y1="332" y2="332" stroke="#c2410c" stroke-width="4"/>
+<text x="306" y="341" font-size="28" fill="#14202b">p99 der Antwortzeit</text>
+<text x="230" y="387" font-size="28" fill="#14202b">Fehlerquote höchstens 0,00 %</text>
+</svg>
