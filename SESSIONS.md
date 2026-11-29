@@ -4211,3 +4211,29 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Usability-Test mit 3–5 echten Personen (INT-47) vor dem 04.12., sonst fehlen die Ergebnisse für die Folie Benutzerfreundlichkeit.
 - Präsentation und Sprechtext (INT-51), Ergebnis des Lasttests (INT-48) einbauen.
+
+---
+
+### 29.11.2026 · Maksym · INT-51 Folien und Sprechtext für die Abschlusspräsentation
+
+**Ziel:** Präsentation für den 04.12. (20 Minuten mit Live-Demo) als .pptx und den vollständigen Sprechtext mit Demo-Skript als .docx erstellen.
+
+**Gemacht:**
+- `docs/praesentation/`: `MCI-Raumbuchung-Abschlusspraesentation.pptx` (12 Folien plus Reservefolie, Sprechtext in den Notizen), dasselbe als PDF zum Ansehen, `MCI-Raumbuchung-Sprechtext.docx` (Zeitplan, Text je Folie, Demo Klick für Klick, Vorbereitung, Uhr-Regel, Pannenhilfe, Fragen), README und die Skripte in `quelle/`.
+- Demo auf der Testinstanz durchgeklickt, soweit es am Sonntag ging; Testbuchung wieder storniert.
+- README (Projektstruktur) und `TASKS.md` (INT-51) nachgezogen.
+
+**Entscheidungen:**
+- Zeiten 0:50 / 3:50 / 3:50 / 10:00 / 0:45, zusammen 19:15 (Rahmen aus dem Team-Chat vom 29.11.).
+- Gestaltung als Türanzeige der App statt MCI-Vorlage, Diagramme vereinfacht und in PowerPoint änderbar (Vorschlag der KI nach Maksyms Vorgabe „eigenständig und modern“).
+- Demo mit vorher angelegter Ankerbuchung und Uhr-Regel für den Check-in (Vorschlag der KI, im Team bestätigen; Begründung in TASKS.md).
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Storyline, Texte, Folien und Dokument (per Skript erzeugt), Prüfung der Testinstanz im Browser und über die API.
+- Selbst geprüft/angepasst: Maksym liest gegen; das Team probt am 02.12.
+
+**Getestet:** .pptx gegen das Format geprüft (Validator), alle 13 Folien und das Dokument gerendert und angesehen (über Keynote und Pages). Testinstanz: Anmelden, Standort, Liste, Filter, Konflikt mit Vorschlägen, Buchen mit PIN, Meine Buchungen mit Serie, Stornieren, Sicht der Studentin, Statistik, Handybreite, Simulator mit „Zu früh“ und „PIN ungültig“. Nicht getestet: erfolgreicher Check-in am Simulator, Gerätepanel, Ereignislog danach, „Jetzt buchen“ (Gebäude am Sonntag geschlossen), Schnell-Anmeldung mit Zugangspasswort, Darstellung in PowerPoint, gesprochene Zeiten mit Stoppuhr.
+
+**Nächste Schritte:**
+- Platzhalter ersetzen: Usability-Test (Folie 6, INT-47), Lasttest (Folie 10, INT-48).
+- Demo an einem Werktag ganz durchspielen, Generalprobe am 02.12. mit Stoppuhr.

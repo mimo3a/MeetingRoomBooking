@@ -1,0 +1,70 @@
+# Abschlusspräsentation 04.12.2026 (INT-51)
+
+Gruppe 3, Freitag, 4. Dezember 2026, 10:15 bis 10:40: höchstens 20 Minuten Präsentation mit
+Live-Demo, danach 5 Minuten Fragen und 5 Minuten Benotung durch die anderen Gruppen. Bewertet
+werden Umsetzbarkeit/Kosten, Benutzerfreundlichkeit und Skalierbarkeit, dazu Ablauf, Struktur,
+Fokus, verständliche Sprache und Zeitmanagement.
+
+| Datei | Inhalt |
+|---|---|
+| `MCI-Raumbuchung-Abschlusspraesentation.pptx` | 12 Folien und eine Reservefolie für Fragen, 16:9. Der Sprechtext steht je Folie in den Notizen. |
+| `MCI-Raumbuchung-Abschlusspraesentation.pdf` | Dieselben Folien als PDF zum schnellen Ansehen (aus Keynote exportiert, nicht aus PowerPoint; nach Änderungen an der .pptx neu exportieren). |
+| `MCI-Raumbuchung-Sprechtext.docx` | Zeitplan, Sprechtext je Folie, Demo-Skript Klick für Klick mit Vorbereitung und Uhr-Regel, Hilfe bei Pannen, kurze Antworten auf mögliche Fragen. |
+| `quelle/` | Skripte, aus denen beide Dateien entstehen (siehe unten). |
+
+## Zeiten
+
+| Teil | Folien | geplant | abgestimmt |
+|---|---|---|---|
+| Einleitung und Ablauf | 1–2 | 0:50 | 1:00 |
+| Für Käufer und Anwender: Problem, Funktionen, Kosten, Bedienung | 3–6 | 3:50 | 4:00 |
+| Technik: Entscheidungen, Architektur, Ablauf, Skalierbarkeit | 7–10 | 3:50 | 4:00 |
+| Live-Demo auf https://mci-book.mg-srv-tst.de | 11 | 10:00 | 10:00 |
+| Fazit und Ausblick | 12 | 0:45 | 1:00 |
+| **Summe** | | **19:15** | **20:00** |
+
+45 Sekunden Reserve für Wechsel zwischen Folien und Browser. Die Zeiten je Folie stehen im
+Sprechtext und in den Notizen der Folien; die Leiste unten auf jeder Folie zeigt, wo man im
+Zeitplan sein soll.
+
+## Was noch offen ist
+
+- **Zwei Platzhalter**, auf den Folien gelb schraffiert und im Sprechtext gelb hinterlegt:
+  Ergebnis des Usability-Tests mit echten Personen (Folie 6, INT-47) und die Zahl aus dem Lasttest
+  (Folie 10, INT-48, `docs/lasttest.md`).
+- **Demo einmal an einem Werktag durchspielen.** Am 29.11. (Sonntag, Gebäude geschlossen) waren der
+  erfolgreiche Check-in am Türsystem-Simulator, das Gerätepanel und „Jetzt buchen“ nicht auslösbar.
+  Was geprüft ist und was nicht, steht im Sprechtext unter „Was am 29.11. geprüft ist und was
+  nicht“.
+- **In PowerPoint öffnen und durchsehen.** Die Datei besteht die Prüfung des Formats und öffnet in
+  PowerPoint; gerendert und angesehen wurden die Folien nur über Keynote.
+- Das Zugangspasswort der Testkonten steht absichtlich in keiner dieser Dateien.
+
+## Gestaltung
+
+Die Folien sprechen die Sprache der App statt der MCI-Vorlage: Titel, Demo und Fazit sehen aus wie
+die Türanzeige („Belegt bis 10:40“, „Reserviert für 10 Minuten“, „Frei ab 10:40“), die Leiste unten
+ist die Tagesleiste der Raumliste. Farbe steht nur für einen Status: grün frei oder günstig, gelb
+schraffiert reserviert oder Platzhalter, rot belegt oder teuer. Schrift Arial, damit die Datei auf
+jedem Rechner gleich aussieht. Architektur und Ablauf sind bewusst vereinfacht und als Formen
+gezeichnet (in PowerPoint änderbar); die genauen Diagramme aus `docs/diagrams/` gehören in den
+technischen Bericht, die Folien verweisen darauf.
+
+## Ändern
+
+Kleine Änderungen (Zahl einsetzen, Satz kürzen) direkt in PowerPoint und Word. Wer das tut, ändert
+beide Dateien von Hand, die Skripte passen dann nicht mehr dazu.
+
+Neu erzeugen aus `quelle/` (Texte in `inhalt.cjs`, Folien in `folien.cjs`, Dokument in
+`sprechtext.cjs`). Die Pakete sind bewusst keine Abhängigkeit des Projekts, einmal außerhalb des
+Repos installieren:
+
+```bash
+npm install --prefix <ordner> pptxgenjs docx sharp lucide-static
+NODE_PATH=<ordner>/node_modules node docs/praesentation/quelle/folien.cjs docs/praesentation/MCI-Raumbuchung-Abschlusspraesentation.pptx
+NODE_PATH=<ordner>/node_modules node docs/praesentation/quelle/sprechtext.cjs docs/praesentation/MCI-Raumbuchung-Sprechtext.docx
+```
+
+Ohne das zweite Argument von `folien.cjs` (Pfad zu einem `apply_theme.js`, das die Farben ins
+Design der Datei schreibt) zeigt PowerPoint die Standardfarben von Office; die abgelegte Datei ist
+mit Design erzeugt. Die Handybilder kommen aus `docs/manual/bilder/`.
