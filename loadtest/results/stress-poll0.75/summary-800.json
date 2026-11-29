@@ -1,0 +1,386 @@
+{
+    "root_group": {
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {
+                "login 200": {
+                    "fails": 0,
+                    "name": "login 200",
+                    "path": "::login 200",
+                    "id": "48b06dc5cde7f6ebb606ad7da726a2a5",
+                    "passes": 800
+                },
+                "buildings 200": {
+                    "id": "0ddc42ba17cd441580e6f57da58957ad",
+                    "passes": 800,
+                    "fails": 0,
+                    "name": "buildings 200",
+                    "path": "::buildings 200"
+                },
+                "rooms 200": {
+                    "name": "rooms 200",
+                    "path": "::rooms 200",
+                    "id": "716043e0006cc192db8bc09ec2436f5e",
+                    "passes": 57038,
+                    "fails": 0
+                },
+                "building_timeline 200": {
+                    "path": "::building_timeline 200",
+                    "id": "1dbffa8b2492da7a641c8a316a5a685f",
+                    "passes": 228152,
+                    "fails": 0,
+                    "name": "building_timeline 200"
+                },
+                "my_bookings 200": {
+                    "name": "my_bookings 200",
+                    "path": "::my_bookings 200",
+                    "id": "0ad3c33afc7402df5fdd3934e3d90269",
+                    "passes": 57038,
+                    "fails": 0
+                },
+                "notifications 200": {
+                    "name": "notifications 200",
+                    "path": "::notifications 200",
+                    "id": "cd75c130d94ca4462f25f415154c1047",
+                    "passes": 28721,
+                    "fails": 0
+                },
+                "booking 201 or 409": {
+                    "name": "booking 201 or 409",
+                    "path": "::booking 201 or 409",
+                    "id": "322af807498f1eabb45f4211d8dfceeb",
+                    "passes": 5668,
+                    "fails": 0
+                },
+                "room 200": {
+                    "id": "2301e425a0f7628e4317f441235a7ada",
+                    "passes": 17049,
+                    "fails": 0,
+                    "name": "room 200",
+                    "path": "::room 200"
+                },
+                "room_timeline 200": {
+                    "id": "cc631f5559c69d5eeb2a3f38ce85d9b0",
+                    "passes": 17049,
+                    "fails": 0,
+                    "name": "room_timeline 200",
+                    "path": "::room_timeline 200"
+                },
+                "room_devices 200": {
+                    "name": "room_devices 200",
+                    "path": "::room_devices 200",
+                    "id": "5fde993d82f9a85d08ea5ccc977a523e",
+                    "passes": 17049,
+                    "fails": 0
+                },
+                "cancel 204": {
+                    "passes": 3442,
+                    "fails": 0,
+                    "name": "cancel 204",
+                    "path": "::cancel 204",
+                    "id": "d4eee8e9a208394fb23b117c3c6b23a1"
+                },
+                "stats 200": {
+                    "name": "stats 200",
+                    "path": "::stats 200",
+                    "id": "372ed7a2e9a6ed3bef752e28c5df1a14",
+                    "passes": 303,
+                    "fails": 0
+                }
+            },
+        "name": "",
+        "path": ""
+    },
+    "metrics": {
+        "data_sent": {
+            "count": 156744099,
+            "rate": 850616.9414767545
+        },
+        "http_req_duration{phase:hold,name:my_bookings}": {
+            "p(95)": 406.79987085,
+            "p(99)": 556.89801575,
+            "max": 1030.693167,
+            "avg": 211.7482591781086,
+            "min": 4.758334,
+            "med": 193.39939600000002,
+            "p(90)": 346.40148750000003,
+            "thresholds": {
+                "p(95)<500": false
+            }
+        },
+        "http_req_connecting": {
+            "p(95)": 0,
+            "p(99)": 0.06678771999999984,
+            "max": 32.742,
+            "avg": 0.0023245600968809276,
+            "min": 0,
+            "med": 0,
+            "p(90)": 0
+        },
+        "data_received": {
+            "count": 12274199211,
+            "rate": 66609472.75557221
+        },
+        "http_req_failed": {
+            "fails": 433109,
+            "passes": 0,
+            "value": 0
+        },
+        "http_req_duration{expected_response:true}": {
+            "p(90)": 316.29621660000004,
+            "p(95)": 377.9710921999999,
+            "p(99)": 533.0786653600001,
+            "max": 1186.107584,
+            "avg": 164.31034893955513,
+            "min": 0.2045,
+            "med": 150.080291
+        },
+        "http_req_duration{phase:hold}": {
+            "p(95)": 408.12017994999997,
+            "p(99)": 569.1228998299999,
+            "max": 1186.107584,
+            "avg": 209.2503678880445,
+            "min": 0.2655,
+            "med": 190.00606299999998,
+            "p(90)": 345.75785890000003,
+            "thresholds": {
+                "p(95)<500": false
+            }
+        },
+        "bookings_conflict": {
+            "count": 2226,
+            "rate": 12.080029320448329
+        },
+        "http_req_tls_handshaking": {
+            "avg": 0,
+            "min": 0,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0,
+            "max": 0
+        },
+        "checks": {
+            "passes": 433109,
+            "fails": 0,
+            "thresholds": {
+                "rate>0.99": false
+            },
+            "value": 1
+        },
+        "http_req_duration{phase:hold,name:room_devices}": {
+            "p(90)": 387.004166,
+            "p(95)": 456.3617714999998,
+            "p(99)": 618.634325,
+            "max": 1012.071042,
+            "avg": 231.3999109301173,
+            "min": 0.2655,
+            "med": 214.623959,
+            "thresholds": {
+                "p(95)<500": false
+            }
+        },
+        "http_req_receiving": {
+            "avg": 0.43620200985894164,
+            "min": 0.004542,
+            "med": 0.03175,
+            "p(90)": 1.2799830000000012,
+            "p(95)": 2.7505661999999993,
+            "p(99)": 5.734334,
+            "max": 148.581167
+        },
+        "http_req_duration{phase:hold,name:booking_create}": {
+            "p(99)": 621.3208849799998,
+            "max": 1124.185293,
+            "avg": 226.93749867209277,
+            "min": 1.34225,
+            "med": 207.14043800000002,
+            "p(90)": 378.89499200000006,
+            "p(95)": 445.87455029999995,
+            "thresholds": {
+                "p(95)<500": false
+            }
+        },
+        "vus": {
+            "value": 4,
+            "min": 4,
+            "max": 800
+        },
+        "iterations": {
+            "count": 57038,
+            "rate": 309.53311427660907,
+            "thresholds": {
+                "count>0": false
+            }
+        },
+        "http_req_duration{phase:hold,name:stats}": {
+            "max": 705.033626,
+            "avg": 215.22110703827764,
+            "min": 14.002,
+            "med": 187.71875,
+            "p(90)": 341.3175250000001,
+            "p(95)": 441.91409199999987,
+            "p(99)": 579.81835028,
+            "thresholds": {
+                "p(95)<2000": false
+            }
+        },
+        "http_req_duration{phase:hold,name:rooms}": {
+            "max": 1172.925875,
+            "avg": 220.93660306552906,
+            "min": 58.153458,
+            "med": 199.37787450000002,
+            "p(90)": 357.350442,
+            "p(95)": 420.832875,
+            "p(99)": 583.9777381599996,
+            "thresholds": {
+                "p(95)<500": false
+            }
+        },
+        "http_req_duration": {
+            "max": 1186.107584,
+            "avg": 164.31034893955513,
+            "min": 0.2045,
+            "med": 150.080291,
+            "p(90)": 316.29621660000004,
+            "p(95)": 377.9710921999999,
+            "p(99)": 533.0786653600001
+        },
+        "http_req_duration{name:login}": {
+            "min": 62.957333,
+            "med": 155.74097899999998,
+            "p(90)": 303.8649294,
+            "p(95)": 352.0119300999998,
+            "p(99)": 423.234403,
+            "max": 481.382084,
+            "avg": 168.7455434725,
+            "thresholds": {
+                "p(95)<1000": false
+            }
+        },
+        "http_req_sending": {
+            "p(95)": 0.011583,
+            "p(99)": 0.065375,
+            "max": 123.8095,
+            "avg": 0.008643420233706914,
+            "min": 0.001291,
+            "med": 0.003375,
+            "p(90)": 0.007875
+        },
+        "http_req_waiting": {
+            "p(99)": 532.4898456399999,
+            "max": 1186.090501,
+            "avg": 163.86550350946376,
+            "min": 0.17525,
+            "med": 149.598833,
+            "p(90)": 315.7420246,
+            "p(95)": 377.38815839999995
+        },
+        "http_req_duration{phase:hold,name:booking_cancel}": {
+            "avg": 302.33153101418804,
+            "min": 1.066083,
+            "med": 282.8223545,
+            "p(90)": 481.273812,
+            "p(95)": 563.3257715,
+            "p(99)": 743.7297499999999,
+            "max": 1186.107584,
+            "thresholds": {
+                "p(95)<500": true
+            }
+        },
+        "http_reqs": {
+            "count": 433109,
+            "rate": 2350.3905745507886
+        },
+        "http_req_duration{phase:hold,name:notifications}": {
+            "p(90)": 333.3211962,
+            "p(95)": 392.98537334999986,
+            "p(99)": 554.8411336399998,
+            "max": 1039.133667,
+            "avg": 202.48527987811747,
+            "min": 0.327541,
+            "med": 182.532979,
+            "thresholds": {
+                "p(95)<500": false
+            }
+        },
+        "bookings_created": {
+            "count": 3442,
+            "rate": 18.67900310915685
+        },
+        "http_req_duration{phase:hold,name:room}": {
+            "avg": 202.43269891463476,
+            "min": 0.719875,
+            "med": 183.405292,
+            "p(90)": 333.012666,
+            "p(95)": 399.2322224999998,
+            "p(99)": 561.0274787999999,
+            "max": 1015.485459,
+            "thresholds": {
+                "p(95)<500": false
+            }
+        },
+        "http_req_blocked": {
+            "min": 0.000416,
+            "med": 0.001084,
+            "p(90)": 0.0025,
+            "p(95)": 0.003666,
+            "p(99)": 0.099625,
+            "max": 34.151583,
+            "avg": 0.004663312801165016
+        },
+        "vus_max": {
+            "min": 800,
+            "max": 800,
+            "value": 800
+        },
+        "http_req_duration{phase:hold,name:building_timeline}": {
+            "med": 185.211917,
+            "p(90)": 337.6549372,
+            "p(95)": 399.26838149999986,
+            "p(99)": 561.40541561,
+            "max": 1049.648876,
+            "avg": 204.092920447184,
+            "min": 0.530125,
+            "thresholds": {
+                "p(95)<500": false
+            }
+        },
+        "http_req_failed{phase:hold}": {
+            "passes": 0,
+            "fails": 295814,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "http_reqs{phase:hold}": {
+            "count": 295814,
+            "rate": 1605.3197634317619,
+            "thresholds": {
+                "count>0": false
+            }
+        },
+        "http_req_duration{phase:hold,name:room_timeline}": {
+            "avg": 202.33362422487428,
+            "min": 0.783209,
+            "med": 183.314417,
+            "p(90)": 335.79725,
+            "p(95)": 397.4276249999998,
+            "p(99)": 552.4905214,
+            "max": 1032.026417,
+            "thresholds": {
+                "p(95)<500": false
+            }
+        },
+        "iteration_duration": {
+            "med": 2041.477584,
+            "p(90)": 3143.9839563,
+            "p(95)": 3839.2389162999984,
+            "p(99)": 5406.2046907899985,
+            "max": 8543.987462,
+            "avg": 2119.24263187412,
+            "min": 609.567001
+        }
+    }
+}
