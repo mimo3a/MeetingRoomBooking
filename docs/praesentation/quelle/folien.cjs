@@ -727,7 +727,7 @@ async function bauen() {
       [
         { text: 'Selbst ausprobieren', options: { bold: true, fontSize: 22, breakLine: true } },
         { text: DEMO.adresse.replace('https://', ''), options: { fontSize: 17, breakLine: true } },
-        { text: 'Zugang zu den Testkonten sagen wir an.', options: { fontSize: 13 } },
+        { text: 'Testkonto antippen, schon angemeldet.', options: { fontSize: 13 } },
       ],
       { x: qx - 4.3, y: qy + 0.3, w: 4.05, h: 1.7, color: C.background1, align: 'right', valign: 'middle', margin: 0, paraSpaceAfter: 5, isTextBox: true },
     );

@@ -4302,3 +4302,25 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Falls bis 04.12. ein Test mit Personen stattfindet (INT-47): Ergebnis in einem Satz auf Folie 6.
+
+---
+
+### 29.11.2026 · Maksym · INT-51 Testinstanz ohne Zugangspasswort
+
+**Ziel:** Das Publikum soll über den QR-Code ohne Passwort testen können.
+
+**Gemacht:**
+- Testinstanz: `DEMO_PASSPHRASE_SHA256` in der `.env` auf dem Server geleert, Frontend-Container neu gebaut (`up -d --build frontend`), alte `.env` auf dem Server gesichert.
+- Folie 12 („Testkonto antippen, schon angemeldet“), Sprechtext (Fazit, Vorbereitung, Pannenhilfe), README im Ordner und `TASKS.md` (INT-51, Hinweis bei INT-102) angepasst; Folien, PDF und Sprechtext neu erzeugt.
+
+**Entscheidungen:**
+- Zugangspasswort der Schnell-Anmeldung aus (Maksym). Der QR-Code bleibt erst auf der Fazit-Folie, weil die Testkonten dieselben wie in der Demo sind.
+
+**KI-Einsatz:**
+- Wofür: Claude Code für die Änderung auf dem Server (per SSH), Prüfung im Browser, Folien und Texte.
+- Selbst geprüft/angepasst: Maksym hat die Änderung freigegeben.
+
+**Getestet:** Im Browser: Klick auf „Lena“ meldet ohne Dialog an, Container danach „healthy“, Backend und Datenbank ohne Neustart. .pptx gegen das Format geprüft, Folie 12 gerendert, QR-Code zurückgelesen. Nicht getestet: Anmeldung von einem fremden Handy über den QR-Code, Darstellung in PowerPoint.
+
+**Nächste Schritte:**
+- Nach der Präsentation entscheiden, ob das Zugangspasswort wieder eingeschaltet wird.

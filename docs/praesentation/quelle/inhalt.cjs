@@ -203,7 +203,7 @@ const FOLIEN = [
       'Benutzerfreundlich: Buchen in drei Schritten am Handy, barrierearm gebaut, mit einer Ampel, die jeder versteht.',
       'Skalierbar: mehr Räume, mehr Gebäude, mehr Server, ohne Umbau.',
       'Was als Nächstes käme: die Anmeldung mit dem MCI-Konto, echte Türsysteme über die vorbereitete Schnittstelle und der Standort direkt aus dem MCI-Netz.',
-      'Wer die App selbst ausprobieren möchte: Der QR-Code führt direkt zur Testinstanz, am Handy oder am Laptop. Den Zugang zu den Testkonten sagen wir gleich an.',
+      'Wer die App selbst ausprobieren möchte: Der QR-Code führt direkt zur Testinstanz, am Handy oder am Laptop. Ein Testkonto antippen genügt, ein Passwort braucht es nicht.',
       'Damit checken wir aus. Der Raum ist ab 10:40 wieder frei, bis dahin gehört die Zeit den Fragen. Danke.',
     ],
   },

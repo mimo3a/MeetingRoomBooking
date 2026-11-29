@@ -26,7 +26,7 @@ const BREITE = 9638; // A4 mit 2 cm Rand
 
 const VORBEREITUNG = [
   'Laptop: Chrome, Zoom 110 bis 125 %, Lesezeichenleiste aus. Internet prüfen, Handy-Hotspot als Reserve bereithalten.',
-  `${DEMO.adresse} öffnen. Der erste Klick auf ein Testkonto fragt einmal am Tag nach dem Zugangspasswort. Es steht absichtlich nicht in diesem Dokument; wer vorbereitet, gibt es ein.`,
+  `${DEMO.adresse} öffnen und die Seite einmal neu laden, damit der Browser den neuesten Stand der App hat. Die Testkonten melden mit einem Klick an, ohne Passwort (seit 29.11.).`,
   'Tab 2: mit „Admin“ anmelden, den Dialog „Standort“ mit Escape schließen, dann „Verwaltung“ und „Türsystem-Simulator“. In der Auswahl „Raum“ steht „I-0.12 Besprechung“.',
   'Tab 3: mit „Sara“ anmelden, den Dialog „Standort“ mit Escape schließen. Die Raumliste bleibt offen.',
   'Fenster 2 (eigenes Browserfenster, etwa 400 Pixel schmal gezogen): mit „Lena“ anmelden, Standort „Im MCI-Netz von MCI I“.',
@@ -46,7 +46,8 @@ const UHR = [
 ];
 
 const HAENGT = [
-  ['Die App fragt nach dem Zugangspasswort.', 'Eingeben. Die Abfrage kommt einmal pro Tag und Gerät, danach melden die Testkonten direkt an.'],
+  ['Die App fragt nach einem Zugangspasswort.', 'Der Browser zeigt noch einen alten Stand der App. Seite neu laden; seit 29.11. gibt es die Abfrage nicht mehr.'],
+  ['Jemand aus dem Publikum ändert etwas (ab dem QR-Code auf Folie 12).', 'Die Testkonten sind für alle dieselben. Während der Fragen ist das in Ordnung; für einen weiteren Durchlauf danach die Buchungen von Lena und Max prüfen.'],
   ['Simulator: „Tür bleibt zu. Zu früh: Der PIN gilt erst ab Beginn der Buchung …“', `Die Uhr zeigt noch nicht ${DEMO.anker}. Die Meldung ruhig zeigen: Sie belegt, dass die Tür nicht während der Buchung davor aufgeht. Einen späteren Block vorziehen (J, Handy), dann den PIN noch einmal eingeben.`],
   ['Simulator: „Frist abgelaufen“, oder die Buchung steht nicht mehr unter „Kommend“.', 'Das ist die automatische Freigabe. In Tab 1 die Glocke öffnen und „Buchung freigegeben“ zeigen. Satz dazu: „Wer nicht rechtzeitig eincheckt, verliert den Raum. Genau das soll die App tun.“ Die Geräte dann in Tab 4 zeigen (Max ist in I-1.10 eingecheckt).'],
   ['Simulator: „PIN ungültig“.', 'Vertippt oder falscher Raum in der Auswahl. „I-0.12 Besprechung“ wählen und den PIN vom Zettel neu eingeben.'],
@@ -228,8 +229,8 @@ function bauen() {
 
   kinder.push(h2('Was am 29.11. geprüft ist und was nicht'));
   kinder.push(
-    absatz('Auf der Testinstanz durchgeklickt am Sonntag, 29.11.2026 (alle Gebäude geschlossen): Anmelden mit den Konten Lena, Admin und Sara über das Anmeldeformular, drei Konten in drei Tabs nebeneinander, Dialog „Standort“, Raumliste und Filter nach Gebäude, Zeit und Ausstattung (MCI I mit Beamer ergibt I-1.04 und I-2.01), Buchungsdialog mit Konflikt und den drei Gruppen von Vorschlägen, Buchung mit Bestätigung und PIN, „Meine Buchungen“ mit PIN und Serie, Stornieren, Sicht der Studentin (8 von 15 Räumen, keine Serie), Statistik, Hinweise in der Glocke (über die Schnittstelle gelesen), Handybreite, Türsystem-Simulator mit den Meldungen „Zu früh“ und „PIN ungültig“.'),
-    absatz('Nicht geprüft, weil am Sonntag keine Buchung beginnen kann: der erfolgreiche Check-in am Simulator (Block G), das Gerätepanel mit den Schaltern und das Ereignislog danach (Block H), „Jetzt buchen“ auf der Raumseite, der rote Raum von Max. Die Texte dieser Schritte stammen aus dem Manual und dem Code. Auch der Klick auf ein Testkonto selbst (Schnell-Anmeldung mit Zugangspasswort) wurde nicht ausgeführt. Diese Schritte vor der Generalprobe einmal an einem Werktag durchspielen und den Text anpassen, falls ein Wort anders lautet.'),
+    absatz('Auf der Testinstanz durchgeklickt am Sonntag, 29.11.2026 (alle Gebäude geschlossen): Anmelden mit den Konten Lena, Admin und Sara über das Anmeldeformular, die Schnell-Anmeldung mit einem Klick auf „Lena“ (ohne Passwortabfrage), drei Konten in drei Tabs nebeneinander, Dialog „Standort“, Raumliste und Filter nach Gebäude, Zeit und Ausstattung (MCI I mit Beamer ergibt I-1.04 und I-2.01), Buchungsdialog mit Konflikt und den drei Gruppen von Vorschlägen, Buchung mit Bestätigung und PIN, „Meine Buchungen“ mit PIN und Serie, Stornieren, Sicht der Studentin (8 von 15 Räumen, keine Serie), Statistik, Hinweise in der Glocke (über die Schnittstelle gelesen), Handybreite, Türsystem-Simulator mit den Meldungen „Zu früh“ und „PIN ungültig“.'),
+    absatz('Nicht geprüft, weil am Sonntag keine Buchung beginnen kann: der erfolgreiche Check-in am Simulator (Block G), das Gerätepanel mit den Schaltern und das Ereignislog danach (Block H), „Jetzt buchen“ auf der Raumseite, der rote Raum von Max. Die Texte dieser Schritte stammen aus dem Manual und dem Code. Diese Schritte vor der Generalprobe einmal an einem Werktag durchspielen und den Text anpassen, falls ein Wort anders lautet.'),
   );
 
   // ------------------------------------------------ Fragen

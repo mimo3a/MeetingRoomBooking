@@ -43,10 +43,10 @@ Zeitplan sein soll.
   nicht“.
 - **In PowerPoint öffnen und durchsehen.** Die Datei besteht die Prüfung des Formats und öffnet in
   PowerPoint; gerendert und angesehen wurden die Folien nur über Keynote.
-- Das Zugangspasswort der Testkonten steht absichtlich in keiner dieser Dateien. Die Fazit-Folie
-  zeigt einen QR-Code zur Testinstanz, damit das Publikum während der Fragen selbst testen kann; den
-  Zugang sagt das Team an. Die Testkonten sind dieselben wie in der Demo: Erst nach der Demo
-  ansagen, sonst kann jemand als Lena deren Buchungen stornieren oder einchecken.
+- Die Testkonten der Testinstanz melden seit 29.11. mit einem Klick an, ohne Zugangspasswort
+  (Entscheidung Maksym, damit das Publikum über den QR-Code auf der Fazit-Folie selbst testen kann).
+  Es sind dieselben Konten wie in der Demo: Der QR-Code steht deshalb erst auf Folie 12, nach der
+  Demo, sonst kann jemand als Lena deren Buchungen stornieren oder einchecken.
 
 ## Gestaltung
 
