@@ -3958,3 +3958,256 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Storyline, Demo-Skript, Fallback-Video, Generalprobe.
+### 26.11.2026 · Maksym · INT-99 Datums- und Zeitfelder auf iOS
+
+**Ziel:** Fehler aus der Aufnahme der Manual-Bilder beheben: Datums- und Zeitfelder ragen am iPhone über den Rand, wichtig für die mobile Präsentation am 04.12.
+
+**Gemacht:**
+- Story INT-99 in Linear angelegt.
+- `frontend/src/index.css`: iOS-Regel für Datum und Uhrzeit (`appearance: none`, `min-width: 0`, Wert links), nur unter `@supports (-webkit-touch-callout: none)`.
+- Geprüft im Simulator: Filter, Buchungsdialog, Serie, Statistik, Alle Buchungen, Öffnungszeiten; dazu Seitenzoom 150 % und 200 %.
+- `handy-filter.png` und `handy-buchen.png` auf dem Branch von INT-53 neu aufgenommen, damit dieser Fix unabhängig von den Doku-Branches gemergt werden kann.
+
+**Entscheidungen:**
+- Regel nur für iOS statt für alle Browser, damit Chrome und Firefox unverändert bleiben (Kriterium der Story).
+
+**Probleme / Erkenntnisse:**
+- Nach dem Neubau des Frontends lieferte der Service Worker in Safari zuerst noch das alte CSS; erst nach einem Neuladen griff die Regel. Beim Testen von Frontend-Änderungen am Handy daran denken.
+- Lokal fehlte `recharts` in `node_modules` (36 rote Tests in `StatisticsPage.test.tsx`); nach `npm ci` alle grün.
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Ursache, CSS-Regel, Prüfung im iOS-Simulator und im Browser-Pane, Bilder, Doku.
+- Selbst geprüft/angepasst: Maksym prüft am echten iPhone.
+
+**Getestet:** iOS-Simulator (Filter, Buchungsdialog, Serie „Bis“, Statistik, Alle Buchungen, Öffnungszeiten; Seitenzoom 150 % und 200 %), Chrome (Regel greift nicht), Vitest 3164/3164, ESLint, Prettier. Nicht getestet: echtes iPhone, Geräte mit 320/375 pt, Firefox (startete in der Sandbox nicht).
+
+**Nächste Schritte:**
+- Am echten iPhone gegenprüfen, dann PR mergen.
+
+---
+
+### 26.11.2026 · Maksym · INT-100 Öffentliche Testinstanz (Oracle Cloud)
+
+**Ziel:** Alle sollen die App ohne lokale Installation live testen können, auch am Handy als installierte App; kostenlos, mit der Testdomain von Maksym.
+
+**Gemacht:**
+- `deploy/oracle/compose.oracle.yml`, `deploy/oracle/Caddyfile`, Anleitung `docs/deployment-oracle.md`, Hinweis in der README.
+
+**Entscheidungen:**
+- Oracle Always Free mit Caddy statt Render/Railway/Koyeb (schlafen ein, zu wenig RAM, Datenbank läuft ab); Demo-Passwörter bleiben (Wunsch Maksym: schnell anmelden). Eingetragen in TASKS.md INT-100.
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Vergleich der Anbieter, Compose-Ergänzung, Caddyfile und Anleitung.
+- Selbst geprüft/angepasst: Maksym richtet die VM nach der Anleitung ein.
+
+**Getestet:** nur `docker compose … config` und die Architektur der Images. Nicht getestet: Start auf der VM, ARM-Build, Anleitung auf Ubuntu 24.04.
+
+**Nächste Schritte:**
+- INT-98 mergen, VM einrichten, Akzeptanzkriterien prüfen, Link ans Team.
+
+---
+
+### 27.11.2026 · Maksym · INT-100 Testinstanz auf eigenem Server
+
+**Ziel:** Die App öffentlich erreichbar machen, nachdem Oracle die Anmeldung abgelehnt hat.
+
+**Gemacht:**
+- Domain `mg-srv-tst.de`: Nameserver bei INWX auf Cloudflare umgestellt, Park-Einträge von INWX gelöscht, A-Eintrag `mci-book` → eigener Server.
+- Auf dem eigenen Server (nginx schon vorhanden): Stack mit `deploy/nginx/compose.nginx.yml`, nginx-Seite, Zertifikat per certbot, `.env` mit zufälligen Geheimnissen.
+- Anleitung `docs/deployment-eigener-server.md`, README-Hinweis.
+
+**Entscheidungen:**
+- Eigener Server statt Oracle (Wunsch Maksym, nur er hat Zugang); Cloudflare nur für DNS, ohne Proxy (Zertifikat direkt vom Server).
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Cloudflare- und INWX-Einstellungen im Browser, Einrichtung des Servers per SSH, Doku.
+- Selbst geprüft/angepasst: Maksym hat Server und Domain freigegeben.
+
+**Getestet:** HTTPS und Umleitung, Login, Räume, Push aktiv, Ports von außen zu, andere App auf dem Server unverändert. Nicht getestet: iPhone-Installation, Push-Zustellung, Buchen auf der Instanz.
+
+**Nächste Schritte:**
+- INT-98 und INT-100 mergen; danach den Server auf `main` bringen. Link ans Team.
+### 26.11.2026 · Maksym · INT-98 Push-Endpoint nur für bekannte Push-Dienste
+
+**Ziel:** Sicherheitslücke schließen (Server-Side Request Forgery über den Push-Endpoint), bevor die App öffentlich erreichbar ist (INT-100).
+
+**Gemacht:**
+- `notification/PushEndpoints` mit der Liste der erlaubten Push-Dienste; Prüfung beim Anmelden eines Geräts (400) und vor jedem Senden (alte Einträge werden gelöscht); Weiterleitungen ausdrücklich aus.
+- Dieselbe Regel im Ersatz-Backend; Test-Endpoints in Backend- und E2E-Tests auf einen echten Push-Dienst umgestellt.
+- Story von Josef übernommen (Wunsch Maksym), Linear angepasst.
+
+**Entscheidungen:**
+- Feste Liste im Code statt Konfiguration, wie in der Story vorgeschlagen: Die Push-Dienste der Browser ändern sich selten, und eine Konfiguration wäre wieder eine Stelle, an der man versehentlich alles erlaubt.
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Umsetzung, Tests und Doku.
+- Selbst geprüft/angepasst: Review durch Maksym/Team im PR.
+
+**Getestet:** Backend 651/651 (Testcontainers), davon neu `PushEndpointsTest` und zwei Fälle in `NotificationIntegrationTest`; E2E `notifications.spec.ts` gegen das Ersatz-Backend 4/4; ESLint. Nicht getestet: Zustellung an echte Push-Dienste.
+
+**Nächste Schritte:**
+- PR mergen, dann öffentliche Testinstanz (INT-100). Im Bericht erwähnen.
+---
+
+## 2026-11-26 · Josef · INT-101 (Bug: Raspberry PI API Calls, Licht von Hand)
+
+**Dauer:** ca. 1,5 h · **Branch:** wj5336/int-101-Bug-Raspberry-PI-API-Calls · **Commits/PR:** noch keiner
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** 400 „value muss 0 oder 1 sein“ vom Pi beheben (Pi-Projekt `KnxWebMeetingRoomBooking` bleibt unverändert); Licht während einer Buchung in der Web-App von Hand schalten.
+
+**Gemacht:**
+- Ursache: `KnxLightAdapter` schickte den JSON-Body ohne `Content-Length` (`Transfer-Encoding: chunked`); Pythons `http.server` auf dem Pi liest dann 0 Bytes. Fix: Body als Bytes mit Länge.
+- `FakePi` verhält sich wie der Pi, HTTP/1.0-Test prüft Header und Body; Fehler damit vor dem Fix nachgestellt (3 rote Tests mit genau der Log-Meldung).
+- Backend: `POST /api/v1/rooms/{id}/devices/light`, `DeviceService.override`, `lightOverridable`, `DeviceSwitchRequest`; Wahl der Person gilt bis zum Ende der Nutzung.
+- Frontend: Schalter für Licht und Lüftung im Gerätepanel, Ersatz-Backends und E2E-Spec nachgezogen.
+- TASKS.md (INT-101), CLAUDE.md (Rollen, Hauptszenario, Must, Entscheidung).
+
+**Entscheidungen:**
+- Licht schalten wie Lüftung: nur die eingecheckte buchende Person, Endpunkt je Gerät, am Ende Licht sofort aus (Auftrag Josef, Einzelheiten Vorschlag der KI). In CLAUDE.md eingetragen: ja.
+
+**Probleme / Erkenntnisse:**
+- Lokal weder JDK noch `node_modules`; Tests in Docker. Auf dem schwachen Laptop scheitern Zeitmessungen und einige Vitest-Tests unter Last zufällig; bewusst nicht optimiert.
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Fehlersuche (Pi-Code gelesen, Test nachgestellt), Fix, Lichtschalter in Backend und Frontend, Tests, Doku.
+- Selbst geprüft/angepasst: Josef hat die Lichtsteuerung am echten Pi getestet, funktioniert wie gewünscht.
+
+**Getestet:** Backend 620/621 (Rest Zeitmessung, einzeln grün), Geräte-Tests alle grün; Frontend tsc, ESLint, Prettier grün, Vitest-Geräte grün, 8 andere, wechselnde Tests unter Last rot (unverändert, nicht untersucht). Am echten Pi von Josef getestet: Lichtsteuerung wie gewünscht. Nicht getestet: Playwright, Browser, Docker-Stack.
+
+**Nächste Schritte:**
+- Committen (`Fixes INT-101`), PR, Merge.
+
+---
+
+### 27.11.2026 · Maksym · INT-102 Schnell-Login auf der Testinstanz
+
+**Ziel:** Auf der Testinstanz schnell mit den Demo-Konten anmelden, mit einem Zugangspasswort einmal pro Tag; Seite nicht in Suchmaschinen.
+
+**Gemacht:**
+- Buttons für die Demo-Konten auf der Anmeldeseite, Tagesabfrage im Dialog, Schalter über Build-Argumente in Docker Compose.
+- nginx-Beispiel mit `X-Robots-Tag` und `robots.txt`.
+- Tests für den Ablauf.
+
+**Entscheidungen:**
+- Prüfung des Zugangspassworts im Browser statt im Backend: Die Demo-Passwörter sind öffentlich, das Passwort soll nur Fremde von den Buttons fernhalten (Wunsch Maksym). Lokal standardmäßig an, ohne Abfrage.
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Umsetzung, Tests und Doku.
+- Selbst geprüft/angepasst: Maksym prüft auf der Testinstanz.
+
+**Getestet:** Vitest (neue 6 Fälle, gesamt 3179/3180, siehe TASKS.md zum wackligen Sheet-Test), ESLint, Prettier, TypeScript. Nicht getestet: E2E, Screenreader, iPhone.
+
+**Nächste Schritte:**
+- PR mergen, auf der Testinstanz einspielen, Gruppe informieren.
+
+---
+
+### 27.11.2026 · Maksym · INT-103 Testdaten für die Testinstanz
+
+**Ziel:** Auf der Testinstanz alles testen können: Statistik, Timeline, Meine Buchungen, Serien, Check-in.
+
+**Gemacht:**
+- `TestDataSeeder` mit Schalter `DEMO_TEST_DATA`: 12 weitere Testpersonen, 4 Wochen Verlauf mit Status-Events, 2 Wochen Reservierungen, gerade belegte Räume, 3 Serien (eine automatisch storniert). Ergänzt vorhandene Buchungen ohne Überschneidung.
+- Test mit Testcontainers, Doku in README, CLAUDE.md (Parameter), `.env.example`, Anleitung für den Server.
+
+**Entscheidungen:**
+- Lokal aus, auf der Testinstanz an: Die E2E- und Integrationstests mit Profil `dev` rechnen mit den bisherigen Demo-Daten (Vorschlag der KI).
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Umsetzung, Test, Doku und Einspielen.
+- Selbst geprüft/angepasst: Maksym prüft auf der Testinstanz.
+
+**Getestet:** `TestDataSeederTest` 6/6, `DemoDataSeederTest` 3/3, ganzes Backend 658/658. Nicht getestet: E2E, Statistikseite im Browser.
+
+**Nächste Schritte:**
+- Erledigt: #53 gemergt, auf der Testinstanz eingespielt, Statistik über die API geprüft (siehe TASKS.md). Offen: im Browser ansehen.
+
+---
+
+### 27.11.2026 · Maksym · INT-104 Schnell-Login schöner
+
+**Ziel:** Die Testkonten auf der Anmeldeseite sahen verschoben aus und die Texte waren unklar.
+
+**Gemacht:**
+- Liste statt Buttons: Monogramm, Name, was man mit dem Konto testen kann, Winkel; Spinner in der gewählten Zeile.
+- Texte neu (Überschrift, Einleitung, Rollen richtig benannt), Tests angepasst.
+
+**Entscheidungen:**
+- Monogrammfarbe nach Rollengruppe, nicht Statusfarben (grün/gelb/rot sind für den Raumstatus reserviert). Vorschlag der KI.
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Gestaltung (Skills apple-design, frontend-design), Umsetzung, Prüfung im Browser.
+- Selbst geprüft/angepasst: Maksym prüft auf der Testinstanz.
+
+**Getestet:** Vitest 3180/3180, ESLint, Prettier, Kontrast, TypeScript; Browser gegen Ersatz bei 1280 und 320 px, dunkle Palette, Tastatur. Nicht getestet: Screenreader, iPhone, Playwright.
+
+**Nächste Schritte:**
+- Erledigt: auf der Testinstanz eingespielt und angesehen; PR mergen.
+
+---
+
+### 27.11.2026 · Maksym · INT-105 Uhrzeit in der Raumliste
+
+**Ziel:** In der Raumliste am Handy erkennen, um welche Uhrzeit es bei den Blöcken geht.
+
+**Gemacht:**
+- Stundenskala auf jeder Breite, bleibt beim Scrollen oben; kräftigere Striche zu den geraden Stunden; Vergangenes grau; Beginnzeit im Block, wenn Platz ist.
+- Tests für die Leiste, auf der Testinstanz eingespielt.
+
+**Entscheidungen:**
+- Nur in der Raumliste (Schalter `readable` an `DayTrack`), Türanzeige und Statistik bleiben gleich. Vorschlag der KI, von Maksym mit „Hauptsache am Handy gut zu erkennen“ freigegeben.
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Vorschläge (Entwurf vorher/nachher), Umsetzung, Prüfung im Browser, Einspielen.
+- Selbst geprüft/angepasst: Maksym prüft am Handy.
+
+**Getestet:** Vitest (gesamt grün bis auf den bekannten wackligen Sheet-Test, einzeln grün), ESLint, TypeScript, Kontrast; Browser bei 320, 375, 390 und 1440 px. Nicht getestet: echtes iPhone, Screenreader, Playwright.
+
+**Nächste Schritte:**
+- PR mergen.
+
+---
+
+### 27.11.2026 · Maksym · INT-106 Stundenskala lesbarer
+
+**Ziel:** Die Skala über den Leisten auch am Mac in Safari gut lesbar machen.
+
+**Gemacht:**
+- Jetzt-Zeit als Schild über der Jetzt-Linie, Teilstriche, dunklere Zahlen; ungerade Stunden nur bei genug Platz in der Spalte.
+- Test für die Skala, auf der Testinstanz eingespielt.
+
+**Entscheidungen:**
+- Ungerade Stunden nach Breite der Spalte statt nach Bildschirmbreite (Vorschlag der KI).
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Analyse des Screenshots, Umsetzung, Prüfung im Browser, Einspielen.
+- Selbst geprüft/angepasst: Maksym prüft in Safari und am Handy.
+
+**Getestet:** Vitest gesamt grün bis auf den bekannten wackligen Sheet-Test, ESLint, Prettier, TypeScript, Kontrast; Browser bei 1680 und 375 px. Nicht getestet: Safari, echtes iPhone.
+
+**Nächste Schritte:**
+- Breite der Leistenspalte ab 1280 px im Team klären (Notiz in TASKS.md, INT-106).
+
+---
+
+### 29.11.2026 · Maksym · INT-51 Doku-Stapel nach main, Plan für Präsentation
+
+**Ziel:** Usability-Material (INT-47), Manual mit Handybildern (INT-53) und „So funktioniert es“ mit Präsentationstermin (INT-51) nach `main` bringen, bevor das Team die PDFs erzeugt.
+
+**Gemacht:**
+- `main` in den INT-51-Branch gemergt (er enthält INT-47 und INT-53), keine Konflikte; Statuszeilen INT-51 und INT-53 in `TASKS.md` nachgezogen, Plan aus dem Team-Chat bei INT-51 notiert.
+- Lasttest (INT-48) in einer eigenen Sitzung gestartet.
+
+**Entscheidungen:**
+- Kein Fallback-Video, Demo live auf der Testinstanz; keine Sprechstunde am 01.12. (Maksym).
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Merge, Antwort an das Team, Planung.
+- Selbst geprüft/angepasst: Maksym hat die Antwort an das Team angepasst.
+
+**Getestet:** nichts ausgeführt (nur Doku); Merge ohne Konflikte, keine Konfliktmarker in TASKS, SESSIONS, CLAUDE.md, README.
+
+**Nächste Schritte:**
+- Usability-Test mit 3–5 echten Personen (INT-47) vor dem 04.12., sonst fehlen die Ergebnisse für die Folie Benutzerfreundlichkeit.
+- Präsentation und Sprechtext (INT-51), Ergebnis des Lasttests (INT-48) einbauen.

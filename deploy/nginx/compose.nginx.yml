@@ -1,0 +1,34 @@
+# Testinstanz auf einem eigenen Server, auf dem nginx schon 80/443 bedient (INT-100). Ergänzt
+# docker-compose.yml, Start im Repo-Ordner auf dem Server:
+#
+#   docker compose -p meetingroombooking -f docker-compose.yml -f deploy/nginx/compose.nginx.yml up -d --build
+#
+# Unterschiede zu lokal:
+#   - Kein Dienst ist von außen erreichbar. Nur das Frontend hört auf 127.0.0.1:${APP_LOCAL_PORT:-8090}; davor
+#     sitzt der nginx des Servers mit HTTPS (Beispiel: deploy/nginx/site.conf.example, Zertifikat per certbot).
+#     `!reset`/`!override` brauchen Docker Compose 2.24.4 oder neuer.
+#   - Alle Dienste starten nach einem Neustart des Servers von selbst.
+#
+# Geheimnisse und DOMAIN stehen in .env neben docker-compose.yml, nie im Repo. Anleitung:
+# docs/deployment-eigener-server.md
+
+services:
+  postgres:
+    ports: !reset []
+    restart: unless-stopped
+
+  backend:
+    ports: !reset []
+    restart: unless-stopped
+    environment:
+      # Öffentliche Adresse für Kalender-Abo und Links in Terminen
+      APP_PUBLIC_URL: https://${DOMAIN:?DOMAIN in .env setzen, z. B. raum.example.org}
+
+  frontend:
+    ports: !override
+      - "127.0.0.1:${APP_LOCAL_PORT:-8090}:80"
+    restart: unless-stopped
+
+  mailhog:
+    ports: !reset []
+    restart: unless-stopped

@@ -1,0 +1,56 @@
+# Öffentliche Testinstanz auf der Oracle-VM (INT-100). Ergänzt docker-compose.yml, Start im Repo-Ordner:
+#
+#   docker compose -f docker-compose.yml -f deploy/oracle/compose.oracle.yml up -d --build
+#
+# Unterschiede zu lokal:
+#   - Nach außen nur Caddy auf 80 und 443 (HTTPS mit Zertifikat für DOMAIN aus .env). Postgres, Backend,
+#     Frontend und Mailpit sind nur im Compose-Netz erreichbar (`!reset []` löscht die Ports aus der
+#     Grunddatei; braucht Docker Compose 2.24.4 oder neuer).
+#   - Mailpit statt Mailhog: Mailhog gibt es nur für amd64, die VM ist ARM (Ampere A1). Das Backend
+#     verschickt keine E-Mails; der Dienst ist nur da, weil das Backend beim Start auf ihn wartet.
+#   - Alle Dienste starten nach einem Neustart der VM von selbst.
+#
+# Geheimnisse (JWT_SECRET, APP_ENCRYPTION_KEY, POSTGRES_PASSWORD, VAPID-Schlüssel) und DOMAIN stehen in .env
+# neben docker-compose.yml, nie im Repo. Anleitung: docs/deployment-oracle.md
+
+services:
+  postgres:
+    ports: !reset []
+    restart: unless-stopped
+
+  backend:
+    ports: !reset []
+    restart: unless-stopped
+    environment:
+      # Öffentliche Adresse für Kalender-Abo und Links in Terminen
+      APP_PUBLIC_URL: https://${DOMAIN:?DOMAIN in .env setzen, z. B. raum.example.org}
+
+  frontend:
+    ports: !reset []
+    restart: unless-stopped
+
+  mailhog:
+    image: axllent/mailpit:v1.21
+    platform: linux/arm64
+    ports: !reset []
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2.8-alpine
+    depends_on:
+      - frontend
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN in .env setzen, z. B. raum.example.org}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/oracle/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

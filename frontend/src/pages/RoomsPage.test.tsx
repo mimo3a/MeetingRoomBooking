@@ -109,6 +109,27 @@ describe('RoomsPage', () => {
     expect(within(legend).getByText('Jetzt')).toBeInTheDocument();
   });
 
+  it('zeigt über den Leisten eine Stundenskala, die beim Scrollen stehen bleibt, mit der Uhrzeit von jetzt', async () => {
+    renderAt('/');
+
+    await screen.findByRole('article', { name: 'I-2.01 Konferenz' });
+    // Die Skala ist nur zum Ansehen (aria-hidden); Screenreader lesen die Zeiten aus den Blöcken
+    const now = await waitFor(() => {
+      const label = document.querySelector<HTMLElement>('[data-now-label]');
+      expect(label).not.toBeNull();
+      return label!;
+    });
+    expect(now).toHaveTextContent('10:42');
+    const scale = now.closest('[aria-hidden="true"]');
+    expect(scale).toHaveClass('sticky');
+    // Gerade Stunden immer, ungerade nur, wenn die Spalte breit genug ist
+    expect(within(scale as HTMLElement).getByText('12')).not.toHaveClass('hidden');
+    expect(within(scale as HTMLElement).getByText('13')).toHaveClass(
+      'hidden',
+      '@min-[40rem]:block',
+    );
+  });
+
   it('nennt wie Raumseite und Türanzeige, bis wann ein Raum belegt, reserviert oder frei ist', async () => {
     renderAt('/');
     await waitForList();

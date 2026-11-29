@@ -57,6 +57,15 @@ Alle Testnutzer haben das Passwort `demo1234` (**nur für die Entwicklung**):
 | User | `lena@demo.mci.local`, `max@demo.mci.local` |
 | Student | `sara@demo.mci.local`, `tom@demo.mci.local` |
 
+**Mehr Testdaten (INT-103):** Mit `DEMO_TEST_DATA=true` in `.env` ergänzt das Backend beim nächsten Start
+einmalig 12 weitere Testpersonen (zum Beispiel `anna.berger@demo.mci.local`, `lukas.moser@demo.mci.local`,
+Passwort ebenfalls `demo1234`), die letzten 4 Wochen mit genutzten, nicht genutzten, stornierten und vorzeitig
+beendeten Buchungen samt Status-Events (die Statistik zeigt damit Auslastung, Stoßzeiten, Ghost-Rate und
+Top/Flop), die nächsten 2 Wochen mit Reservierungen (mehrere für jedes Demo-Konto), gerade belegte Räume und
+drei Serien (Lena wöchentlich in I-2.01, Max 14-tägig in II-1.07, eine Serie von Max nach zwei verpassten
+Check-ins automatisch storniert). Bestehende Buchungen bleiben, es entstehen keine Überschneidungen.
+Lokal ist es aus, weil die E2E-Tests mit den Demo-Daten oben rechnen; auf der Testinstanz ist es an.
+
 ## Raumliste und Filter-Links
 
 Die Startseite nach dem Login zeigt alle Räume, die die angemeldete Rolle buchen darf, als Zeilen je
@@ -155,6 +164,16 @@ node scripts/render-diagrams.mjs --mermaid <ordner-außerhalb>/node_modules/merm
 ```
 
 `npm test` prüft mit `scripts/diagrams.test.mjs`, dass jedes Bild zu seiner Quelle passt.
+
+## Öffentliche Testinstanz
+
+Für Tests von außen (Team, Testpersonen, Auftraggeber) läuft derselbe Stack unter
+**https://mci-book.mg-srv-tst.de** (Demo-Konten wie oben). Er läuft auf einem eigenen Server hinter dessen
+nginx: `deploy/nginx/compose.nginx.yml` (nur das Frontend auf `127.0.0.1`) und
+`deploy/nginx/site.conf.example`, Anleitung [docs/deployment-eigener-server.md](docs/deployment-eigener-server.md).
+Für eine leere VM ohne nginx (zum Beispiel Oracle Cloud „Always Free“) gibt es die Variante mit Caddy:
+`deploy/oracle/`, Anleitung [docs/deployment-oracle.md](docs/deployment-oracle.md) (INT-100).
+Lokal ändert sich nichts: `docker compose up` nutzt die Zusatzdateien nicht.
 
 ## Lokale Entwicklung
 

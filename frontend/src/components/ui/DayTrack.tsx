@@ -22,7 +22,31 @@ export interface DayTrackProps extends HTMLAttributes<HTMLDivElement> {
   dayEnd?: number;
   /** `md`: 32 px hoch (Tablet, Desktop). `sm`: 24 px (Handy). */
   size?: 'md' | 'sm';
+  /**
+   * Orientierung zum Ablesen der Uhrzeit (Raumliste, INT-105): kräftigere Striche zu jeder geraden
+   * Stunde (dort stehen die Zahlen der Stundenskala), der vergangene Teil des Tages grau hinterlegt
+   * (nur mit `now`) und die Beginnzeit in jedem Block, der breit genug dafür ist.
+   */
+  readable?: boolean;
 }
+
+/** Minuten seit Mitternacht als „HH:MM“. */
+function clock(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  return `${String(hours).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+/**
+ * Schrift der Beginnzeit je Art. Auf der Schraffur steht die Zeit auf einer gelben Fläche ohne
+ * Streifen, sonst wäre sie schlecht lesbar; auf den vollen Farben genügt die Schriftfarbe
+ * (Kontrast in hell und dunkel mindestens 4,5:1).
+ */
+const timeClass: Record<DayTrackBlockKind, string> = {
+  occupied: 'text-canvas',
+  reserved: 'bg-reserved-solid text-ink',
+  mine: 'text-on-accent',
+  past: 'text-ink',
+};
 
 /** Prozentwert mit höchstens drei Nachkommastellen, ohne angehängte Nullen. */
 function percent(value: number): string {
@@ -48,6 +72,7 @@ export function DayTrack({
   dayStart = 420,
   dayEnd = 1320,
   size = 'md',
+  readable = false,
   className,
   style,
   ...rest
@@ -57,6 +82,12 @@ export function DayTrack({
   const firstTick = percent(((60 - (dayStart % 60)) % 60) / span);
   const tick = percent(60 / span);
   const showNow = now !== undefined && now >= dayStart && now <= dayEnd;
+  // Kräftige Striche zu jeder geraden Stunde, der erste auf der ersten geraden Stunde ab Tagesbeginn
+  const firstMajor = percent(((120 - (dayStart % 120)) % 120) / span);
+  const major = percent(120 / span);
+  const hourLines = `repeating-linear-gradient(to right, var(--line) ${firstTick}, var(--line) calc(${firstTick} + 1px), transparent calc(${firstTick} + 1px), transparent calc(${firstTick} + ${tick}))`;
+  const majorLines = `repeating-linear-gradient(to right, var(--line-strong) ${firstMajor}, var(--line-strong) calc(${firstMajor} + 1px), transparent calc(${firstMajor} + 1px), transparent calc(${firstMajor} + ${major}))`;
+  const pastEnd = now === undefined ? 0 : Math.min(Math.max(now, dayStart), dayEnd);
 
   return (
     <div
@@ -66,11 +97,19 @@ export function DayTrack({
         className,
       )}
       style={{
-        backgroundImage: `repeating-linear-gradient(to right, var(--line) ${firstTick}, var(--line) calc(${firstTick} + 1px), transparent calc(${firstTick} + 1px), transparent calc(${firstTick} + ${tick}))`,
+        backgroundImage: readable ? `${majorLines}, ${hourLines}` : hourLines,
         ...style,
       }}
       {...rest}
     >
+      {readable && pastEnd > dayStart && (
+        <span
+          aria-hidden="true"
+          data-past=""
+          className="absolute inset-y-0 left-0 bg-[color-mix(in_srgb,var(--ink)_8%,transparent)]"
+          style={{ width: percent((pastEnd - dayStart) / span) }}
+        />
+      )}
       {blocks.map((block) => {
         const from = Math.max(block.from, dayStart);
         const to = Math.min(block.to, dayEnd);
@@ -86,9 +125,23 @@ export function DayTrack({
               'absolute rounded-block',
               size === 'md' ? 'inset-y-[5px]' : 'inset-y-1',
               dayTrackKindClass[block.kind],
+              // Der Block ist sein eigener Container: Die Zeit erscheint nur, wenn sie ganz hineinpasst
+              readable && '@container flex items-center overflow-hidden',
             )}
             style={{ left: percent((from - dayStart) / span), width: percent((to - from) / span) }}
-          />
+          >
+            {readable && (
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'tnum ml-0.5 hidden rounded-[2px] px-0.5 text-[0.6875rem] leading-none font-semibold @min-[2.25rem]:block',
+                  timeClass[block.kind],
+                )}
+              >
+                {clock(block.from)}
+              </span>
+            )}
+          </span>
         );
       })}
       {showNow && (

@@ -72,7 +72,11 @@ public class WebPushClient implements PushClient {
             throw new IllegalStateException(
                     "VAPID_PUBLIC_KEY passt nicht zu VAPID_PRIVATE_KEY; beide aus demselben Schlüsselpaar setzen");
         }
-        this.http = HttpClient.newBuilder().connectTimeout(connectTimeout).build();
+        // Keine Weiterleitungen (auch der Standard): Ein Push-Dienst könnte sonst auf eine interne Adresse umleiten
+        this.http = HttpClient.newBuilder()
+                .connectTimeout(connectTimeout)
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .build();
         this.requestTimeout = requestTimeout;
     }
 

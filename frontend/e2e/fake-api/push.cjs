@@ -56,6 +56,26 @@ const hhmm = (date) => clock.format(date);
 
 const isBlank = (value) => typeof value !== 'string' || value.trim() === '';
 
+/**
+ * Nur die Push-Dienste der Browser, wie `PushEndpoints` im Backend (Bug INT-98): https auf dem
+ * Standardport, ohne Zugangsdaten, Host exakt oder als Unterdomain mit führendem Punkt.
+ */
+const PUSH_HOSTS = ['fcm.googleapis.com', 'web.push.apple.com'];
+const PUSH_HOST_SUFFIXES = ['.push.services.mozilla.com', '.notify.windows.com'];
+
+function isKnownPushService(endpoint) {
+  let url;
+  try {
+    url = new URL(endpoint.trim());
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'https:' || url.username !== '' || url.password !== '') return false;
+  if (url.port !== '' && url.port !== '443') return false;
+  const host = url.hostname.toLowerCase();
+  return PUSH_HOSTS.includes(host) || PUSH_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix));
+}
+
 /** Länge nach Base64url-Dekodieren; -1, wenn es keines ist. */
 function decodedLength(value) {
   if (!/^[A-Za-z0-9_-]+={0,2}$/.test(value)) return -1;
@@ -220,7 +240,7 @@ function createPushRoutes({ now, db, invalid, Problem }) {
     return { status: 204 };
   }
 
-  /** Bean Validation von `PushSubscriptionRequest`, danach die Prüfung der Schlüssel im Service. */
+  /** Bean Validation von `PushSubscriptionRequest`, danach die Prüfung von Push-Dienst und Schlüsseln im Service. */
   function subscribe({ body, user }) {
     const errors = {};
     const endpoint = body.endpoint;
@@ -235,6 +255,8 @@ function createPushRoutes({ now, db, invalid, Problem }) {
       if (isBlank(keys.auth)) errors['keys.auth'] = 'darf nicht leer sein';
     }
     if (Object.keys(errors).length > 0) throw invalid(errors);
+    if (!isKnownPushService(endpoint))
+      throw invalid({ endpoint: 'ist kein bekannter Push-Dienst' });
     const p256dh = keys.p256dh.trim();
     const auth = keys.auth.trim();
     if (decodedLength(p256dh) !== 65 || Buffer.from(p256dh, 'base64url')[0] !== 0x04) {

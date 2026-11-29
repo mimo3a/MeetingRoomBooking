@@ -11,5 +11,8 @@ public record RoomDevicesResponse(
         @Schema(description = "Die angemeldete Person darf die Lüftung gerade übersteuern (eigene eingecheckte "
                 + "Buchung läuft)", example = "false")
         boolean ventilationOverridable,
+        @Schema(description = "Die angemeldete Person darf das Licht gerade schalten (eigene eingecheckte Buchung "
+                + "läuft; INT-101)", example = "false")
+        boolean lightOverridable,
         @Schema(description = "Tür, Licht, Lüftung") List<DeviceStateResponse> devices) {
 }
