@@ -6,7 +6,7 @@ Stand 29.11.2026, gemessen von Maksym. Kapitel „Skalierbarkeit“ für Präsen
 
 > **Lokal gemessen (k6, eine Backend-Instanz, 5 CPU-Kerne für alles): 200 gleichzeitige Nutzer über 5 Minuten
 > mit p95 = 6 ms und 0 % Fehlern. Bis rund 4.000 gleichzeitige Nutzer bleibt p95 unter 10 ms; die Grenze liegt
-> bei etwa 3.000 Anfragen/s (≈ 6.500 Nutzer), dann ist die CPU voll, nicht die Datenbank.**
+> bei etwa 3.250 Anfragen/s (≈ 6.500 Nutzer), dann ist die CPU voll, nicht die Datenbank.**
 
 ![Antwortzeit bei steigender Zahl gleichzeitiger Nutzer](lasttest/antwortzeit.svg)
 
