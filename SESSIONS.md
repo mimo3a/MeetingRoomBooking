@@ -4211,3 +4211,138 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Usability-Test mit 3–5 echten Personen (INT-47) vor dem 04.12., sonst fehlen die Ergebnisse für die Folie Benutzerfreundlichkeit.
 - Präsentation und Sprechtext (INT-51), Ergebnis des Lasttests (INT-48) einbauen.
+
+---
+
+### 29.11.2026 · Maksym · INT-51 Folien und Sprechtext für die Abschlusspräsentation
+
+**Ziel:** Präsentation für den 04.12. (20 Minuten mit Live-Demo) als .pptx und den vollständigen Sprechtext mit Demo-Skript als .docx erstellen.
+
+**Gemacht:**
+- `docs/praesentation/`: `MCI-Raumbuchung-Abschlusspraesentation.pptx` (12 Folien plus Reservefolie, Sprechtext in den Notizen), dasselbe als PDF zum Ansehen, `MCI-Raumbuchung-Sprechtext.docx` (Zeitplan, Text je Folie, Demo Klick für Klick, Vorbereitung, Uhr-Regel, Pannenhilfe, Fragen), README und die Skripte in `quelle/`.
+- Demo auf der Testinstanz durchgeklickt, soweit es am Sonntag ging; Testbuchung wieder storniert.
+- README (Projektstruktur) und `TASKS.md` (INT-51) nachgezogen.
+
+**Entscheidungen:**
+- Zeiten 0:50 / 3:50 / 3:50 / 10:00 / 0:45, zusammen 19:15 (Rahmen aus dem Team-Chat vom 29.11.).
+- Gestaltung als Türanzeige der App statt MCI-Vorlage, Diagramme vereinfacht und in PowerPoint änderbar (Vorschlag der KI nach Maksyms Vorgabe „eigenständig und modern“).
+- Demo mit vorher angelegter Ankerbuchung und Uhr-Regel für den Check-in (Vorschlag der KI, im Team bestätigen; Begründung in TASKS.md).
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Storyline, Texte, Folien und Dokument (per Skript erzeugt), Prüfung der Testinstanz im Browser und über die API.
+- Selbst geprüft/angepasst: Maksym liest gegen; das Team probt am 02.12.
+
+**Getestet:** .pptx gegen das Format geprüft (Validator), alle 13 Folien und das Dokument gerendert und angesehen (über Keynote und Pages). Testinstanz: Anmelden, Standort, Liste, Filter, Konflikt mit Vorschlägen, Buchen mit PIN, Meine Buchungen mit Serie, Stornieren, Sicht der Studentin, Statistik, Handybreite, Simulator mit „Zu früh“ und „PIN ungültig“. Nicht getestet: erfolgreicher Check-in am Simulator, Gerätepanel, Ereignislog danach, „Jetzt buchen“ (Gebäude am Sonntag geschlossen), Schnell-Anmeldung mit Zugangspasswort, Darstellung in PowerPoint, gesprochene Zeiten mit Stoppuhr.
+
+**Nächste Schritte:**
+- Platzhalter ersetzen: Usability-Test (Folie 6, INT-47), Lasttest (Folie 10, INT-48).
+- Demo an einem Werktag ganz durchspielen, Generalprobe am 02.12. mit Stoppuhr.
+
+---
+
+### 29.11.2026 · Maksym · INT-51 QR-Code zur Testinstanz auf der Fazit-Folie
+
+**Ziel:** Das Publikum soll die App während der Fragen selbst testen können.
+
+**Gemacht:**
+- QR-Code zu `https://mci-book.mg-srv-tst.de` auf Folie 12, ein Satz dazu im Sprechtext; Folien, PDF und Sprechtext neu erzeugt, Zeiten in README und TASKS nachgezogen (Fazit 0:55, Summe 19:25).
+
+**Entscheidungen:**
+- Code nur auf der Fazit-Folie, nicht auf der Demo-Folie, und ohne Zugangsdaten (Vorschlag der KI: Die Testkonten sind dieselben wie in der Demo).
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Umsetzung und Prüfung.
+- Selbst geprüft/angepasst: Maksym prüft den Code mit dem Handy.
+
+**Getestet:** QR-Code aus der gerenderten Folie mit einem Decoder zurückgelesen (bei 1334 und 534 px Folienbreite), .pptx gegen das Format geprüft. Nicht getestet: Scannen mit einem echten Handy vom Beamer, Darstellung in PowerPoint.
+
+**Nächste Schritte:**
+- Im Team klären, wie der Zugang für das Publikum angesagt wird.
+
+---
+
+### 29.11.2026 · Maksym · INT-51 Zahl aus dem Lasttest auf Folie 10
+
+**Ziel:** Den Platzhalter „Zahl folgt aus dem Lasttest“ durch das Ergebnis von INT-48 ersetzen, ohne die Zeiten zu verlängern.
+
+**Gemacht:**
+- Folie 10, Fazit-Folie und Sprechtext mit dem Ergebnis aus `docs/lasttest.md` (Branch von INT-48, fbfdc89): 200 gleichzeitige Nutzer, p95 = 6 ms, 0 % Fehler; bis rund 4.000 Nutzer unter 10 ms; Grenze bei rund 6.500 Nutzern; 0 Doppelbuchungen.
+- Reservefolie 14 mit dem Diagramm des Lasttests und den Einschränkungen (lokal, ohne Netz und TLS), dazu eine Frage mit Antwort im Sprechtext.
+- Folien, PDF und Sprechtext neu erzeugt; README im Ordner und `TASKS.md` nachgezogen.
+
+**Entscheidungen:**
+- Auf Folie 10 eine einfache Zahl statt des Diagramms; das Diagramm steht als Reserve für Fragen (Vorschlag der KI).
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Abgleich mit `docs/lasttest.md`, Umsetzung und Prüfung.
+- Selbst geprüft/angepasst: Maksym liest gegen.
+
+**Getestet:** Zahlen gegen die Tabellen in `docs/lasttest.md` geprüft, .pptx gegen das Format geprüft, Folien 10, 12 und 14 gerendert und angesehen (Keynote), QR-Code auf Folie 12 erneut zurückgelesen. Nicht getestet: der Lasttest selbst (nicht wiederholt), Darstellung in PowerPoint.
+
+**Nächste Schritte:**
+- Platzhalter Usability-Test (Folie 6) ersetzen, sobald INT-47 Ergebnisse hat.
+
+---
+
+### 29.11.2026 · Maksym · INT-51 Platzhalter Usability-Test entfernt
+
+**Ziel:** Folien ohne offene Platzhalter.
+
+**Gemacht:**
+- Platzhalter „Usability-Test“ von Folie 6 und aus dem Sprechtext entfernt, Frage und Antwort dazu im Sprechtext ergänzt; Folien, PDF und Sprechtext neu erzeugt, README im Ordner und `TASKS.md` nachgezogen.
+
+**Entscheidungen:**
+- Keine nachgestellten Testergebnisse: Ohne Testpersonen nennt die Präsentation keine Zahl zum Usability-Test (Maksym, auf Rat der KI).
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Umsetzung und Prüfung.
+- Selbst geprüft/angepasst: Maksym liest gegen.
+
+**Getestet:** .pptx gegen das Format geprüft, Folie 6 gerendert und angesehen (Keynote). Nicht getestet: Darstellung in PowerPoint.
+
+**Nächste Schritte:**
+- Falls bis 04.12. ein Test mit Personen stattfindet (INT-47): Ergebnis in einem Satz auf Folie 6.
+
+---
+
+### 29.11.2026 · Maksym · INT-51 Testinstanz ohne Zugangspasswort
+
+**Ziel:** Das Publikum soll über den QR-Code ohne Passwort testen können.
+
+**Gemacht:**
+- Testinstanz: `DEMO_PASSPHRASE_SHA256` in der `.env` auf dem Server geleert, Frontend-Container neu gebaut (`up -d --build frontend`), alte `.env` auf dem Server gesichert.
+- Folie 12 („Testkonto antippen, schon angemeldet“), Sprechtext (Fazit, Vorbereitung, Pannenhilfe), README im Ordner und `TASKS.md` (INT-51, Hinweis bei INT-102) angepasst; Folien, PDF und Sprechtext neu erzeugt.
+
+**Entscheidungen:**
+- Zugangspasswort der Schnell-Anmeldung aus (Maksym). Der QR-Code bleibt erst auf der Fazit-Folie, weil die Testkonten dieselben wie in der Demo sind.
+
+**KI-Einsatz:**
+- Wofür: Claude Code für die Änderung auf dem Server (per SSH), Prüfung im Browser, Folien und Texte.
+- Selbst geprüft/angepasst: Maksym hat die Änderung freigegeben.
+
+**Getestet:** Im Browser: Klick auf „Lena“ meldet ohne Dialog an, Container danach „healthy“, Backend und Datenbank ohne Neustart. .pptx gegen das Format geprüft, Folie 12 gerendert, QR-Code zurückgelesen. Nicht getestet: Anmeldung von einem fremden Handy über den QR-Code, Darstellung in PowerPoint.
+
+**Nächste Schritte:**
+- Nach der Präsentation entscheiden, ob das Zugangspasswort wieder eingeschaltet wird.
+
+---
+
+### 29.11.2026 · Maksym · INT-51 Folie 10 mit Testumgebung statt Gerätenamen
+
+**Ziel:** Auf der Lasttest-Folie soll die Testumgebung mit ihrer Leistung stehen, ohne Gerätenamen und nicht als „Server“.
+
+**Gemacht:**
+- Folie 10: Zeile „Testumgebung“ (eine Backend-Instanz mit Datenbank in Docker, 5 CPU-Kerne, 4,8 GB RAM für alles, Testdaten, was nicht gemessen ist); Sprechtext in einfachen Worten; Fazit-Folie, Reservefolie 14 (neues Diagramm vom INT-48-Branch 74b5ba1) und Antwort für Fragen angepasst.
+- Folien, PDF und Sprechtext neu erzeugt; README im Ordner und `TASKS.md` nachgezogen.
+
+**Entscheidungen:**
+- Keine (Wortlaut von Maksym über die Lasttest-Sitzung vorgegeben).
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Abgleich mit `docs/lasttest.md`, Umsetzung und Prüfung.
+- Selbst geprüft/angepasst: Maksym liest gegen.
+
+**Getestet:** Angaben gegen `docs/lasttest.md` (74b5ba1) geprüft, .pptx gegen das Format geprüft, Folien 10, 12 und 14 gerendert und angesehen (Keynote). Nicht getestet: Darstellung in PowerPoint, gesprochene Zeit mit Stoppuhr.
+
+**Nächste Schritte:**
+- Generalprobe am 02.12.
