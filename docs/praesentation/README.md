@@ -29,8 +29,10 @@ Zeitplan sein soll.
 
 ## Was noch offen ist
 
-- **Ein Platzhalter**, auf der Folie gelb schraffiert und im Sprechtext gelb hinterlegt: das Ergebnis
-  des Usability-Tests mit echten Personen (Folie 6, INT-47).
+- **Kein Platzhalter mehr.** Der Usability-Test mit Testpersonen (INT-47) hat noch nicht
+  stattgefunden; die Folien nennen deshalb keine Zahl dazu, und der Platzhalter auf Folie 6 ist
+  entfernt (29.11.). Für Fragen steht eine ehrliche Antwort im Sprechtext. Gibt es bis zum 04.12.
+  echte Ergebnisse, kommt ein Satz auf Folie 6 dazu.
 - Die Zahl aus dem Lasttest (INT-48, `docs/lasttest.md`) steht seit 29.11. auf Folie 10, im Fazit
   und im Sprechtext: 200 gleichzeitige Nutzer mit p95 = 6 ms und 0 % Fehlern, Grenze bei rund
   6.500 Nutzern, lokal gemessen ohne Netz und TLS. Ändert sich die Messung, `LASTTEST` in
@@ -51,7 +53,7 @@ Zeitplan sein soll.
 Die Folien sprechen die Sprache der App statt der MCI-Vorlage: Titel, Demo und Fazit sehen aus wie
 die Türanzeige („Belegt bis 10:40“, „Reserviert für 10 Minuten“, „Frei ab 10:40“), die Leiste unten
 ist die Tagesleiste der Raumliste. Farbe steht nur für einen Status: grün frei oder günstig, gelb
-schraffiert reserviert oder Platzhalter, rot belegt oder teuer. Schrift Arial, damit die Datei auf
+schraffiert reserviert, rot belegt oder teuer. Schrift Arial, damit die Datei auf
 jedem Rechner gleich aussieht. Architektur und Ablauf sind bewusst vereinfacht und als Formen
 gezeichnet (in PowerPoint änderbar); die genauen Diagramme aus `docs/diagrams/` gehören in den
 technischen Bericht, die Folien verweisen darauf.

@@ -4281,3 +4281,24 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Platzhalter Usability-Test (Folie 6) ersetzen, sobald INT-47 Ergebnisse hat.
+
+---
+
+### 29.11.2026 · Maksym · INT-51 Platzhalter Usability-Test entfernt
+
+**Ziel:** Folien ohne offene Platzhalter.
+
+**Gemacht:**
+- Platzhalter „Usability-Test“ von Folie 6 und aus dem Sprechtext entfernt, Frage und Antwort dazu im Sprechtext ergänzt; Folien, PDF und Sprechtext neu erzeugt, README im Ordner und `TASKS.md` nachgezogen.
+
+**Entscheidungen:**
+- Keine nachgestellten Testergebnisse: Ohne Testpersonen nennt die Präsentation keine Zahl zum Usability-Test (Maksym, auf Rat der KI).
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Umsetzung und Prüfung.
+- Selbst geprüft/angepasst: Maksym liest gegen.
+
+**Getestet:** .pptx gegen das Format geprüft, Folie 6 gerendert und angesehen (Keynote). Nicht getestet: Darstellung in PowerPoint.
+
+**Nächste Schritte:**
+- Falls bis 04.12. ein Test mit Personen stattfindet (INT-47): Ergebnis in einem Satz auf Folie 6.

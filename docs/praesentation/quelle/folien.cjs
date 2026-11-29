@@ -3,7 +3,7 @@
  * in ../README.md. Gestaltung: Die Folien sprechen die Sprache der App. Titel, Demo und Fazit
  * sehen aus wie die Türanzeige (Belegt, Reserviert, Frei), unten läuft auf jeder Inhaltsfolie eine
  * Zeitleiste wie die Tagesleiste der Raumliste mit. Farbe steht nur für einen Status: grün frei
- * oder günstig, gelb schraffiert reserviert oder Platzhalter, rot belegt oder teuer.
+ * oder günstig, gelb schraffiert reserviert, rot belegt oder teuer.
  *
  *   NODE_PATH=<ordner>/node_modules node folien.cjs <ziel.pptx> <pfad/zu/apply_theme.js>
  */
@@ -489,19 +489,8 @@ async function bauen() {
     ];
     for (let i = 0; i < links.length; i++) {
       const [sym, kopf, text] = links[i];
-      await punkt(s, { x: MX, y: 1.8 + i * 0.86, w: 5.25, symbol: sym, kopf, text, hoehe: 0.8 });
+      await punkt(s, { x: MX, y: 1.9 + i * 1.08, w: 5.25, symbol: sym, kopf, text, kopfPt: 19, textPt: 15, hoehe: 0.98 });
     }
-    // Platzhalter: reserviert
-    const py = 5.3;
-    s.addImage({ data: await schraffur(5.25, 1.0), x: MX, y: py, w: 5.25, h: 1.0, altText: 'Platzhalter, reserviert für das Ergebnis des Usability-Tests' });
-    s.addShape(pres.ShapeType.rect, { x: MX + 0.1, y: py + 0.1, w: 5.05, h: 0.8, fill: { color: C.accent5 }, line: { type: 'none' }, objectName: 'Platzhalter Usability' });
-    s.addText(
-      [
-        { text: 'Platzhalter: Usability-Test', options: { bold: true, fontSize: 15, breakLine: true } },
-        { text: 'Ergebnis folgt (SUS-Wert, gelöste Aufgaben, 3 bis 5 Personen)', options: { fontSize: 12.5 } },
-      ],
-      { x: MX + 0.3, y: py + 0.1, w: 4.7, h: 0.8, color: C.text1, margin: 0, valign: 'middle', isTextBox: true },
-    );
     // Handys
     const hw = 1.84;
     const hh = (hw * 869) / 400;

@@ -2,7 +2,7 @@
  * Inhalt der Abschlusspräsentation vom 04.12.2026 (INT-51): je Folie Titel, Dauer und Sprechtext,
  * dazu das Demo-Skript. `folien.cjs` baut daraus die .pptx (Sprechtext als Notizen),
  * `sprechtext.cjs` die .docx. Wer hier etwas ändert, erzeugt beide Dateien neu (README im Ordner
- * darüber). Platzhalter beginnen mit „PLATZHALTER“ und stehen in beiden Dateien gelb markiert.
+ * darüber).
  */
 
 /** Teile der Präsentation mit Minuten laut Abstimmung im Team (29.11.2026). */
@@ -13,11 +13,6 @@ const TEILE = [
   { name: 'Live-Demo', lang: 'Live-Demo', minuten: 10 },
   { name: 'Fazit', lang: 'Fazit und Ausblick', minuten: 1 },
 ];
-
-const PLATZHALTER_USABILITY =
-  'PLATZHALTER Usability-Test: Ergebnis mit echten Personen fehlt noch. Nach dem Test einen Satz ' +
-  'einsetzen, etwa: „Im Test mit … Personen wurden … von 10 Aufgaben ohne Hilfe gelöst, der ' +
-  'SUS-Wert liegt bei …“ (Quelle: docs/usability/auswertung.md).';
 
 /**
  * Ergebnis des Lasttests (INT-48, docs/lasttest.md, Stand 29.11.2026): k6 gegen den lokalen
@@ -115,13 +110,12 @@ const FOLIEN = [
     sekunden: 60,
     titel: 'Buchen in drei Schritten, am Handy zuerst',
     aufFolie:
-      'Drei Handybilder: Raum finden, Zeit wählen, bestätigt mit PIN. Links vier Punkte zur Bedienung und der Platzhalter für den Usability-Test.',
+      'Drei Handybilder: Raum finden, Zeit wählen, bestätigt mit PIN. Links vier Punkte zur Bedienung.',
     text: [
       'Günstig hilft nur, wenn es auch jemand benutzen will. Wir haben die App zuerst fürs Handy gebaut, denn einen Raum sucht man unterwegs.',
       'Buchen geht in drei Schritten: Raum wählen, Zeit wählen, bestätigen. Der Status ist nie nur eine Farbe, es stehen immer ein Symbol und das Wort dabei.',
       'Das gehört zur Barrierefreiheit. Unser Maßstab ist WCAG 2.2, Stufe AA: Alles lässt sich mit der Tastatur bedienen, die Kontraste sind gemessen, und automatische Prüfungen laufen in unseren Tests mit.',
       'Installieren muss man nichts. Die App läuft im Browser und lässt sich wie eine App auf den Startbildschirm legen. Dann erinnert sie auch per Mitteilung.',
-      PLATZHALTER_USABILITY,
     ],
   },
   {
@@ -474,6 +468,10 @@ const FRAGEN = [
     'Feiertage und Schließtage, MCI-Login, Gruppen, echte Türen. Der Standort ist simuliert. Das steht so auch im Bericht.',
   ],
   [
+    'Habt ihr die App mit echten Nutzern getestet?',
+    'Vorbereitet ist ein Test mit 10 Aufgaben und dem SUS-Fragebogen, einen Pilotlauf haben wir selbst durchgespielt. Der Test mit Testpersonen steht noch aus, deshalb nennen wir heute keine Zahl dazu.',
+  ],
+  [
     'Wie belastbar ist die Zahl aus dem Lasttest?',
     'Sie zeigt, dass ein einzelner Server auf einem Laptop weit mehr trägt, als das MCI braucht. Gemessen wurde lokal, ohne Netz und TLS, mit wenig Daten; im Betrieb kommt die Netzlaufzeit dazu (Reservefolie 14).',
   ],
@@ -524,7 +522,6 @@ module.exports = {
   FRAGEN,
   REGELN,
   GRENZEN,
-  PLATZHALTER_USABILITY,
   LASTTEST,
   mmss,
   zeitplan,
