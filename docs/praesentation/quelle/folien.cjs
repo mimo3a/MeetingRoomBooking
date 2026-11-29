@@ -11,6 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const pptxgen = require('pptxgenjs');
 const sharp = require('sharp');
+const QRCode = require('qrcode');
 const { TEILE, DEMO, REGELN, GRENZEN, zeitplan, mmss } = require('./inhalt.cjs');
 
 const ZIEL = process.argv[2];
@@ -87,6 +88,12 @@ async function schraffur(wIn, hIn, { deckkraft = 0.3, abstand = 26, breite = 9 }
     <rect width="100%" height="100%" fill="url(#s)"/></svg>`;
   const png = await sharp(Buffer.from(svg)).png().toBuffer();
   return 'image/png;base64,' + png.toString('base64');
+}
+
+/** QR-Code als PNG, dunkel auf Weiß, ohne Rand (den Rand gibt die weiße Tafel auf der Folie). */
+async function qrCode(text) {
+  const url = await QRCode.toDataURL(text, { errorCorrectionLevel: 'M', margin: 0, width: 720, color: { dark: `#${HEX.dk1}`, light: '#FFFFFF' } });
+  return url.replace(/^data:/, '');
 }
 
 /** Handybild aus dem Manual mit runden Ecken. */
@@ -714,11 +721,24 @@ async function bauen() {
     const [s, f] = neu(12, 'Tür frei');
     const band = 2.9;
     s.addShape(pres.ShapeType.rect, { x: 0, y: 0, w: W, h: band, fill: { color: C.accent1 }, line: { type: 'none' }, objectName: 'Band frei' });
-    s.addText('Danke. Zeit für Fragen.', { x: W - MX - 5, y: 0.5, w: 5, h: 0.4, fontSize: 16, color: C.background1, align: 'right', margin: 0, isTextBox: true });
+    // QR-Code zur Testinstanz: bleibt während der Fragen stehen
+    const qw = 2.3;
+    const qx = W - MX - qw;
+    const qy = 0.3;
+    s.addShape(pres.ShapeType.rect, { x: qx, y: qy, w: qw, h: qw, fill: { color: C.background1 }, line: { type: 'none' }, objectName: 'QR Tafel' });
+    s.addImage({ data: await qrCode(DEMO.adresse), x: qx + 0.14, y: qy + 0.14, w: qw - 0.28, h: qw - 0.28, altText: `QR-Code zur Testinstanz ${DEMO.adresse}` });
+    s.addText(
+      [
+        { text: 'Selbst ausprobieren', options: { bold: true, fontSize: 22, breakLine: true } },
+        { text: DEMO.adresse.replace('https://', ''), options: { fontSize: 17, breakLine: true } },
+        { text: 'Zugang zu den Testkonten sagen wir an.', options: { fontSize: 13 } },
+      ],
+      { x: qx - 4.3, y: qy + 0.3, w: 4.05, h: 1.7, color: C.background1, align: 'right', valign: 'middle', margin: 0, paraSpaceAfter: 5, isTextBox: true },
+    );
     s.addText(f.titel, { placeholder: 'title' });
-    statusZeichen(s, 'frei', MX + 0.05, 1.42, 0.8, C.background1);
-    s.addText('Frei', { x: MX + 1.15, y: 0.95, w: 4, h: 1.75, fontSize: 96, bold: true, color: C.background1, margin: 0, valign: 'middle', charSpacing: -2, isTextBox: true });
-    s.addText('ab 10:40', { x: MX + 4.1, y: 1.62, w: 4, h: 0.8, fontSize: 40, bold: true, color: C.background1, margin: 0, valign: 'middle', isTextBox: true });
+    statusZeichen(s, 'frei', MX + 0.05, 1.12, 0.8, C.background1);
+    s.addText('Frei', { x: MX + 1.15, y: 0.72, w: 4, h: 1.6, fontSize: 96, bold: true, color: C.background1, margin: 0, valign: 'middle', charSpacing: -2, isTextBox: true });
+    s.addText('ab 10:40', { x: MX, y: 2.12, w: 4, h: 0.6, fontSize: 32, bold: true, color: C.background1, margin: 0, valign: 'middle', isTextBox: true });
 
     const spalten = [
       ['wallet', 'Umsetzbar und günstig', 'Läuft heute, in jedem Gebäude, ohne neue Hardware. Rund 30 € im Monat.'],

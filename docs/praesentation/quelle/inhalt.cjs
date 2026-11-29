@@ -187,16 +187,17 @@ const FOLIEN = [
   {
     nr: 12,
     teil: 4,
-    sekunden: 45,
+    sekunden: 55,
     titel: 'Fazit und Ausblick',
     aufFolie:
-      'Grün wie „Frei“ in der App: „Frei ab 10:40“. Darunter das Fazit zu den drei Kriterien und der Ausblick.',
+      'Grün wie „Frei“ in der App: „Frei ab 10:40“, rechts der QR-Code zur Testinstanz. Darunter das Fazit zu den drei Kriterien und der Ausblick. Die Folie bleibt während der Fragen stehen.',
     text: [
       'Unser Fazit entlang der drei Kriterien.',
       'Umsetzbar und günstig: Die App läuft heute, in jedem Gebäude, ohne neue Hardware, für rund dreißig Euro im Monat.',
       'Benutzerfreundlich: Buchen in drei Schritten am Handy, barrierearm gebaut, mit einer Ampel, die jeder versteht.',
       'Skalierbar: mehr Räume, mehr Gebäude, mehr Server, ohne Umbau.',
       'Was als Nächstes käme: die Anmeldung mit dem MCI-Konto, echte Türsysteme über die vorbereitete Schnittstelle und der Standort direkt aus dem MCI-Netz.',
+      'Wer die App selbst ausprobieren möchte: Der QR-Code führt direkt zur Testinstanz, am Handy oder am Laptop. Den Zugang zu den Testkonten sagen wir gleich an.',
       'Damit checken wir aus. Der Raum ist ab 10:40 wieder frei, bis dahin gehört die Zeit den Fragen. Danke.',
     ],
   },

@@ -20,10 +20,10 @@ Fokus, verständliche Sprache und Zeitmanagement.
 | Für Käufer und Anwender: Problem, Funktionen, Kosten, Bedienung | 3–6 | 3:50 | 4:00 |
 | Technik: Entscheidungen, Architektur, Ablauf, Skalierbarkeit | 7–10 | 3:50 | 4:00 |
 | Live-Demo auf https://mci-book.mg-srv-tst.de | 11 | 10:00 | 10:00 |
-| Fazit und Ausblick | 12 | 0:45 | 1:00 |
-| **Summe** | | **19:15** | **20:00** |
+| Fazit und Ausblick, mit QR-Code zur Testinstanz | 12 | 0:55 | 1:00 |
+| **Summe** | | **19:25** | **20:00** |
 
-45 Sekunden Reserve für Wechsel zwischen Folien und Browser. Die Zeiten je Folie stehen im
+35 Sekunden Reserve für Wechsel zwischen Folien und Browser. Die Zeiten je Folie stehen im
 Sprechtext und in den Notizen der Folien; die Leiste unten auf jeder Folie zeigt, wo man im
 Zeitplan sein soll.
 
@@ -38,7 +38,10 @@ Zeitplan sein soll.
   nicht“.
 - **In PowerPoint öffnen und durchsehen.** Die Datei besteht die Prüfung des Formats und öffnet in
   PowerPoint; gerendert und angesehen wurden die Folien nur über Keynote.
-- Das Zugangspasswort der Testkonten steht absichtlich in keiner dieser Dateien.
+- Das Zugangspasswort der Testkonten steht absichtlich in keiner dieser Dateien. Die Fazit-Folie
+  zeigt einen QR-Code zur Testinstanz, damit das Publikum während der Fragen selbst testen kann; den
+  Zugang sagt das Team an. Die Testkonten sind dieselben wie in der Demo: Erst nach der Demo
+  ansagen, sonst kann jemand als Lena deren Buchungen stornieren oder einchecken.
 
 ## Gestaltung
 
@@ -60,7 +63,7 @@ Neu erzeugen aus `quelle/` (Texte in `inhalt.cjs`, Folien in `folien.cjs`, Dokum
 Repos installieren:
 
 ```bash
-npm install --prefix <ordner> pptxgenjs docx sharp lucide-static
+npm install --prefix <ordner> pptxgenjs docx sharp lucide-static qrcode
 NODE_PATH=<ordner>/node_modules node docs/praesentation/quelle/folien.cjs docs/praesentation/MCI-Raumbuchung-Abschlusspraesentation.pptx
 NODE_PATH=<ordner>/node_modules node docs/praesentation/quelle/sprechtext.cjs docs/praesentation/MCI-Raumbuchung-Sprechtext.docx
 ```

@@ -4237,3 +4237,24 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - Platzhalter ersetzen: Usability-Test (Folie 6, INT-47), Lasttest (Folie 10, INT-48).
 - Demo an einem Werktag ganz durchspielen, Generalprobe am 02.12. mit Stoppuhr.
+
+---
+
+### 29.11.2026 · Maksym · INT-51 QR-Code zur Testinstanz auf der Fazit-Folie
+
+**Ziel:** Das Publikum soll die App während der Fragen selbst testen können.
+
+**Gemacht:**
+- QR-Code zu `https://mci-book.mg-srv-tst.de` auf Folie 12, ein Satz dazu im Sprechtext; Folien, PDF und Sprechtext neu erzeugt, Zeiten in README und TASKS nachgezogen (Fazit 0:55, Summe 19:25).
+
+**Entscheidungen:**
+- Code nur auf der Fazit-Folie, nicht auf der Demo-Folie, und ohne Zugangsdaten (Vorschlag der KI: Die Testkonten sind dieselben wie in der Demo).
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Umsetzung und Prüfung.
+- Selbst geprüft/angepasst: Maksym prüft den Code mit dem Handy.
+
+**Getestet:** QR-Code aus der gerenderten Folie mit einem Decoder zurückgelesen (bei 1334 und 534 px Folienbreite), .pptx gegen das Format geprüft. Nicht getestet: Scannen mit einem echten Handy vom Beamer, Darstellung in PowerPoint.
+
+**Nächste Schritte:**
+- Im Team klären, wie der Zugang für das Publikum angesagt wird.
