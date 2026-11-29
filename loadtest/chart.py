@@ -64,7 +64,7 @@ def main(out, folders):
         f'<text x="{LEFT}" y="92" font-size="52" font-weight="700" fill="#14202b">'
         f'Antwortzeit bei steigender Zahl gleichzeitiger Nutzer</text>',
         f'<text x="{LEFT}" y="146" font-size="28" fill="#3d4a56">'
-        f'k6 gegen den lokalen Docker-Stack (5 CPU-Kerne für alles), Raumliste, Raumseite, Buchen und Stornieren (INT-48)</text>',
+        f'Testumgebung: Backend und Datenbank in Docker, 5 CPU-Kerne und 4,8 GB RAM (inkl. Lastgenerator k6)</text>',
     ]
     # Raster und Achsen
     tick = 0

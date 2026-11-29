@@ -2,11 +2,37 @@
 
 Stand 29.11.2026, gemessen von Maksym. Kapitel „Skalierbarkeit“ für Präsentation und technischen Bericht.
 
+## In einfachen Worten
+
+**Was wurde getestet?** Das Programm k6 hat viele Personen nachgespielt, die gleichzeitig die App offen haben. Sie
+schauen alle 15 Sekunden auf die Raumliste (so oft fragt die App selbst nach), öffnen ab und zu einen Raum, buchen
+einen Raum und stornieren die Buchung wieder. Ab und zu ruft jemand aus der Verwaltung die Statistik ab.
+
+**Worauf lief die App?** Auf einem Testrechner, nicht auf einem Server im Rechenzentrum. Die ganze App lief dort
+in Docker, genau so, wie sie auch auf einem Server laufen würde: ein App-Server (Backend) und eine Datenbank.
+Zusammen mit dem Testprogramm k6 hatten sie nur **5 CPU-Kerne und 4,8 GB Arbeitsspeicher**. Das ist wenig, und
+das Testprogramm hat davon selbst noch einen Teil verbraucht.
+
+**Welche Daten waren drin?** Testdaten wie nach einem Monat Betrieb: 4 Gebäude, 15 Räume, 17 Personen, rund 1.100
+Buchungen (4 Wochen Vergangenheit, 2 Wochen im Voraus) und 3 Serienbuchungen.
+
+**Was kam heraus?**
+- **200 Personen gleichzeitig, 5 Minuten lang:** 95 von 100 Antworten kamen in weniger als 6 Millisekunden. Es
+  gab keinen einzigen Fehler und keine Doppelbuchung.
+- **Erst ab etwa 6.500 gleichzeitig aktiven Personen** wird es spürbar langsamer, weil die Rechenleistung
+  ausgeht. Die Datenbank war dabei nicht der Engpass.
+
+**Was fehlt?** Die Zeit, die eine Antwort über das Netz braucht (WLAN, Handy, HTTPS), ist nicht enthalten. Mehr
+Rechenleistung oder mehrere App-Server nebeneinander würden mehr Personen schaffen; das haben wir nicht gemessen.
+
 ## Für die Folie
 
-> **Lokal gemessen (k6, eine Backend-Instanz, 5 CPU-Kerne für alles): 200 gleichzeitige Nutzer über 5 Minuten
-> mit p95 = 6 ms und 0 % Fehlern. Bis rund 4.000 gleichzeitige Nutzer bleibt p95 unter 10 ms; die Grenze liegt
-> bei etwa 3.250 Anfragen/s (≈ 6.500 Nutzer), dann ist die CPU voll, nicht die Datenbank.**
+> **Testumgebung: eine Backend-Instanz mit Datenbank in Docker, 5 CPU-Kerne und 4,8 GB RAM für alles (inkl.
+> Lastgenerator k6); Testdaten: 4 Gebäude, 15 Räume, 17 Personen, rund 1.100 Buchungen.**
+>
+> **200 gleichzeitige Nutzer über 5 Minuten mit p95 = 6 ms und 0 % Fehlern, keine Doppelbuchung. Bis rund 4.000
+> gleichzeitige Nutzer bleibt p95 unter 10 ms; die Grenze liegt bei etwa 3.250 Anfragen/s (≈ 6.500 Nutzer), dann
+> ist die CPU voll, nicht die Datenbank.**
 
 ![Antwortzeit bei steigender Zahl gleichzeitiger Nutzer](lasttest/antwortzeit.svg)
 
@@ -16,7 +42,7 @@ Das Bild gibt es auch als PNG für die Folie (`lasttest/antwortzeit.png`, 1920 �
 
 | | |
 |---|---|
-| Rechner | MacBook Pro M3 Pro, 12 Kerne, 18 GB; Docker Desktop mit **5 CPUs und 4,8 GB** für alle Container |
+| Testrechner | MacBook Pro M3 Pro (12 Kerne, 18 GB); Docker Desktop begrenzt auf **5 CPUs und 4,8 GB** für alle Container, das ist die gemessene Umgebung |
 | Stack | `docker compose up -d --build` von `main` (Stand 89fe8dd), Profil `dev`, frisches Volume, `DEMO_TEST_DATA=true` |
 | Daten | 4 Gebäude, 15 Räume, 17 Konten, 1.137 Buchungen (4 Wochen Verlauf, 2 Wochen voraus, 3 Serien), 2.278 Status-Events |
 | Backend | eine Instanz, Standardwerte: Tomcat 200 Threads, Hikari-Pool 10 Verbindungen, JVM ohne eigene Speichergrenze |

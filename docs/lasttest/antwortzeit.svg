@@ -2,7 +2,7 @@
 <title id="t">Antwortzeit der API bei steigender Zahl gleichzeitiger Nutzer</title>
 <rect width="1920" height="1080" fill="#ffffff"/>
 <text x="190" y="92" font-size="52" font-weight="700" fill="#14202b">Antwortzeit bei steigender Zahl gleichzeitiger Nutzer</text>
-<text x="190" y="146" font-size="28" fill="#3d4a56">k6 gegen den lokalen Docker-Stack (5 CPU-Kerne für alles), Raumliste, Raumseite, Buchen und Stornieren (INT-48)</text>
+<text x="190" y="146" font-size="28" fill="#3d4a56">Testumgebung: Backend und Datenbank in Docker, 5 CPU-Kerne und 4,8 GB RAM (inkl. Lastgenerator k6)</text>
 <line x1="190" x2="1800" y1="890.0" y2="890.0" stroke="#d5dbe0" stroke-width="2"/>
 <text x="170" y="899.0" font-size="28" text-anchor="end" fill="#3d4a56">0</text>
 <line x1="190" x2="1800" y1="717.5" y2="717.5" stroke="#d5dbe0" stroke-width="2"/>
