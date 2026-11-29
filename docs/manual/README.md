@@ -3,10 +3,9 @@
 Mit der MCI Raumbuchung findest du einen freien Meetingraum, buchst ihn und checkst vor Ort ein.
 Dieses Manual erklärt die App in einfachen Schritten.
 
-**Stand:** Entwurf vom 16.10.2026, vor dem Feature-Freeze. Buchen, Einchecken, Stornieren,
-Erinnerungen, Statistik und der Türsystem-Simulator gibt es noch nicht. Ihre Abschnitte stehen
-schon da, als **Platzhalter** mit dem geplanten Ablauf. Die Bilder werden nach dem Feature-Freeze
-(ab 23.11.2026) neu erzeugt.
+**Stand:** 26.11.2026, nach dem Feature-Freeze. Alle Funktionen sind beschrieben; die Bilder im
+Kapitel „Für alle“ zeigen die installierte App auf einem iPhone. Wie die App im Hintergrund
+funktioniert und warum, steht in einfachen Worten in `docs/so-funktioniert-es.md`.
 
 ## Welches Kapitel ist für dich?
 
@@ -25,7 +24,17 @@ in der Zeile darunter. Wörter in **fett** stehen genau so in der App.
 
 ## Für das Team: Bilder und PDF erzeugen
 
-Die Bilder in `bilder/` macht ein Skript mit Playwright (`frontend/e2e/manual/screenshots.spec.ts`).
+**Handybilder (`bilder/handy-*.png`, Kapitel „Für alle“), seit 26.11.:** aufgenommen im
+iOS-Simulator (iPhone 18 Pro Max, iOS 27) gegen Docker Compose mit frischen Demo-Daten, App über
+Safari → Teilen → Zum Home-Bildschirm installiert, angemeldet als Lena, Standort MCI I. Aufnahme
+mit `xcrun simctl io booted screenshot`, danach auf 400 px Breite verkleinert
+(`sips --resampleWidth 400`), damit im PDF drei Bilder nebeneinander passen (je 48 mm). Für den
+Status auf der Raumliste vorher per API: Max bucht I-0.15 und checkt ein (Belegt), ein Admin bucht
+I-0.12 ohne Check-in (Reserviert); für den Konflikt bucht Max I-1.04 am nächsten Tag. Die Bilder
+macht kein Skript; wer sie erneuert, geht die Schritte des Kapitels selbst durch.
+
+**Übrige Bilder** (Admin, Studierende, Türanzeige) macht weiter ein Skript mit Playwright
+(`frontend/e2e/manual/screenshots.spec.ts`).
 Es meldet sich je Rolle an, geht die Schritte durch und speichert die Bilder (Desktop 1280 × 800,
 Handy 390 × 844, Faktor 1). Die Uhr im Browser steht dabei auf dem nächsten Werktag um 09:50
 Wiener Zeit. Status und nächste Buchung rechnet das Skript zur selben Zeit aus der Belegung nach,

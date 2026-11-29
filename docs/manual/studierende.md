@@ -21,8 +21,8 @@ In den Demo-Daten sieht eine Studentin im MCI I drei Räume. Mitarbeitende sehen
 
 ## Was gleich ist
 
-- Buchen, Limits, Einchecken und Stornieren funktionieren wie für alle anderen. Heute gibt es sie
-  noch nicht, siehe die Platzhalter im Kapitel [Für alle](nutzer.md).
+- Buchen, Limits, Einchecken und Stornieren funktionieren wie für alle anderen.
+- Serien (jede Woche denselben Raum) gibt es für Studierende nicht.
 - Nimmt das MCI einen Raum später aus der Freigabe, bleiben deine Buchungen dort gültig. Neu buchen
   kannst du ihn dann nicht mehr. Seine Raumseite zeigt dann „Diesen Raum gibt es nicht“.
   Einchecken und Stornieren gehen weiter unter **Meine Buchungen**.
