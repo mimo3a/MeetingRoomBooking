@@ -4191,6 +4191,29 @@ und Installation als PWA in einem echten Browser.
 
 ---
 
+### 29.11.2026 · Maksym · INT-51 Doku-Stapel nach main, Plan für Präsentation
+
+**Ziel:** Usability-Material (INT-47), Manual mit Handybildern (INT-53) und „So funktioniert es“ mit Präsentationstermin (INT-51) nach `main` bringen, bevor das Team die PDFs erzeugt.
+
+**Gemacht:**
+- `main` in den INT-51-Branch gemergt (er enthält INT-47 und INT-53), keine Konflikte; Statuszeilen INT-51 und INT-53 in `TASKS.md` nachgezogen, Plan aus dem Team-Chat bei INT-51 notiert.
+- Lasttest (INT-48) in einer eigenen Sitzung gestartet.
+
+**Entscheidungen:**
+- Kein Fallback-Video, Demo live auf der Testinstanz; keine Sprechstunde am 01.12. (Maksym).
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Merge, Antwort an das Team, Planung.
+- Selbst geprüft/angepasst: Maksym hat die Antwort an das Team angepasst.
+
+**Getestet:** nichts ausgeführt (nur Doku); Merge ohne Konflikte, keine Konfliktmarker in TASKS, SESSIONS, CLAUDE.md, README.
+
+**Nächste Schritte:**
+- Usability-Test mit 3–5 echten Personen (INT-47) vor dem 04.12., sonst fehlen die Ergebnisse für die Folie Benutzerfreundlichkeit.
+- Präsentation und Sprechtext (INT-51), Ergebnis des Lasttests (INT-48) einbauen.
+
+---
+
 ### 29.11.2026 · Maksym · INT-48 Lasttest mit k6 und Datenschutz-Check
 
 **Dauer:** ca. 2 h · **Branch:** maksymgulenko/int-48-lasttest-mit-k6-und-datenschutz-check · **Commits/PR:** siehe Branch, PR folgt
@@ -4221,23 +4244,3 @@ und Installation als PWA in einem echten Browser.
 **Nächste Schritte:**
 - PR anlegen und mergen.
 - Im Team: Anonymisierung als Job? Logger für erwartete 409 leiser? Log-Aufbewahrung im Betrieb?
-### 29.11.2026 · Maksym · INT-51 Doku-Stapel nach main, Plan für Präsentation
-
-**Ziel:** Usability-Material (INT-47), Manual mit Handybildern (INT-53) und „So funktioniert es“ mit Präsentationstermin (INT-51) nach `main` bringen, bevor das Team die PDFs erzeugt.
-
-**Gemacht:**
-- `main` in den INT-51-Branch gemergt (er enthält INT-47 und INT-53), keine Konflikte; Statuszeilen INT-51 und INT-53 in `TASKS.md` nachgezogen, Plan aus dem Team-Chat bei INT-51 notiert.
-- Lasttest (INT-48) in einer eigenen Sitzung gestartet.
-
-**Entscheidungen:**
-- Kein Fallback-Video, Demo live auf der Testinstanz; keine Sprechstunde am 01.12. (Maksym).
-
-**KI-Einsatz:**
-- Wofür: Claude Code für Merge, Antwort an das Team, Planung.
-- Selbst geprüft/angepasst: Maksym hat die Antwort an das Team angepasst.
-
-**Getestet:** nichts ausgeführt (nur Doku); Merge ohne Konflikte, keine Konfliktmarker in TASKS, SESSIONS, CLAUDE.md, README.
-
-**Nächste Schritte:**
-- Usability-Test mit 3–5 echten Personen (INT-47) vor dem 04.12., sonst fehlen die Ergebnisse für die Folie Benutzerfreundlichkeit.
-- Präsentation und Sprechtext (INT-51), Ergebnis des Lasttests (INT-48) einbauen.
