@@ -12,13 +12,15 @@ const path = require('node:path');
 const pptxgen = require('pptxgenjs');
 const sharp = require('sharp');
 const QRCode = require('qrcode');
-const { TEILE, DEMO, REGELN, GRENZEN, zeitplan, mmss } = require('./inhalt.cjs');
+const { TEILE, DEMO, REGELN, GRENZEN, LASTTEST, zeitplan, mmss } = require('./inhalt.cjs');
 
 const ZIEL = process.argv[2];
 const APPLY_THEME = process.argv[3];
 if (!ZIEL) throw new Error('Ziel fehlt: node folien.cjs <ziel.pptx> [apply_theme.js]');
 
 const BILDER = path.resolve(__dirname, '..', '..', 'manual', 'bilder');
+/** Diagramm des Lasttests (INT-48); fehlt die Datei, entfällt die Reservefolie 14. */
+const LASTTEST_BILD = process.env.LASTTEST_BILD || path.resolve(__dirname, '..', '..', 'lasttest', 'antwortzeit.png');
 const ICONS = path.dirname(require.resolve('lucide-static/package.json')) + '/icons';
 
 const THEME = {
@@ -670,11 +672,16 @@ async function bauen() {
     const pw = W - MX - px;
     const py = 1.85;
     const ph = 4.1;
-    s.addImage({ data: await schraffur(pw, ph), x: px, y: py, w: pw, h: ph, altText: 'Platzhalter, reserviert für die Zahl aus dem Lasttest' });
-    s.addShape(pres.ShapeType.rect, { x: px + 0.14, y: py + 0.14, w: pw - 0.28, h: ph - 0.28, fill: { color: C.accent5 }, line: { type: 'none' }, objectName: 'Platzhalter Lasttest' });
-    s.addText('Platzhalter: Lasttest', { x: px + 0.45, y: py + 0.45, w: pw - 0.9, h: 0.4, fontSize: 16, bold: true, color: C.text1, margin: 0, isTextBox: true });
-    s.addText('Zahl folgt', { x: px + 0.45, y: py + 1.1, w: pw - 0.9, h: 1.2, fontSize: 54, bold: true, color: C.text1, margin: 0, valign: 'middle', charSpacing: -1, isTextBox: true });
-    s.addText('aus dem Lasttest: gleichzeitige Nutzer und Antwortzeit eines einzelnen Servers', { x: px + 0.45, y: py + 2.5, w: pw - 0.9, h: 1.0, fontSize: 14, color: C.text1, margin: 0, valign: 'top', isTextBox: true });
+    s.addShape(pres.ShapeType.rect, { x: px, y: py, w: pw, h: ph, fill: { color: C.accent4 }, line: { type: 'none' }, objectName: 'Lasttest' });
+    s.addText('Gemessen im Lasttest', { x: px + 0.35, y: py + 0.25, w: pw - 0.7, h: 0.38, fontSize: 16, bold: true, color: C.text1, margin: 0, isTextBox: true });
+    s.addText(LASTTEST.gross, { x: px + 0.35, y: py + 0.6, w: pw - 0.7, h: 1.05, fontSize: 66, bold: true, color: C.text1, margin: 0, valign: 'middle', charSpacing: -1, isTextBox: true });
+    s.addText(LASTTEST.unterGross.map((t2, i) => ({ text: t2, options: { breakLine: i === 0 } })), { x: px + 0.35, y: py + 1.66, w: pw - 0.7, h: 0.62, fontSize: 14, color: C.text1, margin: 0, valign: 'top', isTextBox: true });
+    for (let i = 0; i < LASTTEST.punkte.length; i++) {
+      const y = py + 2.5 + i * 0.44;
+      s.addImage({ data: await icon('check', HEX.accent1), x: px + 0.35, y: y + 0.03, w: 0.28, h: 0.28, altText: '' });
+      s.addText(LASTTEST.punkte[i], { x: px + 0.75, y, w: pw - 1.05, h: 0.34, fontSize: 14, color: C.text1, margin: 0, valign: 'top', isTextBox: true });
+    }
+    s.addText(LASTTEST.fussnote, { x: MX, y: 6.12, w: INNEN - 1, h: 0.3, fontSize: 12, color: C.text2, margin: 0, isTextBox: true });
     zeitleiste(s, f.von, f.teil);
   }
 
@@ -743,7 +750,7 @@ async function bauen() {
     const spalten = [
       ['wallet', 'Umsetzbar und günstig', 'Läuft heute, in jedem Gebäude, ohne neue Hardware. Rund 30 € im Monat.'],
       ['smartphone', 'Benutzerfreundlich', 'Drei Schritte am Handy, barrierearm gebaut, eine Ampel mit Wort und Symbol.'],
-      ['layers', 'Skalierbar', 'Mehr Räume, mehr Gebäude, mehr Server, ohne Umbau.'],
+      ['layers', 'Skalierbar', 'Mehr Räume, Gebäude und Server ohne Umbau. Gemessen: ein Laptop trägt rund 6.500 Nutzer.'],
     ];
     for (let i = 0; i < 3; i++) {
       const [sym, kopf, text] = spalten[i];
@@ -780,6 +787,29 @@ async function bauen() {
       GRENZEN.map((g, i) => ({ text: g, options: { bullet: true, breakLine: i < GRENZEN.length - 1 } })),
       { x: xr, y: 2.4, w: W - MX - xr, h: 3.6, fontSize: 14, color: C.text1, margin: 0, valign: 'top', paraSpaceAfter: 9, isTextBox: true },
     );
+  }
+
+  // ------------------------------------------------ 14 Reserve: Lasttest
+  if (fs.existsSync(LASTTEST_BILD)) {
+    const [s, f] = neu(14, 'Inhalt');
+    s.addText(f.titel, { placeholder: 'title' });
+    const bh = 4.85;
+    const bw = (bh * 16) / 9;
+    s.addImage({ path: LASTTEST_BILD, x: MX, y: 1.55, w: bw, h: bh, altText: 'Diagramm: Antwortzeit (p50, p95, p99) bei 10 bis 16.000 gleichzeitigen Nutzern. Bis 4.000 Nutzer bleibt p95 unter 10 ms, bei 8.000 steigt es auf 148 ms, bei 16.000 auf 408 ms. Fehlerquote 0 %.' });
+    const xr = MX + bw + 0.4;
+    s.addText('So wurde gemessen', { x: xr, y: 1.75, w: W - MX - xr, h: 0.4, fontSize: 18, bold: true, color: C.text1, margin: 0, isTextBox: true });
+    const punkte = [
+      'k6 gegen den lokalen Docker-Stack, ein Server, 5 CPU-Kerne für alles',
+      'jede Person lädt alle 15 s die Raumliste, bucht und storniert gelegentlich',
+      'Grenze bei etwa 3.250 Anfragen pro Sekunde: CPU voll, Datenbank nicht',
+      'ohne Netz und TLS, wenig Daten: im Betrieb kommt die Netzlaufzeit dazu',
+    ];
+    s.addText(
+      punkte.map((t2, i) => ({ text: t2, options: { bullet: true, breakLine: i < punkte.length - 1 } })),
+      { x: xr, y: 2.3, w: W - MX - xr, h: 3.8, fontSize: 14, color: C.text1, margin: 0, valign: 'top', paraSpaceAfter: 9, isTextBox: true },
+    );
+  } else {
+    console.warn(`Ohne Reservefolie 14: ${LASTTEST_BILD} fehlt (kommt mit INT-48).`);
   }
 
   await pres.writeFile({ fileName: ZIEL });

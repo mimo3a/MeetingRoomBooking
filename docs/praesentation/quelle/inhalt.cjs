@@ -19,10 +19,22 @@ const PLATZHALTER_USABILITY =
   'einsetzen, etwa: „Im Test mit … Personen wurden … von 10 Aufgaben ohne Hilfe gelöst, der ' +
   'SUS-Wert liegt bei …“ (Quelle: docs/usability/auswertung.md).';
 
-const PLATZHALTER_LASTTEST =
-  'PLATZHALTER Lasttest: Zahl folgt aus dem Lasttest (INT-48, docs/lasttest.md). Danach einen Satz ' +
-  'einsetzen, etwa: „Im Lasttest hat ein einzelner Server … gleichzeitige Nutzer bedient, ' +
-  '95 Prozent der Antworten kamen in unter … Millisekunden.“';
+/**
+ * Ergebnis des Lasttests (INT-48, docs/lasttest.md, Stand 29.11.2026): k6 gegen den lokalen
+ * Docker-Stack, eine Backend-Instanz, 5 CPU-Kerne für Backend, Datenbank und Lastgenerator.
+ */
+const LASTTEST = {
+  gross: '6 ms',
+  unterGross: ['Antwortzeit bei 200 gleichzeitigen Nutzern', '0 Fehler in 5 Minuten'],
+  punkte: [
+    'bis rund 4.000 Nutzer unter 10 ms',
+    'Grenze erst bei rund 6.500 Nutzern',
+    '0 Doppelbuchungen in allen Läufen',
+  ],
+  fussnote: 'Ein Server auf einem Laptop, 95 % der Anfragen über 5 Minuten. Lokal gemessen, ohne Netz und TLS. Details im technischen Bericht.',
+  satz:
+    'Und wir haben es gemessen: Auf einem einzigen Laptop kamen bei 200 gleichzeitigen Nutzern 95 Prozent der Antworten in 6 Millisekunden, ohne Fehler. Die Grenze lag erst bei rund 6.500 Nutzern. Gemessen lokal, ohne Internet dazwischen.',
+};
 
 /**
  * Folien in Reihenfolge. `sekunden` ist die geplante Sprechzeit, `teil` der Index in TEILE,
@@ -162,14 +174,14 @@ const FOLIEN = [
     sekunden: 60,
     titel: 'Wächst mit: mehr Räume, mehr Gebäude, mehr Server',
     aufFolie:
-      'Vier Punkte zur Skalierbarkeit, rechts der Platzhalter für die Zahl aus dem Lasttest.',
+      'Vier Punkte zur Skalierbarkeit, rechts das Ergebnis des Lasttests: 6 Millisekunden bei 200 gleichzeitigen Nutzern.',
     text: [
-      'Bleibt die Frage: Trägt das auch, wenn das ganze MCI mitmacht? Vier Dinge sorgen dafür.',
+      'Trägt das auch, wenn das ganze MCI mitmacht? Vier Dinge sorgen dafür.',
       'Der Server merkt sich zwischen zwei Anfragen nichts. Wird es eng, startet man ihn mehrfach nebeneinander.',
       'Die Hintergrundaufgaben, also Freigabe und Erinnerungen, laufen dabei trotzdem nur einmal. Dafür sorgt eine Sperre namens ShedLock.',
       'Die Datenbank schützt vor Doppelbuchungen, egal wie viele Server davorstehen, und Indizes halten die Suche nach freien Räumen schnell.',
-      'Und weil es eine Web-App ist, wächst auch der Betrieb mit: Neue Gebäude und Räume trägt die Verwaltung selbst ein, niemand muss etwas installieren.',
-      PLATZHALTER_LASTTEST,
+      'Und weil es eine Web-App ist, wächst auch der Betrieb mit: Neue Räume trägt die Verwaltung selbst ein, niemand muss etwas installieren.',
+      LASTTEST.satz,
       'Und damit von den Folien zur laufenden App.',
     ],
   },
@@ -211,6 +223,20 @@ const FOLIEN = [
       'Nicht Teil der 20 Minuten. Links die Regeln mit Wert und Grund, rechts, was die App noch nicht kann.',
     text: [
       'Diese Folie wird nur bei Fragen gezeigt. Alle Werte sind Einstellungen, das MCI kann sie ändern, ohne Programmcode anzufassen.',
+    ],
+  },
+  {
+    nr: 14,
+    teil: 4,
+    sekunden: 0,
+    reserve: true,
+    titel: 'Reserve für Fragen: der Lasttest im Detail',
+    aufFolie:
+      'Nicht Teil der 20 Minuten. Diagramm aus docs/lasttest.md: Antwortzeit bei 10 bis 16.000 gleichzeitigen Nutzern.',
+    text: [
+      'Nur bei Fragen zur Messung. Gemessen mit k6 gegen den lokalen Docker-Stack: eine Backend-Instanz, 5 CPU-Kerne für Backend, Datenbank und Lastgenerator zusammen. Jede simulierte Person lädt alle 15 Sekunden die Raumliste, öffnet manchmal eine Raumseite und bucht und storniert gelegentlich.',
+      'Bis rund 4.000 gleichzeitige Nutzer bleiben 95 Prozent der Antworten unter 10 Millisekunden. Bei etwa 3.250 Anfragen pro Sekunde, das entspricht rund 6.500 Nutzern, ist die CPU voll. Fehler gab es in keinem Lauf, Doppelbuchungen auch nicht.',
+      'Ehrlich dazu: Das ist lokal gemessen, ohne Netz und ohne Verschlüsselung dazwischen, mit wenig Daten. Im Betrieb kommt die Netzlaufzeit dazu. Mehr Last trägt das System mit mehreren Servern nebeneinander; das ist vorbereitet, aber nicht gemessen.',
     ],
   },
 ];
@@ -448,6 +474,10 @@ const FRAGEN = [
     'Feiertage und Schließtage, MCI-Login, Gruppen, echte Türen. Der Standort ist simuliert. Das steht so auch im Bericht.',
   ],
   [
+    'Wie belastbar ist die Zahl aus dem Lasttest?',
+    'Sie zeigt, dass ein einzelner Server auf einem Laptop weit mehr trägt, als das MCI braucht. Gemessen wurde lokal, ohne Netz und TLS, mit wenig Daten; im Betrieb kommt die Netzlaufzeit dazu (Reservefolie 14).',
+  ],
+  [
     'Was passiert, wenn der Hintergrundprozess ausfällt?',
     'Die Ampel stimmt trotzdem, weil sie berechnet wird. Die Freigabe holt der Prozess beim nächsten Lauf nach.',
   ],
@@ -495,7 +525,7 @@ module.exports = {
   REGELN,
   GRENZEN,
   PLATZHALTER_USABILITY,
-  PLATZHALTER_LASTTEST,
+  LASTTEST,
   mmss,
   zeitplan,
 };

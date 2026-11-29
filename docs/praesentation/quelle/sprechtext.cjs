@@ -135,7 +135,7 @@ function bauen() {
   kinder.push(
     absatz('Jede Folie hat einen Abschnitt mit ihrer Dauer und dem Zeitpunkt, zu dem sie beginnt. Der normale Text ist zum Sprechen gedacht: kurze Sätze, ohne Fachwörter, wo es geht. Der Text muss nicht wörtlich sitzen, die Reihenfolge der Gedanken schon.'),
     regie('Kursive graue Zeilen sind Regie: was auf der Folie zu sehen ist oder was zu tun ist. Sie werden nicht gesprochen.'),
-    platzhalter('Platzhalter stehen so da. Zwei Zahlen fehlen noch: das Ergebnis des Usability-Tests (Folie 6) und die Zahl aus dem Lasttest (Folie 10). Sie stehen auch auf den Folien gelb schraffiert und müssen dort ersetzt werden.'),
+    platzhalter('Platzhalter stehen so da. Eine Angabe fehlt noch: das Ergebnis des Usability-Tests (Folie 6). Sie steht auch auf der Folie gelb schraffiert und muss dort ersetzt werden.'),
     absatz('Wer spricht, legt das Team selbst fest; das Dokument teilt niemanden ein. Bewertet werden Umsetzbarkeit und Kosten, Benutzerfreundlichkeit und Skalierbarkeit, dazu Ablauf, Struktur, Fokus, verständliche Sprache und Zeitmanagement.'),
   );
 
@@ -157,7 +157,7 @@ function bauen() {
       { fettErste: true },
     ),
     abstand(),
-    absatz(`Geplant sind ${mmss(gesamt)} Minuten. Die ${mmss(1200 - gesamt)} Minuten Reserve fangen den Wechsel zwischen Folien und Browser und kleine Hänger auf. Mit den beiden Platzhalter-Sätzen kommen je etwa 10 Sekunden dazu. Folie 13 ist eine Reserve für Fragen und zählt nicht mit.`),
+    absatz(`Geplant sind ${mmss(gesamt)} Minuten. Die ${mmss(1200 - gesamt)} Minuten Reserve fangen den Wechsel zwischen Folien und Browser und kleine Hänger auf. Mit dem Platzhalter-Satz zum Usability-Test kommen etwa 10 Sekunden dazu. Die Folien 13 und 14 sind eine Reserve für Fragen und zählen nicht mit.`),
     absatz('Für die Generalprobe: mit Stoppuhr sprechen und die Zeit je Teil notieren. Liegt ein Teil mehr als 20 Sekunden über dem Plan, dort kürzen, nicht bei der Demo.'),
   );
 

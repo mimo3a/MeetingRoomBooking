@@ -4258,3 +4258,26 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Im Team klären, wie der Zugang für das Publikum angesagt wird.
+
+---
+
+### 29.11.2026 · Maksym · INT-51 Zahl aus dem Lasttest auf Folie 10
+
+**Ziel:** Den Platzhalter „Zahl folgt aus dem Lasttest“ durch das Ergebnis von INT-48 ersetzen, ohne die Zeiten zu verlängern.
+
+**Gemacht:**
+- Folie 10, Fazit-Folie und Sprechtext mit dem Ergebnis aus `docs/lasttest.md` (Branch von INT-48, fbfdc89): 200 gleichzeitige Nutzer, p95 = 6 ms, 0 % Fehler; bis rund 4.000 Nutzer unter 10 ms; Grenze bei rund 6.500 Nutzern; 0 Doppelbuchungen.
+- Reservefolie 14 mit dem Diagramm des Lasttests und den Einschränkungen (lokal, ohne Netz und TLS), dazu eine Frage mit Antwort im Sprechtext.
+- Folien, PDF und Sprechtext neu erzeugt; README im Ordner und `TASKS.md` nachgezogen.
+
+**Entscheidungen:**
+- Auf Folie 10 eine einfache Zahl statt des Diagramms; das Diagramm steht als Reserve für Fragen (Vorschlag der KI).
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Abgleich mit `docs/lasttest.md`, Umsetzung und Prüfung.
+- Selbst geprüft/angepasst: Maksym liest gegen.
+
+**Getestet:** Zahlen gegen die Tabellen in `docs/lasttest.md` geprüft, .pptx gegen das Format geprüft, Folien 10, 12 und 14 gerendert und angesehen (Keynote), QR-Code auf Folie 12 erneut zurückgelesen. Nicht getestet: der Lasttest selbst (nicht wiederholt), Darstellung in PowerPoint.
+
+**Nächste Schritte:**
+- Platzhalter Usability-Test (Folie 6) ersetzen, sobald INT-47 Ergebnisse hat.

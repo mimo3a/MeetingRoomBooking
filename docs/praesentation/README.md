@@ -7,7 +7,7 @@ Fokus, verständliche Sprache und Zeitmanagement.
 
 | Datei | Inhalt |
 |---|---|
-| `MCI-Raumbuchung-Abschlusspraesentation.pptx` | 12 Folien und eine Reservefolie für Fragen, 16:9. Der Sprechtext steht je Folie in den Notizen. |
+| `MCI-Raumbuchung-Abschlusspraesentation.pptx` | 12 Folien und zwei Reservefolien für Fragen (Regeln und Grenzen, Lasttest im Detail), 16:9. Der Sprechtext steht je Folie in den Notizen. |
 | `MCI-Raumbuchung-Abschlusspraesentation.pdf` | Dieselben Folien als PDF zum schnellen Ansehen (aus Keynote exportiert, nicht aus PowerPoint; nach Änderungen an der .pptx neu exportieren). |
 | `MCI-Raumbuchung-Sprechtext.docx` | Zeitplan, Sprechtext je Folie, Demo-Skript Klick für Klick mit Vorbereitung und Uhr-Regel, Hilfe bei Pannen, kurze Antworten auf mögliche Fragen. |
 | `quelle/` | Skripte, aus denen beide Dateien entstehen (siehe unten). |
@@ -29,9 +29,12 @@ Zeitplan sein soll.
 
 ## Was noch offen ist
 
-- **Zwei Platzhalter**, auf den Folien gelb schraffiert und im Sprechtext gelb hinterlegt:
-  Ergebnis des Usability-Tests mit echten Personen (Folie 6, INT-47) und die Zahl aus dem Lasttest
-  (Folie 10, INT-48, `docs/lasttest.md`).
+- **Ein Platzhalter**, auf der Folie gelb schraffiert und im Sprechtext gelb hinterlegt: das Ergebnis
+  des Usability-Tests mit echten Personen (Folie 6, INT-47).
+- Die Zahl aus dem Lasttest (INT-48, `docs/lasttest.md`) steht seit 29.11. auf Folie 10, im Fazit
+  und im Sprechtext: 200 gleichzeitige Nutzer mit p95 = 6 ms und 0 % Fehlern, Grenze bei rund
+  6.500 Nutzern, lokal gemessen ohne Netz und TLS. Ändert sich die Messung, `LASTTEST` in
+  `quelle/inhalt.cjs` anpassen.
 - **Demo einmal an einem Werktag durchspielen.** Am 29.11. (Sonntag, Gebäude geschlossen) waren der
   erfolgreiche Check-in am Türsystem-Simulator, das Gerätepanel und „Jetzt buchen“ nicht auslösbar.
   Was geprüft ist und was nicht, steht im Sprechtext unter „Was am 29.11. geprüft ist und was
@@ -70,4 +73,6 @@ NODE_PATH=<ordner>/node_modules node docs/praesentation/quelle/sprechtext.cjs do
 
 Ohne das zweite Argument von `folien.cjs` (Pfad zu einem `apply_theme.js`, das die Farben ins
 Design der Datei schreibt) zeigt PowerPoint die Standardfarben von Office; die abgelegte Datei ist
-mit Design erzeugt. Die Handybilder kommen aus `docs/manual/bilder/`.
+mit Design erzeugt. Die Handybilder kommen aus `docs/manual/bilder/`. Die Reservefolie 14 braucht das
+Diagramm `docs/lasttest/antwortzeit.png` (kommt mit INT-48 nach `main`; bis dahin den Pfad in der
+Umgebungsvariable `LASTTEST_BILD` angeben, sonst entfällt die Folie mit einer Warnung).
