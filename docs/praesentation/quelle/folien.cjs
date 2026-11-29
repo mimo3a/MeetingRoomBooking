@@ -648,29 +648,33 @@ async function bauen() {
     const [s, f] = neu(10, 'Inhalt');
     s.addText(f.titel, { placeholder: 'title' });
     const links = [
-      ['copy', 'Zustandsloser Server', 'Merkt sich nichts zwischen zwei Anfragen. Bei Bedarf läuft er mehrfach nebeneinander.'],
+      ['copy', 'Zustandsloser Server', 'Bei Bedarf laufen mehrere Instanzen nebeneinander.'],
       ['timer', 'Hintergrundaufgaben laufen nur einmal', 'Freigabe und Erinnerungen, abgesichert mit ShedLock.'],
-      ['database', 'Die Datenbank schützt und sucht schnell', 'Doppelbuchungsschutz als Regel in der Datenbank, Indizes für die Raumsuche.'],
+      ['database', 'Die Datenbank schützt und sucht schnell', 'Schutz vor Doppelbuchung und Indizes für die Suche.'],
       ['link', 'Rollout ohne Installation', 'Web-App: Räume eintragen, Link verschicken.'],
     ];
     for (let i = 0; i < links.length; i++) {
       const [sym, kopf, text] = links[i];
-      await punkt(s, { x: MX, y: 1.85 + i * 1.08, w: 6.7, symbol: sym, kopf, text, kopfPt: 18, textPt: 14.5, hoehe: 0.98 });
+      await punkt(s, { x: MX, y: 1.8 + i * 0.86, w: 6.35, symbol: sym, kopf, text, hoehe: 0.8 });
     }
-    const px = 8.05;
+    const px = 7.45;
     const pw = W - MX - px;
-    const py = 1.85;
-    const ph = 4.1;
+    const py = 1.8;
+    const ph = 3.35;
     s.addShape(pres.ShapeType.rect, { x: px, y: py, w: pw, h: ph, fill: { color: C.accent4 }, line: { type: 'none' }, objectName: 'Lasttest' });
-    s.addText('Gemessen im Lasttest', { x: px + 0.35, y: py + 0.25, w: pw - 0.7, h: 0.38, fontSize: 16, bold: true, color: C.text1, margin: 0, isTextBox: true });
-    s.addText(LASTTEST.gross, { x: px + 0.35, y: py + 0.6, w: pw - 0.7, h: 1.05, fontSize: 66, bold: true, color: C.text1, margin: 0, valign: 'middle', charSpacing: -1, isTextBox: true });
-    s.addText(LASTTEST.unterGross.map((t2, i) => ({ text: t2, options: { breakLine: i === 0 } })), { x: px + 0.35, y: py + 1.66, w: pw - 0.7, h: 0.62, fontSize: 14, color: C.text1, margin: 0, valign: 'top', isTextBox: true });
+    s.addText('Gemessen im Lasttest', { x: px + 0.35, y: py + 0.2, w: pw - 0.7, h: 0.36, fontSize: 16, bold: true, color: C.text1, margin: 0, isTextBox: true });
+    s.addText(LASTTEST.gross, { x: px + 0.35, y: py + 0.52, w: 2.6, h: 0.95, fontSize: 60, bold: true, color: C.text1, margin: 0, valign: 'middle', charSpacing: -1, isTextBox: true });
+    s.addText(LASTTEST.unterGross.map((t2, i) => ({ text: t2, options: { breakLine: i === 0 } })), { x: px + 0.35, y: py + 1.46, w: pw - 0.7, h: 0.52, fontSize: 14, color: C.text1, margin: 0, valign: 'top', isTextBox: true });
     for (let i = 0; i < LASTTEST.punkte.length; i++) {
-      const y = py + 2.5 + i * 0.44;
+      const y = py + 2.12 + i * 0.38;
       s.addImage({ data: await icon('check', HEX.accent1), x: px + 0.35, y: y + 0.03, w: 0.28, h: 0.28, altText: '' });
       s.addText(LASTTEST.punkte[i], { x: px + 0.75, y, w: pw - 1.05, h: 0.34, fontSize: 14, color: C.text1, margin: 0, valign: 'top', isTextBox: true });
     }
-    s.addText(LASTTEST.fussnote, { x: MX, y: 6.12, w: INNEN - 1, h: 0.3, fontSize: 12, color: C.text2, margin: 0, isTextBox: true });
+    s.addShape(pres.ShapeType.rect, { x: MX, y: 5.35, w: INNEN, h: 0.95, fill: { color: C.background2 }, line: { type: 'none' }, objectName: 'Testumgebung' });
+    s.addText(
+      [{ text: 'Testumgebung: ', options: { bold: true, color: C.text1 } }, { text: LASTTEST.umgebung, options: { color: C.text2 } }],
+      { x: MX + 0.25, y: 5.35, w: INNEN - 0.5, h: 0.95, fontSize: 13, margin: 0, valign: 'middle', isTextBox: true },
+    );
     zeitleiste(s, f.von, f.teil);
   }
 
@@ -739,7 +743,7 @@ async function bauen() {
     const spalten = [
       ['wallet', 'Umsetzbar und günstig', 'Läuft heute, in jedem Gebäude, ohne neue Hardware. Rund 30 € im Monat.'],
       ['smartphone', 'Benutzerfreundlich', 'Drei Schritte am Handy, barrierearm gebaut, eine Ampel mit Wort und Symbol.'],
-      ['layers', 'Skalierbar', 'Mehr Räume, Gebäude und Server ohne Umbau. Gemessen: ein Laptop trägt rund 6.500 Nutzer.'],
+      ['layers', 'Skalierbar', 'Mehr Räume, Gebäude und Instanzen ohne Umbau. Gemessen: 200 Nutzer in 6 ms, Grenze bei rund 6.500.'],
     ];
     for (let i = 0; i < 3; i++) {
       const [sym, kopf, text] = spalten[i];
@@ -788,10 +792,10 @@ async function bauen() {
     const xr = MX + bw + 0.4;
     s.addText('So wurde gemessen', { x: xr, y: 1.75, w: W - MX - xr, h: 0.4, fontSize: 18, bold: true, color: C.text1, margin: 0, isTextBox: true });
     const punkte = [
-      'k6 gegen den lokalen Docker-Stack, ein Server, 5 CPU-Kerne für alles',
-      'jede Person lädt alle 15 s die Raumliste, bucht und storniert gelegentlich',
+      'Testumgebung: eine Backend-Instanz mit Datenbank in Docker, 5 CPU-Kerne und 4,8 GB RAM für alles',
+      'k6 spielt Personen nach: alle 15 s die Raumliste, dazu buchen und stornieren',
       'Grenze bei etwa 3.250 Anfragen pro Sekunde: CPU voll, Datenbank nicht',
-      'ohne Netz und TLS, wenig Daten: im Betrieb kommt die Netzlaufzeit dazu',
+      'Netzlaufzeit nicht enthalten, mehrere Instanzen nicht gemessen',
     ];
     s.addText(
       punkte.map((t2, i) => ({ text: t2, options: { bullet: true, breakLine: i < punkte.length - 1 } })),

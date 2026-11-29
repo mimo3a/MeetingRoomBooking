@@ -4324,3 +4324,25 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Nach der Präsentation entscheiden, ob das Zugangspasswort wieder eingeschaltet wird.
+
+---
+
+### 29.11.2026 · Maksym · INT-51 Folie 10 mit Testumgebung statt Gerätenamen
+
+**Ziel:** Auf der Lasttest-Folie soll die Testumgebung mit ihrer Leistung stehen, ohne Gerätenamen und nicht als „Server“.
+
+**Gemacht:**
+- Folie 10: Zeile „Testumgebung“ (eine Backend-Instanz mit Datenbank in Docker, 5 CPU-Kerne, 4,8 GB RAM für alles, Testdaten, was nicht gemessen ist); Sprechtext in einfachen Worten; Fazit-Folie, Reservefolie 14 (neues Diagramm vom INT-48-Branch 74b5ba1) und Antwort für Fragen angepasst.
+- Folien, PDF und Sprechtext neu erzeugt; README im Ordner und `TASKS.md` nachgezogen.
+
+**Entscheidungen:**
+- Keine (Wortlaut von Maksym über die Lasttest-Sitzung vorgegeben).
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Abgleich mit `docs/lasttest.md`, Umsetzung und Prüfung.
+- Selbst geprüft/angepasst: Maksym liest gegen.
+
+**Getestet:** Angaben gegen `docs/lasttest.md` (74b5ba1) geprüft, .pptx gegen das Format geprüft, Folien 10, 12 und 14 gerendert und angesehen (Keynote). Nicht getestet: Darstellung in PowerPoint, gesprochene Zeit mit Stoppuhr.
+
+**Nächste Schritte:**
+- Generalprobe am 02.12.

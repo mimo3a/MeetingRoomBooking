@@ -35,8 +35,9 @@ Zeitplan sein soll.
   echte Ergebnisse, kommt ein Satz auf Folie 6 dazu.
 - Die Zahl aus dem Lasttest (INT-48, `docs/lasttest.md`) steht seit 29.11. auf Folie 10, im Fazit
   und im Sprechtext: 200 gleichzeitige Nutzer mit p95 = 6 ms und 0 % Fehlern, Grenze bei rund
-  6.500 Nutzern, lokal gemessen ohne Netz und TLS. Ändert sich die Messung, `LASTTEST` in
-  `quelle/inhalt.cjs` anpassen.
+  6.500 Nutzern. Folie 10 nennt dazu die Testumgebung mit ihrer Leistung (eine Backend-Instanz mit
+  Datenbank in Docker, 5 CPU-Kerne und 4,8 GB RAM für alles), bewusst ohne Gerätenamen und nicht als
+  „Server“. Ändert sich die Messung, `LASTTEST` in `quelle/inhalt.cjs` anpassen.
 - **Demo einmal an einem Werktag durchspielen.** Am 29.11. (Sonntag, Gebäude geschlossen) waren der
   erfolgreiche Check-in am Türsystem-Simulator, das Gerätepanel und „Jetzt buchen“ nicht auslösbar.
   Was geprüft ist und was nicht, steht im Sprechtext unter „Was am 29.11. geprüft ist und was

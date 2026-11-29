@@ -15,20 +15,17 @@ const TEILE = [
 ];
 
 /**
- * Ergebnis des Lasttests (INT-48, docs/lasttest.md, Stand 29.11.2026): k6 gegen den lokalen
- * Docker-Stack, eine Backend-Instanz, 5 CPU-Kerne für Backend, Datenbank und Lastgenerator.
+ * Ergebnis des Lasttests (INT-48, docs/lasttest.md, Stand 29.11.2026). Gemessen auf einer
+ * Testumgebung, nicht auf einem Server: Die Folien nennen ihre Leistung, keinen Gerätenamen.
  */
 const LASTTEST = {
   gross: '6 ms',
-  unterGross: ['Antwortzeit bei 200 gleichzeitigen Nutzern', '0 Fehler in 5 Minuten'],
-  punkte: [
-    'bis rund 4.000 Nutzer unter 10 ms',
-    'Grenze erst bei rund 6.500 Nutzern',
-    '0 Doppelbuchungen in allen Läufen',
-  ],
-  fussnote: 'Ein Server auf einem Laptop, 95 % der Anfragen über 5 Minuten. Lokal gemessen, ohne Netz und TLS. Details im technischen Bericht.',
+  unterGross: ['Antwortzeit bei 200 gleichzeitigen Nutzern', '0 Fehler in 5 Minuten (95 % der Anfragen)'],
+  punkte: ['bis rund 4.000 Nutzer unter 10 ms', 'Grenze erst bei rund 6.500 Nutzern', 'keine Doppelbuchung'],
+  umgebung:
+    'eine Backend-Instanz mit Datenbank in Docker, 5 CPU-Kerne und 4,8 GB RAM für alles (inkl. Lastgenerator k6). Testdaten: 4 Gebäude, 15 Räume, 17 Personen, rund 1.100 Buchungen. Netzlaufzeit ist nicht enthalten, mehrere Instanzen sind nicht gemessen.',
   satz:
-    'Und wir haben es gemessen: Auf einem einzigen Laptop kamen bei 200 gleichzeitigen Nutzern 95 Prozent der Antworten in 6 Millisekunden, ohne Fehler. Die Grenze lag erst bei rund 6.500 Nutzern. Gemessen lokal, ohne Internet dazwischen.',
+    'Gemessen haben wir das auch. Mit k6 haben wir viele Personen nachgespielt, die gleichzeitig die App offen haben, Räume ansehen, buchen und stornieren. Schon eine kleine Testumgebung mit 5 Kernen schafft 200 Personen ohne spürbare Wartezeit und ohne Fehler. Erst bei mehreren Tausend wird die Rechenleistung knapp, nicht die Datenbank. Die Netzlaufzeit ist dabei nicht mitgemessen.',
 };
 
 /**
@@ -168,13 +165,13 @@ const FOLIEN = [
     sekunden: 60,
     titel: 'Wächst mit: mehr Räume, mehr Gebäude, mehr Server',
     aufFolie:
-      'Vier Punkte zur Skalierbarkeit, rechts das Ergebnis des Lasttests: 6 Millisekunden bei 200 gleichzeitigen Nutzern.',
+      'Vier Punkte zur Skalierbarkeit, rechts das Ergebnis des Lasttests (6 Millisekunden bei 200 gleichzeitigen Nutzern), darunter die Testumgebung mit ihrer Leistung.',
     text: [
       'Trägt das auch, wenn das ganze MCI mitmacht? Vier Dinge sorgen dafür.',
-      'Der Server merkt sich zwischen zwei Anfragen nichts. Wird es eng, startet man ihn mehrfach nebeneinander.',
-      'Die Hintergrundaufgaben, also Freigabe und Erinnerungen, laufen dabei trotzdem nur einmal. Dafür sorgt eine Sperre namens ShedLock.',
-      'Die Datenbank schützt vor Doppelbuchungen, egal wie viele Server davorstehen, und Indizes halten die Suche nach freien Räumen schnell.',
-      'Und weil es eine Web-App ist, wächst auch der Betrieb mit: Neue Räume trägt die Verwaltung selbst ein, niemand muss etwas installieren.',
+      'Der Server merkt sich zwischen zwei Anfragen nichts. Wird es eng, stellt man eine zweite Instanz daneben.',
+      'Die Hintergrundaufgaben, also Freigabe und Erinnerungen, laufen trotzdem nur einmal. Dafür sorgt ShedLock.',
+      'Die Datenbank schützt vor Doppelbuchungen, egal wie viele Instanzen davorstehen, und Indizes halten die Suche schnell.',
+      'Und weil es eine Web-App ist, muss niemand etwas installieren.',
       LASTTEST.satz,
       'Und damit von den Folien zur laufenden App.',
     ],
@@ -226,11 +223,11 @@ const FOLIEN = [
     reserve: true,
     titel: 'Reserve für Fragen: der Lasttest im Detail',
     aufFolie:
-      'Nicht Teil der 20 Minuten. Diagramm aus docs/lasttest.md: Antwortzeit bei 10 bis 16.000 gleichzeitigen Nutzern.',
+      'Nicht Teil der 20 Minuten. Diagramm aus docs/lasttest.md: Antwortzeit bei 10 bis 16.000 gleichzeitigen Nutzern, daneben die Testumgebung.',
     text: [
-      'Nur bei Fragen zur Messung. Gemessen mit k6 gegen den lokalen Docker-Stack: eine Backend-Instanz, 5 CPU-Kerne für Backend, Datenbank und Lastgenerator zusammen. Jede simulierte Person lädt alle 15 Sekunden die Raumliste, öffnet manchmal eine Raumseite und bucht und storniert gelegentlich.',
+      'Nur bei Fragen zur Messung. Gemessen mit k6 auf einer Testumgebung, nicht auf einem Server: eine Backend-Instanz mit Datenbank in Docker, 5 CPU-Kerne und 4,8 GB Arbeitsspeicher für Backend, Datenbank und Lastgenerator zusammen. Testdaten wie nach einem Monat Betrieb: 15 Räume, 17 Personen, rund 1.100 Buchungen. Jede simulierte Person lädt alle 15 Sekunden die Raumliste, öffnet manchmal eine Raumseite und bucht und storniert gelegentlich.',
       'Bis rund 4.000 gleichzeitige Nutzer bleiben 95 Prozent der Antworten unter 10 Millisekunden. Bei etwa 3.250 Anfragen pro Sekunde, das entspricht rund 6.500 Nutzern, ist die CPU voll. Fehler gab es in keinem Lauf, Doppelbuchungen auch nicht.',
-      'Ehrlich dazu: Das ist lokal gemessen, ohne Netz und ohne Verschlüsselung dazwischen, mit wenig Daten. Im Betrieb kommt die Netzlaufzeit dazu. Mehr Last trägt das System mit mehreren Servern nebeneinander; das ist vorbereitet, aber nicht gemessen.',
+      'Ehrlich dazu: Die Netzlaufzeit über WLAN, Handy und HTTPS ist nicht enthalten, die kommt im Betrieb dazu. Mehr Last trägt das System mit mehr Rechenleistung oder mehreren Instanzen nebeneinander; das ist vorbereitet, aber nicht gemessen.',
     ],
   },
 ];
@@ -473,7 +470,7 @@ const FRAGEN = [
   ],
   [
     'Wie belastbar ist die Zahl aus dem Lasttest?',
-    'Sie zeigt, dass ein einzelner Server auf einem Laptop weit mehr trägt, als das MCI braucht. Gemessen wurde lokal, ohne Netz und TLS, mit wenig Daten; im Betrieb kommt die Netzlaufzeit dazu (Reservefolie 14).',
+    'Sie zeigt, dass schon eine kleine Testumgebung (eine Instanz, 5 CPU-Kerne, 4,8 GB RAM) weit mehr trägt, als das MCI braucht. Die Netzlaufzeit ist nicht enthalten, mehrere Instanzen sind nicht gemessen (Reservefolie 14).',
   ],
   [
     'Was passiert, wenn der Hintergrundprozess ausfällt?',
