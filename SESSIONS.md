@@ -4376,3 +4376,70 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Generalprobe am 02.12.
+
+---
+
+## 2026-11-30 · Josef · INT-53 (Bedienungsanleitungen für End-User als Word-Dokument)
+
+**Dauer:** ca. 0,5 h · **Branch:** main (nur `TASKS.md` und `SESSIONS.md` geändert, nicht committet) · **Commits/PR:** keine
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Erstes der drei Abgabedokumente: Bedienungsanleitungen für Admins, Mitarbeitende/Lehrende und Studierende als Word-Datei.
+
+**Gemacht:**
+- „MCI Raumbuchung Bedienungsanleitungen für End-User.docx“ im Projektordner außerhalb des Repos, 20 Seiten, 17 Abbildungen, Inhaltsverzeichnis, Querverweise und Alternativtexte.
+- Texte aus `docs/manual` übernommen, gekürzt und mit dem Code auf 9abd62d abgeglichen. App-Bilder neu aufgenommen; nur die drei iOS-Bilder zur Installation stammen aus `docs/manual/bilder`.
+- Abweichungen zwischen Manual und Code in `TASKS.md` (INT-53) notiert. `docs/manual` und Code unverändert.
+
+**Entscheidungen:**
+- Gemeinsame Grundlagen stehen einmal vorn (Kapitel 1 und 2), danach eine Anleitung je Rolle (Vorschlag der KI, beim Gegenlesen bestätigen). In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- `git fetch` scheiterte an der Anmeldung bei Gitea. Grundlage war der Klon vom 30.11., 11:55 Uhr (9abd62d); ob es danach neue Commits gab, ist nicht geprüft.
+- Admins sehen den Boxcode im Raumformular, und `has_ventilation` hat keinen Einfluss auf die Gerätesteuerung (Einzelheiten in `TASKS.md`, INT-53).
+
+**KI-Einsatz:**
+- Wofür: Texte, Abgleich mit dem Code, Bilder mit Playwright und Edge, Word-Datei mit docx-js, Prüfung, diese Einträge.
+- Selbst geprüft/angepasst: noch offen, Josef und das Team lesen gegen.
+
+**Getestet:** Bilder gegen Docker Compose mit echtem Backend (eigene Instanz mit eigener Datenbank, danach entfernt): Buchen, Check-in in der App, PIN im Türsystem-Simulator und automatische Freigabe liefen dabei in Echtzeit. Nicht bis zum Ende ausgeführt: Serie buchen, Stornieren, Auschecken sowie Anlegen und Deaktivieren als Admin (nur Formular oder Rückfrage aufgenommen). Word-Datei in Word geöffnet, Verzeichnis und Felder aktualisiert, alle 20 Seiten als PDF angesehen, Schema-Prüfung ohne Fehler. Nicht getestet: echte Handys und Tablets, Screenreader, Ausdruck, LibreOffice.
+
+**Nächste Schritte:**
+- Team: Dokument gegenlesen, danach als PDF exportieren.
+- `docs/manual` und `docs/so-funktioniert-es.md` korrigieren (Punkte in `TASKS.md`, INT-53).
+- Die beiden anderen Dokumente: Betreiber und Käufer, technische Dokumentation.
+
+---
+
+## 2026-11-30 · Josef · INT-52 (Technische Dokumentation als Word-Dokument)
+
+**Dauer:** ca. 0,75 h · **Branch:** main (nur `TASKS.md` und `SESSIONS.md` geändert, nicht committet) · **Commits/PR:** keine
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Zweites der drei Abgabedokumente: technische Dokumentation als Word-Datei.
+
+**Gemacht:**
+- „MCI Raumbuchung Technische Dokumentation.docx“ im Projektordner außerhalb des Repos, 46 Seiten, 13 Kapitel, 17 Abbildungen, Inhaltsverzeichnis, Querverweise und Alternativtexte.
+- Inhalte aus CLAUDE.md, ADRs, README und `docs` mit dem Code auf 9abd62d abgeglichen. Wo beides abwich, gilt im Dokument der Code.
+- Use-Case-, ER-, Architektur-, Kontrollfluss- und Sequenzdiagramme neu gezeichnet.
+- Tests auf Kopien ausgeführt. Befunde in `TASKS.md` (INT-52) notiert, Code und `docs` unverändert.
+
+**Entscheidungen:**
+- Zusätzliche Kapitel und eigene Diagramme statt der Bilder aus `docs/diagrams` (Vorschlag der KI, beim Gegenlesen bestätigen). In CLAUDE.md eingetragen: nein.
+
+**Probleme / Erkenntnisse:**
+- Direkt unter Windows endeten 236 von 659 Backend-Tests mit `Unable to establish loopback connection`. Die Vermutung „kurzer TEMP-Pfad“ hat sich nicht bestätigt, die Ursache ist offen. Danach liefen die Tests im Linux-Container.
+- Wichtigste Befunde: kein Weg zum ersten Admin-Konto außer SQL, ein leeres Profil ergibt `dev`, `BOOKING_*` aus `.env` wirken in Compose nicht, eine fehlgeschlagene PIN-Übergabe wird nicht wiederholt.
+- Grundlage ist der Klon vom 30.11., 11:55 Uhr. Ob es danach neue Commits gab, ist nicht geprüft.
+- Das dritte Dokument heißt inzwischen „MCI Raumbuchung Käuferinformationen.docx“. Der Verweis in Kapitel 1 ist angepasst.
+
+**KI-Einsatz:**
+- Wofür: Texte, Abgleich mit dem Code, Diagramme (Mermaid und eigene SVG-Skripte), Testläufe, Word-Datei mit docx-js, Prüfung, diese Einträge.
+- Selbst geprüft/angepasst: noch offen, Josef und das Team lesen gegen.
+
+**Getestet:** Backend im Linux-Container 657 von 658 grün, die rote Klasse allein danach grün. Frontend 3192 von 3192. E2E in Edge gegen das Ersatz-Backend 131 von 134, die drei betroffenen Dateien allein danach 13 von 13. Ein fehlerfreier Gesamtlauf liegt für Backend und E2E nicht vor. Start mit Profil `prod` und erstes Admin-Konto auf einer eigenen Instanz geprüft (danach entfernt). Verzeichnis und Felder in Word aktualisiert, die Seiten als PDF-Übersichten angesehen, Schema-Prüfung ohne Fehler. Danach nur noch den Verweis auf die Käuferinformationen direkt in der Datei geändert: Schema erneut ohne Fehler, aber nicht neu gerendert. Nicht getestet: TLS, Web Push, Proxy-Dateien, E2E gegen Docker Compose, Funktion der Beispiel-Adapter, Screenreader mit dem Dokument, Ausdruck, LibreOffice. Weitere Einzelheiten in `TASKS.md` (INT-52).
+
+**Nächste Schritte:**
+- Team: Dokument gegenlesen, Gründe der Entscheidungen bestätigen, danach als PDF exportieren.
+- Aussage zum Boxcode vor der Präsentation am 04.12. korrigieren (`TASKS.md`, INT-53).
+- Drittes Dokument: Käuferinformationen.
