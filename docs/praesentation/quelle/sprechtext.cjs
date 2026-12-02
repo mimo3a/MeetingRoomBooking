@@ -22,6 +22,11 @@ const FLAECHE = 'F1F3F5';
 const GELB = 'FCF1CF';
 const BREITE = 9638; // A4 mit 2 cm Rand
 
+/** Uhrzeit am 04.12., wenn die Präsentation um 10:15 beginnt (Sekunden ab Beginn). */
+const uhr = (sek) => { const m = 10 * 60 + 15 + Math.floor(sek / 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
+/** Spätester Beginn der Demo, bei dem Block G noch im Fenster 10:30 bis 10:35 liegt (Sekunden ab 10:15, Tabelle „Uhr-Regel“). */
+const SPAETESTER_DEMO_BEGINN = 17 * 60 + 30;
+
 // ---------------------------------------------------------------- Texte nur für das Dokument
 
 const VORBEREITUNG = [
@@ -47,7 +52,7 @@ const UHR = [
 
 const HAENGT = [
   ['Die App fragt nach einem Zugangspasswort.', 'Der Browser zeigt noch einen alten Stand der App. Seite neu laden; seit 29.11. gibt es die Abfrage nicht mehr.'],
-  ['Jemand aus dem Publikum ändert etwas (ab dem QR-Code auf Folie 12).', 'Die Testkonten sind für alle dieselben. Während der Fragen ist das in Ordnung; für einen weiteren Durchlauf danach die Buchungen von Lena und Max prüfen.'],
+  ['Jemand aus dem Publikum ändert etwas (der QR-Code steht schon auf Folie 11, vor der Demo).', 'Die Testkonten sind für alle dieselben. Storniert jemand während der Demo Lenas Ankerbuchung, ruhig sagen, dass das Publikum dieselben Konten nutzt, und die Geräte in Tab 4 (Max) zeigen. Während der Fragen ist das in Ordnung; für einen weiteren Durchlauf danach die Buchungen von Lena und Max prüfen.'],
   ['Simulator: „Tür bleibt zu. Zu früh: Der PIN gilt erst ab Beginn der Buchung …“', `Die Uhr zeigt noch nicht ${DEMO.anker}. Die Meldung ruhig zeigen: Sie belegt, dass die Tür nicht während der Buchung davor aufgeht. Einen späteren Block vorziehen (J, Handy), dann den PIN noch einmal eingeben.`],
   ['Simulator: „Frist abgelaufen“, oder die Buchung steht nicht mehr unter „Kommend“.', 'Das ist die automatische Freigabe. In Tab 1 die Glocke öffnen und „Buchung freigegeben“ zeigen. Satz dazu: „Wer nicht rechtzeitig eincheckt, verliert den Raum. Genau das soll die App tun.“ Die Geräte dann in Tab 4 zeigen (Max ist in I-1.10 eingecheckt).'],
   ['Simulator: „PIN ungültig“.', 'Vertippt oder falscher Raum in der Auswahl. „I-0.12 Besprechung“ wählen und den PIN vom Zettel neu eingeben.'],
@@ -163,7 +168,7 @@ function bauen() {
 
   kinder.push(h1('Sprechtext je Folie', true));
   for (const f of plan) {
-    if (f.nr === 11) continue;
+    if (f.demo) continue;
     kinder.push(h2(`Folie ${f.nr}: ${f.titel}`));
     kinder.push(
       absatz(
@@ -173,7 +178,7 @@ function bauen() {
       regie(`Auf der Folie: ${f.aufFolie}`),
     );
     for (const t of f.text) kinder.push(t.startsWith('PLATZHALTER') ? platzhalter(t) : absatz(t, { r: { size: 24 }, p: { spacing: { after: 140, line: 330 } } }));
-    if (f.nr === 10) kinder.push(regie('Jetzt Folie 11 zeigen („Reserviert für 10 Minuten“), zwei Sekunden stehen lassen, dann in den Browser wechseln.'));
+    if (f.nr === 11) kinder.push(regie('Jetzt Folie 12 zeigen („Reserviert für 10 Minuten“), zwei Sekunden stehen lassen, dann in den Browser wechseln.'));
     if (f.nr === 13) {
       kinder.push(tabelle([2200, 3300, 4138], ['Regel', 'Wert', 'Warum'], REGELN, { fettErste: true }), abstand());
       kinder.push(absatz('Was die App noch nicht kann:', { r: { bold: true } }), ...liste(GRENZEN, 'punkte'));
@@ -181,8 +186,8 @@ function bauen() {
   }
 
   // ------------------------------------------------ Demo
-  const f11 = plan.find((f) => f.nr === 11);
-  kinder.push(h1('Live-Demo (Folie 11, 10 Minuten)', true));
+  const f11 = plan.find((f) => f.demo);
+  kinder.push(h1(`Live-Demo (Folie ${f11.nr}, 10 Minuten)`, true));
   kinder.push(
     absatz(`Dauer ${mmss(f11.sekunden)} Minuten, beginnt bei ${mmss(f11.von)}. Gezeigt wird die laufende App auf ${DEMO.adresse} mit den Testkonten Lena (Lehrende), Sara (Studentin), Admin und als Reserve Max.`, { r: { bold: true, color: GRAU, size: 20 } }),
     absatz('Die Geschichte: Lena braucht einen Raum mit Beamer. Sie bucht, stößt auf einen Konflikt und bekommt Vorschläge. Ihre nächste Buchung beginnt gleich; sie checkt mit dem PIN an der Tür ein, das Licht geht an. Danach die Sicht einer Studentin und der Verwaltung, zum Schluss das Handy.'),
@@ -196,8 +201,8 @@ function bauen() {
     absatz(`Einchecken geht nur in den ersten fünf Minuten einer Buchung. Die Ankerbuchung beginnt um ${DEMO.anker}, der PIN an der Tür wird also nur von 10:30:00 bis 10:34:59 angenommen. Vorher sagt der Simulator „Zu früh“, danach „Frist abgelaufen“. Deshalb wandert Block G je nachdem, wann die Demo beginnt:`),
     tabelle([2600, 7038], ['Die Demo beginnt um', 'Block G (Check-in) kommt'], UHR, { fettErste: true }),
     abstand(),
-    absatz('Beginnt die Präsentation pünktlich um 10:15, startet die Demo gegen 10:23 und Block G fällt von selbst auf kurz nach 10:30. Vor dem Klick auf „An Tür eingeben“ auf die Uhr schauen.'),
-    absatz('Verschiebt sich der Beginn der Präsentation voraussichtlich auf nach 10:24, bucht eine Person während der Folien am Handy um: als Lena die Buchung I-0.12 stornieren, für 10:45 neu buchen, den neuen PIN notieren. Die Tabelle gilt dann um 15 Minuten verschoben.'),
+    absatz(`Beginnt die Präsentation pünktlich um 10:15, startet die Demo gegen ${uhr(f11.von)} und Block G fällt von selbst auf kurz nach 10:30. Vor dem Klick auf „An Tür eingeben“ auf die Uhr schauen.`),
+    absatz(`Verschiebt sich der Beginn der Präsentation voraussichtlich auf nach ${uhr(SPAETESTER_DEMO_BEGINN - f11.von)}, bucht eine Person während der Folien am Handy um: als Lena die Buchung I-0.12 stornieren, für 10:45 neu buchen, den neuen PIN notieren. Die Tabelle gilt dann um 15 Minuten verschoben.`),
     absatz('Für die Generalprobe gilt dieselbe Regel: Ankerbuchung auf den geplanten Beginn der Probe plus 15 Minuten legen.'),
   );
 
@@ -217,8 +222,10 @@ function bauen() {
     t += b.dauer;
   }
   kinder.push(
-    regie(`Ende der Demo bei ${mmss(t)} von 10:00 Minuten, ${mmss(600 - t)} Reserve. Zurück zu den Folien, Folie 12.`),
-    absatz('Überleitung: „So weit die laufende App. Zurück zu den Folien für unser Fazit.“'),
+    h3(`Schluss  (${mmss(t)} bis ${mmss(t + DEMO.schluss.dauer)})`),
+    regie(`Dauer ${mmss(DEMO.schluss.dauer)} Minuten. ${DEMO.schluss.klick}`),
+    absatz(DEMO.schluss.sagen, { r: { size: 24 } }),
+    regie(`Ende der Demo bei ${mmss(t + DEMO.schluss.dauer)} von 10:00 Minuten, ${mmss(600 - t - DEMO.schluss.dauer)} Reserve. Danach 5 Minuten Fragen und 5 Minuten Benotung.`),
   );
 
   kinder.push(h2('Wenn etwas hängt'));
