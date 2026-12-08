@@ -1,6 +1,6 @@
 # ADR-011: Gestaltung „Leitsystem“ mit MCI-Bezug, hell als Standard
 
-- **Status:** Vorgeschlagen (PR #24 wartet auf den Teamentscheid)
+- **Status:** Angenommen (08.12.2026, zur Abgabe bestätigt, siehe „Quellen“)
 - **Datum:** 13.10.2026
 - **Story:** INT-57; übernommen von INT-17, INT-18, INT-21 bis INT-23, INT-43
 - **Entschieden von:** Vorschlag von Julian
@@ -12,7 +12,7 @@ Anlehnung an das MCI, Dark Mode folgt dem System. Julian will eine App, die „w
 zum MCI“ aussieht (Linear INT-57), entworfen auf einer Design-Leinwand mit 15 Zeichenflächen. Das
 ändert zwei Entscheidungen vom 08.10.; laut Linear und TASKS.md braucht der PR einen Teamentscheid.
 
-## Entscheidung (vorgeschlagen)
+## Entscheidung
 
 - Leitidee Beschilderung am Campus: weißer Grund, **MCI-Blau `#004983`** für alles, was handelt,
   **MCI-Orange `#F49B00`** nur als Markenlinie; Haarlinien statt Karten; Status als Zeichen, Wort
@@ -45,6 +45,8 @@ zum MCI“ aussieht (Linear INT-57), entworfen auf einer Design-Leinwand mit 15 
 
 ## Quellen
 
+- Zustimmung: am 08.12.2026 zur Abgabe von Maksym bestätigt, das Team im Gruppenchat informiert;
+  [SESSIONS.md](../../SESSIONS.md) 2026-12-08 · Maksym · INT-54
 - [TASKS.md](../../TASKS.md) INT-55, INT-57; [SESSIONS.md](../../SESSIONS.md) 2026-10-08 · Maksym ·
   INT-55, 2026-10-13 · Julian · INT-56 und INT-57; Linear
   [INT-57](https://linear.app/integratives-gesamtprojekt/issue/INT-57)

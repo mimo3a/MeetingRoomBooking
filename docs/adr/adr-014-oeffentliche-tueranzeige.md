@@ -1,6 +1,6 @@
 # ADR-014: Öffentlicher Endpunkt für die Türanzeige
 
-- **Status:** Vorgeschlagen (Teamentscheid im Backend-Review nötig)
+- **Status:** Angenommen (08.12.2026, zur Abgabe bestätigt, siehe „Quellen“)
 - **Datum:** 15.10.2026
 - **Story:** INT-43 (Kiosk-Seite „Türanzeige“ pro Raum)
 - **Entschieden von:** Vorschlag aus Julians Sitzung („Annahme der KI, im Review bestätigen“)
@@ -13,7 +13,7 @@ Linear INT-43 verlangt eine Route ohne Login mit nur Raumname, Status, nächster
 Personendaten. Bis dahin brauchte jeder Raum-Endpunkt ein Token; ein ungültiges Token lehnt der
 Resource Server sogar auf öffentlichen Pfaden ab.
 
-## Entscheidung (vorgeschlagen)
+## Entscheidung
 
 Ein eigener, öffentlicher und nur lesender Endpunkt `GET /api/v1/display/rooms/{id}`.
 `SecurityConfig` erlaubt ohne Login nur GET genau auf `/api/v1/display/rooms/*`; alles andere unter
@@ -47,6 +47,8 @@ fragt ohne Token (`apiFetch(…, { auth: false })`).
 
 ## Quellen
 
+- Zustimmung: am 08.12.2026 zur Abgabe von Maksym bestätigt, das Team im Gruppenchat informiert;
+  [SESSIONS.md](../../SESSIONS.md) 2026-12-08 · Maksym · INT-54
 - [CLAUDE.md](../../CLAUDE.md) „Visuelle Statusanzeige“, „Funktionsumfang“; Projektidee S. 3;
   Analyse-PDF S. 9; [SESSIONS.md](../../SESSIONS.md) 2026-10-15 · Julian · INT-43 (beide Einträge);
   TASKS.md und Linear [INT-43](https://linear.app/integratives-gesamtprojekt/issue/INT-43)

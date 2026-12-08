@@ -1,6 +1,7 @@
 # ADR-015: E2E-Tests gegen Docker Compose, CI-Vorlage in docs/ci/e2e.yml
 
-- **Status:** Vorgeschlagen (Ort und Auslöser der CI entscheidet das Team mit INT-9)
+- **Status:** Angenommen (08.12.2026, zur Abgabe bestätigt, siehe „Quellen“;
+  der CI-Workflow aus `docs/ci/e2e.yml` ist nicht aktiv)
 - **Datum:** 15.10.2026
 - **Story:** INT-45 (E2E-Tests), INT-9 (CI-Pipeline)
 - **Entschieden von:** Vorschlag aus Julians Sitzung („gegen Docker Compose“ verlangt INT-45)
@@ -13,7 +14,7 @@ Actions auf dem Spiegel. Linear INT-45 verlangt: „Läuft in der CI gegen Docke
 pusht mit `GH_PUSH_TOKEN`; GitHub nimmt Workflow-Dateien von einem Token nur mit Scope `workflow`
 an, und ob das Token ihn hat, ist unbekannt. Auf Julians Rechner lief Docker in dieser Woche nicht.
 
-## Entscheidung (vorgeschlagen)
+## Entscheidung
 
 - Die E2E-Tests laufen gegen den **ganzen Stack aus Docker Compose** (Profil `dev`, Demo-Daten aus
   `DemoDataSeeder`); lokal mit dem installierten Chrome, in der CI mit dem Chromium von Playwright.
@@ -45,6 +46,8 @@ an, und ob das Token ihn hat, ist unbekannt. Auf Julians Rechner lief Docker in 
 
 ## Quellen
 
+- Zustimmung: am 08.12.2026 zur Abgabe von Maksym bestätigt, das Team im Gruppenchat informiert;
+  [SESSIONS.md](../../SESSIONS.md) 2026-12-08 · Maksym · INT-54
 - [CLAUDE.md](../../CLAUDE.md) „Tech-Stack“; [SESSIONS.md](../../SESSIONS.md) 2026-10-15 · Julian ·
   INT-45 (beide Einträge), 2026-10-16 · Julian · INT-46; [TASKS.md](../../TASKS.md) INT-5, INT-9,
   INT-45; Linear [INT-45](https://linear.app/integratives-gesamtprojekt/issue/INT-45), INT-9

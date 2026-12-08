@@ -25,16 +25,16 @@ Freigabe in der echten Welt ablaufen und wohin die Daten gehen, zeigen die
 | [ADR-008](adr-008-eigene-benutzertabelle.md)           | Eigene Benutzertabelle statt SSO, external_id vorbereitet          | Angenommen    | 04.10.2026 |
 | [ADR-009](adr-009-pwa-web-push.md)                     | PWA mit Web Push statt nativer App                                 | Angenommen    | 03.10.2026 |
 | [ADR-010](adr-010-timeline.md)                         | Timeline statt Stockwerksplan                                      | Angenommen    | 03.10.2026 |
-| [ADR-011](adr-011-gestaltung-leitsystem.md)            | Gestaltung „Leitsystem“ mit MCI-Bezug, hell als Standard           | Vorgeschlagen | 13.10.2026 |
-| [ADR-012](adr-012-token-sessionstorage.md)             | Login-Token im sessionStorage                                      | Vorgeschlagen | 13.10.2026 |
-| [ADR-013](adr-013-wiener-zeit.md)                      | Alle Zeiten im Frontend fest in Europe/Vienna                      | Vorgeschlagen | 16.10.2026 |
-| [ADR-014](adr-014-oeffentliche-tueranzeige.md)         | Öffentlicher Endpunkt für die Türanzeige                           | Vorgeschlagen | 15.10.2026 |
-| [ADR-015](adr-015-e2e-gegen-docker-compose.md)         | E2E-Tests gegen Docker Compose, CI-Vorlage in docs/ci/e2e.yml      | Vorgeschlagen | 15.10.2026 |
+| [ADR-011](adr-011-gestaltung-leitsystem.md)            | Gestaltung „Leitsystem“ mit MCI-Bezug, hell als Standard           | Angenommen    | 13.10.2026 |
+| [ADR-012](adr-012-token-sessionstorage.md)             | Login-Token im sessionStorage                                      | Angenommen    | 13.10.2026 |
+| [ADR-013](adr-013-wiener-zeit.md)                      | Alle Zeiten im Frontend fest in Europe/Vienna                      | Angenommen    | 16.10.2026 |
+| [ADR-014](adr-014-oeffentliche-tueranzeige.md)         | Öffentlicher Endpunkt für die Türanzeige                           | Angenommen    | 15.10.2026 |
+| [ADR-015](adr-015-e2e-gegen-docker-compose.md)         | E2E-Tests gegen Docker Compose, CI-Vorlage in docs/ci/e2e.yml      | Angenommen    | 15.10.2026 |
 | [ADR-016](adr-016-schluesselsafe-mit-pin.md)           | Zutritt über Schlüsselsafe mit PIN                                 | Angenommen    | 28.10.2026 |
-| [ADR-017](adr-017-geraete-hinter-port-adapter.md)      | Geräte hinter Port/Adapter mit Soll- und Ist-Zustand               | Vorgeschlagen | 26.10.2026 |
-| [ADR-018](adr-018-kalender-abo-geheimer-link.md)       | Kalender-Abo über einen geheimen Link statt Anmeldung              | Vorgeschlagen | 07.11.2026 |
-| [ADR-019](adr-019-token-gegen-konto-pruefen.md)        | Jedes Login-Token gegen den Stand des Kontos prüfen                | Vorgeschlagen | 07.11.2026 |
-| [ADR-020](adr-020-serienbuchungen.md)                  | Serienbuchungen als Plan mit einer normalen Buchung je Termin      | Vorgeschlagen | 08.11.2026 |
+| [ADR-017](adr-017-geraete-hinter-port-adapter.md)      | Geräte hinter Port/Adapter mit Soll- und Ist-Zustand               | Angenommen    | 26.10.2026 |
+| [ADR-018](adr-018-kalender-abo-geheimer-link.md)       | Kalender-Abo über einen geheimen Link statt Anmeldung              | Angenommen    | 07.11.2026 |
+| [ADR-019](adr-019-token-gegen-konto-pruefen.md)        | Jedes Login-Token gegen den Stand des Kontos prüfen                | Angenommen    | 07.11.2026 |
+| [ADR-020](adr-020-serienbuchungen.md)                  | Serienbuchungen als Plan mit einer normalen Buchung je Termin      | Angenommen    | 08.11.2026 |
 
 ADR-001 bis ADR-010 halten fest, was am 03.10.2026 im Team abgesprochen (SESSIONS.md) und in der
 Nacht darauf von Maksym in CLAUDE.md eingetragen wurde (PR #1, 04.10.). Sie wurden am 16.10.2026

@@ -1,6 +1,6 @@
 # ADR-017: Geräte hinter Port/Adapter mit Soll- und Ist-Zustand
 
-- **Status:** Vorgeschlagen
+- **Status:** Angenommen (08.12.2026, zur Abgabe bestätigt, siehe „Quellen“)
 - **Datum:** 26.10.2026
 - **Story:** INT-37 (Umsetzung), INT-89 (KNX-Adapter)
 - **Entschieden von:** vorgeschlagen von Oleksandr (Entwurf am 26.10. überarbeitet und bestätigt)
@@ -53,6 +53,8 @@ nur nach Fehler oder Timeout; ein abweichend gemeldeter Zustand wird angezeigt u
 
 ## Quellen
 
+- Zustimmung: am 08.12.2026 zur Abgabe von Maksym bestätigt, das Team im Gruppenchat informiert;
+  [SESSIONS.md](../../SESSIONS.md) 2026-12-08 · Maksym · INT-54
 - [CLAUDE.md](../../CLAUDE.md), „Architektur“, „Zugangsarten pro Raum“, „Getroffene Entscheidungen“
   (KNX-Demo, Geräte: Soll-/Ist-Zustand)
 - [ADR-004](adr-004-zugangsarten-hardwareunabhaengig.md); [TASKS.md](../../TASKS.md), INT-37 und INT-89

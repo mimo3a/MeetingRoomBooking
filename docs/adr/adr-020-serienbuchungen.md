@@ -1,6 +1,6 @@
 # ADR-020: Serienbuchungen als Plan mit einer normalen Buchung je Termin
 
-- **Status:** Vorgeschlagen
+- **Status:** Angenommen (08.12.2026, zur Abgabe bestätigt, siehe „Quellen“)
 - **Datum:** 08.11.2026
 - **Story:** INT-93 (Backend), INT-94 (Frontend)
 - **Entschieden von:** vorgeschlagen von Julian (Entwurf mit KI); Umfang und Regeln aus Linear
@@ -76,6 +76,8 @@ Hinweis `SERIES_CANCELLED`. Vertrag, Regeln und Plan: [docs/serienbuchungen.md](
 
 ## Quellen
 
+- Zustimmung: am 08.12.2026 zur Abgabe von Maksym bestätigt, das Team im Gruppenchat informiert;
+  [SESSIONS.md](../../SESSIONS.md) 2026-12-08 · Maksym · INT-54
 - [CLAUDE.md](../../CLAUDE.md), „Getroffene Entscheidungen“ (Serienbuchungen 25.10., Freigabe-Job,
   Benachrichtigungen, Alternativvorschläge), „Persistenz-Leitplanken“, „Konfigurationsparameter“
 - [ADR-003](adr-003-exclusion-constraint.md); [TASKS.md](../../TASKS.md), INT-93 (Notizen von Josef

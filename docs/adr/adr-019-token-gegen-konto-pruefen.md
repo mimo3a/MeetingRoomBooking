@@ -1,6 +1,6 @@
 # ADR-019: Jedes Login-Token gegen den Stand des Kontos prüfen
 
-- **Status:** Vorgeschlagen
+- **Status:** Angenommen (08.12.2026, zur Abgabe bestätigt, siehe „Quellen“)
 - **Datum:** 07.11.2026
 - **Story:** INT-14 (Nutzerverwaltung durch Admin und Passwort ändern)
 - **Entschieden von:** vorgeschlagen von Julian (mit Claude Code), Teamentscheid offen
@@ -71,6 +71,8 @@ späteres Werkzeug).
 
 ## Quellen
 
+- Zustimmung: am 08.12.2026 zur Abgabe von Maksym bestätigt, das Team im Gruppenchat informiert;
+  [SESSIONS.md](../../SESSIONS.md) 2026-12-08 · Maksym · INT-54
 - [CLAUDE.md](../../CLAUDE.md), Abschnitte „Tech-Stack“ (Auth), „Rollenmodell“, „Offene Fragen“
 - [ADR-008](adr-008-eigene-benutzertabelle.md), [ADR-012](adr-012-token-sessionstorage.md)
 - [TASKS.md](../../TASKS.md), INT-12, INT-14

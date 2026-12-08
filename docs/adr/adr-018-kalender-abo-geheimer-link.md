@@ -1,6 +1,6 @@
 # ADR-018: Kalender-Abo über einen geheimen Link statt Anmeldung
 
-- **Status:** Vorgeschlagen (Teamentscheid im Review nötig)
+- **Status:** Angenommen (08.12.2026, zur Abgabe bestätigt, siehe „Quellen“)
 - **Datum:** 07.11.2026
 - **Story:** INT-41 (ICS-Kalenderexport für Buchungen)
 - **Entschieden von:** Vorschlag aus Julians Sitzung („Annahme der KI, im Review bestätigen“)
@@ -13,7 +13,7 @@ Kalender-App selbst ab, immer wieder und ohne die App: Outlook, Google und Apple
 `Authorization`-Kopf schicken. Google und Outlook im Web holen das Abo zudem von ihren eigenen Servern.
 Bisher ist außer Login, Health, API-Doku und der Türanzeige (ADR-014) nichts ohne Token erreichbar.
 
-## Entscheidung (vorgeschlagen)
+## Entscheidung
 
 Jede Person kann sich unter „Meine Buchungen“ einen persönlichen Link erstellen
 (`POST /api/v1/me/calendar-feed`), ersetzen (derselbe Aufruf) und löschen (`DELETE`); `GET` sagt nur, ob es
@@ -58,6 +58,8 @@ die Termine im Abo nicht löscht und neu anlegt.
 
 ## Quellen
 
+- Zustimmung: am 08.12.2026 zur Abgabe von Maksym bestätigt, das Team im Gruppenchat informiert;
+  [SESSIONS.md](../../SESSIONS.md) 2026-12-08 · Maksym · INT-54
 - Linear [INT-41](https://linear.app/integratives-gesamtprojekt/issue/INT-41), Akzeptanzkriterien
 - [CLAUDE.md](../../CLAUDE.md), „Funktionsumfang nach Priorität“ (Should: ICS-Export), „Offene Fragen“
 - [TASKS.md](../../TASKS.md), INT-41; [SESSIONS.md](../../SESSIONS.md), Eintrag 2026-11-07 · Julian

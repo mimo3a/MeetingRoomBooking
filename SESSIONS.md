@@ -4443,3 +4443,30 @@ und Installation als PWA in einem echten Browser.
 - Team: Dokument gegenlesen, Gründe der Entscheidungen bestätigen, danach als PDF exportieren.
 - Aussage zum Boxcode vor der Präsentation am 04.12. korrigieren (`TASKS.md`, INT-53).
 - Drittes Dokument: Käuferinformationen.
+
+## 2026-12-08 · Maksym · INT-54 (ADRs zur Abgabe angenommen, Abschluss fürs Portfolio)
+
+**Dauer:** ca. 1 h · **Branch:** maksymgulenko/int-54-adrs-zur-abgabe · **Commits/PR:** ein Commit, PR auf Gitea
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Projekt auf den Stand für die Abgabe am 18.12. bringen.
+
+**Gemacht:**
+- Abgabe gegen `lv_1.pdf` (Folien 15/16) geprüft: Code, technische Dokumentation, Bedienungsanleitungen, Käuferinformationen und KI-Transparenzerklärung (Josefs V02 im Drive-Ordner) decken alle Punkte ab.
+- ADR-011 bis 015 und 017 bis 020 auf „Angenommen“ gesetzt, Index und CLAUDE.md nachgezogen. Inhalt der Entscheidungen unverändert.
+- PR #62 (INT-51, Fazit vor der Demo) gemergt, alten Branch von INT-99 gelöscht, ZIP von `main` für die Abgabe erzeugt (außerhalb des Repos).
+
+**Entscheidungen:**
+- Die neun ADRs gelten als angenommen (Maksym, zur Abgabe; das Team wird im Gruppenchat informiert). In CLAUDE.md eingetragen: ja.
+
+**Probleme / Erkenntnisse:**
+- Die Word-Dokumente liegen in Josefs Drive-Ordner. Stand, Commit und die Tabelle der ADR-Status darin zieht Josef nach (TASKS.md, INT-52).
+
+**KI-Einsatz:**
+- Wofür: Abgleich der Dokumente mit der Vorgabe, ADR-Status, Einträge in TASKS.md und SESSIONS.md, ZIP, Nachricht an die Gruppe.
+- Selbst geprüft/angepasst: Maksym hat die Übernahme der ADRs bestätigt.
+
+**Getestet:** Kein Code geändert, daher keine Tests. Index und Statuszeilen per `grep` abgeglichen. Nicht getestet: Seitenlänge der ADRs als A4, Darstellung in Gitea.
+
+**Nächste Schritte:**
+- Josef: Stand und Commit in den Word-Dokumenten anpassen, alles als PDF exportieren, mit dem ZIP in Sakai hochladen.
