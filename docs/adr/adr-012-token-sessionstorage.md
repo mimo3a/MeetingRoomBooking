@@ -1,6 +1,6 @@
 # ADR-012: Login-Token im sessionStorage
 
-- **Status:** Vorgeschlagen (umgesetzt und auf main, aber nicht als Teamentscheid festgehalten)
+- **Status:** Angenommen (08.12.2026, zur Abgabe bestätigt, siehe „Quellen“)
 - **Datum:** 13.10.2026
 - **Story:** INT-13 (Login im Frontend), INT-56 (Nacharbeiten)
 - **Entschieden von:** Maksym (INT-13) und unabhängig davon Julian (INT-56), beide am 13.10.2026
@@ -13,7 +13,7 @@ sicher gehalten (Memory + Refresh bei Reload über `/me`)“; ohne Refresh-Token
 nach einem Reload aber kein Token mehr. Beide Entwickler haben „Story-Detail“ notiert und nichts in
 CLAUDE.md eingetragen; zwei von fünf Personen sind kein Teamentscheid.
 
-## Entscheidung (vorgeschlagen)
+## Entscheidung
 
 Das Token liegt im Speicher und zusätzlich im `sessionStorage` unter `mrb.token`. Ein Reload bleibt
 angemeldet, das Schließen des Tabs bzw. der App beendet die Sitzung. Beim Start prüft die App das
@@ -44,6 +44,8 @@ Token über `GET /api/v1/me` und meldet nur bei 401 ab; „Abmelden“ löscht T
 
 ## Quellen
 
+- Zustimmung: am 08.12.2026 zur Abgabe von Maksym bestätigt, das Team im Gruppenchat informiert;
+  [SESSIONS.md](../../SESSIONS.md) 2026-12-08 · Maksym · INT-54
 - [SESSIONS.md](../../SESSIONS.md) 2026-10-13 · Maksym · INT-13 („In CLAUDE.md eingetragen: nein
   (Story-Detail)“), 2026-10-13 · Julian · INT-56, 2026-10-15 · Julian · INT-45;
   [TASKS.md](../../TASKS.md) INT-13, INT-45, INT-56; Linear

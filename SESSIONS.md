@@ -4443,7 +4443,6 @@ und Installation als PWA in einem echten Browser.
 - Team: Dokument gegenlesen, Gründe der Entscheidungen bestätigen, danach als PDF exportieren.
 - Aussage zum Boxcode vor der Präsentation am 04.12. korrigieren (`TASKS.md`, INT-53).
 - Drittes Dokument: Käuferinformationen.
-
 ---
 
 ### 02.12.2026 · Maksym · INT-51 Fazit vor die Live-Demo
@@ -4466,3 +4465,30 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Generalprobe mit der neuen Reihenfolge, PR für den Branch.
+
+## 2026-12-08 · Maksym · INT-54 (ADRs zur Abgabe angenommen, Abschluss fürs Portfolio)
+
+**Dauer:** ca. 1 h · **Branch:** maksymgulenko/int-54-adrs-zur-abgabe · **Commits/PR:** ein Commit, PR auf Gitea
+**KI:** Claude Code (Opus 5.5)
+
+**Ziel:** Projekt auf den Stand für die Abgabe am 18.12. bringen.
+
+**Gemacht:**
+- Abgabe gegen `lv_1.pdf` (Folien 15/16) geprüft: Code, technische Dokumentation, Bedienungsanleitungen, Käuferinformationen und KI-Transparenzerklärung (Josefs V02 im Drive-Ordner) decken alle Punkte ab.
+- ADR-011 bis 015 und 017 bis 020 auf „Angenommen“ gesetzt, Index und CLAUDE.md nachgezogen. Inhalt der Entscheidungen unverändert.
+- PR #62 (INT-51, Fazit vor der Demo) gemergt, alten Branch von INT-99 gelöscht, ZIP von `main` für die Abgabe erzeugt (außerhalb des Repos).
+
+**Entscheidungen:**
+- Die neun ADRs gelten als angenommen (Maksym, zur Abgabe; das Team wird im Gruppenchat informiert). In CLAUDE.md eingetragen: ja.
+
+**Probleme / Erkenntnisse:**
+- Die Word-Dokumente liegen in Josefs Drive-Ordner und lassen sich dort nicht überschreiben. Technische Dokumentation und Käuferinformationen mit neuem Stand, Commit (Merge dieses PR) und ADR-Status als V03 daneben abgelegt; V02 bleibt unverändert.
+
+**KI-Einsatz:**
+- Wofür: Abgleich der Dokumente mit der Vorgabe, ADR-Status, Einträge in TASKS.md und SESSIONS.md, ZIP, Nachricht an die Gruppe.
+- Selbst geprüft/angepasst: Maksym hat die Übernahme der ADRs bestätigt.
+
+**Getestet:** Kein Code geändert, daher keine Tests. Index und Statuszeilen per `grep` abgeglichen. Nicht getestet: Seitenlänge der ADRs als A4, Darstellung in Gitea.
+
+**Nächste Schritte:**
+- Team: V03 kurz ansehen, alle Dokumente als PDF exportieren, mit dem ZIP in Sakai hochladen.

@@ -535,6 +535,12 @@ Das ist das Kapitel "Erweiterung" im technischen Bericht.
   Body als Stream mit `Transfer-Encoding: chunked` hinaus, Pythons `http.server` auf dem Pi las 0 Bytes und
   antwortete 400 „value muss 0 oder 1 sein“. Das Pi-Projekt bleibt unverändert.
 
+- **ADR-011 bis 015 und 017 bis 020 angenommen (INT-54, 08.12.2026, Maksym, zur Abgabe).** Gestaltung „Leitsystem“,
+  Token im sessionStorage, Wiener Zeit, öffentliche Türanzeige, E2E gegen Docker Compose, Geräte hinter Port/Adapter,
+  Kalender-Abo per geheimem Link, Token gegen den Kontostand prüfen, Serienbuchungen: alle so umgesetzt und auf `main`,
+  bisher ohne festgehaltenen Teamentscheid. Inhalt unverändert; der CI-Workflow aus ADR-015 (`docs/ci/e2e.yml`) ist
+  nicht aktiv.
+
 ## Offene Fragen
 
 - Beim Auftraggeber (Termin Mitte Oktober): Netzwerk-Regel in der simulierten Form

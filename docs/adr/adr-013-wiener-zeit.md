@@ -1,6 +1,6 @@
 # ADR-013: Alle Zeiten im Frontend fest in Europe/Vienna
 
-- **Status:** Vorgeschlagen
+- **Status:** Angenommen (08.12.2026, zur Abgabe bestätigt, siehe „Quellen“)
 - **Datum:** 16.10.2026
 - **Story:** Bug INT-58 (im WCAG-Durchgang INT-46 gefunden); Backend-Seite INT-20
 - **Entschieden von:** Vorschlag aus Julians Sitzung („Annahme der KI, im Review bestätigen“)
@@ -13,7 +13,7 @@ INT-20, eine Annahme „im Review bestätigen“, PR #15 gemergt). Das Frontend 
 Zeitzone des Geräts: Auf einem Rechner in America/Los_Angeles zeigte es falsche Uhrzeiten, fragte
 den falschen Tag ab und schickte das Filterfenster 9 Stunden versetzt an die API (Bug INT-58).
 
-## Entscheidung (vorgeschlagen)
+## Entscheidung
 
 Die App rechnet und zeigt **immer Wiener Zeit**, egal in welcher Zone das Gerät läuft, auch für
 Nutzende im Ausland. Kalendertage und Uhrzeiten kommen nur aus `frontend/src/lib/zone.ts`
@@ -47,6 +47,8 @@ rückt vor (wie `new Date(…)`). ESLint sperrt in `src/` Getter, Setter und Kon
 
 ## Quellen
 
+- Zustimmung: am 08.12.2026 zur Abgabe von Maksym bestätigt, das Team im Gruppenchat informiert;
+  [SESSIONS.md](../../SESSIONS.md) 2026-12-08 · Maksym · INT-54
 - [CLAUDE.md](../../CLAUDE.md) „Persistenz-Leitplanken (JPA)“; [SESSIONS.md](../../SESSIONS.md)
   2026-10-10 · Oleksandr · INT-20, 2026-10-16 · Julian · INT-46 (Bug INT-58; Gegenprüfung);
   [TASKS.md](../../TASKS.md) INT-20, INT-46; Linear
