@@ -19,9 +19,13 @@ Fokus, verständliche Sprache und Zeitmanagement.
 | Einleitung und Ablauf | 1–2 | 0:50 | 1:00 |
 | Für Käufer und Anwender: Problem, Funktionen, Kosten, Bedienung | 3–6 | 3:50 | 4:00 |
 | Technik: Entscheidungen, Architektur, Ablauf, Skalierbarkeit | 7–10 | 3:50 | 4:00 |
-| Live-Demo auf https://mci-book.mg-srv-tst.de | 11 | 10:00 | 10:00 |
-| Fazit und Ausblick, mit QR-Code zur Testinstanz | 12 | 0:55 | 1:00 |
+| Fazit und Ausblick, mit QR-Code zur Testinstanz | 11 | 0:55 | 1:00 |
+| Live-Demo auf https://mci-book.mg-srv-tst.de, mit Schluss zu den Fragen | 12 | 10:00 | 10:00 |
 | **Summe** | | **19:25** | **20:00** |
+
+Seit 02.12. (Wunsch Maksym) kommt das Fazit vor der Demo; die Demo steht am Ende und leitet mit
+einem kurzen Schluss zu den Fragen über. Nach der Demo in PowerPoint „11“ und Enter tippen: Das Fazit
+mit dem QR-Code steht dann während der Fragen.
 
 35 Sekunden Reserve für Wechsel zwischen Folien und Browser. Die Zeiten je Folie stehen im
 Sprechtext und in den Notizen der Folien; die Leiste unten auf jeder Folie zeigt, wo man im
@@ -46,8 +50,10 @@ Zeitplan sein soll.
   PowerPoint; gerendert und angesehen wurden die Folien nur über Keynote.
 - Die Testkonten der Testinstanz melden seit 29.11. mit einem Klick an, ohne Zugangspasswort
   (Entscheidung Maksym, damit das Publikum über den QR-Code auf der Fazit-Folie selbst testen kann).
-  Es sind dieselben Konten wie in der Demo: Der QR-Code steht deshalb erst auf Folie 12, nach der
-  Demo, sonst kann jemand als Lena deren Buchungen stornieren oder einchecken.
+  Es sind dieselben Konten wie in der Demo. Seit das Fazit vor der Demo steht (02.12.), ist der
+  QR-Code schon vor der Demo zu sehen; der Sprechtext bittet deshalb, erst nach der Demo
+  auszuprobieren, und die Pannenhilfe sagt, was zu tun ist, wenn jemand Lenas Ankerbuchung
+  storniert.
 
 ## Gestaltung
 
