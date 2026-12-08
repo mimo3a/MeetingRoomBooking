@@ -1,0 +1,122 @@
+---------------------------
+|  Raspberrry PI für KNX  |
+---------------------------
+
+
+Respberry Pi Imager
+-------------------
+
+Debian ohne GUI
+
+Hostname: knxpi
+Benutzername: knx
+Passwort: ...
+
+WLAN
+SSID: knx-pi
+Passwort: ...
+
+SSH-Connection
+$ ssh knx@knxpi.local
+
+Tipp: Damit du nicht jedes Mal das Passwort eingeben musst, richte einen SSH-Schlüssel ein. Erzeuge ihn auf dem PC einmalig mit ssh-keygen und kopiere den Inhalt von C:\Users\<du>\.ssh\id_ed25519.pub auf dem Pi in die Datei ~/.ssh/authorized_keys. Falls die Dateien id_ed25519 und id_ed25519.pub nicht im .ssh-Ordner generiert wurden, diese in den .ssh-Ordner verschieben.
+
+
+IP-Adresse anzeigen
+-------------------
+
+$ ifconfig
+
+
+Statische IP einstellen
+-----------------------
+
+$ nmcli con show
+Verbindungsname von eth0 aufschreiben. Z. B.: netplan-eth0
+
+$ sudo nmcli con mod "netplan-eth0" ipv4.method manual ipv4.addresses 10.0.0.12/24 ipv4.gateway 10.0.0.138 ipv4.dns "8.8.8.8"
+
+Änderungen übernehmen
+$ sudo nmcli con up "netplan-eth0"
+
+
+DHCP aktivieren
+---------------
+
+$ nmcli con show
+Verbindungsname von eth0 aufschreiben. Z. B.: netplan-eth0
+
+$ sudo nmcli con mod "netplan-eth0" ipv4.method auto ipv4.addresses "" ipv4.gateway "" ipv4.dns ""
+
+Änderungen übernehmen
+$ sudo nmcli con up "netplan-eth0"
+
+Überprüfen mit
+$ nmcli con show "netplan-eth0" | grep ipv4 
+
+
+
+Raspberry PI für KNX aufsetzen
+------------------------------
+
+$ sudo apt update
+$ sudo apt install knxd knxd-tools
+$ lsusb        # die KNX-USB-Schnittstelle sollte hier auftauchen
+
+Öffne die Konfiguration mit sudo nano /etc/knxd.conf und ersetze die Zeile KNXD_OPTS durch:
+KNXD_OPTS="-e 1.1.250 -E 1.1.251:4 -b usb:"
+
+Profil Anpassen
+---------------
+
+$ nano .profile
+
+Hinzufügen:
+# local customization
+alias l="ls -Flahg"
+alias cl=clear
+
+Änderungen sofort aktivieren:
+$ source ~/.profile
+
+
+Python-Programme ausführen
+--------------------------
+
+Projekt starten:
+$ python3 app.py
+
+Projekt mit virtueller Umgebung starten:
+$ .venv/bin/python app.py
+
+
+Login
+BN: knxpi
+PW: knxpi123
+
+
+
+
+Optional: automatisch beim Booten starten
+
+Lege mit sudo nano /etc/systemd/system/knx-web.service diese Datei an und ersetze <benutzer> durch deinen Benutzernamen:
+
+[Unit]
+Description=KNX Weboberfläche
+After=knxd.service
+Wants=knxd.service
+
+[Service]
+User=<benutzer>
+Environment=SEND_GA=1/1/1 STATUS_GA=1/1/2
+ExecStart=/usr/bin/python3 /home/<benutzer>/knx_web.py
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+
+Aktivieren und starten:
+
+sudo systemctl enable --now knx-web
+
+Hinweis: Beim Start fragt die Seite den aktuellen Zustand der Status-GA ab. Wenn kein Gerät mit gesetztem Lese-Flag antwortet, was bei reinen ETS-Tests normal ist, zeigt die Glühbirne zunächst „unbekannt“ mit gestricheltem Rand, bis das erste Telegramm kommt.

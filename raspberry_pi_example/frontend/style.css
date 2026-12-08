@@ -1,0 +1,93 @@
+:root {
+  --bg: #f4f4f1;
+  --card: #fff;
+  --text: #1d1d1b;
+  --muted: #77756f;
+  --line: #d9d7d0;
+  --on: #f6c12b;
+  --glow: rgba(246, 193, 43, .55);
+  --btn: #1d1d1b;
+  --btntext: #fff;
+  --ok: #3c9a5f;
+  --bad: #c8463d;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #151514;
+    --card: #20201e;
+    --text: #ecebe6;
+    --muted: #9a988f;
+    --line: #3a3936;
+    --btn: #ecebe6;
+    --btntext: #151514;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+main { max-width: 440px; margin: 0 auto; padding: 24px 16px; }
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+h1 { font-size: 20px; margin: 0; letter-spacing: -.01em; }
+
+/* Verbindungsanzeige */
+.conn { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--bad); }
+.dot.ok { background: var(--ok); }
+
+/* Karten */
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 20px;
+  margin-bottom: 14px;
+}
+.row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; }
+.label { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.ga { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; }
+
+/* Taster */
+.buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+button {
+  font: inherit;
+  font-weight: 600;
+  padding: 14px;
+  border-radius: 10px;
+  cursor: pointer;
+  border: 1px solid var(--btn);
+  background: transparent;
+  color: var(--text);
+}
+button.on { background: var(--btn); color: var(--btntext); }
+button:active { transform: scale(.98); }
+button:disabled { opacity: .5; cursor: wait; }
+.last { font-size: 13px; color: var(--muted); margin-top: 10px; min-height: 1em; }
+
+/* Glühbirne */
+.bulbwrap { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 10px 0 4px; }
+#bulb {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  border: 3px solid var(--text);
+  background: transparent;
+  transition: background .25s, box-shadow .25s, border-color .25s;
+}
+#bulb.on { background: var(--on); border-color: var(--on); box-shadow: 0 0 40px 8px var(--glow); }
+#bulb.unknown { border-style: dashed; border-color: var(--muted); }
+#bulbtext { font-weight: 600; }

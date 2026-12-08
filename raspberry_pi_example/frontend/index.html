@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KNX Testpanel</title>
+  <link rel="stylesheet" href="/frontend/style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>KNX Testpanel</h1>
+    <div class="conn">
+      <span id="dot" class="dot"></span>
+      <span id="conntext">verbinde …</span>
+    </div>
+  </header>
+
+  <section class="card">
+    <div class="row">
+      <span class="label">Schalten</span>
+      <span class="ga" id="send-ga">–</span>
+    </div>
+    <div class="buttons">
+      <button class="on" data-value="1">EIN</button>
+      <button data-value="0">AUS</button>
+    </div>
+    <div class="last" id="last"></div>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <span class="label">Glühbirne</span>
+      <span class="ga" id="status-ga">–</span>
+    </div>
+    <div class="bulbwrap">
+      <div id="bulb" class="unknown"></div>
+      <div id="bulbtext">unbekannt</div>
+    </div>
+  </section>
+</main>
+<script src="/frontend/app.js"></script>
+</body>
+</html>
