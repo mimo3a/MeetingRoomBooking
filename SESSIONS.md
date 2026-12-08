@@ -4470,3 +4470,25 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Josef: Stand und Commit in den Word-Dokumenten anpassen, alles als PDF exportieren, mit dem ZIP in Sakai hochladen.
+---
+
+### 02.12.2026 · Maksym · INT-51 Fazit vor die Live-Demo
+
+**Ziel:** Fazit-Folie vor die Demo verschieben, damit die Demo am Ende steht und direkt in die Fragen übergeht (Wunsch Maksym).
+
+**Gemacht:**
+- Reihenfolge der Teile und Folien geändert (Fazit Folie 11, Demo Folie 12), Fortschrittsleiste und Folie 2 angepasst, Notizen in der .pptx mitgezogen.
+- Sprechtext: Übergänge (Folie 10 → Fazit → Demo), Schluss der Demo mit Überleitung zu den Fragen und Sprung zurück auf Folie 11, Uhr-Regel nachgerechnet, Pannenhilfe für den QR-Code vor der Demo.
+- Folien, PDF und Sprechtext neu erzeugt; README im Ordner und `TASKS.md` nachgezogen.
+
+**Entscheidungen:**
+- Für die Fragen nach der Demo zurück auf die Fazit-Folie springen, statt eine weitere Folie anzuhängen; der Schluss der Demo (15 s) kommt aus der Reserve der 10 Minuten (Vorschlag der KI).
+
+**KI-Einsatz:**
+- Wofür: Claude Code für Umsetzung und Prüfung.
+- Selbst geprüft/angepasst: Maksym liest gegen.
+
+**Getestet:** .pptx gegen das Format geprüft, alle 14 Folien gerendert (Keynote) und Folien 1, 2, 7, 10, 11, 12 angesehen, Reihenfolge und Notizen ausgelesen, Zeitplan im Sprechtext gegen die Summe 19:25 geprüft. Nicht getestet: Darstellung in PowerPoint, Sprechzeiten mit Stoppuhr.
+
+**Nächste Schritte:**
+- Generalprobe mit der neuen Reihenfolge, PR für den Branch.

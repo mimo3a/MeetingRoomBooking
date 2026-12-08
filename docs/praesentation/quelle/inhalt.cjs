@@ -5,13 +5,16 @@
  * darüber).
  */
 
-/** Teile der Präsentation mit Minuten laut Abstimmung im Team (29.11.2026). */
+/**
+ * Teile der Präsentation mit Minuten laut Abstimmung im Team (29.11.2026). Seit 02.12. (Wunsch
+ * Maksym) kommt das Fazit vor der Live-Demo; die Demo steht am Ende, danach die Fragen.
+ */
 const TEILE = [
   { name: 'Start', lang: 'Einleitung und Ablauf', minuten: 1 },
   { name: 'Für Anwender', lang: 'Für Käufer und Anwender', minuten: 4 },
   { name: 'Technik', lang: 'Technik', minuten: 4 },
-  { name: 'Live-Demo', lang: 'Live-Demo', minuten: 10 },
   { name: 'Fazit', lang: 'Fazit und Ausblick', minuten: 1 },
+  { name: 'Live-Demo', lang: 'Live-Demo', minuten: 10 },
 ];
 
 /**
@@ -55,7 +58,7 @@ const FOLIEN = [
     text: [
       'So ist die Zeit aufgeteilt. Zuerst vier Minuten für alle, die das System kaufen oder benutzen würden: das Problem, die Funktionen, die Kosten und die Bedienung.',
       'Dann vier Minuten Technik: die wichtigsten Entscheidungen, die Architektur und die Skalierbarkeit.',
-      'Die Hälfte der Zeit gehört der laufenden App, live auf unserer Testinstanz. Am Ende steht ein Fazit entlang der drei Kriterien: Kosten, Benutzerfreundlichkeit, Skalierbarkeit.',
+      'Danach ein kurzes Fazit entlang der drei Kriterien: Kosten, Benutzerfreundlichkeit, Skalierbarkeit. Zum Schluss gehört die Hälfte der Zeit der laufenden App, live auf unserer Testinstanz, und danach euren Fragen.',
     ],
   },
   {
@@ -173,35 +176,36 @@ const FOLIEN = [
       'Die Datenbank schützt vor Doppelbuchungen, egal wie viele Instanzen davorstehen, und Indizes halten die Suche schnell.',
       'Und weil es eine Web-App ist, muss niemand etwas installieren.',
       LASTTEST.satz,
-      'Und damit von den Folien zur laufenden App.',
+      'Bevor wir es live zeigen, kurz unser Fazit.',
     ],
   },
   {
     nr: 11,
     teil: 3,
-    sekunden: 600,
-    titel: 'Live-Demo',
-    aufFolie:
-      'Gelb schraffiert wie „Reserviert“ in der App: 10 Minuten Live-Demo, Adresse der Testinstanz, die Stationen als Zeitleiste. Danach Wechsel in den Browser.',
-    text: [
-      'Der Sprechtext der Demo steht im Abschnitt „Live-Demo“ als Klick-für-Klick-Skript.',
-    ],
-  },
-  {
-    nr: 12,
-    teil: 4,
     sekunden: 55,
     titel: 'Fazit und Ausblick',
     aufFolie:
-      'Grün wie „Frei“ in der App: „Frei ab 10:40“, rechts der QR-Code zur Testinstanz. Darunter das Fazit zu den drei Kriterien und der Ausblick. Die Folie bleibt während der Fragen stehen.',
+      'Grün wie „Frei“ in der App: „Frei ab 10:40“, rechts der QR-Code zur Testinstanz. Darunter das Fazit zu den drei Kriterien und der Ausblick. Sie leitet in die Demo über und steht nach der Demo während der Fragen noch einmal.',
     text: [
       'Unser Fazit entlang der drei Kriterien.',
       'Umsetzbar und günstig: Die App läuft heute, in jedem Gebäude, ohne neue Hardware, für rund dreißig Euro im Monat.',
       'Benutzerfreundlich: Buchen in drei Schritten am Handy, barrierearm gebaut, mit einer Ampel, die jeder versteht.',
       'Skalierbar: mehr Räume, mehr Gebäude, mehr Server, ohne Umbau.',
       'Was als Nächstes käme: die Anmeldung mit dem MCI-Konto, echte Türsysteme über die vorbereitete Schnittstelle und der Standort direkt aus dem MCI-Netz.',
-      'Wer die App selbst ausprobieren möchte: Der QR-Code führt direkt zur Testinstanz, am Handy oder am Laptop. Ein Testkonto antippen genügt, ein Passwort braucht es nicht.',
-      'Damit checken wir aus. Der Raum ist ab 10:40 wieder frei, bis dahin gehört die Zeit den Fragen. Danke.',
+      'Der QR-Code führt zur Testinstanz, ein Testkonto antippen genügt. Bitte erst nach der Demo ausprobieren, weil wir dieselben Konten zeigen; während der Fragen steht er noch einmal da.',
+      'Und jetzt zeigen wir es live.',
+    ],
+  },
+  {
+    nr: 12,
+    teil: 4,
+    sekunden: 600,
+    demo: true,
+    titel: 'Live-Demo',
+    aufFolie:
+      'Gelb schraffiert wie „Reserviert“ in der App: 10 Minuten Live-Demo, Adresse der Testinstanz, die Stationen als Zeitleiste. Danach Wechsel in den Browser; nach der Demo zurück zu Folie 11 für die Fragen.',
+    text: [
+      'Der Sprechtext der Demo steht im Abschnitt „Live-Demo“ als Klick-für-Klick-Skript.',
     ],
   },
   {
@@ -239,6 +243,13 @@ const FOLIEN = [
 const DEMO = {
   adresse: 'https://mci-book.mg-srv-tst.de',
   anker: '10:30',
+  /** Schluss der Demo, leitet zu den Fragen über (Teil der 10 Minuten). */
+  schluss: {
+    dauer: 15,
+    klick: 'Zurück zu den Folien: in PowerPoint „11“ tippen und Enter. Das Fazit mit dem QR-Code steht während der Fragen.',
+    sagen:
+      'Damit checken wir aus. Der QR-Code von vorhin steht wieder da, probiert die App gern selbst aus. Der Raum ist ab 10:40 wieder frei, bis dahin gehört die Zeit euren Fragen. Danke.',
+  },
   bloecke: [
     {
       id: 'A',

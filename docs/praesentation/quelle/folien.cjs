@@ -162,7 +162,9 @@ function zeitleiste(slide, sekunden, teil, { aufGruen = false } = {}) {
   const y = 6.98;
   const h = 0.08;
   const luecke = 0.05;
-  const jetzt = Math.min(sekunden / 60, GESAMT_MIN);
+  // Der Strich steht mindestens am Anfang des eigenen Teils, auch wenn die Folien davor kürzer geplant sind
+  const anfang = TEILE.slice(0, teil).reduce((sum, t) => sum + t.minuten, 0);
+  const jetzt = Math.min(Math.max(sekunden / 60, anfang), GESAMT_MIN);
   let min = 0;
   TEILE.forEach((t, i) => {
     const x = x0 + (min / GESAMT_MIN) * breite;
@@ -213,13 +215,14 @@ function statusZeichen(slide, art, x, y, d, farbeAussen) {
 
 function notizen(f) {
   const kopf = f.reserve ? `${f.titel} (nur bei Fragen)` : `${f.titel}, geplant ${mmss(f.sekunden)} (ab ${mmss(f.von)})`;
-  if (f.nr !== 11) return `${kopf}\n\n${f.text.join('\n\n')}`;
+  if (!f.demo) return `${kopf}\n\n${f.text.join('\n\n')}`;
   let t = 0;
   const bloecke = DEMO.bloecke.map((b) => {
     const zeile = `${mmss(t)}  ${b.id}  ${b.titel} (${b.wo})`;
     t += b.dauer;
     return zeile;
   });
+  bloecke.push(`${mmss(t)}  Schluss: ${DEMO.schluss.sagen}`, `${DEMO.schluss.klick}`);
   return `${kopf}\n\nKlick für Klick im Sprechtext-Dokument. Check-in (G) nur von ${DEMO.anker} bis 5 Minuten danach.\n\n${bloecke.join('\n')}`;
 }
 
@@ -284,14 +287,14 @@ async function bauen() {
       null,
       ['Für Käufer und Anwender', 'Problem, Funktionen, Kosten, Bedienung'],
       ['Technik', 'Entscheidungen, Architektur, Ablauf, Skalierbarkeit'],
-      ['Live-Demo', 'die laufende App auf unserer Testinstanz'],
       null,
+      ['Live-Demo', 'die laufende App auf unserer Testinstanz, danach eure Fragen'],
     ];
     for (let i = 0; i < TEILE.length; i++) {
       const t = TEILE[i];
       const x = MX + (min / GESAMT_MIN) * INNEN;
       const w = (t.minuten / GESAMT_MIN) * INNEN - luecke;
-      if (i === 3) {
+      if (t.name === 'Live-Demo') {
         s.addImage({ data: await schraffur(w, h, { deckkraft: 0.16 }), x, y, w, h, altText: 'Live-Demo, 10 Minuten' });
       } else {
         s.addShape(pres.ShapeType.rect, { x, y, w, h, fill: { color: C.background2 }, line: { type: 'none' }, objectName: `Teil ${t.name}` });
@@ -313,8 +316,11 @@ async function bauen() {
       }
       min += t.minuten;
     }
+    // Die zwei kurzen Teile (je 1 Minute) bekommen ihren Namen über dem Block
+    const xFazit = MX + (TEILE.slice(0, TEILE.findIndex((t) => t.name === 'Fazit')).reduce((sum, t) => sum + t.minuten, 0) / GESAMT_MIN) * INNEN;
     s.addText('Einleitung', { x: MX, y: y - 0.42, w: 3, h: 0.32, fontSize: 16, bold: true, color: C.text1, margin: 0, isTextBox: true });
-    s.addText('Fazit und Ausblick', { x: W - MX - 3.5, y: y - 0.42, w: 3.5, h: 0.32, fontSize: 16, bold: true, color: C.text1, align: 'right', margin: 0, isTextBox: true });
+    s.addText('Fazit und Ausblick', { x: xFazit, y: y - 0.42, w: 3.5, h: 0.32, fontSize: 16, bold: true, color: C.text1, margin: 0, isTextBox: true });
+    s.addText('danach Fragen', { x: W - MX - 3, y: y - 0.42, w: 3, h: 0.32, fontSize: 14, color: C.text2, align: 'right', margin: 0, isTextBox: true });
 
     s.addShape(pres.ShapeType.line, { x: MX, y: 4.72, w: INNEN, h: 0, line: { color: LINIE, width: 1 }, objectName: 'Trennlinie' });
     s.addText('Die drei Kriterien und wo sie beantwortet werden', { x: MX, y: 4.9, w: INNEN, h: 0.35, fontSize: 16, bold: true, color: C.text1, margin: 0, isTextBox: true });
@@ -678,50 +684,12 @@ async function bauen() {
     zeitleiste(s, f.von, f.teil);
   }
 
-  // ------------------------------------------------ 11 Live-Demo: Türanzeige „Reserviert“
+  // ------------------------------------------------ 11 Fazit: Türanzeige „Frei“
   {
-    const [s, f] = neu(11, 'Tür reserviert');
-    s.addImage({ data: await schraffur(W, 5.42, { deckkraft: 0.1, abstand: 40, breite: 14 }), x: 0, y: 0, w: W, h: 5.42, altText: '' });
-    s.addText('Testinstanz im Internet: mci-book.mg-srv-tst.de', { x: MX, y: 0.5, w: 9, h: 0.35, fontSize: 16, color: C.text1, margin: 0, isTextBox: true });
-    s.addText(f.titel, { placeholder: 'title' });
-    s.addText('mit Testkonten und vier Wochen Testdaten', { x: MX, y: 1.98, w: 9, h: 0.4, fontSize: 20, color: C.text1, margin: 0, isTextBox: true });
-    statusZeichen(s, 'reserviert', MX, 3.2, 0.95, C.text1);
-    s.addText('Reserviert', { x: MX + 1.25, y: 2.72, w: 9, h: 1.9, fontSize: 110, bold: true, color: C.text1, margin: 0, valign: 'middle', charSpacing: -2, isTextBox: true });
-    s.addText('für 10 Minuten', { x: MX, y: 4.5, w: 7, h: 0.75, fontSize: 40, bold: true, color: C.text1, margin: 0, valign: 'middle', isTextBox: true });
-
-    s.addShape(pres.ShapeType.rect, { x: 0, y: 5.42, w: W, h: H - 5.42, fill: { color: C.background1 }, line: { type: 'none' }, objectName: 'Streifen unten' });
-    s.addText('Stationen', { x: MX, y: 5.56, w: 3, h: 0.4, fontSize: 20, bold: true, color: C.text1, margin: 0, isTextBox: true });
-    const stationen = [
-      ['Lena bucht einen Raum', ['A', 'B', 'C']],
-      ['Buchungen', ['D']],
-      ['Sara', ['E']],
-      ['Statistik', ['F']],
-      ['Check-in', ['G']],
-      ['Geräte', ['H']],
-      ['Handy', ['J']],
-    ];
-    const dauer = (ids) => DEMO.bloecke.filter((b) => ids.includes(b.id)).reduce((sum, b) => sum + b.dauer, 0);
-    const y = 6.08;
-    const h = 0.5;
-    let t = 0;
-    stationen.forEach(([name, ids]) => {
-      const d = dauer(ids);
-      const x = MX + (t / 600) * INNEN;
-      const w = (d / 600) * INNEN - 0.05;
-      s.addShape(pres.ShapeType.rect, { x, y, w, h, fill: { color: C.background2 }, line: { type: 'none' }, objectName: `Station ${name}` });
-      s.addText(name, { x: x + 0.08, y, w: w - 0.1, h, fontSize: 12, bold: true, color: C.text1, margin: 0, valign: 'middle', isTextBox: true });
-      s.addText(mmss(t), { x, y: y + h + 0.06, w: 0.8, h: 0.28, fontSize: 12, color: C.text2, margin: 0, isTextBox: true });
-      t += d;
-    });
-    s.addText('10:00', { x: W - MX - 0.8, y: y + h + 0.06, w: 0.8, h: 0.28, fontSize: 12, color: C.text2, align: 'right', margin: 0, isTextBox: true });
-  }
-
-  // ------------------------------------------------ 12 Fazit: Türanzeige „Frei“
-  {
-    const [s, f] = neu(12, 'Tür frei');
+    const [s, f] = neu(11, 'Tür frei');
     const band = 2.9;
     s.addShape(pres.ShapeType.rect, { x: 0, y: 0, w: W, h: band, fill: { color: C.accent1 }, line: { type: 'none' }, objectName: 'Band frei' });
-    // QR-Code zur Testinstanz: bleibt während der Fragen stehen
+    // QR-Code zur Testinstanz: nach der Demo springt man für die Fragen hierher zurück
     const qw = 2.3;
     const qx = W - MX - qw;
     const qy = 0.3;
@@ -760,7 +728,45 @@ async function bauen() {
       [{ text: 'Unterlagen', options: { bold: true, breakLine: true } }, { text: 'Code, Bedienungsanleitung und technischer Bericht folgen mit dem Portfolio am 18. Dezember.', options: { color: C.text2 } }],
       { x: 8.6, y: 5.15, w: W - MX - 8.6, h: 1.2, fontSize: 14, color: C.text1, margin: 0, valign: 'top', paraSpaceAfter: 3, isTextBox: true },
     );
-    zeitleiste(s, f.von + f.sekunden, f.teil);
+    zeitleiste(s, f.von, f.teil);
+  }
+
+  // ------------------------------------------------ 12 Live-Demo: Türanzeige „Reserviert“
+  {
+    const [s, f] = neu(12, 'Tür reserviert');
+    s.addImage({ data: await schraffur(W, 5.42, { deckkraft: 0.1, abstand: 40, breite: 14 }), x: 0, y: 0, w: W, h: 5.42, altText: '' });
+    s.addText('Testinstanz im Internet: mci-book.mg-srv-tst.de', { x: MX, y: 0.5, w: 9, h: 0.35, fontSize: 16, color: C.text1, margin: 0, isTextBox: true });
+    s.addText(f.titel, { placeholder: 'title' });
+    s.addText('mit Testkonten und vier Wochen Testdaten', { x: MX, y: 1.98, w: 9, h: 0.4, fontSize: 20, color: C.text1, margin: 0, isTextBox: true });
+    statusZeichen(s, 'reserviert', MX, 3.2, 0.95, C.text1);
+    s.addText('Reserviert', { x: MX + 1.25, y: 2.72, w: 9, h: 1.9, fontSize: 110, bold: true, color: C.text1, margin: 0, valign: 'middle', charSpacing: -2, isTextBox: true });
+    s.addText('für 10 Minuten', { x: MX, y: 4.5, w: 7, h: 0.75, fontSize: 40, bold: true, color: C.text1, margin: 0, valign: 'middle', isTextBox: true });
+
+    s.addShape(pres.ShapeType.rect, { x: 0, y: 5.42, w: W, h: H - 5.42, fill: { color: C.background1 }, line: { type: 'none' }, objectName: 'Streifen unten' });
+    s.addText('Stationen', { x: MX, y: 5.56, w: 3, h: 0.4, fontSize: 20, bold: true, color: C.text1, margin: 0, isTextBox: true });
+    const stationen = [
+      ['Lena bucht einen Raum', ['A', 'B', 'C']],
+      ['Buchungen', ['D']],
+      ['Sara', ['E']],
+      ['Statistik', ['F']],
+      ['Check-in', ['G']],
+      ['Geräte', ['H']],
+      ['Handy', ['J']],
+    ];
+    const dauer = (ids) => DEMO.bloecke.filter((b) => ids.includes(b.id)).reduce((sum, b) => sum + b.dauer, 0);
+    const y = 6.08;
+    const h = 0.5;
+    let t = 0;
+    stationen.forEach(([name, ids]) => {
+      const d = dauer(ids);
+      const x = MX + (t / 600) * INNEN;
+      const w = (d / 600) * INNEN - 0.05;
+      s.addShape(pres.ShapeType.rect, { x, y, w, h, fill: { color: C.background2 }, line: { type: 'none' }, objectName: `Station ${name}` });
+      s.addText(name, { x: x + 0.08, y, w: w - 0.1, h, fontSize: 12, bold: true, color: C.text1, margin: 0, valign: 'middle', isTextBox: true });
+      s.addText(mmss(t), { x, y: y + h + 0.06, w: 0.8, h: 0.28, fontSize: 12, color: C.text2, margin: 0, isTextBox: true });
+      t += d;
+    });
+    s.addText('10:00', { x: W - MX - 0.8, y: y + h + 0.06, w: 0.8, h: 0.28, fontSize: 12, color: C.text2, align: 'right', margin: 0, isTextBox: true });
   }
 
   // ------------------------------------------------ 13 Reserve
