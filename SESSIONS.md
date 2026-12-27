@@ -4492,3 +4492,21 @@ und Installation als PWA in einem echten Browser.
 
 **Nächste Schritte:**
 - Team: V03 kurz ansehen, alle Dokumente als PDF exportieren, mit dem ZIP in Sakai hochladen.
+
+---
+
+### 27.12.2026 · Oleksandr · INT-51 Sprechtext zur Architektur
+
+**Ziel:** Lokalen Sprechtext auf dem aktuellen Stand der Präsentation veröffentlichen.
+
+**Gemacht:** Original in Git-Stash gesichert, main auf fd4e348 aktualisiert und auf `oleksandrdemianov/int-51-sprechtext-architektur` die vier Absätze zu Modulen, Doppelbuchungen, Raumstatus und Geräteanbindung übernommen. TASKS.md ergänzt.
+
+**Entscheidungen:** Reihenfolge vom 02.12. beibehalten, Zusatz wie in der lokalen Fassung am Dokumentende.
+
+**KI-Einsatz:**
+- Wofür: OpenAI Codex für Versionsvergleich, Zusammenführung der Word-Datei, Prüfung und Git.
+- Selbst geprüft/angepasst: Gegenlesen durch Oleksandr offen.
+
+**Getestet:** ZIP-Integrität, XML und Absatzfolge mit Python geprüft. Alle 432 Absätze aus main und die sieben zusätzlichen Absätze einschließlich Leerzeilen stimmen textlich mit den Vorlagen überein. Nicht getestet: Darstellung in Word und Anwendungstests.
+
+**Nächste Schritte:** Zusatz in Word gegenlesen und vor einer Neuerzeugung in die Quelle übernehmen.
